@@ -12,7 +12,7 @@
     "@lacuna/mcp-runtime": "workspace:*"
   },
   "devDependencies": {
-    "@electron/asar": "4.3.2",
+    "@electron/asar": "4.3.4",
     "@lacuna/core": "workspace:*",
     "@playwright/test": "^1.65.1",
     "@typescript/native": "npm:typescript@^7.0.2",
