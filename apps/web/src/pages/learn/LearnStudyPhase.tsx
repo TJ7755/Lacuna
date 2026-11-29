@@ -29,6 +29,7 @@ import type { useStudyFocus } from './useStudyFocus';
 export function LearnStudyPhase({
   session,
   quietCardPractice,
+  studyHeading,
   view,
   feedback,
   mode,
@@ -59,6 +60,7 @@ export function LearnStudyPhase({
 }: {
   session: ReturnType<typeof useLearnSession>;
   quietCardPractice?: boolean;
+  studyHeading?: string;
   view: ReturnType<typeof useLearnView>;
   feedback: ReturnType<typeof useLearnAnswerFeedback>;
   mode: LearnModeType;
@@ -228,6 +230,7 @@ export function LearnStudyPhase({
           leaveConfirmationOpen) && (
           <LearnHeader
             quietCardPractice={quietCardPractice}
+            studyHeading={studyHeading}
             reviewBlock={reviewBlock}
             canUndo={canUndo && !confirmingCompletion}
             cardActions={!quietCardPractice || phase !== 'finished'}

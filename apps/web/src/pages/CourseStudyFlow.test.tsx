@@ -6,7 +6,12 @@ import type * as ReactRouterDom from 'react-router-dom';
 import type { Course } from '@lacuna/core/db/types';
 import type { SessionSummary } from '../components/learn/types';
 import type { QuestionStudySummary } from '../course/sessionSummary';
-import { CATCH_UP_STEP, DUE_REVIEW_STEP, type StudyFlowStep } from '../course/studyFlowPlanner';
+import {
+  CATCH_UP_STEP,
+  DUE_REVIEW_STEP,
+  EXAM_PRACTICE_STEP,
+  type StudyFlowStep,
+} from '../course/studyFlowPlanner';
 import type { CourseStudyFlowSnapshot, StudyFlowPracticeState } from '../course/studyFlowSnapshot';
 import type { AssessmentPracticeOption } from '../course/assessmentPractice';
 import { defaultFsrsParameters, FSRS_VERSION } from '@lacuna/core/fsrs/params';
@@ -101,11 +106,13 @@ vi.mock('../components/learn/StudyQuestionStep', () => ({
 vi.mock('./LearnMode', () => ({
   LearnMode: ({
     request,
+    studyHeading,
     onStepFinished,
     onFlowExit,
     sessionId,
   }: {
     request: unknown;
+    studyHeading?: string;
     onStepFinished: (summary: SessionSummary) => void;
     onFlowExit: () => void;
     sessionId?: string;
@@ -117,6 +124,7 @@ vi.mock('./LearnMode', () => ({
     }, []);
     return (
       <div>
+        {studyHeading && <h1>{studyHeading}</h1>}
         <pre data-testid="learn-request">{JSON.stringify(request)}</pre>
         <span data-testid="learn-session">{sessionId}</span>
         <button type="button" onClick={() => onStepFinished(summary(true))}>
@@ -470,6 +478,24 @@ describe('CourseStudyFlow', () => {
     ).not.toBeInTheDocument();
     fireEvent.click(next);
     await waitFor(() => expect(request()).toMatchObject({ mode: 'catch-up' }));
+  });
+
+  it('labels due reviews when Study continues directly from exam practice', async () => {
+    mockFlows = [flow(EXAM_PRACTICE_STEP, 0), flow(DUE_REVIEW_STEP, 1)];
+    renderFlow();
+    await screen.findByTestId('learn-request');
+    expect(request()).toMatchObject({ mode: 'exam' });
+    expect(screen.queryByRole('heading', { name: 'Other due reviews' })).not.toBeInTheDocument();
+
+    fireEvent.click(screen.getByRole('button', { name: 'Clear step' }));
+
+    await screen.findByRole('heading', { name: 'Other due reviews' });
+    expect(request()).toMatchObject({ mode: 'recurring' });
+    expect(screen.queryByRole('button', { name: /^Continue$/ })).not.toBeInTheDocument();
+
+    fireEvent.click(screen.getByRole('button', { name: 'Clear step' }));
+
+    expect(screen.getByRole('heading', { name: 'Other due reviews' })).toBeInTheDocument();
   });
 
   it('starts a fresh Learn session when the next step is another due review', async () => {

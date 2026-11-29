@@ -138,6 +138,7 @@ export function LearnHeader({
   cardActions = true,
   cardCompletion,
   quietCardPractice = false,
+  studyHeading,
   reviewBlock,
   segmentNoun,
 }: {
@@ -180,6 +181,7 @@ export function LearnHeader({
   cardActions?: boolean;
   cardCompletion?: { completed: number; total: number };
   quietCardPractice?: boolean;
+  studyHeading?: string;
   reviewBlock?: { total: number; outcomes: readonly SessionCardOutcome[]; active: boolean };
   /** What each segment represents in the spoken position. */
   segmentNoun?: string;
@@ -209,7 +211,7 @@ export function LearnHeader({
     : cardCompletion && cardCompletion.total > 0
       ? cardCompletion.completed / cardCompletion.total
       : sessionProgress;
-  const title = quietCardPractice ? CARD_PRACTICE_LABEL : info.title;
+  const title = studyHeading ?? (quietCardPractice ? CARD_PRACTICE_LABEL : info.title);
   const completionText = cardCompletion
     ? `${cardCompletion.completed.toLocaleString('en-GB')} of ${countOf(cardCompletion.total, 'card')} complete`
     : undefined;
