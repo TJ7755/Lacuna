@@ -223,10 +223,7 @@ describe('StudyControls Flow fill', () => {
     expect(view.getByText('Show answer', { selector: 'button' })).not.toHaveClass(
       'bg-transparent!',
     );
-    expect(
-      view.getByRole('button', { name: 'Yes' }).closest('[data-flow-primary]'),
-    ).not.toHaveClass('[&_button]:bg-transparent!');
-    expect(view.getByRole('button', { name: 'No' }).closest('[data-flow-primary]')).toBeNull();
+    expect(view.getByRole('button', { name: 'Yes' })).not.toHaveClass('bg-transparent!');
     view.unmount();
   });
 

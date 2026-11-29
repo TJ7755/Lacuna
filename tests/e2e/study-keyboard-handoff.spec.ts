@@ -3,16 +3,18 @@ import { build } from 'esbuild';
 import {
   chooseScheduledStudy,
   continueStudyReportByKeyboard,
-  enterFreshLacuna,
+  openEmptyDashboard,
 } from './fixtures/lacunaApp';
 
-test('a keyboard-only learner moves from notes through a finished step without the mouse', async ({
-  page,
-}) => {
-  await enterFreshLacuna(page);
-  const bundle = await build({
-    stdin: {
-      contents: `
+for (const gradingMode of ['silent', 'manual'] as const) {
+  test(`a keyboard-only learner moves from notes through a finished step (${gradingMode})`, async ({
+    page,
+  }) => {
+    await openEmptyDashboard(page);
+    await page.evaluate((mode) => localStorage.setItem('lacuna.gradingMode', mode), gradingMode);
+    const bundle = await build({
+      stdin: {
+        contents: `
         import { createCourse, createLesson, createLessonCard, createNote } from './apps/web/src/db/repository';
         export async function seed() {
           const course = await createCourse('Keyboard study', { learnFirst: true, lessonViewMode: 'study' });
@@ -24,42 +26,52 @@ test('a keyboard-only learner moves from notes through a finished step without t
           return course.id;
         }
       `,
-      resolveDir: process.cwd(),
-    },
-    bundle: true,
-    write: false,
-    platform: 'browser',
-    format: 'iife',
-    globalName: 'KeyboardStudyFixture',
-    define: { 'import.meta.env.DEV': 'false' },
+        resolveDir: process.cwd(),
+      },
+      bundle: true,
+      write: false,
+      platform: 'browser',
+      format: 'iife',
+      globalName: 'KeyboardStudyFixture',
+      define: { 'import.meta.env.DEV': 'false' },
+    });
+    await page.addScriptTag({ content: bundle.outputFiles[0].text });
+    const courseId = await page.evaluate(() =>
+      (
+        window as unknown as { KeyboardStudyFixture: { seed(): Promise<string> } }
+      ).KeyboardStudyFixture.seed(),
+    );
+    await page.goto(`/#/course/${courseId}`);
+    await page.getByRole('button', { name: 'Study', exact: true }).click();
+    await chooseScheduledStudy(page);
+
+    await expect(page.getByRole('button', { name: 'Continue', exact: true })).toBeFocused();
+    await page.keyboard.press('Enter');
+
+    const study = page.getByRole('main', { name: 'Study card' });
+    await expect(study.getByRole('radio')).toHaveCount(2);
+    await expect(study.getByRole('radio').first()).toBeFocused();
+    await study.getByRole('radio', { name: 'Xylem', exact: true }).press('Space');
+    await page.keyboard.press('Enter');
+    await expect(study.getByRole('textbox', { name: 'Your answer' })).toBeFocused();
+    await page.keyboard.insertText('Xylem');
+    await page.keyboard.press('Enter');
+    const grade = study.getByRole('button', {
+      name: gradingMode === 'manual' ? 'Good' : 'Yes',
+      exact: true,
+    });
+    await expect(grade).toBeVisible();
+    await expect(grade).not.toBeFocused();
+    await page.keyboard.press('Space');
+    await expect(study.getByRole('textbox', { name: 'Your answer' })).toBeFocused();
+    await page.keyboard.press('Enter');
+    await expect(grade).toBeVisible();
+    await page.keyboard.press('Enter');
+
+    await continueStudyReportByKeyboard(page);
+    const finished = page.getByRole('main', { name: 'Study progress' });
+    await expect(finished.getByRole('button', { name: /^Continue/ })).toBeFocused();
+    await page.keyboard.press('Enter');
+    await expect(finished).toBeHidden();
   });
-  await page.addScriptTag({ content: bundle.outputFiles[0].text });
-  const courseId = await page.evaluate(() =>
-    (
-      window as unknown as { KeyboardStudyFixture: { seed(): Promise<string> } }
-    ).KeyboardStudyFixture.seed(),
-  );
-  await page.goto(`/#/course/${courseId}`);
-  await page.getByRole('button', { name: 'Study', exact: true }).click();
-  await chooseScheduledStudy(page);
-
-  await expect(page.getByRole('button', { name: 'Continue', exact: true })).toBeFocused();
-  await page.keyboard.press('Enter');
-
-  const study = page.getByRole('main', { name: 'Study card' });
-  await expect(study.getByRole('radio')).toHaveCount(2);
-  await expect(study.getByRole('radio').first()).toBeFocused();
-  await study.getByRole('radio', { name: 'Xylem', exact: true }).press('Space');
-  await page.keyboard.press('Enter');
-  await expect(study.getByRole('textbox', { name: 'Your answer' })).toBeFocused();
-  await page.keyboard.insertText('Xylem');
-  await page.keyboard.press('Enter');
-  await expect(study.getByRole('button', { name: 'Yes', exact: true })).toBeFocused();
-  await page.keyboard.press('Enter');
-
-  await continueStudyReportByKeyboard(page);
-  const finished = page.getByRole('main', { name: 'Study progress' });
-  await expect(finished.getByRole('button', { name: /^Continue/ })).toBeFocused();
-  await page.keyboard.press('Enter');
-  await expect(finished).toBeHidden();
-});
+}

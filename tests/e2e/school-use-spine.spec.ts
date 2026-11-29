@@ -3,7 +3,7 @@ import {
   chooseScheduledStudy,
   continueStudyReportByKeyboard,
   createCourse,
-  enterFreshLacuna,
+  openEmptyDashboard,
 } from './fixtures/lacunaApp';
 import { readAll } from './fixtures/syncConvergence';
 import type { ReviewHistoryEntry } from '@lacuna/core/db/reviewHistory';
@@ -14,7 +14,7 @@ test('authors, persists and studies a card through the keyboard', async ({ page 
   const front = `What is the school-spine marker ${identity}?`;
   const back = `The school-spine answer is ${identity}.`;
 
-  await enterFreshLacuna(page);
+  await openEmptyDashboard(page);
   await createCourse(page, courseName);
 
   await page.getByRole('button', { name: 'Edit mode' }).click();
@@ -51,7 +51,16 @@ test('authors, persists and studies a card through the keyboard', async ({ page 
     studyCard.locator('[data-study-face="back"]').getByText(back, { exact: true }),
   ).toBeVisible();
   const study = page.getByRole('main', { name: 'Study card' });
-  await expect(study.getByRole('button', { name: 'Yes', exact: true })).toBeFocused();
+  await expect(study.getByRole('button', { name: 'Yes', exact: true })).toBeVisible();
+  await page.keyboard.press('Space');
+  await expect(studyCard.locator('[data-study-face="front"]')).toBeVisible();
+  await studyCard.getByRole('button', { name: 'Show answer', exact: true }).focus();
+  await page.keyboard.press('Enter');
+  await expect(studyCard.getByRole('button', { name: 'Hide answer', exact: true })).toBeFocused();
+  await page.keyboard.press('Enter');
+  await expect(studyCard.locator('[data-study-face="front"]')).toBeVisible();
+  await page.keyboard.press('Space');
+  await expect(study.getByRole('button', { name: 'Yes', exact: true })).toBeVisible();
   await page.keyboard.press('Enter');
   await continueStudyReportByKeyboard(page);
 

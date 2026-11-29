@@ -648,7 +648,6 @@ export function FlowGradeControls({
         }}
       >
         {grades.map((grade, index) => {
-          const primary = index === grades.length - 1;
           const slot = rects?.slots[index];
           const origin = origins?.[index];
           const offset =
@@ -661,7 +660,6 @@ export function FlowGradeControls({
               ref={(el) => {
                 slotRefs.current[index] = el;
               }}
-              data-flow-primary={primary || undefined}
               className={'flex min-w-0 flex-1' + chrome}
               initial={false}
               style={m === 0 ? { opacity: gathered ? 0 : 1, x: offset.x, y: offset.y } : undefined}

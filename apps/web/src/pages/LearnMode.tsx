@@ -309,9 +309,6 @@ function LearnSession({
       : current?.id,
     phase,
     editing || menuOpen || hintsOpen,
-    phase === 'answer' &&
-      ((familiarising && !choiceQuestion) ||
-        (isTypingCard && typedAutoMark.state !== 'checking' && typedAutoMark.state !== 'marked')),
   );
 
   useEffect(() => {
@@ -323,6 +320,7 @@ function LearnSession({
     phase,
     reveal,
     hide,
+    cardDeparting,
     answer: answerWithUndo,
     canUndo,
     isLinesModeCard,
@@ -333,7 +331,7 @@ function LearnSession({
     setMenuOpen,
     editing: editing || leaveConfirmationOpen,
     current,
-    isTypingCard,
+    automaticGrading: typedAutoMark.state === 'checking' || typedAutoMark.state === 'marked',
     suppressClassicGrading,
     allowRevealWhenGradingSuppressed: verifyTypedRecall || (familiarising && !choiceQuestion),
     canEditCurrent,
