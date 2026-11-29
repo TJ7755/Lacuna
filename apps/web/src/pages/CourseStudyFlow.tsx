@@ -168,23 +168,36 @@ function CourseStudyFlowInner() {
     setCurrentStep(displayStep);
   }, [currentStep, displayStep, transition]);
 
-  // Freeze curricular scope ids with the committed step. An in-flight Learn
+  // Freeze scope and heading with the committed step. An in-flight Learn
   // request must not depend on the live practiceByKey map: answering writes a
   // milestone, the live query emits a new Map, and a fresh scope array would
   // restart the session.
   const frozenScopeRef = useRef<{
     step: StudyFlowStep | null;
+    generation: number;
     serial: number;
+    heading?: string;
     ids?: string[];
     milestoneIds?: string[];
   }>({
     step: null,
+    generation: 0,
     serial: 0,
   });
-  if (frozenScopeRef.current.step !== displayStep) {
+  if (
+    frozenScopeRef.current.step !== displayStep ||
+    frozenScopeRef.current.generation !== stepGeneration
+  ) {
+    const followsExamPractice =
+      displayStep?.kind === 'practice' &&
+      displayStep.mode === 'recurring' &&
+      previousStep?.kind === 'practice' &&
+      (previousStep.mode === 'exam' || previousStep.mode === 'assessment');
     frozenScopeRef.current = {
       step: displayStep,
+      generation: stepGeneration,
       serial: frozenScopeRef.current.serial + 1,
+      heading: followsExamPractice ? 'Other due reviews' : undefined,
       ids:
         displayStep?.kind === 'practice' && displayStep.mode === 'curricular'
           ? [
@@ -431,6 +444,7 @@ function CourseStudyFlowInner() {
       <LearnMode
         request={request}
         quietCardPractice={quietStudy && displayStep.kind === 'practice'}
+        studyHeading={frozenScopeRef.current.heading}
         showConfirmedReport={false}
         onStepFinished={handleStepFinished}
         onFlowExit={finishFlow}
