@@ -8,6 +8,7 @@ export interface UseLearnKeyboardShortcutsParams {
   phase: Phase;
   reveal: () => void;
   hide: () => void;
+  cardDeparting: boolean;
   answer: (input: boolean | Grade, source?: 'touch' | 'keyboard') => void;
   canUndo: boolean;
   isLinesModeCard: boolean;
@@ -18,7 +19,7 @@ export interface UseLearnKeyboardShortcutsParams {
   setMenuOpen: (open: boolean) => void;
   editing: boolean;
   current: Card | null;
-  isTypingCard: boolean;
+  automaticGrading: boolean;
   /** Suppresses the classic reveal/grade shortcuts — true for a machine-marked
    *  item (its own study face owns submission) and for one whose payload this
    *  client can't render at all (UnknownItemFace). */
@@ -42,14 +43,16 @@ export interface UseLearnKeyboardShortcutsParams {
  * key -> action map).
  *
  * Keyboard shortcuts:
- *   question - Space or ArrowUp reveals the answer.
- *   answer   - silent mode uses Y/N or ArrowRight/ArrowLeft; manual mode uses 1-4.
+ *   Space flips the card. ArrowUp reveals and ArrowDown hides the answer.
+ *   answer - Enter confirms Yes or Good when self-grading is available.
+ *            Silent mode also uses Y/N or ArrowRight/ArrowLeft, manual mode uses 1-4.
  *   any time - E edits the current card; U undoes the last answer (when available).
  */
 export function useLearnKeyboardShortcuts({
   phase,
   reveal,
   hide,
+  cardDeparting,
   answer,
   canUndo,
   isLinesModeCard,
@@ -60,7 +63,7 @@ export function useLearnKeyboardShortcuts({
   setMenuOpen,
   editing,
   current,
-  isTypingCard,
+  automaticGrading,
   suppressClassicGrading,
   allowRevealWhenGradingSuppressed = false,
   canEditCurrent = true,
@@ -166,9 +169,16 @@ export function useLearnKeyboardShortcuts({
         e.preventDefault();
         reveal();
       } else if (phase === 'answer') {
-        if (e.code === 'ArrowDown') {
+        const gradeBindings =
+          gradingMode === 'manual'
+            ? [bindings.again, bindings.hard, bindings.good, bindings.easy]
+            : [bindings.yes, bindings.no];
+        const flipWithSpace =
+          e.code === 'Space' &&
+          (suppressClassicGrading || !gradeBindings.some((binding) => keyMatches(e, binding)));
+        if (e.code === 'ArrowDown' || flipWithSpace) {
           e.preventDefault();
-          hide();
+          if (!cardDeparting) hide();
           return;
         }
         if (suppressClassicGrading) return;
@@ -185,6 +195,9 @@ export function useLearnKeyboardShortcuts({
           } else if (keyMatches(e, bindings.easy)) {
             e.preventDefault();
             void answer(4);
+          } else if (e.key === 'Enter' && !automaticGrading) {
+            e.preventDefault();
+            void answer(3);
           }
         } else if (keyMatches(e, bindings.yes) || e.code === 'ArrowRight') {
           e.preventDefault();
@@ -192,6 +205,9 @@ export function useLearnKeyboardShortcuts({
         } else if (keyMatches(e, bindings.no) || e.code === 'ArrowLeft') {
           e.preventDefault();
           void answer(false);
+        } else if (e.key === 'Enter' && !automaticGrading) {
+          e.preventDefault();
+          void answer(true);
         }
       }
     };
@@ -201,6 +217,7 @@ export function useLearnKeyboardShortcuts({
     phase,
     reveal,
     hide,
+    cardDeparting,
     answer,
     canUndo,
     isLinesModeCard,
@@ -211,7 +228,7 @@ export function useLearnKeyboardShortcuts({
     setMenuOpen,
     editing,
     current,
-    isTypingCard,
+    automaticGrading,
     suppressClassicGrading,
     allowRevealWhenGradingSuppressed,
     canEditCurrent,

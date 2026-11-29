@@ -13,6 +13,7 @@ function params(
     phase: 'answer',
     reveal: vi.fn(),
     hide: vi.fn(),
+    cardDeparting: false,
     answer: vi.fn(),
     canUndo: true,
     isLinesModeCard: false,
@@ -23,7 +24,7 @@ function params(
     setMenuOpen: vi.fn(),
     editing: false,
     current: null,
-    isTypingCard: false,
+    automaticGrading: false,
     suppressClassicGrading: false,
     openEdit: vi.fn(),
     hintsOpen: false,
@@ -47,7 +48,7 @@ describe('study keyboard ownership', () => {
   });
 
   it('does not reveal when Enter belongs to an editor field', () => {
-    const callbacks = params({ phase: 'question', editing: true, isTypingCard: true });
+    const callbacks = params({ phase: 'question', editing: true });
     renderHook(() => useLearnKeyboardShortcuts(callbacks));
     const field = document.createElement('input');
     document.body.append(field);
@@ -68,6 +69,42 @@ describe('study keyboard ownership', () => {
     expect(callbacks.reveal).not.toHaveBeenCalled();
     expect(callbacks.answer).not.toHaveBeenCalled();
     button.remove();
+  });
+
+  it('leaves Enter to automatic marking while it owns the answer', () => {
+    const callbacks = params({ automaticGrading: true });
+    renderHook(() => useLearnKeyboardShortcuts(callbacks));
+    fireEvent.keyDown(window, { key: 'Enter' });
+    expect(callbacks.answer).not.toHaveBeenCalled();
+  });
+
+  it('preserves an accepted grade when Space is pressed during departure', () => {
+    const callbacks = params({ cardDeparting: true });
+    renderHook(() => useLearnKeyboardShortcuts(callbacks));
+    fireEvent.keyDown(window, { key: ' ', code: 'Space' });
+    expect(callbacks.hide).not.toHaveBeenCalled();
+    expect(callbacks.answer).not.toHaveBeenCalled();
+  });
+
+  it('keeps the revealed card shortcuts when Enter is bound to show the answer', () => {
+    const callbacks = params({ bindings: { ...DEFAULT_BINDINGS, reveal: 'Enter' } });
+    renderHook(() => useLearnKeyboardShortcuts(callbacks));
+    fireEvent.keyDown(window, { key: ' ', code: 'Space' });
+    expect(callbacks.hide).toHaveBeenCalledOnce();
+    fireEvent.keyDown(window, { key: 'Enter' });
+    expect(callbacks.answer).toHaveBeenCalledWith(true);
+    expect(callbacks.hide).toHaveBeenCalledOnce();
+  });
+
+  it.each(['Space', ' '])('honours the saved %j binding for a grade', (again) => {
+    const callbacks = params({
+      gradingMode: 'manual',
+      bindings: { ...DEFAULT_BINDINGS, reveal: 'Enter', again },
+    });
+    renderHook(() => useLearnKeyboardShortcuts(callbacks));
+    fireEvent.keyDown(window, { key: ' ', code: 'Space' });
+    expect(callbacks.answer).toHaveBeenCalledWith(1);
+    expect(callbacks.hide).not.toHaveBeenCalled();
   });
 });
 
