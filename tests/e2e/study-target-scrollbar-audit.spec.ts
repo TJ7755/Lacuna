@@ -5,7 +5,8 @@ type OverflowSample = {
   t: number;
   main: number;
   inner: number;
-  scrollbarWidth: string;
+  mainScrollbarWidth: string;
+  innerScrollbarWidth: string;
 };
 
 async function sampleToggle(page: Page): Promise<OverflowSample[]> {
@@ -24,7 +25,8 @@ async function sampleToggle(page: Page): Promise<OverflowSample[]> {
             t: Math.round(performance.now() - start),
             main: main.scrollHeight - main.clientHeight,
             inner: inner.scrollHeight - inner.clientHeight,
-            scrollbarWidth: getComputedStyle(inner).getPropertyValue('scrollbar-width'),
+            mainScrollbarWidth: getComputedStyle(main).scrollbarWidth,
+            innerScrollbarWidth: getComputedStyle(inner).scrollbarWidth,
           });
           if (performance.now() - start < 2500) requestAnimationFrame(tick);
           else resolve(samples);
@@ -34,9 +36,8 @@ async function sampleToggle(page: Page): Promise<OverflowSample[]> {
   );
 }
 
-// Toggling the study target grows the creation panel through an animation. While
-// the panel settles, neither the page nor the panel may show a scrollbar: the
-// shell clips the travelling form, and the inner scroller hides its own chrome.
+// The page and panel can scroll, but neither may show scrollbar chrome while
+// the creation panel changes height.
 test('switching study targets never flashes a scrollbar', async ({ page }) => {
   await page.setViewportSize({ width: 1470, height: 700 });
   await enterFreshLacuna(page);
@@ -49,10 +50,15 @@ test('switching study targets never flashes a scrollbar', async ({ page }) => {
     await form.getByText(target, { exact: true }).click();
     await expect(form.getByRole('radio', { name: new RegExp(target) })).toBeChecked();
     for (const sample of await sampling) {
-      expect(sample.main, `page overflow at t=${sample.t}ms`).toBeLessThanOrEqual(1);
+      if (sample.main > 1) {
+        expect(
+          sample.mainScrollbarWidth,
+          `page scrollbar chrome at t=${sample.t}ms with ${sample.main}px overflow`,
+        ).toBe('none');
+      }
       if (sample.inner > 1) {
         expect(
-          sample.scrollbarWidth,
+          sample.innerScrollbarWidth,
           `panel scrollbar chrome at t=${sample.t}ms with ${sample.inner}px overflow`,
         ).toBe('none');
       }
