@@ -50,9 +50,9 @@ function stripPunctuation(word: string): string {
 }
 
 function normaliseWord(word: string, options: Required<AnswerComparisonOptions>): string {
-  // Canonical forms represent the same letters, regardless of keyboard or import source.
-  let result = word.normalize('NFC');
-  if (options.ignorePunctuation) result = stripPunctuation(result.replace(/’/g, "'"));
+  // Keyboard and typographic apostrophes are equivalent even when punctuation is checked.
+  let result = word.normalize('NFC').replace(/[‘’]/g, "'");
+  if (options.ignorePunctuation) result = stripPunctuation(result);
   if (options.ignoreCase) result = result.toLowerCase();
   return result;
 }
