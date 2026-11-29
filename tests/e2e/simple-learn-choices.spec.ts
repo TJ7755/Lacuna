@@ -85,7 +85,8 @@ test('borrows course-wide distractors despite a copied prompt and reviews only t
     .getAttribute('data-study-card-id');
   await view.typing.fill('pomme');
   await page.keyboard.press('Enter');
-  await expect(view.advance).toBeFocused();
+  await expect(view.advance).toBeVisible();
+  await expect(view.advance).not.toBeFocused();
   await page.keyboard.press('Enter');
   await expect.poll(async () => (await readReviews(page)).length).toBe(1);
   expect(await readReviews(page)).toEqual([expect.objectContaining({ cardId, input: 'typed' })]);
@@ -161,7 +162,7 @@ for (const verdict of ['No', 'Yes'] as const) {
       await expect(view.main.getByRole('button', { name, exact: true })).toBeInViewport({
         ratio: 1,
       });
-    await expect(view.advance).toBeFocused();
+    await expect(view.advance).not.toBeFocused();
     await expect(view.main.getByRole('button', { name: 'Continue', exact: true })).toHaveCount(0);
     await testInfo.attach('no-distractors-revealed', {
       body: await page.screenshot(),

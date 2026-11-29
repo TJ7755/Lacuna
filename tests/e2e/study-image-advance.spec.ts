@@ -281,12 +281,9 @@ test('measures original-sized JPEG and PNG card advances at 4x CPU slowdown', as
   for (let i = 1; samples.length < 24; i++) {
     // Short reading dwell plus the normal answer flip; never await a speculative decode.
     await page.waitForTimeout(250);
-    await page
-      .locator('[data-study-face="front"]')
-      .last()
-      .locator('xpath=ancestor::*[@role="button"][1]')
-      .press('Enter');
-    await expect(page.locator('[data-study-face="back"]').last()).toBeVisible();
+    const currentCard = page.locator('[data-study-card-id]:not([inert])');
+    await currentCard.getByRole('button', { name: 'Show answer', exact: true }).press('Enter');
+    await expect(currentCard.locator('[data-study-face="back"]')).toBeVisible();
     const nextId = `biology-card-${String(i).padStart(3, '0')}`;
     // The scheduler opens a fresh block every ten reviews. Sample paints within each block.
     if (i % 10 === 0) {
