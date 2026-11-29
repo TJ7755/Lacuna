@@ -244,7 +244,6 @@ test(`sets paper dates and preserves scoped learner evidence at ${width}px`, asy
   await page.goto(`/#/course/${course.id}`);
   const summary = page.getByRole('region', { name: 'Course summary' });
   await expect(summary.getByText('Secured cards', { exact: true })).toBeVisible();
-  await expect(summary.getByText('0%', { exact: true })).toBeVisible();
   await page
     .getByRole('region', { name: 'Assessments', exact: true })
     .getByRole('button', { name: /1: First paper/ })

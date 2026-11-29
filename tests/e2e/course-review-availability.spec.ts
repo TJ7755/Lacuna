@@ -218,7 +218,9 @@ for (const exam of [false, true]) {
         )
         .toEqual(['assessment-revision']);
       await expect(page.locator('[data-study-card-id^="review-later"]:not([inert])')).toBeVisible();
-      await expect(title).toBeVisible();
+      await expect(
+        page.getByRole('heading', { name: 'Other due reviews', exact: true }),
+      ).toBeVisible();
       await expect(progress).toHaveAttribute('aria-valuetext', '0 of 2 reviews complete');
       await expect(segments).toHaveCount(2);
       await page.getByRole('button', { name: 'Show answer', exact: true }).last().click();
