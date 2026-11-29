@@ -1,5 +1,5 @@
 import { Input, fieldLabelClassName } from '../ui/Field';
-import React, { useEffect, useMemo, useState } from 'react';
+import { useEffect, useMemo, useState, type ReactNode } from 'react';
 
 import { AnimatePresence, m as motion } from 'motion/react';
 import { Button } from '../ui/Button';
@@ -27,16 +27,16 @@ interface CardListBaseProps {
     onToggle: (id: string) => void;
     linkedCardIds?: ReadonlySet<string>;
     onUnlinkCard?: (card: Card) => void;
-  }) => React.ReactNode;
+  }) => ReactNode;
   onEditCard: (card: Card) => void;
   /** When true, suppresses the internal "Cards (N)" heading row. */
   hideHeader?: boolean;
   /** Replaces the default heading, sharing its row with the list's actions. */
-  heading?: React.ReactNode;
+  heading?: ReactNode;
   /** Keeps the heading row in view below the course bar while its cards scroll past. */
   stickyHeader?: boolean;
   /** Lesson controls between the heading and the card rows. */
-  beforeCards?: React.ReactNode;
+  beforeCards?: ReactNode;
   /** Compact metadata for the lesson workspace, leaving other card lists unchanged. */
   compactMetadata?: boolean;
   /** When supplied with courseId, enables bulk lesson assignment. */
