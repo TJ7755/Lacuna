@@ -39,10 +39,15 @@ describe('compareAnswer', () => {
     expect(result.correct).toBe(true);
   });
 
-  it('allows a keyboard apostrophe in lenient mode while keeping punctuation in strict mode', () => {
-    expect(compareAnswer("l'avion", 'l’avion').correct).toBe(true);
-    expect(compareAnswer("l'avion", 'l’avion', { ignorePunctuation: false }).correct).toBe(false);
-  });
+  it.each(['l’avion', 'l‘avion'])(
+    'matches %s with a straight apostrophe in Exact mode',
+    (curly) => {
+      const options = { ignoreCase: false, ignorePunctuation: false };
+      expect(compareAnswer("l'avion", curly, options).correct).toBe(true);
+      expect(compareAnswer(curly, "l'avion", options).correct).toBe(true);
+      expect(compareAnswer('lavion', curly, options).correct).toBe(false);
+    },
+  );
 
   it('ignores punctuation-only words by default', () => {
     const omitted = compareAnswer('To be or not', 'To be — or not');
