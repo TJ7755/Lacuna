@@ -230,6 +230,7 @@
   },
   "patchedDependencies": {
     "deepmerge@4.3.1": "patches/deepmerge@4.3.1.patch",
+    "mermaid@12.4.0": "patches/mermaid@12.4.0.patch",
   },
   "overrides": {
     "@emnapi/core": "1.10.0",
