@@ -1,7 +1,26 @@
 diff --git a/dist/chunks/mermaid.core/chunk-A2MGBORI.mjs b/dist/chunks/mermaid.core/chunk-A2MGBORI.mjs
 --- a/dist/chunks/mermaid.core/chunk-A2MGBORI.mjs
 +++ b/dist/chunks/mermaid.core/chunk-A2MGBORI.mjs
-@@ -99,7 +99,7 @@ var registerDefaultLayoutLoaders = /* @__PURE__ */ __name(() => {
+@@ -80,17 +80,7 @@ var registerDefaultLayoutLoaders = /* @__PURE__ */ __name(() => {
+       name: "swimlane",
+       loader: /* @__PURE__ */ __name(async () => await import("./swimlanes-YQL5WMAO.mjs"), "loader")
+     },
+-    // Register the public name here, but keep the implementation behind the same lazy boundary as
+-    // other optional layouts so importing Mermaid does not eagerly initialize grid internals.
+-    {
+-      name: "grid",
+-      loader: /* @__PURE__ */ __name(async () => await import("./grid-E2QIVN74.mjs"), "loader")
+-    },
+-    // Small and dependency-free, so it ships in the tiny build too.
+-    {
+-      name: "layered",
+-      loader: /* @__PURE__ */ __name(async () => await import("./render-VIF2ZAQL.mjs"), "loader")
+-    },
++    // Lacuna uses dagre for grid and layered requests to stay within the desktop package budget.
+     // elkjs is ~1.6 MB of source, so it is excluded from the tiny build along
+     // with the other large features. `getRegisteredLayoutAlgorithm` then falls
+     // back to dagre for diagrams that ask for an ELK layout there.
+@@ -99,7 +89,7 @@ var registerDefaultLayoutLoaders = /* @__PURE__ */ __name(() => {
          name: "cose-bilkent",
          loader: /* @__PURE__ */ __name(async () => await import("./cose-bilkent-JH36ORCC.mjs"), "loader")
        },
