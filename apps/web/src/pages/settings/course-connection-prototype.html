@@ -1,0 +1,426 @@
+<!doctype html>
+<html lang="en-GB">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>Course connection prototype · Lacuna</title>
+    <style>
+      :root {
+        color-scheme: light;
+        font:
+          16px system-ui,
+          sans-serif;
+        background: #f6f5f1;
+        color: #262923;
+      }
+      * {
+        box-sizing: border-box;
+      }
+      body {
+        margin: 0;
+      }
+      header {
+        padding: 1rem max(1.25rem, calc((100vw - 64rem) / 2));
+        border-bottom: 1px solid #dfdfd6;
+        font-weight: 650;
+      }
+      header span {
+        margin-left: 1rem;
+        color: #666a61;
+        font-size: 0.85rem;
+        font-weight: 400;
+      }
+      main {
+        max-width: 58rem;
+        margin: 3.75rem auto;
+        padding: 0 1.25rem;
+      }
+      h1 {
+        font-size: clamp(2rem, 5vw, 3rem);
+        letter-spacing: -0.055em;
+        margin: 0 0 0.5rem;
+      }
+      h2 {
+        font-size: 1.125rem;
+        margin: 0;
+      }
+      h3 {
+        font-size: 0.95rem;
+        margin: 0 0 0.4rem;
+      }
+      p {
+        margin: 0;
+        line-height: 1.5;
+      }
+      .muted {
+        color: #596055;
+        font-size: 0.9rem;
+      }
+      .panel {
+        background: #fff;
+        border: 1px solid #dfdfd6;
+        border-radius: 1rem;
+        padding: 1.5rem;
+        margin-top: 1.25rem;
+      }
+      .row {
+        display: flex;
+        flex-wrap: wrap;
+        justify-content: space-between;
+        align-items: center;
+        gap: 1rem;
+      }
+      .versions {
+        display: grid;
+        grid-template-columns: repeat(auto-fit, minmax(14rem, 1fr));
+        gap: 0.75rem;
+        margin: 1rem 0;
+      }
+      .version {
+        background: #f4f5f0;
+        border-radius: 0.625rem;
+        padding: 1rem;
+      }
+      .actions {
+        display: flex;
+        flex-wrap: wrap;
+        gap: 0.625rem;
+      }
+      .footer {
+        margin-top: 1.25rem;
+      }
+      button {
+        font: inherit;
+        font-size: 0.9rem;
+        font-weight: 600;
+        padding: 0.65rem 0.95rem;
+        border-radius: 0.6rem;
+        cursor: pointer;
+        background: #fff;
+        border: 1px solid #c9cdc2;
+        color: inherit;
+      }
+      button:hover {
+        background: #edf0ea;
+      }
+      .primary {
+        background: #244d3c;
+        border-color: #244d3c;
+        color: #fff;
+      }
+      .primary:hover {
+        background: #193b2d;
+      }
+      :focus-visible {
+        outline: 3px solid #427b64;
+        outline-offset: 3px;
+      }
+      label {
+        display: inline-flex;
+        align-items: baseline;
+        gap: 0.45rem;
+      }
+      .choices {
+        display: flex;
+        flex-wrap: wrap;
+        gap: 0.625rem 1.25rem;
+        border: 0;
+        margin: 0;
+        padding: 0;
+      }
+      .choices legend {
+        padding: 0;
+        font-weight: 600;
+        margin-bottom: 0.55rem;
+      }
+      .stack {
+        display: grid;
+        gap: 0.75rem;
+        margin-top: 1rem;
+      }
+      .item {
+        padding: 0.75rem 0;
+        border-bottom: 1px solid #eeefe9;
+      }
+      .item:last-child {
+        border-bottom: 0;
+      }
+    </style>
+  </head>
+  <body>
+    <header>Lacuna <span>Course connection prototype</span></header>
+    <main id="app"></main>
+    <template id="connections">
+      <h1 tabindex="-1">Biology</h1>
+      <p class="muted" data-course-state></p>
+      <section class="panel row" aria-labelledby="source-heading">
+        <div>
+          <h2 id="source-heading">Course source</h2>
+          <p class="muted" data-source-state></p>
+        </div>
+        <button class="primary" data-source-action></button>
+      </section>
+      <section class="panel">
+        <form id="merge">
+          <h2>Merge courses</h2>
+          <div class="stack">
+            <label
+              ><input type="checkbox" name="source" value="revision" checked /> Biology
+              revision</label
+            >
+            <label
+              ><input type="checkbox" name="source" value="practical" checked /> Biology
+              practicals</label
+            >
+          </div>
+          <button class="footer" type="submit">Review merge</button>
+          <p class="muted" id="merge-error" role="alert"></p>
+        </form>
+      </section>
+    </template>
+    <template id="review">
+      <h1 tabindex="-1"></h1>
+      <p class="muted" data-summary></p>
+      <form id="review-form">
+        <div data-changes></div>
+        <div class="actions footer">
+          <button type="submit" class="primary" data-apply></button>
+          <button type="button" data-cancel>Cancel</button>
+        </div>
+      </form>
+    </template>
+    <script type="module">
+      const cards = [
+        {
+          id: 'osmosis',
+          question: 'What is osmosis?',
+          answer:
+            'Water moves across a partially permeable membrane, from higher to lower water potential.',
+          reviews: 18,
+        },
+        {
+          id: 'nucleus',
+          question: 'What does the nucleus contain?',
+          answer: 'Genetic material.',
+          reviews: 6,
+        },
+      ];
+      const sources = {
+        library: {
+          name: 'Biology · Course Library',
+          cards: [
+            {
+              ...cards[0],
+              answer:
+                'The net movement of water through a partially permeable membrane down a water potential gradient.',
+            },
+            cards[1],
+            {
+              id: 'diffusion',
+              question: 'What is diffusion?',
+              answer: 'The net movement of particles down a concentration gradient.',
+            },
+          ],
+        },
+        revision: {
+          name: 'Biology revision',
+          cards: [
+            {
+              ...cards[0],
+              answer:
+                'Net movement of water molecules from a dilute solution to a concentrated solution through a partially permeable membrane.',
+            },
+            cards[1],
+          ],
+        },
+        practical: {
+          name: 'Biology practicals',
+          cards: [
+            {
+              id: 'potato',
+              question: 'How can you measure osmosis in potato tissue?',
+              answer:
+                'Compare percentage changes in mass after soaking equal-sized pieces in solutions of different concentrations.',
+            },
+          ],
+        },
+      };
+      let state = { cards, linked: false };
+      let mergeSources = ['revision', 'practical'];
+      let status = '';
+      const app = document.querySelector('#app');
+
+      function planMerge(local, sourceIds) {
+        const known = new Map(local.map((card) => [card.id, card]));
+        const changes = [];
+        let duplicates = 0;
+        for (const id of sourceIds) {
+          for (const incoming of sources[id].cards) {
+            const copyId = `${incoming.id}:${id}`;
+            const existing = known.get(copyId) ?? known.get(incoming.id);
+            if (existing?.answer === incoming.answer && existing.question === incoming.question) {
+              duplicates++;
+              continue;
+            }
+            changes.push({ existing, incoming, copyId, source: sources[id].name });
+            if (!existing) known.set(incoming.id, incoming);
+          }
+        }
+        return { changes, duplicates };
+      }
+
+      function show(template) {
+        app.replaceChildren(document.querySelector(template).content.cloneNode(true));
+        return app;
+      }
+
+      function showConnections(focus = false) {
+        show('#connections');
+        const reviews = state.cards.reduce((total, card) => total + card.reviews, 0);
+        app.querySelector('[data-course-state]').textContent =
+          `${state.cards.length} cards · ${reviews} reviews recorded`;
+        app.querySelector('[data-source-state]').textContent =
+          `${sources.library.name} · ${state.linked ? 'Linked' : 'Detached'}`;
+        const sourceAction = app.querySelector('[data-source-action]');
+        sourceAction.textContent = state.linked ? 'Detach course' : 'Link course';
+        sourceAction.onclick = () => {
+          if (!state.linked) return showReview(['library'], true);
+          state = { ...state, linked: false };
+          status = 'Course detached. The original source is remembered.';
+          showConnections(true);
+        };
+        const mergeForm = app.querySelector('#merge');
+        for (const checkbox of mergeForm.querySelectorAll('input[name="source"]')) {
+          checkbox.checked = mergeSources.includes(checkbox.value);
+        }
+        mergeForm.onchange = () => {
+          mergeSources = new FormData(mergeForm).getAll('source');
+          app.querySelector('#merge-error').textContent = '';
+        };
+        mergeForm.onsubmit = (event) => {
+          event.preventDefault();
+          if (mergeSources.length > 0) showReview(mergeSources, false);
+          else
+            app.querySelector('#merge-error').textContent =
+              'Choose a course to merge into Biology.';
+        };
+        if (status) {
+          const result = document.createElement('section');
+          result.className = 'panel';
+          const message = document.createElement('h2');
+          message.setAttribute('role', 'status');
+          message.textContent = status;
+          result.append(message);
+          for (const card of state.cards) {
+            const item = document.createElement('div');
+            item.className = 'item';
+            const question = document.createElement('h3');
+            question.textContent = card.question;
+            const answer = document.createElement('p');
+            answer.className = 'muted';
+            answer.textContent = card.answer;
+            item.append(question, answer);
+            result.append(item);
+          }
+          app.append(result);
+        }
+        if (focus) app.querySelector('h1').focus();
+      }
+
+      function showReview(sourceIds, link) {
+        const { changes, duplicates } = planMerge(state.cards, sourceIds);
+        show('#review');
+        const heading = app.querySelector('h1');
+        heading.textContent = link ? 'Review link' : 'Review merge';
+        heading.focus();
+        app.querySelector('[data-summary]').textContent =
+          `${sourceIds.map((id) => sources[id].name).join(' + ')} → Biology · ${duplicates} ${duplicates === 1 ? 'duplicate skipped' : 'duplicates skipped'}`;
+        const decisions = changes.map(({ existing, incoming, source }) => {
+          const panel = document.createElement('section');
+          panel.className = 'panel';
+          const title = document.createElement('h2');
+          title.textContent = incoming.question;
+          panel.append(title);
+          const versions = document.createElement('div');
+          versions.className = 'versions';
+          for (const [name, card] of [
+            ['Your version', existing],
+            [source, incoming],
+          ]) {
+            if (!card) continue;
+            const version = document.createElement('div');
+            version.className = 'version';
+            const label = document.createElement('h3');
+            label.textContent = name;
+            const answer = document.createElement('p');
+            answer.textContent = card.answer;
+            version.append(label, answer);
+            versions.append(version);
+          }
+          panel.append(versions);
+          const options = document.createElement('fieldset');
+          options.className = 'choices';
+          const legend = document.createElement('legend');
+          legend.textContent = existing ? 'Resolve conflict' : 'New card';
+          options.append(legend);
+          const choices = existing
+            ? [
+                ['keep', 'Keep mine'],
+                ['replace', 'Use incoming'],
+                ['both', 'Keep both'],
+              ]
+            : [
+                ['add', 'Add card'],
+                ['skip', 'Skip'],
+              ];
+          const name = `choice-${app.querySelector('[data-changes]').children.length}`;
+          for (const [index, [value, text]] of choices.entries()) {
+            const label = document.createElement('label');
+            const input = document.createElement('input');
+            input.type = 'radio';
+            input.name = name;
+            input.value = value;
+            input.checked = index === 0;
+            label.append(input, text);
+            options.append(label);
+          }
+          panel.append(options);
+          app.querySelector('[data-changes]').append(panel);
+          return name;
+        });
+        app.querySelector('[data-apply]').textContent = link ? 'Link course' : 'Merge into Biology';
+        const cancel = () => {
+          showConnections();
+          app.querySelector(link ? '[data-source-action]' : '#merge button').focus();
+          app.onkeydown = null;
+        };
+        app.querySelector('[data-cancel]').onclick = cancel;
+        const form = app.querySelector('#review-form');
+        app.onkeydown = (event) => {
+          if (event.key === 'Escape') cancel();
+        };
+        form.onsubmit = (event) => {
+          event.preventDefault();
+          app.onkeydown = null;
+          const selected = new FormData(form);
+          const result = new Map(state.cards.map((card) => [card.id, card]));
+          for (const [index, { existing, incoming, copyId }] of changes.entries()) {
+            const choice = selected.get(decisions[index]);
+            const id = existing?.id ?? incoming.id;
+            const current = result.get(id);
+            if (choice === 'add' || choice === 'replace') {
+              result.set(id, { ...incoming, id, reviews: current?.reviews ?? 0 });
+            } else if (choice === 'both') {
+              result.set(copyId, { ...incoming, id: copyId, reviews: 0 });
+            }
+          }
+          state = { cards: [...result.values()], linked: link || state.linked };
+          status = link ? 'Course linked' : 'Courses merged into Biology';
+          showConnections(true);
+        };
+      }
+
+      showConnections();
+    </script>
+  </body>
+</html>
