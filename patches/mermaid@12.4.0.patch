@@ -16,7 +16,7 @@ diff --git a/dist/chunks/mermaid.core/chunk-A2MGBORI.mjs b/dist/chunks/mermaid.c
 -      name: "layered",
 -      loader: /* @__PURE__ */ __name(async () => await import("./render-VIF2ZAQL.mjs"), "loader")
 -    },
-+    // Lacuna uses dagre for grid and layered requests to stay within the desktop package budget.
++    // Lacuna uses existing layout fallbacks for grid and layered requests to meet the desktop budget.
      // elkjs is ~1.6 MB of source, so it is excluded from the tiny build along
      // with the other large features. `getRegisteredLayoutAlgorithm` then falls
      // back to dagre for diagrams that ask for an ELK layout there.
