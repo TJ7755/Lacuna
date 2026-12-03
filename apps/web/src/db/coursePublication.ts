@@ -1,7 +1,6 @@
 import { friendlyDbError } from './dbErrors';
 import { recordTombstones, stampUpdatedAt } from './mutationStamp';
 import { db, makeId } from './schema';
-import { getShareIdForCourse } from '../shareLinks/linkStore';
 
 /**
  * Publish (or republish) a course for classroom distribution (Arc 7 §7.4).
@@ -56,6 +55,8 @@ export async function publishCourse(courseId: string): Promise<{
 /** Pause source updates and keep the last imported revision and item identities for linking again. */
 export async function detachCourse(courseId: string): Promise<void> {
   try {
+    // Only detaching needs the legacy share lookup. Load it before opening the transaction.
+    const { getShareIdForCourse } = await import('../shareLinks/linkStore');
     await db.transaction('rw', [db.courses, db.pendingMergeReviews, db.tombstones], async (tx) => {
       const course = await db.courses.get(courseId);
       if (!course) throw new Error('The course could not be found.');
