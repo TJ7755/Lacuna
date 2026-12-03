@@ -29,11 +29,13 @@ export function CourseLibraryPicker({
   autoFocus = false,
   browse,
   onBrowseChange,
+  showQualificationGuidance = true,
 }: {
   onChoose: (course: LibraryCourse, shareUrl: string) => void;
   autoFocus?: boolean;
   browse: LibraryBrowseState;
   onBrowseChange: (browse: LibraryBrowseState) => void;
+  showQualificationGuidance?: boolean;
 }) {
   const [speed] = useMotionSpeed();
   const multiplier = speedMultiplier(speed);
@@ -59,7 +61,7 @@ export function CourseLibraryPicker({
         value={browse.query}
         onChange={(event) => onBrowseChange({ ...browse, query: event.target.value })}
       />
-      <QualificationGuidance />
+      {showQualificationGuidance && <QualificationGuidance />}
       <ul className="import-library-subjects scroll-edge-fade" aria-label="Library subjects">
         {subjects.map((subject) => {
           const courses = shown.filter((course) => course.subject === subject);

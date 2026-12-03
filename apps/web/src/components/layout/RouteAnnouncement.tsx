@@ -50,6 +50,7 @@ function routeLabel(pathname: string): string {
     settings: 'Course settings',
     analytics: 'Course analytics',
     updates: 'Course updates',
+    merge: 'Merge courses',
     sequence: 'Edit sequence',
     occlusion: 'Edit occlusion',
   };

@@ -27,7 +27,7 @@ describe('DetachCourseSection', () => {
     fireEvent.click(screen.getByRole('button', { name: 'Detach course' }));
 
     expect(
-      screen.getByText('Detach this course? Future updates arrive as a separate course.'),
+      screen.getByText('Detach this course? Updates will pause until you link it again.'),
     ).toBeInTheDocument();
     expect(detachCourse).not.toHaveBeenCalled();
 
@@ -52,7 +52,7 @@ describe('DetachCourseSection', () => {
 
     expect(notify).toHaveBeenCalledWith('The course could not be found.', 'negative');
     expect(
-      screen.getByText('Detach this course? Future updates arrive as a separate course.'),
+      screen.getByText('Detach this course? Updates will pause until you link it again.'),
     ).toBeInTheDocument();
   });
 

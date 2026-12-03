@@ -9,6 +9,7 @@ import {
   loadQuestionLearnMode,
   loadLearnMode,
   loadMergeReviewPanel,
+  loadCourseMerge,
   loadTeacherHome,
   loadShareLinkPage,
   loadLanding,
@@ -74,6 +75,7 @@ const COURSE_PREFETCH_LOADERS: Array<{
     loader: loadOcclusionEditor,
   },
   { pattern: /^\/course\/[^/]+\/updates\/?$/, loader: loadMergeReviewPanel },
+  { pattern: /^\/course\/[^/]+\/merge\/?$/, loader: loadCourseMerge },
   { pattern: /^\/course\/[^/]+\/study\/?$/, loader: loadCourseStudyFlow },
   { pattern: /^\/course\/[^/]+\/?$/, loader: loadCoursePath },
   {

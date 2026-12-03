@@ -110,10 +110,25 @@ export async function withCourseFileAssets<T>(
   file: CourseFile,
   importContent: () => Promise<T>,
 ): Promise<T> {
-  const assets = await validatedAssets(file);
+  const storeAssets = await prepareCourseFileAssets([file]);
   return db.transaction('rw', db.tables, async () => {
-    const existing = await db.assets.bulkGet(assets.map((asset) => asset.hash));
-    await db.assets.bulkAdd(assets.filter((_, index) => !existing[index]));
+    await storeAssets();
     return importContent();
   });
+}
+
+/** Validate asset bytes before a write transaction and store them alongside the import. */
+export async function prepareCourseFileAssets(files: readonly CourseFile[]) {
+  const byHash = new Map<string, MediaAsset>();
+  for (const file of files) {
+    for (const asset of await validatedAssets(file)) {
+      if (!byHash.has(asset.hash)) byHash.set(asset.hash, asset);
+    }
+  }
+  const assets = [...byHash.values()];
+  return async () => {
+    if (assets.length === 0) return;
+    const existing = await db.assets.bulkGet(assets.map((asset) => asset.hash));
+    await db.assets.bulkAdd(assets.filter((_, index) => !existing[index]));
+  };
 }

@@ -1,0 +1,359 @@
+import { useEffect, useState } from 'react';
+import type { ItemPayload } from '@lacuna/core/db/types';
+import { NumericAnswerEditor } from '../../components/items/NumericAnswerEditor';
+import { StructuredCardAnswer } from '../../components/items/StructuredCardAnswer';
+import { MarkdownEditor } from '../../components/markdown/MarkdownEditor';
+import { MarkdownView } from '../../components/markdown/MarkdownView';
+import { Button } from '../../components/ui/Button';
+import { Field, Input } from '../../components/ui/Field';
+import { SectionCard } from '../../components/ui/SectionCard';
+import { assetUrl } from '../../db/assets';
+import { resolveAssetUrl } from '../../db/assetCache';
+import type { MergeImage } from '../../db/courseMergeImages';
+import {
+  mergeEditError,
+  type mergeCardTextType,
+  type CourseMergeDecision,
+} from '../../db/mergeCourses';
+
+type FieldContent = {
+  title: string;
+  body: string;
+  cloze?: boolean;
+  textType?: ReturnType<typeof mergeCardTextType>;
+  payload?: ItemPayload;
+  image?: MergeImage;
+};
+type Version = { source: string; content: FieldContent };
+export type ReviewItem = {
+  id: string;
+  key: string;
+  lesson: string;
+  kind: 'notes' | 'cards' | 'images';
+  paired?: boolean;
+  current?: FieldContent;
+  incoming: Version[];
+};
+
+export function itemEditError(item: ReviewItem, decision: CourseMergeDecision | undefined) {
+  if (!decision?.edited) return;
+  const selected = decision.primary < 0 ? item.current : item.incoming[decision.primary]?.content;
+  return mergeEditError(selected?.textType, decision.edited);
+}
+
+export function MergeItemEditor({
+  item,
+  decision,
+  onChange,
+  resolveMedia,
+  disabled,
+}: {
+  item: ReviewItem;
+  decision?: CourseMergeDecision;
+  onChange: (decision: CourseMergeDecision) => void;
+  resolveMedia: (markdown: string) => string;
+  disabled: boolean;
+}) {
+  const [sourceIndex, setSourceIndex] = useState(0);
+  const [edit, setEdit] = useState(Boolean(decision?.edited));
+  const primary = decision?.primary ?? (item.current ? -1 : 0);
+  const copies = decision?.copies ?? [];
+  const incoming = item.incoming[sourceIndex];
+  const selected = primary < 0 ? item.current : item.incoming[primary]?.content;
+  const baseline = selected ?? incoming.content;
+  const edited = decision?.edited;
+  const payload =
+    baseline.payload?.kind === 'numeric' && edited?.numericAnswer
+      ? { ...baseline.payload, answer: edited.numericAnswer }
+      : baseline.payload;
+  const result = edited ? { ...baseline, ...edited, payload } : selected;
+  const cloze = baseline.cloze;
+  const image = item.kind === 'images';
+  const note = item.kind === 'notes';
+  const withResult = (value: Partial<NonNullable<CourseMergeDecision['edited']>>) => {
+    const nextEdit = edited ?? { title: baseline.title, body: baseline.body };
+    onChange({
+      primary: selected ? primary : sourceIndex,
+      copies,
+      edited: { ...nextEdit, ...value },
+    });
+  };
+  const changePrimary = (next: number) => {
+    setEdit(false);
+    onChange({ primary: next, copies: copies.filter((copy) => copy !== next) });
+  };
+  const keepBoth = Boolean(item.current && item.incoming.length === 1 && (!edited || primary < 0));
+  const toggledCopy = copies.includes(sourceIndex);
+  const toggleCopy = () =>
+    onChange({
+      ...decision,
+      primary: keepBoth ? -1 : primary,
+      copies: toggledCopy
+        ? copies.filter((copy) => copy !== sourceIndex)
+        : [...copies, sourceIndex],
+    });
+
+  return (
+    <div className="space-y-4">
+      <div className="grid gap-3 lg:grid-cols-2">
+        <SectionCard compact className="min-w-0">
+          <h3 className="mb-3 text-xs font-semibold tracking-wide text-ink-soft uppercase">
+            Current
+          </h3>
+          {item.current ? (
+            <ContentPreview item={item.current} note={note} resolveMedia={resolveMedia} />
+          ) : (
+            <p className="text-sm text-ink-soft">
+              New {image ? 'image occlusion' : note ? 'note' : 'flashcard'}
+            </p>
+          )}
+        </SectionCard>
+        <SectionCard compact className="min-w-0">
+          <div className="mb-3 flex flex-wrap items-baseline justify-between gap-2">
+            <h3 className="text-xs font-semibold tracking-wide text-ink-soft uppercase">
+              Incoming
+            </h3>
+            {item.incoming.length === 1 ? (
+              <span className="text-xs text-ink-soft">{incoming.source}</span>
+            ) : (
+              <select
+                aria-label="Incoming source"
+                value={sourceIndex}
+                className="max-w-full rounded-lg border border-line bg-surface px-2 py-1 text-sm text-ink"
+                onChange={(event) => setSourceIndex(Number(event.target.value))}
+              >
+                {item.incoming.map(({ source }, index) => (
+                  <option value={index} key={index}>
+                    {source}
+                  </option>
+                ))}
+              </select>
+            )}
+          </div>
+          <ContentPreview item={incoming.content} note={note} resolveMedia={resolveMedia} />
+        </SectionCard>
+      </div>
+      <SectionCard compact className="space-y-4 border-accent/30">
+        <div className="flex flex-wrap items-center justify-between gap-2">
+          <h3 className="font-semibold text-ink">Result</h3>
+          <div className="flex flex-wrap gap-1">
+            <Button
+              size="sm"
+              variant={!decision?.edited && primary < 0 && !copies.length ? 'inverse' : 'ghost'}
+              aria-pressed={!decision?.edited && primary < 0 && !copies.length}
+              disabled={disabled}
+              onClick={() => changePrimary(-1)}
+            >
+              {item.current ? 'Keep mine' : 'Skip'}
+            </Button>
+            <Button
+              size="sm"
+              variant={!decision?.edited && primary === sourceIndex ? 'inverse' : 'ghost'}
+              aria-pressed={!decision?.edited && primary === sourceIndex}
+              disabled={disabled}
+              onClick={() => changePrimary(sourceIndex)}
+            >
+              {item.current ? 'Use incoming' : 'Add'}
+            </Button>
+            {!image && (keepBoth || primary !== sourceIndex || edited) && (
+              <Button
+                size="sm"
+                variant={toggledCopy ? 'inverse' : 'ghost'}
+                aria-pressed={toggledCopy}
+                disabled={disabled}
+                onClick={toggleCopy}
+              >
+                {keepBoth ? 'Keep both' : 'Add copy'}
+              </Button>
+            )}
+            {!image && (
+              <Button
+                size="sm"
+                variant={edit ? 'inverse' : 'ghost'}
+                aria-pressed={edit}
+                disabled={disabled}
+                onClick={() => setEdit((value) => !value)}
+              >
+                {edit ? 'Preview result' : 'Edit result'}
+              </Button>
+            )}
+          </div>
+        </div>
+        {item.paired && (primary >= 0 || decision?.edited || edit) && (
+          <p className="text-sm text-ink-soft">This result also updates the linked reverse card.</p>
+        )}
+        {edit ? (
+          <div className="space-y-4">
+            {note ? (
+              <Field label="Note title">
+                <Input
+                  autoFocus
+                  value={(result ?? incoming.content).title}
+                  onChange={(event) => withResult({ title: event.target.value })}
+                />
+              </Field>
+            ) : (
+              <MarkdownEditor
+                label="Front"
+                autoFocus
+                value={(result ?? incoming.content).title}
+                onChange={(title) => withResult({ title })}
+                allowImages={false}
+                allowCloze={cloze}
+                compactToolbar
+                hidePreview
+                minRows={3}
+              />
+            )}
+            {payload?.kind === 'numeric' && (
+              <NumericAnswerEditor
+                value={payload.answer}
+                onChange={(numericAnswer) => withResult({ numericAnswer })}
+              />
+            )}
+            {!cloze && (
+              <MarkdownEditor
+                label={
+                  note
+                    ? 'Note content'
+                    : payload?.kind === 'numeric' || payload?.kind === 'working'
+                      ? 'Explanation'
+                      : 'Back'
+                }
+                value={(result ?? incoming.content).body}
+                onChange={(body) => withResult({ body })}
+                allowImages={false}
+                compactToolbar
+                hidePreview
+                minRows={4}
+              />
+            )}
+          </div>
+        ) : result ? (
+          <ContentPreview item={{ ...result, cloze }} note={note} resolveMedia={resolveMedia} />
+        ) : (
+          <p className="text-sm text-ink-soft">Skipped</p>
+        )}
+        {itemEditError(item, decision) && (
+          <p role="alert" className="text-sm text-negative">
+            {itemEditError(item, decision)}
+          </p>
+        )}
+        {copies.map((copy) => (
+          <div key={copy} className="space-y-2 border-t border-line pt-3">
+            <p className="text-xs font-semibold text-ink-soft">
+              Separate copy · {item.incoming[copy].source}
+            </p>
+            <ContentPreview
+              item={item.incoming[copy].content}
+              note={note}
+              resolveMedia={resolveMedia}
+            />
+          </div>
+        ))}
+      </SectionCard>
+    </div>
+  );
+}
+
+function ContentPreview({
+  item,
+  note,
+  resolveMedia,
+}: {
+  item: FieldContent;
+  note: boolean;
+  resolveMedia: (markdown: string) => string;
+}) {
+  if (item.image) return <MergeImagePreview image={item.image} resolveMedia={resolveMedia} />;
+  const longContent = item.title.length + item.body.length > 400;
+  return (
+    <div
+      className="max-h-80 min-w-0 space-y-3 overflow-y-auto break-words text-sm text-ink [&_img]:max-h-72 [&_img]:object-contain"
+      role={longContent ? 'region' : undefined}
+      aria-label={longContent ? 'Version content' : undefined}
+      tabIndex={longContent ? 0 : undefined}
+    >
+      {note ? (
+        <p className="font-semibold">{item.title}</p>
+      ) : (
+        <MarkdownView
+          source={resolveMedia(item.title)}
+          clozeMode={item.cloze ? 'back' : 'none'}
+          enlargeImages
+        />
+      )}
+      {(item.payload?.kind === 'numeric' || item.payload?.kind === 'working') && (
+        <div className="space-y-1 border-t border-line pt-3">
+          <p className="text-xs font-semibold text-ink-soft">
+            {item.payload.kind === 'numeric' ? 'Graded answer' : 'Mark scheme'}
+          </p>
+          <StructuredCardAnswer payload={item.payload} />
+        </div>
+      )}
+      {item.body && (
+        <div className={note ? undefined : 'border-t border-line pt-3'}>
+          <MarkdownView source={resolveMedia(item.body)} enlargeImages />
+        </div>
+      )}
+    </div>
+  );
+}
+
+function MergeImagePreview({
+  image,
+  resolveMedia,
+}: {
+  image: MergeImage;
+  resolveMedia: (markdown: string) => string;
+}) {
+  const reference = assetUrl(image.assetHash);
+  const local = resolveMedia(reference);
+  const [stored, setStored] = useState<{ hash: string; url: string | null }>();
+  useEffect(() => {
+    if (local !== reference) return;
+    let active = true;
+    void resolveAssetUrl(image.assetHash).then((url) => {
+      if (active) setStored({ hash: image.assetHash, url });
+    });
+    return () => {
+      active = false;
+    };
+  }, [local, reference, image.assetHash]);
+  const url =
+    local !== reference ? local : stored?.hash === image.assetHash ? stored.url : undefined;
+  return (
+    <div className="space-y-2">
+      <p className="text-sm font-semibold text-ink">{image.name}</p>
+      {url ? (
+        <div className="relative inline-block max-w-full">
+          <img
+            src={url}
+            alt={image.name}
+            className="block h-auto max-h-72 w-auto max-w-full rounded-lg"
+          />
+          {image.regions.map((region) => (
+            <span
+              key={region.id}
+              aria-hidden="true"
+              className="pointer-events-none absolute rounded-sm border-2 border-accent bg-accent/15"
+              style={{
+                left: `${region.x * 100}%`,
+                top: `${region.y * 100}%`,
+                width: `${region.w * 100}%`,
+                height: `${region.h * 100}%`,
+              }}
+            />
+          ))}
+        </div>
+      ) : (
+        <p className="text-sm text-ink-soft">
+          {url === null ? 'Image unavailable' : 'Loading image…'}
+        </p>
+      )}
+      <p className="text-xs text-ink-soft">
+        {image.regions.length} {image.regions.length === 1 ? 'mask' : 'masks'}
+      </p>
+    </div>
+  );
+}

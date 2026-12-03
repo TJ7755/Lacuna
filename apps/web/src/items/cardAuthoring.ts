@@ -5,6 +5,15 @@ import { numericAnswerSpecIsValid } from './numericAnswerSpec';
 
 type AuthoringType = CardType | 'numeric' | 'working' | 'audio';
 
+export function validateCardText(type: AuthoringType, front: string, back: string) {
+  const isStructured = type === 'numeric' || type === 'working';
+  return {
+    frontValid: front.trim().length > 0,
+    backValid: type === 'cloze' || isStructured || back.trim().length > 0,
+    clozeValid: type !== 'cloze' || hasCloze(front),
+  };
+}
+
 export function validateCardContent({
   type,
   front,
@@ -20,9 +29,7 @@ export function validateCardContent({
 }) {
   const isStructured = type === 'numeric' || type === 'working';
   return {
-    frontValid: front.trim().length > 0,
-    backValid: type === 'cloze' || isStructured || back.trim().length > 0,
-    clozeValid: type !== 'cloze' || hasCloze(front),
+    ...validateCardText(type, front, back),
     numericValid: type !== 'numeric' || numericAnswerSpecIsValid(numericAnswer),
     workingValid:
       type !== 'working' ||

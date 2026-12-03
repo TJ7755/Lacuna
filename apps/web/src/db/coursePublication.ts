@@ -1,6 +1,7 @@
 import { friendlyDbError } from './dbErrors';
-import { recordTombstone, recordTombstones, stampUpdatedAt } from './mutationStamp';
+import { recordTombstones, stampUpdatedAt } from './mutationStamp';
 import { db, makeId } from './schema';
+import { getShareIdForCourse } from '../shareLinks/linkStore';
 
 /**
  * Publish (or republish) a course for classroom distribution (Arc 7 §7.4).
@@ -52,41 +53,31 @@ export async function publishCourse(courseId: string): Promise<{
   }
 }
 
-/**
- * Detach a student's imported course from its teacher's lineage (Arc 7 §7.1). A
- * one-way escape hatch from a locked distributed copy: clears `Course.distributedCopy`
- * entirely, which both unlocks the course (absent `distributedCopy` is editable per
- * `canEditLessons`) and severs lineage tracking, so a later re-import of the same share
- * code no longer matches this course and instead falls through to a plain
- * `importCourseSharePayload` — the same "no lineage, treat as new" path a pre-Arc-7
- * course already takes. The lineage's adopted-id membership registry and any pending
- * merge review for this course are removed alongside, since neither can ever be
- * consulted or applied again once the course is detached; the lesson/note/card content
- * itself is untouched.
- */
+/** Pause source updates and keep the last imported revision and item identities for linking again. */
 export async function detachCourse(courseId: string): Promise<void> {
   try {
-    await db.transaction(
-      'rw',
-      [db.courses, db.lineageIdMappings, db.pendingMergeReviews, db.tombstones],
-      async (tx) => {
-        const course = await db.courses.get(courseId);
-        if (!course) throw new Error('The course could not be found.');
-        const lineageId = course.distributedCopy?.lineageId;
-        const pendingReviewIds = (
-          await db.pendingMergeReviews.where('courseId').equals(courseId).primaryKeys()
-        ).map(String);
-        await db.courses.update(courseId, stampUpdatedAt({ distributedCopy: undefined }));
-        if (lineageId) {
-          await db.lineageIdMappings.delete(lineageId);
-          // A peer merge must not resurrect the severed lineage registry (see
-          // mergeSnapshots' tombstone filter for these tables).
-          await recordTombstone(tx, 'lineageIdMappings', lineageId);
-        }
-        await db.pendingMergeReviews.where('courseId').equals(courseId).delete();
-        await recordTombstones(tx, 'pendingMergeReviews', pendingReviewIds);
-      },
-    );
+    await db.transaction('rw', [db.courses, db.pendingMergeReviews, db.tombstones], async (tx) => {
+      const course = await db.courses.get(courseId);
+      if (!course) throw new Error('The course could not be found.');
+      if (!course.distributedCopy) return;
+      const shareId = course.distributedCopy.shareId ?? getShareIdForCourse(courseId);
+      const pendingReviewIds = (
+        await db.pendingMergeReviews.where('courseId').equals(courseId).primaryKeys()
+      ).map(String);
+      await db.courses.update(
+        courseId,
+        stampUpdatedAt({
+          distributedCopy: undefined,
+          detachedSource: {
+            ...course.distributedCopy,
+            locked: false,
+            ...(shareId ? { shareId } : {}),
+          },
+        }),
+      );
+      await db.pendingMergeReviews.where('courseId').equals(courseId).delete();
+      await recordTombstones(tx, 'pendingMergeReviews', pendingReviewIds);
+    });
   } catch (err) {
     throw friendlyDbError(err);
   }

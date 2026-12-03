@@ -98,6 +98,8 @@ export interface CourseRecord {
    * no migration.
    */
   distributedCopy?: CourseDistributedCopy;
+  /** The last imported source and revision while course updates are paused. */
+  detachedSource?: CourseDistributedCopy;
   /**
    * Teacher-side publish state: present once the teacher has clicked Publish
    * at least once. Distinct from `distributedCopy` — this course is the
@@ -119,6 +121,10 @@ export interface CourseRecord {
 
 /** A student's distributed-copy tracking on an imported `Course` (Arc 7 §7.2). */
 export interface CourseDistributedCopy {
+  /** Public share link used to retrieve updates on this device or a restored copy. */
+  shareId?: string;
+  /** Keep locally authored course details and auxiliary content when applying source updates. */
+  reviewContentUpdates?: boolean;
   /** Matches the teacher's `Course.distribution.lineageId`. */
   lineageId: string;
   /** Last-imported/merged revision number. */

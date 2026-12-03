@@ -173,6 +173,29 @@ const distribution = object({
   shareId: id.optional(),
   shareRevision: number.optional(),
 });
+const distributedCopy = object({
+  lineageId: id,
+  revision: number,
+  locked: flag,
+  autoAcceptUpdates: flag,
+  shareId: z
+    .string()
+    .regex(/^[0-9a-f]{32}$/)
+    .optional(),
+  reviewContentUpdates: flag.optional(),
+  sourceLabel: text.optional(),
+  source: object({
+    creator: text.optional(),
+    name: text,
+    description: text,
+    unlockMode: z.enum(['linear', 'semi-linear', 'open']),
+    examBoard: text.optional(),
+    specification: text.optional(),
+    specificationRef: specificationRefSchema.optional(),
+    specificationData: specificationDataSchema.optional(),
+    techniques: courseTechniquesSchema.optional(),
+  }).optional(),
+});
 const course = object({
   creator: text.optional(),
   ...scheduler,
@@ -204,26 +227,10 @@ const course = object({
   practiceMaxGap: number,
   lessonViewMode: z.enum(['study', 'edit']).optional(),
   distribution: distribution.optional(),
-  distributedCopy: object({
-    lineageId: id,
-    revision: number,
-    locked: flag,
-    autoAcceptUpdates: flag,
-    sourceLabel: text.optional(),
-    source: object({
-      creator: text.optional(),
-      name: text,
-      description: text,
-      unlockMode: z.enum(['linear', 'semi-linear', 'open']),
-      examBoard: text.optional(),
-      specification: text.optional(),
-      specificationRef: specificationRefSchema.optional(),
-      specificationData: specificationDataSchema.optional(),
-      techniques: courseTechniquesSchema.optional(),
-    }).optional(),
-  }).optional(),
+  distributedCopy: distributedCopy.optional(),
+  detachedSource: distributedCopy.optional(),
 }).superRefine((course, context) => {
-  for (const source of [course, course.distributedCopy?.source]) {
+  for (const source of [course, course.distributedCopy?.source, course.detachedSource?.source]) {
     if (!source) continue;
     try {
       assertCourseSpecificationSelection(source.specificationData, source.specificationRef);

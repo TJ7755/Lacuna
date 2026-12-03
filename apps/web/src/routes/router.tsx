@@ -18,6 +18,7 @@ import {
   loadCardEditor,
   loadCardsPage,
   loadCourseAnalytics,
+  loadCourseMerge,
   loadCoursePath,
   loadCourseSettings,
   loadCourseStudyFlow,
@@ -62,6 +63,7 @@ const CardEditor = lazy(loadCardEditor);
 const SequenceEditor = lazy(loadSequenceEditor);
 const OcclusionEditor = lazy(loadOcclusionEditor);
 const CourseSettings = lazy(loadCourseSettings);
+const CourseMerge = lazy(loadCourseMerge);
 const CourseAnalytics = lazy(loadCourseAnalytics);
 const CoursePath = lazy(loadCoursePath);
 const LessonView = lazy(loadLessonView);
@@ -205,6 +207,10 @@ export const router = createHashRouter([
           {
             path: 'course/:courseId/settings',
             element: workspaceRoute(CourseSettings),
+          },
+          {
+            path: 'course/:courseId/merge',
+            element: courseAccessRoute(<CourseMerge />),
           },
           {
             path: 'course/:courseId/analytics',

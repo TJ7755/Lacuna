@@ -10,7 +10,7 @@ import { Button } from '../ui/Button';
 import { CardContent } from './CardContent';
 import { cardScheduleLabel } from './lessonCardRow';
 import { ScheduleChip } from './ScheduleChip';
-import { renderLineAsEnglish } from '../../items/markSchemeCompiler';
+import { StructuredCardAnswer } from '../items/StructuredCardAnswer';
 import type { CardList } from './CardList';
 import { plainFront } from './lessonCardRow';
 
@@ -134,7 +134,7 @@ export function LessonCardDocument({
                 </Button>
               </>
             ) : side === 'back' && card.payload ? (
-              <StructuredAnswer card={card} />
+              <StructuredCardAnswer payload={card.payload} />
             ) : (
               <CardContent card={card} side={side} enlargeImages />
             )}
@@ -162,28 +162,5 @@ export function LessonCardDocument({
         )}
       </AnimatePresence>
     </article>
-  );
-}
-
-function StructuredAnswer({ card }: { card: Card }) {
-  const payload = card.payload;
-  if (payload?.kind === 'working')
-    return (
-      <ol className="list-decimal space-y-3 pl-5">
-        {payload.scheme.map((line, index) => (
-          <li key={index}>{renderLineAsEnglish(line)}</li>
-        ))}
-      </ol>
-    );
-  if (payload?.kind !== 'numeric') return null;
-  const answer = payload.answer;
-  return (
-    <p>
-      {answer.kind === 'matches-one-of'
-        ? `One of: ${answer.values.join('; ')}`
-        : answer.kind === 'within'
-          ? `${answer.value} (tolerance: ${answer.tolerance})`
-          : answer.value}
-    </p>
   );
 }

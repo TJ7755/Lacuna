@@ -16,6 +16,7 @@ const loaders = vi.hoisted(() => ({
   loadQuestionLearnMode: vi.fn<RouteLoader>(() => Promise.resolve({ default: () => null })),
   loadLearnMode: vi.fn<RouteLoader>(() => Promise.resolve({ default: () => null })),
   loadMergeReviewPanel: vi.fn<RouteLoader>(() => Promise.resolve({ default: () => null })),
+  loadCourseMerge: vi.fn<RouteLoader>(() => Promise.resolve({ default: () => null })),
   loadTeacherHome: vi.fn<RouteLoader>(() => Promise.resolve({ default: () => null })),
   loadShareLinkPage: vi.fn<RouteLoader>(() => Promise.resolve({ default: () => null })),
   loadLanding: vi.fn<RouteLoader>(() => Promise.resolve({ default: () => null })),

@@ -87,7 +87,16 @@ export async function pollShareUpdates(
     };
     let imports;
     try {
-      imports = listShareImports();
+      const remembered = listShareImports();
+      const linked = await db.courses
+        .filter((course) => Boolean(course.distributedCopy?.shareId))
+        .toArray();
+      const byShareId = new Map(remembered.map((entry) => [entry.shareId, entry]));
+      for (const course of linked) {
+        const shareId = course.distributedCopy?.shareId;
+        if (shareId) byShareId.set(shareId, { shareId, courseId: course.id });
+      }
+      imports = [...byShareId.values()];
     } catch {
       return [];
     }
