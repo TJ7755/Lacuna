@@ -180,7 +180,8 @@ export async function createCards(
   if (!snapshot.some((draft) => draft.payload !== undefined && draft.payload !== null)) {
     return commitCards(deckId, snapshot, opts);
   }
-  const commit = await prepareCards(snapshot);
+  // Structured validation loads a module before writing. Keep a caller's transaction alive.
+  const commit = await Dexie.waitFor(() => prepareCards(snapshot));
   return commit(deckId, opts);
 }
 
