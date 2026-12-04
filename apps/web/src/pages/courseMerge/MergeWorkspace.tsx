@@ -466,7 +466,7 @@ export function MergeWorkspace({
       )}
       <div
         className={cn(
-          'grid items-start gap-7',
+          '@container grid items-start gap-7',
           items.length > 0 && 'lg:grid-cols-[minmax(12rem,0.85fr)_minmax(0,2.65fr)]',
         )}
       >
@@ -547,7 +547,8 @@ export function MergeWorkspace({
                       No items match your search.
                     </p>
                   ) : (
-                    <div className="flex min-h-56 flex-col items-center justify-center gap-4 px-4 py-8 text-center">
+                    // Centre across the grid while the outgoing card keeps its column.
+                    <div className="ms-[calc(100%_-_100cqi)] flex min-h-56 w-[100cqi] flex-col items-center justify-center gap-4 px-4 py-8 text-center">
                       <StudyDrawing kind="course" />
                       <h2 className="font-display text-2xl">
                         {invalidEdit
