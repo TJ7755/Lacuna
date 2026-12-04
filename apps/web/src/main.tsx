@@ -1,4 +1,3 @@
-import './index.css';
 import { installStaleChunkRecovery } from './pwa/staleChunkRecovery';
 import { registerProductionServiceWorker } from './webBootstrap';
 import { renderApp } from './appRoot';
