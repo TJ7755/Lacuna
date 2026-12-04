@@ -13,6 +13,8 @@ function renderEditor(item: ReviewItem) {
         item={item}
         decision={decision}
         onChange={setDecision}
+        sourceIndex={0}
+        onSourceChange={() => {}}
         resolveMedia={(text) => text}
         disabled={false}
       />

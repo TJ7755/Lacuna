@@ -47,16 +47,19 @@ export function MergeItemEditor({
   item,
   decision,
   onChange,
+  sourceIndex,
+  onSourceChange,
   resolveMedia,
   disabled,
 }: {
   item: ReviewItem;
   decision?: CourseMergeDecision;
-  onChange: (decision: CourseMergeDecision) => void;
+  onChange: (decision: CourseMergeDecision, complete?: boolean) => void;
+  sourceIndex: number;
+  onSourceChange: (index: number) => void;
   resolveMedia: (markdown: string) => string;
   disabled: boolean;
 }) {
-  const [sourceIndex, setSourceIndex] = useState(0);
   const [edit, setEdit] = useState(Boolean(decision?.edited));
   const primary = decision?.primary ?? (item.current ? -1 : 0);
   const copies = decision?.copies ?? [];
@@ -73,6 +76,8 @@ export function MergeItemEditor({
   const image = item.kind === 'images';
   const note = item.kind === 'notes';
   const error = itemEditError(item, decision);
+  const skipped = Boolean(decision && !edited && primary < 0 && !copies.length);
+  const included = Boolean(decision && !edited && primary === sourceIndex);
   const showResultError = error && (!edit || payload?.kind !== 'numeric' || !edited?.title.trim());
   const sharedTitle =
     item.current?.title === incoming.content.title && !image ? incoming.content.title : undefined;
@@ -87,23 +92,31 @@ export function MergeItemEditor({
   };
   const changePrimary = (next: number) => {
     setEdit(false);
-    onChange({ primary: next, copies: copies.filter((copy) => copy !== next) });
+    onChange(
+      next < 0
+        ? { primary: -1 }
+        : { primary: next, copies: copies.filter((copy) => copy !== next) },
+      true,
+    );
   };
   const keepBoth = Boolean(item.current && item.incoming.length === 1 && (!edited || primary < 0));
   const toggledCopy = copies.includes(sourceIndex);
   const toggleCopy = () =>
-    onChange({
-      ...decision,
-      primary: keepBoth ? -1 : primary,
-      copies: toggledCopy
-        ? copies.filter((copy) => copy !== sourceIndex)
-        : [...copies, sourceIndex],
-    });
+    onChange(
+      {
+        ...decision,
+        primary: keepBoth ? -1 : primary,
+        copies: toggledCopy
+          ? copies.filter((copy) => copy !== sourceIndex)
+          : [...copies, sourceIndex],
+      },
+      keepBoth,
+    );
 
   return (
     <SectionCard compact className="min-w-0 space-y-5 md:p-7">
       {sharedTitle && (
-        <div className="text-base font-semibold text-ink">
+        <div className="text-xl font-semibold leading-snug text-ink">
           {note ? (
             sharedTitle
           ) : (
@@ -137,7 +150,7 @@ export function MergeItemEditor({
                 aria-label="Incoming source"
                 value={sourceIndex}
                 className="max-w-full rounded-lg border border-line bg-surface px-2 py-1 text-sm text-ink"
-                onChange={(event) => setSourceIndex(Number(event.target.value))}
+                onChange={(event) => onSourceChange(Number(event.target.value))}
               >
                 {item.incoming.map(({ source }, index) => (
                   <option value={index} key={index}>
@@ -168,8 +181,8 @@ export function MergeItemEditor({
           <div className="flex flex-wrap gap-1">
             <Button
               size="sm"
-              variant={!decision?.edited && primary < 0 && !copies.length ? 'inverse' : 'ghost'}
-              aria-pressed={!decision?.edited && primary < 0 && !copies.length}
+              variant={skipped ? 'inverse' : 'ghost'}
+              aria-pressed={skipped}
               disabled={disabled}
               onClick={() => changePrimary(-1)}
             >
@@ -177,12 +190,14 @@ export function MergeItemEditor({
             </Button>
             <Button
               size="sm"
-              variant={!decision?.edited && primary === sourceIndex ? 'inverse' : 'ghost'}
-              aria-pressed={!decision?.edited && primary === sourceIndex}
-              disabled={disabled}
-              onClick={() => changePrimary(sourceIndex)}
+              variant={included ? 'inverse' : 'secondary'}
+              aria-pressed={included}
+              disabled={disabled || Boolean(edited && error)}
+              onClick={() =>
+                edited && decision ? onChange(decision, true) : changePrimary(sourceIndex)
+              }
             >
-              {item.current ? 'Use incoming' : 'Add'}
+              {edited ? 'Keep result' : item.current ? 'Use incoming' : 'Add'}
             </Button>
             {!image && (keepBoth || primary !== sourceIndex || edited) && (
               <Button
@@ -323,13 +338,15 @@ function ContentPreview({
     >
       {showTitle &&
         (note ? (
-          <p className="font-semibold">{item.title}</p>
+          <p className="text-lg font-semibold leading-snug">{item.title}</p>
         ) : (
-          <MarkdownView
-            source={resolveMedia(item.title)}
-            clozeMode={item.cloze ? 'back' : 'none'}
-            enlargeImages
-          />
+          <div className="text-lg font-semibold leading-snug">
+            <MarkdownView
+              source={resolveMedia(item.title)}
+              clozeMode={item.cloze ? 'back' : 'none'}
+              enlargeImages
+            />
+          </div>
         ))}
       {(item.payload?.kind === 'numeric' || item.payload?.kind === 'working') && (
         <div className="space-y-1">

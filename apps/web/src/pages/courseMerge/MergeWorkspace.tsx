@@ -1,5 +1,4 @@
 import { useDeferredValue, useEffect, useMemo, useRef, useState, type KeyboardEvent } from 'react';
-import { COURSE_PAGE_TITLE } from '../../components/course/coursePageLayout';
 import { AnimatedDisclosure } from '../../components/ui/AnimatedDisclosure';
 import { Button } from '../../components/ui/Button';
 import { Input } from '../../components/ui/Field';
@@ -22,6 +21,7 @@ import { itemEditError, MergeItemEditor, type ReviewItem } from './MergeItemEdit
 
 type Preview = Awaited<ReturnType<typeof previewCourseMerge>>;
 export type MergeDecisions = Record<ReviewItem['kind'], Record<string, CourseMergeDecision>>;
+type ReviewQueue = 'pending' | 'included' | 'skipped';
 
 function reviewItems(preview: Preview): ReviewItem[] {
   const lessons = new Map([
@@ -141,14 +141,12 @@ function useFileMedia(
 }
 
 export function MergeWorkspace({
-  courseName,
   preview,
   files,
   busy,
   onEdit,
   onApply,
 }: {
-  courseName: string;
   preview: Preview;
   files: CourseFile[];
   busy: boolean;
@@ -156,20 +154,21 @@ export function MergeWorkspace({
   onApply: (decisions: MergeDecisions) => void;
 }) {
   const items = useMemo(() => reviewItems(preview), [preview]);
-  const [activeId, setActiveId] = useState(items[0]?.id);
-  const [filter, setFilter] = useState<'all' | 'conflicts'>('all');
+  const [activeId, setActiveId] = useState<string | undefined>(items[0]?.id);
+  const [queue, setQueue] = useState<ReviewQueue>('pending');
+  const [reviewed, setReviewed] = useState<Record<string, ReviewQueue>>({});
+  const [source, setSource] = useState<{ id: string; index: number }>();
   const [query, setQuery] = useState('');
   const [lessonsOpen, setLessonsOpen] = useState(false);
   const [motionSpeed] = useMotionSpeed();
   const feedbackDuration = `${MOTION_DURATION.feedback * speedMultiplier(motionSpeed)}s`;
   const deferredQuery = useDeferredValue(query.trim().toLowerCase());
   const [decisions, setDecisions] = useState<MergeDecisions>({ notes: {}, cards: {}, images: {} });
-  const conflicts = items.filter(isConflict).length;
   const filtered = useMemo(
     () =>
       items.filter(
         (item) =>
-          (filter !== 'conflicts' || isConflict(item)) &&
+          (reviewed[item.id] ?? 'pending') === queue &&
           (!deferredQuery ||
             [
               item.lesson,
@@ -182,7 +181,7 @@ export function MergeWorkspace({
               ]),
             ].some((value) => value?.toLowerCase().includes(deferredQuery))),
       ),
-    [items, filter, deferredQuery],
+    [items, queue, reviewed, deferredQuery],
   );
   const currentIndex = Math.max(
     filtered.findIndex((item) => item.id === activeId),
@@ -190,11 +189,18 @@ export function MergeWorkspace({
   );
   const current = filtered[currentIndex];
   const currentDecision = current && decisions[current.kind][current.key];
+  const sourceIndex = current && source?.id === current.id ? source.index : 0;
   const resolveMedia = useFileMedia(files, current, currentDecision?.edited);
   const [direction, setDirection] = useState(0);
   const activeRow = useRef<HTMLButtonElement>(null);
-  const invalidEdit = items.some((item) => itemEditError(item, decisions[item.kind][item.key]));
-  const hasChanges = Boolean(items.length || preview.newLessons.length);
+  const workspace = useRef<HTMLElement>(null);
+  const invalidEdit = items.some(
+    (item) =>
+      reviewed[item.id] === 'included' && itemEditError(item, decisions[item.kind][item.key]),
+  );
+  const hasChanges = Boolean(
+    preview.newLessons.length || items.some((item) => reviewed[item.id] === 'included'),
+  );
   const pinnedIndices = useMemo(() => [currentIndex], [currentIndex]);
   const { totalHeight, virtualItems, containerRef, scrollToIndex } = useVirtualList({
     itemCount: filtered.length,
@@ -212,11 +218,51 @@ export function MergeWorkspace({
     if (focus) requestAnimationFrame(() => activeRow.current?.focus({ preventScroll: true }));
   }
 
-  function navigateRows(event: KeyboardEvent<HTMLButtonElement>) {
+  useEffect(() => {
+    workspace.current?.focus({ preventScroll: true });
+  }, []);
+
+  function navigateReview(event: KeyboardEvent<HTMLElement>) {
+    if (
+      !current ||
+      busy ||
+      event.defaultPrevented ||
+      event.ctrlKey ||
+      event.metaKey ||
+      event.altKey ||
+      event.shiftKey ||
+      event.repeat ||
+      event.nativeEvent.isComposing
+    )
+      return;
+    if (
+      !(event.target instanceof HTMLElement) ||
+      event.target.closest(
+        'input,textarea,select,[contenteditable],[role="radiogroup"],a,button:not([data-merge-row])',
+      )
+    )
+      return;
+    const key = event.key.toLowerCase();
+    if (key === 'enter' || key === 's') {
+      event.preventDefault();
+      event.stopPropagation();
+      const value =
+        key === 's'
+          ? { primary: -1 }
+          : currentDecision?.edited
+            ? currentDecision
+            : {
+                ...currentDecision,
+                primary: sourceIndex,
+                copies: currentDecision?.copies?.filter((copy) => copy !== sourceIndex),
+              };
+      if (!itemEditError(current, value)) setDecision(current, value, true);
+      return;
+    }
     const index =
-      event.key === 'ArrowDown'
+      event.key === 'ArrowDown' || event.key === 'ArrowRight'
         ? currentIndex + 1
-        : event.key === 'ArrowUp'
+        : event.key === 'ArrowUp' || event.key === 'ArrowLeft'
           ? currentIndex - 1
           : event.key === 'Home'
             ? 0
@@ -225,72 +271,97 @@ export function MergeWorkspace({
               : null;
     if (index === null) return;
     event.preventDefault();
+    event.stopPropagation();
     selectIndex(index, true);
   }
 
-  function setDecision(item: ReviewItem, value: CourseMergeDecision) {
+  function setDecision(item: ReviewItem, value: CourseMergeDecision, complete = false) {
     onEdit();
     setDecisions((previous) => ({
       ...previous,
       [item.kind]: { ...previous[item.kind], [item.key]: value },
     }));
+    if (!complete || itemEditError(item, value)) return;
+    const category =
+      value.primary < 0 && !value.edited && !value.copies?.length ? 'skipped' : 'included';
+    setReviewed((previous) => ({ ...previous, [item.id]: category }));
+    const next = filtered[currentIndex + 1] ?? filtered[currentIndex - 1];
+    if (next) selectIndex(filtered.indexOf(next), true);
+    else {
+      setDirection(1);
+      setActiveId(undefined);
+      workspace.current?.focus({ preventScroll: true });
+    }
+  }
+
+  function applyReviewed() {
+    const reviewedDecisions: MergeDecisions = { notes: {}, cards: {}, images: {} };
+    for (const item of items) {
+      reviewedDecisions[item.kind][item.key] =
+        reviewed[item.id] === 'included' ? decisions[item.kind][item.key] : { primary: -1 };
+    }
+    onApply(reviewedDecisions);
   }
 
   return (
-    <section aria-labelledby="merge-workspace-title" className="space-y-8">
-      <header className="flex flex-wrap items-end justify-between gap-5">
-        <h1 id="merge-workspace-title" tabIndex={-1} className={COURSE_PAGE_TITLE}>
-          Merge into {courseName}
-        </h1>
+    <section
+      ref={workspace}
+      tabIndex={-1}
+      onKeyDown={navigateReview}
+      aria-label="Merge review"
+      className="space-y-8 focus:outline-none"
+    >
+      <div className="flex flex-wrap items-start justify-between gap-3">
+        {preview.newLessons.length > 0 && (
+          <div className="text-sm">
+            <Button
+              variant="ghost"
+              size="sm"
+              className="-ml-3"
+              aria-expanded={lessonsOpen}
+              aria-controls="merge-new-lessons"
+              onClick={() => setLessonsOpen(!lessonsOpen)}
+            >
+              New lessons
+              <ChevronDownIcon
+                width={16}
+                height={16}
+                className={cn('transition-transform', lessonsOpen && 'rotate-180')}
+                style={{ transitionDuration: feedbackDuration }}
+              />
+            </Button>
+            <div id="merge-new-lessons">
+              <AnimatedDisclosure open={lessonsOpen} innerClassName="pt-2">
+                <ul className="space-y-1 pl-4 text-ink">
+                  {preview.newLessons.map((lesson) => (
+                    <li key={lesson.key}>{lesson.incoming?.n}</li>
+                  ))}
+                </ul>
+              </AnimatedDisclosure>
+            </div>
+          </div>
+        )}
         <Button
           variant="primary"
+          className="ml-auto"
           disabled={busy || !hasChanges || invalidEdit}
-          onClick={() => onApply(decisions)}
+          onClick={applyReviewed}
         >
           Merge
         </Button>
-      </header>
+      </div>
       {preview.excluded > 0 && (
         <p className="text-sm text-ink-soft">
           Questions, question sets and sequences stay in their source courses.
         </p>
       )}
-      {preview.newLessons.length > 0 && (
-        <div className="text-sm">
-          <Button
-            variant="ghost"
-            size="sm"
-            className="-ml-3"
-            aria-expanded={lessonsOpen}
-            aria-controls="merge-new-lessons"
-            onClick={() => setLessonsOpen(!lessonsOpen)}
-          >
-            New lessons
-            <ChevronDownIcon
-              width={16}
-              height={16}
-              className={cn('transition-transform', lessonsOpen && 'rotate-180')}
-              style={{ transitionDuration: feedbackDuration }}
-            />
-          </Button>
-          <div id="merge-new-lessons">
-            <AnimatedDisclosure open={lessonsOpen} innerClassName="pt-2">
-              <ul className="space-y-1 pl-4 text-ink">
-                {preview.newLessons.map((lesson) => (
-                  <li key={lesson.key}>{lesson.incoming?.n}</li>
-                ))}
-              </ul>
-            </AnimatedDisclosure>
-          </div>
-        </div>
-      )}
       <div
         className={cn(
           'grid items-start gap-7',
-          items.length > 1 && 'lg:grid-cols-[minmax(12rem,0.85fr)_minmax(0,2.65fr)]',
+          items.length > 0 && 'lg:grid-cols-[minmax(12rem,0.85fr)_minmax(0,2.65fr)]',
         )}
       >
-        {items.length > 1 && (
+        {items.length > 0 && (
           <div className="min-w-0 space-y-4">
             <Input
               type="search"
@@ -303,36 +374,39 @@ export function MergeWorkspace({
                 setQuery(event.target.value);
               }}
             />
-            {conflicts > 0 && conflicts < items.length && (
-              <SegmentedPills
-                label="Changes to show"
-                options={[
-                  { value: 'all', label: 'All' },
-                  { value: 'conflicts', label: 'Conflicts' },
-                ]}
-                value={filter}
-                onChange={(value) => {
-                  setDirection(0);
-                  setFilter(value);
-                }}
-                size="sm"
-              />
-            )}
+            <SegmentedPills
+              label="Review queue"
+              options={[
+                { value: 'pending', label: 'To review' },
+                { value: 'included', label: 'Included' },
+                { value: 'skipped', label: 'Skipped' },
+              ]}
+              value={queue}
+              onChange={(value) => {
+                setDirection(0);
+                setQueue(value);
+              }}
+              size="sm"
+            />
             <div className="max-h-[min(34rem,52vh)] overflow-y-auto" aria-label="Merge changes">
               <div ref={containerRef} className="relative" style={{ height: totalHeight }}>
                 {virtualItems.map(({ index, start }) => {
                   const item = filtered[index];
                   const active = current?.id === item.id;
                   const title = item.current?.title || item.incoming[0].content.title;
-                  const status = decisions[item.kind][item.key]
-                    ? 'Reviewed'
-                    : isConflict(item)
-                      ? 'Conflict'
-                      : 'New';
+                  const status =
+                    queue === 'included'
+                      ? 'Included'
+                      : queue === 'skipped'
+                        ? 'Skipped'
+                        : isConflict(item)
+                          ? 'Conflict'
+                          : 'New';
                   return (
                     <button
                       key={item.id}
                       type="button"
+                      data-merge-row
                       ref={active ? activeRow : undefined}
                       tabIndex={active ? 0 : -1}
                       aria-current={active || undefined}
@@ -349,7 +423,6 @@ export function MergeWorkspace({
                         transitionDuration: feedbackDuration,
                       }}
                       onClick={() => selectIndex(index)}
-                      onKeyDown={navigateRows}
                     >
                       <span className="min-w-0 truncate">{title}</span>
                     </button>
@@ -357,23 +430,33 @@ export function MergeWorkspace({
                 })}
               </div>
               {!filtered.length && (
-                <p className="py-2 text-sm text-ink-soft">No matching changes.</p>
+                <p className="py-2 text-sm text-ink-soft">
+                  {deferredQuery
+                    ? 'No matching changes.'
+                    : queue === 'pending'
+                      ? 'Review complete.'
+                      : 'No changes here.'}
+                </p>
               )}
             </div>
           </div>
         )}
         <div className="min-w-0 space-y-4">
-          {current && (
+          {items.length > 0 && (
             <>
               <MeasuredHeight>
-                <StepSwap stepKey={current.id} direction={direction}>
-                  <MergeItemEditor
-                    item={current}
-                    decision={currentDecision}
-                    onChange={(decision) => setDecision(current, decision)}
-                    resolveMedia={resolveMedia}
-                    disabled={busy}
-                  />
+                <StepSwap stepKey={current?.id ?? 'empty'} direction={direction}>
+                  {current && (
+                    <MergeItemEditor
+                      item={current}
+                      decision={currentDecision}
+                      sourceIndex={sourceIndex}
+                      onSourceChange={(index) => setSource({ id: current.id, index })}
+                      onChange={(decision, complete) => setDecision(current, decision, complete)}
+                      resolveMedia={resolveMedia}
+                      disabled={busy}
+                    />
+                  )}
                 </StepSwap>
               </MeasuredHeight>
               {filtered.length > 1 && (
@@ -405,7 +488,7 @@ export function MergeWorkspace({
               )}
             </>
           )}
-          {!hasChanges && (
+          {!items.length && !preview.newLessons.length && (
             <p className="text-sm text-ink-soft">There is no new content to merge.</p>
           )}
         </div>

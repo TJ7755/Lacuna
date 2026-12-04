@@ -1,4 +1,4 @@
-import { useRef, useState } from 'react';
+import { useLayoutEffect, useRef, useState } from 'react';
 import { useLiveQuery } from 'dexie-react-hooks';
 import { useNavigate, useParams } from 'react-router-dom';
 import { COURSE_PAGE_FRAME, COURSE_PAGE_TITLE } from '../../components/course/coursePageLayout';
@@ -49,6 +49,7 @@ function CourseMergePage({ courseId, courseName }: { courseId: string; courseNam
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState('');
   const fileInput = useRef<HTMLInputElement>(null);
+  const pageTitle = useRef<HTMLHeadingElement>(null);
   const navigation = useRef<NavigationGuardHandle>(null);
   const edited = useRef(false);
   const sources = useLiveQuery(
@@ -59,6 +60,11 @@ function CourseMergePage({ courseId, courseName }: { courseId: string; courseNam
     [courseId],
   );
   const settings = `/course/${courseId}/settings`;
+  const step = draft ? 'review' : 'sources';
+
+  useLayoutEffect(() => {
+    pageTitle.current?.focus({ preventScroll: true });
+  }, [step]);
 
   async function preview() {
     if (busy) return;
@@ -110,162 +116,163 @@ function CourseMergePage({ courseId, courseName }: { courseId: string; courseNam
           setDraft(undefined);
         }}
       />
-      {draft ? (
-        <Button
-          variant="ghost"
-          className="mt-5 -ml-3 gap-1.5"
-          disabled={busy}
-          onClick={() => navigation.current?.requestLeave()}
-        >
-          <ChevronLeftIcon width={16} height={16} />
-          Sources
-        </Button>
-      ) : (
-        <AppLink to={settings} className={`${buttonClassName('ghost')} mt-5 -ml-3 gap-1.5`}>
-          <ChevronLeftIcon width={16} height={16} />
-          Course settings
-        </AppLink>
-      )}
-      <StepSwap
-        className="mt-8"
-        stepKey={draft ? 'workspace' : 'sources'}
-        direction={draft ? 1 : -1}
-        moveFocus
-      >
+      <StepSwap className="mt-5 w-fit" stepKey={step}>
         {draft ? (
-          <MergeWorkspace
-            courseName={courseName}
-            preview={draft.preview}
-            files={draft.input.files}
-            busy={busy}
-            onEdit={() => {
-              edited.current = true;
-            }}
-            onApply={(decisions) => void apply(decisions)}
-          />
+          <Button
+            variant="ghost"
+            className="-ml-3 gap-1.5"
+            disabled={busy}
+            onClick={() => navigation.current?.requestLeave()}
+          >
+            <ChevronLeftIcon width={16} height={16} />
+            Sources
+          </Button>
         ) : (
-          <section className="mx-auto max-w-xl" aria-labelledby="merge-sources-title">
-            <header className="mb-9">
-              <h1 id="merge-sources-title" tabIndex={-1} className={COURSE_PAGE_TITLE}>
-                Merge into {courseName}
-              </h1>
-            </header>
-            <form
-              className="space-y-7"
-              onSubmit={(event) => {
-                event.preventDefault();
-                void preview();
-              }}
-            >
-              <fieldset className="min-w-0">
-                <legend className="sr-only">Source courses</legend>
-                <div className="overflow-hidden rounded-2xl bg-surface">
-                  {sources?.map((source) => {
-                    const included = selected.includes(source.id);
-                    return (
-                      <button
-                        key={source.id}
-                        type="button"
-                        aria-pressed={included}
-                        style={{ transitionDuration: feedbackDuration }}
-                        disabled={busy}
-                        className={cn(
-                          'flex min-h-12 w-full items-center gap-3 px-4 py-3 text-left text-sm text-ink transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-accent-ink',
-                          included ? 'bg-accent-soft' : 'hover:bg-ink/[0.03]',
-                        )}
-                        onClick={() =>
-                          setSelected((values) =>
-                            values.includes(source.id)
-                              ? values.filter((id) => id !== source.id)
-                              : [...values, source.id],
-                          )
-                        }
-                      >
-                        <span
-                          aria-hidden="true"
-                          style={{ transitionDuration: feedbackDuration }}
-                          className={cn(
-                            'grid size-5 shrink-0 place-items-center rounded-full border transition-colors',
-                            included
-                              ? 'border-accent bg-accent text-accent-fg'
-                              : 'border-line-strong',
-                          )}
-                        >
-                          <CheckIcon
-                            width={12}
-                            height={12}
-                            className={cn('transition-opacity', !included && 'opacity-0')}
-                            style={{ transitionDuration: feedbackDuration }}
-                          />
-                        </span>
-                        <span className="min-w-0 break-words">{source.name}</span>
-                      </button>
-                    );
-                  })}
-                  {sources?.length === 0 && (
-                    <p className="px-2 py-4 text-sm text-ink-soft">No other courses</p>
-                  )}
-                </div>
-              </fieldset>
-              <input
-                ref={fileInput}
-                type="file"
-                className="hidden"
-                aria-label="Course files to merge"
-                multiple
-                accept=".lacuna"
-                onChange={(event) => setFiles(Array.from(event.target.files ?? []))}
-              />
-              <div>
-                <MeasuredHeight>
-                  {files.length > 0 && (
-                    <ul aria-label="Selected files" className="space-y-2 pb-7">
-                      {files.map((file, index) => (
-                        <li
-                          key={index}
-                          className="flex flex-wrap items-center justify-between gap-2"
-                        >
-                          <span className="break-all text-sm text-ink">{file.name}</span>
-                          <Button
-                            type="button"
-                            variant="ghost"
-                            aria-label={`Remove ${file.name}`}
-                            disabled={busy}
-                            onClick={() =>
-                              setFiles((current) => current.filter((_, item) => item !== index))
-                            }
-                          >
-                            Remove
-                          </Button>
-                        </li>
-                      ))}
-                    </ul>
-                  )}
-                </MeasuredHeight>
-                <div className="flex flex-wrap items-center justify-between gap-3">
-                  <Button
-                    type="button"
-                    variant="ghost"
-                    className="-ml-3"
-                    disabled={busy}
-                    onClick={() => fileInput.current?.click()}
-                  >
-                    <UploadIcon width={16} height={16} />
-                    Upload course files
-                  </Button>
-                  <Button
-                    type="submit"
-                    variant="primary"
-                    disabled={busy || (!selected.length && !files.length)}
-                  >
-                    Review merge
-                  </Button>
-                </div>
-              </div>
-            </form>
-          </section>
+          <AppLink to={settings} className={`${buttonClassName('ghost')} -ml-3 gap-1.5`}>
+            <ChevronLeftIcon width={16} height={16} />
+            Course settings
+          </AppLink>
         )}
       </StepSwap>
+      <h1
+        id="merge-title"
+        ref={pageTitle}
+        tabIndex={-1}
+        className={`${COURSE_PAGE_TITLE} my-8 break-words`}
+      >
+        Merge into {courseName}
+      </h1>
+      <MeasuredHeight>
+        <StepSwap stepKey={step} direction={draft ? 1 : -1}>
+          {draft ? (
+            <MergeWorkspace
+              preview={draft.preview}
+              files={draft.input.files}
+              busy={busy}
+              onEdit={() => {
+                edited.current = true;
+              }}
+              onApply={(decisions) => void apply(decisions)}
+            />
+          ) : (
+            <section aria-label="Merge sources">
+              <form
+                className="space-y-7"
+                onSubmit={(event) => {
+                  event.preventDefault();
+                  void preview();
+                }}
+              >
+                <fieldset className="min-w-0">
+                  <legend className="sr-only">Source courses</legend>
+                  <div className="overflow-hidden rounded-2xl bg-surface">
+                    {sources?.map((source) => {
+                      const included = selected.includes(source.id);
+                      return (
+                        <button
+                          key={source.id}
+                          type="button"
+                          aria-pressed={included}
+                          style={{ transitionDuration: feedbackDuration }}
+                          disabled={busy}
+                          className={cn(
+                            'flex min-h-12 w-full items-center gap-3 px-4 py-3 text-left text-sm text-ink transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-accent-ink',
+                            included ? 'bg-accent-soft' : 'hover:bg-ink/[0.03]',
+                          )}
+                          onClick={() =>
+                            setSelected((values) =>
+                              values.includes(source.id)
+                                ? values.filter((id) => id !== source.id)
+                                : [...values, source.id],
+                            )
+                          }
+                        >
+                          <span
+                            aria-hidden="true"
+                            style={{ transitionDuration: feedbackDuration }}
+                            className={cn(
+                              'grid size-5 shrink-0 place-items-center rounded-full border transition-colors',
+                              included
+                                ? 'border-accent bg-accent text-accent-fg'
+                                : 'border-line-strong',
+                            )}
+                          >
+                            <CheckIcon
+                              width={12}
+                              height={12}
+                              className={cn('transition-opacity', !included && 'opacity-0')}
+                              style={{ transitionDuration: feedbackDuration }}
+                            />
+                          </span>
+                          <span className="min-w-0 break-words">{source.name}</span>
+                        </button>
+                      );
+                    })}
+                    {sources?.length === 0 && (
+                      <p className="px-2 py-4 text-sm text-ink-soft">No other courses</p>
+                    )}
+                  </div>
+                </fieldset>
+                <input
+                  ref={fileInput}
+                  type="file"
+                  className="hidden"
+                  aria-label="Course files to merge"
+                  multiple
+                  accept=".lacuna"
+                  onChange={(event) => setFiles(Array.from(event.target.files ?? []))}
+                />
+                <div>
+                  <MeasuredHeight>
+                    {files.length > 0 && (
+                      <ul aria-label="Selected files" className="space-y-2 pb-7">
+                        {files.map((file, index) => (
+                          <li
+                            key={index}
+                            className="flex flex-wrap items-center justify-between gap-2"
+                          >
+                            <span className="break-all text-sm text-ink">{file.name}</span>
+                            <Button
+                              type="button"
+                              variant="ghost"
+                              aria-label={`Remove ${file.name}`}
+                              disabled={busy}
+                              onClick={() =>
+                                setFiles((current) => current.filter((_, item) => item !== index))
+                              }
+                            >
+                              Remove
+                            </Button>
+                          </li>
+                        ))}
+                      </ul>
+                    )}
+                  </MeasuredHeight>
+                  <div className="flex flex-wrap items-center justify-between gap-3">
+                    <Button
+                      type="button"
+                      variant="ghost"
+                      className="-ml-3"
+                      disabled={busy}
+                      onClick={() => fileInput.current?.click()}
+                    >
+                      <UploadIcon width={16} height={16} />
+                      Upload course files
+                    </Button>
+                    <Button
+                      type="submit"
+                      variant="primary"
+                      disabled={busy || (!selected.length && !files.length)}
+                    >
+                      Review merge
+                    </Button>
+                  </div>
+                </div>
+              </form>
+            </section>
+          )}
+        </StepSwap>
+      </MeasuredHeight>
       <AnimatedDisclosure open={busy} innerClassName="pt-4">
         <p role="status" className="text-sm text-ink-soft">
           Working…
