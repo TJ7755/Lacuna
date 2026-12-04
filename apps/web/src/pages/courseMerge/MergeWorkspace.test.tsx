@@ -80,4 +80,13 @@ it('sorts keyboard decisions, advances to the next card and applies only include
   expect(skipped).toBeDisabled();
   expect(pending).toHaveAttribute('aria-pressed', 'true');
   expect(selected()).toHaveAttribute('aria-label', remaining);
+
+  fireEvent.keyDown(selected(), { key: 'ArrowRight' });
+  expect(rows.getByRole('heading', { name: 'Ready to merge' })).toBeVisible();
+  expect(rows.getByRole('button', { name: 'Merge' })).toBeEnabled();
+
+  fireEvent.click(included);
+  for (let index = 0; index < 3; index++) fireEvent.keyDown(selected(), { key: 'ArrowLeft' });
+  expect(rows.getByRole('heading', { name: 'Nothing to merge' })).toBeVisible();
+  expect(rows.getByRole('button', { name: 'Merge' })).toBeDisabled();
 });

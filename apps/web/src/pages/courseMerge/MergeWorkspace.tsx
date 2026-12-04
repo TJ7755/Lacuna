@@ -21,6 +21,7 @@ import {
   stepSwapTiming,
   type StepDeparture,
 } from '../../components/ui/StepSwap';
+import { StudyDrawing } from '../../components/ui/StudyDrawing';
 import { cn } from '../../components/ui/cn';
 import { assetUrl, backupAssetToMediaAsset, referencedAssetHashes, toBlob } from '../../db/assets';
 import type { CourseFile } from '../../db/courseFile';
@@ -541,10 +542,21 @@ export function MergeWorkspace({
                       resolveMedia={resolveMedia}
                       disabled={busy}
                     />
-                  ) : (
+                  ) : queuedItems.length > 0 ? (
                     <p role="status" className="py-12 text-center text-sm text-ink-soft">
-                      {queuedItems.length ? 'No items match your search.' : 'All items reviewed.'}
+                      No items match your search.
                     </p>
+                  ) : (
+                    <div className="flex min-h-56 flex-col items-center justify-center gap-4 px-4 py-8 text-center">
+                      <StudyDrawing kind="course" />
+                      <h2 className="font-display text-2xl">
+                        {invalidEdit
+                          ? 'Check your edits'
+                          : hasChanges
+                            ? 'Ready to merge'
+                            : 'Nothing to merge'}
+                      </h2>
+                    </div>
                   )}
                 </StepSwap>
               </MeasuredHeight>
