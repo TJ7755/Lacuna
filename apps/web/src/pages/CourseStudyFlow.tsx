@@ -444,6 +444,13 @@ function CourseStudyFlowInner() {
       <LearnMode
         request={request}
         quietCardPractice={quietStudy && displayStep.kind === 'practice'}
+        pauseAtReviewCheckpoint={
+          // Due reviews retain priority while the same pool has work. Other practice
+          // steps return to the planner to reconsider lessons, questions and Catch-up.
+          quietStudy && displayStep.kind === 'practice' && displayStep.mode === 'recurring'
+            ? pauseAfterBlock
+            : undefined
+        }
         studyHeading={frozenScopeRef.current.heading}
         showConfirmedReport={false}
         onStepFinished={handleStepFinished}

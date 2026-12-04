@@ -44,6 +44,7 @@ interface LearnModeProps {
   request?: LearnSessionRequest;
   /** Ordinary Study's contiguous card practice. */
   quietCardPractice?: boolean;
+  pauseAtReviewCheckpoint?: boolean;
   studyHeading?: string;
   /** Emits only after progression writes have completed, so the caller can safely re-plan. */
   onStepFinished?: (summary: SessionSummary) => void;
@@ -66,6 +67,7 @@ export function LearnMode(props: LearnModeProps = {}) {
 function LearnSession({
   request,
   quietCardPractice,
+  pauseAtReviewCheckpoint,
   studyHeading,
   onStepFinished,
   onFlowExit,
@@ -158,6 +160,7 @@ function LearnSession({
     enabled: sessionReady,
     ...sessionOptions,
     quietCardPractice,
+    pauseAtReviewCheckpoint,
     answerStrictness,
     sessionId,
     navigate,

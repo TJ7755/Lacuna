@@ -697,13 +697,21 @@ export class SessionRuntime {
     // Keep studying starts a new pass after the previous report was committed.
     this.beginCompletionPass();
     this.responsePresentation.clearInput();
+    const { requestReviewLimit, pauseAtReviewCheckpoint } = this.options;
+    const reviewLimit =
+      pauseAtReviewCheckpoint === undefined ||
+      (pauseAtReviewCheckpoint &&
+        requestReviewLimit &&
+        this.events.length % requestReviewLimit === 0)
+        ? requestReviewLimit
+        : undefined;
     const effects = this.applySessionEvent({
       type: 'next',
       selection: {
         simple: this.options.isSimpleMode,
         context: this.ctx,
         now: Date.now(),
-        reviewLimit: this.options.requestReviewLimit,
+        reviewLimit,
         revisionPlan: this.revisionPlan,
         windowId: this.options.requestWindowId,
         windowStartedAt: this.revisionWindowStartedAt,
@@ -1156,13 +1164,15 @@ export class SessionRuntime {
     sessionCardOutcomes: this.sessionCardOutcomes,
     reviewEvents: this.events,
     schedulerProgress: this.schedulerProgress,
-    // The scheduler can retry a card or end the block early. Count known
-    // reviews as they arrive, bounded by the same limit as card selection.
+    // Show the known pool for continuous due reviews, or the current block for
+    // practice that returns to the planner at its limit. Retries can add slots.
     reviewBlockSize:
       this.phase === 'finished'
         ? this.events.length
         : Math.min(
-            this.options.requestReviewLimit ?? 0,
+            this.options.pauseAtReviewCheckpoint === undefined
+              ? (this.options.requestReviewLimit ?? 0)
+              : Infinity,
             Math.max(this.serveableCardCount, this.events.length + 1),
           ),
     predictedRecall:
