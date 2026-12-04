@@ -183,6 +183,7 @@ export function MergeItemEditor({
               size="sm"
               variant={skipped ? 'inverse' : 'ghost'}
               aria-pressed={skipped}
+              className="[[data-step-departure=left]_&]:bg-ink/15 [[data-step-departure=left]_&]:text-ink"
               disabled={disabled}
               onClick={() => changePrimary(-1)}
             >
@@ -192,6 +193,7 @@ export function MergeItemEditor({
               size="sm"
               variant={included ? 'inverse' : 'secondary'}
               aria-pressed={included}
+              className="[[data-step-departure=right]_&]:border-positive/25 [[data-step-departure=right]_&]:bg-positive/15 [[data-step-departure=right]_&]:text-ink"
               disabled={disabled || Boolean(edited && error)}
               onClick={() =>
                 edited && decision ? onChange(decision, true) : changePrimary(sourceIndex)

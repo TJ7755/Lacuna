@@ -1,4 +1,12 @@
-import { useDeferredValue, useEffect, useMemo, useRef, useState, type KeyboardEvent } from 'react';
+import {
+  useDeferredValue,
+  useEffect,
+  useLayoutEffect,
+  useMemo,
+  useRef,
+  useState,
+  type KeyboardEvent,
+} from 'react';
 import { m as motion } from 'motion/react';
 import { AnimatedDisclosure } from '../../components/ui/AnimatedDisclosure';
 import { Button } from '../../components/ui/Button';
@@ -7,7 +15,12 @@ import { ChevronDownIcon } from '../../components/ui/icons';
 import { MeasuredHeight } from '../../components/ui/MeasuredHeight';
 import { MOTION_DURATION, motionTransition } from '../../components/ui/motion';
 import { SegmentedPills } from '../../components/ui/SegmentedPills';
-import { StepSwap, stepSwapTiming } from '../../components/ui/StepSwap';
+import {
+  StepSwap,
+  stepCardExitDuration,
+  stepSwapTiming,
+  type StepDeparture,
+} from '../../components/ui/StepSwap';
 import { cn } from '../../components/ui/cn';
 import { assetUrl, backupAssetToMediaAsset, referencedAssetHashes, toBlob } from '../../db/assets';
 import type { CourseFile } from '../../db/courseFile';
@@ -133,7 +146,9 @@ function useFileMedia(
     return () => {
       if (next.size === 0) return;
       // The outgoing item remains visible during the shared step transition.
-      const duration = stepSwapTiming(getMotionMultiplier()).duration * 1000;
+      const multiplier = getMotionMultiplier();
+      const duration =
+        Math.max(stepSwapTiming(multiplier).duration, stepCardExitDuration(multiplier)) * 1000;
       window.setTimeout(() => next.forEach((url) => URL.revokeObjectURL(url)), duration);
     };
   }, [assets, hashKey]);
@@ -201,15 +216,17 @@ export function MergeWorkspace({
     0,
   );
   const current = filtered[currentIndex];
+  const stepKey = `${queue}:${current?.id ?? 'empty'}`;
   const currentDecision = current && decisions[current.kind][current.key];
   const sourceIndex = current && source?.id === current.id ? source.index : 0;
   const resolveMedia = useFileMedia(files, current, currentDecision?.edited);
   const [transition, setTransition] = useState<{
     direction: number;
-    departure?: 'left' | 'right';
+    departure?: StepDeparture;
   }>({ direction: 0 });
   const [lastDecision, setLastDecision] = useState<{ category: ReviewQueue; title: string }>();
   const activeRow = useRef<HTMLButtonElement>(null);
+  const focusNextRow = useRef(false);
   const workspace = useRef<HTMLElement>(null);
   const invalidEdit = items.some(
     (item) =>
@@ -225,18 +242,22 @@ export function MergeWorkspace({
     pinnedIndices,
   });
 
-  function selectIndex(index: number, focus = false, departure?: 'left' | 'right') {
+  function selectIndex(index: number, focus = false, departure?: StepDeparture) {
     const item = filtered[index];
     if (!item) return;
     const direction = index === currentIndex ? 0 : index > currentIndex ? 1 : -1;
-    setTransition({
-      direction: departure === 'right' ? -1 : departure === 'left' ? 1 : direction,
-      departure,
-    });
+    setTransition({ direction, departure });
+    if (focus && item.id === current?.id) activeRow.current?.focus({ preventScroll: true });
+    else focusNextRow.current = focus;
     setActiveId(item.id);
     scrollToIndex(index);
-    if (focus) requestAnimationFrame(() => activeRow.current?.focus({ preventScroll: true }));
   }
+
+  useLayoutEffect(() => {
+    if (!focusNextRow.current) return;
+    focusNextRow.current = false;
+    (activeRow.current ?? workspace.current)?.focus({ preventScroll: true });
+  }, [stepKey]);
 
   useEffect(() => {
     (activeRow.current ?? workspace.current)?.focus({ preventScroll: true });
@@ -307,7 +328,10 @@ export function MergeWorkspace({
     if (!complete || itemEditError(item, value)) return;
     const category =
       value.primary < 0 && !value.edited && !value.copies?.length ? 'skipped' : 'included';
-    const departure = category === 'included' ? 'right' : 'left';
+    const departure: StepDeparture = {
+      from: stepKey,
+      side: category === 'included' ? 'right' : 'left',
+    };
     setLastDecision({ category, title: item.current?.title || item.incoming[0].content.title });
     setReviewed((previous) => ({ ...previous, [item.id]: category }));
     const next = filtered[currentIndex + 1] ?? filtered[currentIndex - 1];
@@ -364,10 +388,16 @@ export function MergeWorkspace({
                         <motion.span
                           key={count}
                           aria-hidden="true"
-                          initial={{ opacity: 1, scale: 1.32 }}
-                          animate={{ opacity: 0, scale: 1 }}
-                          transition={motionTransition('milestone', multiplier)}
-                          className="pointer-events-none absolute inset-0 rounded-full bg-accent/35"
+                          initial={{ opacity: 0 }}
+                          animate={{ opacity: [0, 1, 0] }}
+                          transition={{
+                            ...motionTransition('milestone', multiplier),
+                            times: [0, 0.28, 1],
+                          }}
+                          className={cn(
+                            'pointer-events-none absolute inset-0 rounded-full',
+                            value === 'included' ? 'bg-positive/25' : 'bg-ink/20',
+                          )}
                         />
                       )}
                       <span className="relative">{count}</span>
@@ -477,7 +507,7 @@ export function MergeWorkspace({
                       aria-label={`${title}, ${item.lesson}, ${status}`}
                       title={`${title} (${item.lesson})`}
                       className={cn(
-                        'absolute inset-x-0 flex h-11 items-center rounded-2xl px-3 text-left text-sm transition-colors',
+                        'absolute inset-x-0 flex h-11 items-center rounded-2xl px-3 text-left text-sm transition-[color,background-color,transform]',
                         active
                           ? 'bg-ink/10 font-semibold text-ink'
                           : 'text-ink-soft hover:bg-ink/5',
@@ -500,7 +530,7 @@ export function MergeWorkspace({
           {items.length > 0 && (
             <>
               <MeasuredHeight>
-                <StepSwap stepKey={`${queue}:${current?.id ?? 'empty'}`} {...transition}>
+                <StepSwap stepKey={stepKey} {...transition}>
                   {current ? (
                     <MergeItemEditor
                       item={current}

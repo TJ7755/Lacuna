@@ -1,6 +1,6 @@
 import { animateValue } from 'motion/react';
 import { describe, expect, it } from 'vitest';
-import { studyCardExitTransition } from './studyCardExit';
+import { cardExitTransition } from '../../components/ui/cardExitTransition';
 
 function sample(
   multiplier = 1,
@@ -9,7 +9,7 @@ function sample(
   velocity = 0,
   source: 'touch' | 'keyboard' = 'keyboard',
 ) {
-  const transition = studyCardExitTransition(multiplier, from, to, velocity, source);
+  const transition = cardExitTransition(multiplier, from, to, velocity, source);
   const animation = animateValue({
     ...transition,
     duration: transition.duration * 1000,
@@ -79,14 +79,14 @@ describe('study card departure physics', () => {
 
   it.each([0, 240, 30_000])('caps touch flight at 280ms for release velocity %s', (velocity) => {
     for (const multiplier of [0.6, 1, 1.4]) {
-      const touch = studyCardExitTransition(multiplier, 80, 420, velocity, 'touch');
-      const button = studyCardExitTransition(multiplier, 0, 420, 0);
+      const touch = cardExitTransition(multiplier, 80, 420, velocity, 'touch');
+      const button = cardExitTransition(multiplier, 0, 420, 0);
       expect(touch.duration).toBeLessThanOrEqual(0.28 * multiplier);
       expect(touch.duration).toBeLessThan(button.duration);
     }
   });
 
   it('skips travel when reduced motion is enabled', () => {
-    expect(studyCardExitTransition(0, 0, 420, 0).duration).toBe(0);
+    expect(cardExitTransition(0, 0, 420, 0).duration).toBe(0);
   });
 });

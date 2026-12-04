@@ -47,6 +47,7 @@ it('sorts keyboard decisions, advances to the next card and applies only include
 
   fireEvent.keyDown(selected(), { key: 'ArrowRight' });
   expect(selected()).toHaveAttribute('aria-label', second);
+  expect(selected()).toHaveFocus();
   expect(included).toHaveAccessibleName('Included, 1 item');
   expect(rows.getByRole('status')).toHaveTextContent(`Included ${first!.split(',')[0]}`);
   fireEvent.keyDown(selected(), { key: 'ArrowLeft' });

@@ -1,25 +1,27 @@
 import { forwardRef, useLayoutEffect, useRef } from 'react';
-import { AnimatePresence, m as motion, useIsPresent } from 'motion/react';
+import { AnimatePresence, m as motion, useIsPresent, usePresenceData } from 'motion/react';
 import { speedMultiplier, useMotionSpeed } from '../../state/motionSpeed';
+import { cardExitTransition } from './cardExitTransition';
+import { cardArrivalSpring } from './motion';
 
 const EASE = [0.16, 1, 0.3, 1] as const;
 
-interface StepMotion {
-  direction: number;
-  departure?: 'left' | 'right';
+export interface StepDeparture {
+  from: string;
+  side: 'left' | 'right';
 }
 
-const VARIANTS = {
-  enter: ({ direction }: StepMotion) =>
-    direction === 0 ? { opacity: 0 } : { opacity: 0, x: 18 * direction },
-  center: ({ direction }: StepMotion) => (direction === 0 ? { opacity: 1 } : { opacity: 1, x: 0 }),
-  exit: ({ direction, departure }: StepMotion) => {
-    if (departure) {
-      return { opacity: 0, x: departure === 'left' ? -72 : 72, scale: 0.97, zIndex: 1 };
-    }
-    return direction === 0 ? { opacity: 0 } : { opacity: 0, x: -18 * direction };
-  },
-};
+interface StepMotion {
+  direction: number;
+  departure?: StepDeparture;
+}
+
+const CARD_EXIT_DISTANCE = 112;
+
+/** Maximum time the outgoing card can retain resources used by its content. */
+export function stepCardExitDuration(multiplier: number) {
+  return cardExitTransition(multiplier, 0, CARD_EXIT_DISTANCE, 0).duration;
+}
 
 export function stepSwapTiming(multiplier: number) {
   return {
@@ -39,6 +41,7 @@ function fadeLiftTiming(entering: boolean, multiplier: number) {
 const StepSwapSurface = forwardRef<
   HTMLDivElement,
   {
+    stepKey: string;
     stepMotion: StepMotion;
     effect: 'crossfade' | 'fade-lift';
     multiplier: number;
@@ -48,10 +51,15 @@ const StepSwapSurface = forwardRef<
     children: React.ReactNode;
   }
 >(function StepSwapSurface(
-  { stepMotion, effect, multiplier, motionEnabled, transition, className, children },
+  { stepKey, stepMotion, effect, multiplier, motionEnabled, transition, className, children },
   ref,
 ) {
   const isPresent = useIsPresent();
+  const presenceMotion: StepMotion | undefined = usePresenceData();
+  const departure =
+    !isPresent && presenceMotion?.departure?.from === stepKey
+      ? presenceMotion.departure.side
+      : undefined;
   return (
     <motion.div
       ref={ref}
@@ -70,13 +78,45 @@ const StepSwapSurface = forwardRef<
                 transition: fadeLiftTiming(false, multiplier),
               },
             }
-          : VARIANTS
+          : {
+              enter: ({ direction, departure }: StepMotion) =>
+                departure
+                  ? { opacity: 1, y: 12 }
+                  : direction === 0
+                    ? { opacity: 0 }
+                    : { opacity: 0, x: 18 * direction },
+              center: ({ direction, departure }: StepMotion) =>
+                departure
+                  ? { opacity: 1, x: 0, y: 0, transition: { y: cardArrivalSpring(multiplier) } }
+                  : direction === 0
+                    ? { opacity: 1 }
+                    : { opacity: 1, x: 0 },
+              exit: ({ direction, departure }: StepMotion) => {
+                if (departure?.from === stepKey) {
+                  const x = departure.side === 'left' ? -CARD_EXIT_DISTANCE : CARD_EXIT_DISTANCE;
+                  const flight = cardExitTransition(multiplier, 0, x, 0);
+                  return {
+                    opacity: 0,
+                    x,
+                    transition: {
+                      x: flight,
+                      opacity: {
+                        duration: flight.duration,
+                        ease: (progress: number) => progress ** 4,
+                      },
+                    },
+                  };
+                }
+                return direction === 0 ? { opacity: 0 } : { opacity: 0, x: -18 * direction };
+              },
+            }
       }
       initial={motionEnabled ? 'enter' : false}
       animate={motionEnabled ? 'center' : undefined}
       exit={motionEnabled ? 'exit' : undefined}
       transition={transition}
-      style={{ pointerEvents: isPresent ? 'auto' : 'none' }}
+      style={{ pointerEvents: isPresent ? 'auto' : 'none', zIndex: departure ? 1 : undefined }}
+      data-step-departure={motionEnabled ? departure : undefined}
       inert={!isPresent}
       aria-hidden={!isPresent || undefined}
       className={className}
@@ -107,7 +147,7 @@ export function StepSwap({
   stepKey: string;
   /** 1 = forward, -1 = back, 0 = fade only. */
   direction?: number;
-  /** An explicit outgoing swipe for an action that files away the current step. */
+  /** An explicit swipe for the step that received a decision. */
   departure?: StepMotion['departure'];
   children: React.ReactNode;
   className?: string;
@@ -143,6 +183,7 @@ export function StepSwap({
       <AnimatePresence initial={false} mode="popLayout" custom={stepMotion}>
         <StepSwapSurface
           key={stepKey}
+          stepKey={stepKey}
           stepMotion={stepMotion}
           effect={effect}
           multiplier={multiplier}
