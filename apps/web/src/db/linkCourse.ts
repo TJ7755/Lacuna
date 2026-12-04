@@ -18,7 +18,7 @@ async function planCourseLink(courseId: string, file: CourseFile, shareId: strin
   }
   const source = course.detachedSource;
   if (source && source.lineageId !== payload.li) {
-    throw new Error('This link belongs to a different published course.');
+    throw new Error(`Use the original share link for ${source.source?.name ?? course.name}.`);
   }
   if (source && source.revision > payload.rv) {
     throw new Error('This link offers an older version of the course.');

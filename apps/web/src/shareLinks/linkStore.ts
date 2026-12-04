@@ -48,6 +48,8 @@ export function recordShareImport(shareId: string, courseId: string): void {
   if (!SHARE_ID_RE.test(shareId)) throw invalidShareId();
   if (!courseId) throw new Error('The course id is missing.');
   const mapping = readMapping();
+  // Move a re-confirmed link to the end so prefill prefers it over earlier links.
+  delete mapping[shareId];
   mapping[shareId] = courseId;
   writeMapping(mapping);
 }
@@ -58,10 +60,10 @@ export function getCourseIdForShare(shareId: string): string | null {
   return readMapping()[shareId] ?? null;
 }
 
-/** The share link a local course was imported from, or null when unknown. */
+/** The share link a local course was most recently imported from, or null when unknown. */
 export function getShareIdForCourse(courseId: string): string | null {
   if (!courseId) return null;
-  for (const [shareId, mappedCourseId] of Object.entries(readMapping())) {
+  for (const [shareId, mappedCourseId] of Object.entries(readMapping()).reverse()) {
     if (mappedCourseId === courseId) return shareId;
   }
   return null;
