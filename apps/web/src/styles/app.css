@@ -128,6 +128,11 @@
   [role='button']:focus-visible {
     border-radius: 10px;
   }
+  :is(button:not([role]), [role='button'], .button-control):focus-visible {
+    /* Button focus stays functional without a ring, including page-specific styles. */
+    outline: none !important;
+    box-shadow: none !important;
+  }
   /* A focus-within wrapper owns the outer indicator; suppressing the nested
      control's shadow avoids the double ring without removing keyboard focus. */
   :is([class*='focus-within:ring-'], [class*='focus-within:shadow-'])

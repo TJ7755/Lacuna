@@ -60,7 +60,7 @@ export function StudyControls({
       m={m}
       variant={variant}
       size="lg"
-      className={gradingMode === 'manual' ? 'w-full' : 'w-full flex-1'}
+      className={`w-full${gradingMode === 'manual' ? '' : ' flex-1'}${input === false ? ' bg-surface-raised' : ''}`}
       onClick={() => onAnswer(input, 'keyboard')}
     >
       {label}

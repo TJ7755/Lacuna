@@ -45,8 +45,8 @@ async function expectKeyboardFocus(trigger: Locator) {
       const style = getComputedStyle(button);
       return (
         button.matches(':focus-visible') &&
-        (style.boxShadow !== 'none' ||
-          (style.outlineStyle !== 'none' && parseFloat(style.outlineWidth) > 0))
+        style.boxShadow === 'none' &&
+        style.outlineStyle === 'none'
       );
     }),
   ).toBe(true);
