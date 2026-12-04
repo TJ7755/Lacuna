@@ -460,7 +460,7 @@ export function MergeWorkspace({
           {items.length > 0 && (
             <>
               <MeasuredHeight>
-                <StepSwap stepKey={current?.id ?? `empty-${queue}`} direction={direction}>
+                <StepSwap stepKey={`${queue}:${current?.id ?? 'empty'}`} direction={direction}>
                   {current ? (
                     <MergeItemEditor
                       item={current}
