@@ -6,6 +6,7 @@ import { MarkdownEditor } from '../../components/markdown/MarkdownEditor';
 import { MarkdownView } from '../../components/markdown/MarkdownView';
 import { Button } from '../../components/ui/Button';
 import { Field, Input } from '../../components/ui/Field';
+import { MeasuredHeight } from '../../components/ui/MeasuredHeight';
 import { SectionCard } from '../../components/ui/SectionCard';
 import { assetUrl } from '../../db/assets';
 import { resolveAssetUrl } from '../../db/assetCache';
@@ -70,6 +71,11 @@ export function MergeItemEditor({
   const cloze = baseline.cloze;
   const image = item.kind === 'images';
   const note = item.kind === 'notes';
+  const error = itemEditError(item, decision);
+  const showResultError = error && (!edit || payload?.kind !== 'numeric' || !edited?.title.trim());
+  const sharedTitle =
+    item.current?.title === incoming.content.title && !image ? incoming.content.title : undefined;
+  const showResult = edit || edited || (primary >= 0 && primary !== sourceIndex);
   const withResult = (value: Partial<NonNullable<CourseMergeDecision['edited']>>) => {
     const nextEdit = edited ?? { title: baseline.title, body: baseline.body };
     onChange({
@@ -94,28 +100,44 @@ export function MergeItemEditor({
     });
 
   return (
-    <div className="space-y-4">
-      <div className="grid gap-3 lg:grid-cols-2">
-        <SectionCard compact className="min-w-0">
-          <h3 className="mb-3 text-xs font-semibold tracking-wide text-ink-soft uppercase">
-            Current
-          </h3>
-          {item.current ? (
-            <ContentPreview item={item.current} note={note} resolveMedia={resolveMedia} />
+    <SectionCard compact className="min-w-0 p-0!">
+      {sharedTitle && (
+        <div className="border-b border-line px-6 py-5 text-base font-semibold text-ink">
+          {note ? (
+            sharedTitle
           ) : (
-            <p className="text-sm text-ink-soft">
-              New {image ? 'image occlusion' : note ? 'note' : 'flashcard'}
-            </p>
+            <MarkdownView
+              source={resolveMedia(sharedTitle)}
+              clozeMode={item.current?.cloze ? 'back' : 'none'}
+              enlargeImages
+            />
           )}
-        </SectionCard>
-        <SectionCard compact className="min-w-0">
+        </div>
+      )}
+      <div className={item.current ? 'grid min-w-0 md:grid-cols-2' : undefined}>
+        {item.current && (
+          <section className="min-w-0 px-6 py-5">
+            <h2 className="mb-3 text-sm font-medium text-ink-soft">Current</h2>
+            <ContentPreview
+              item={item.current}
+              note={note}
+              resolveMedia={resolveMedia}
+              showTitle={!sharedTitle}
+            />
+          </section>
+        )}
+        <section
+          className={
+            item.current
+              ? 'min-w-0 border-t border-line px-6 py-5 md:border-l md:border-t-0'
+              : 'min-w-0 px-6 py-5'
+          }
+        >
           <div className="mb-3 flex flex-wrap items-baseline justify-between gap-2">
-            <h3 className="text-xs font-semibold tracking-wide text-ink-soft uppercase">
-              Incoming
-            </h3>
-            {item.incoming.length === 1 ? (
-              <span className="text-xs text-ink-soft">{incoming.source}</span>
-            ) : (
+            <h2 className="text-sm font-medium text-ink-soft">
+              {item.incoming.length === 1 ? incoming.source : 'Incoming'}
+            </h2>
+            {item.incoming.length > 1 && (
               <select
                 aria-label="Incoming source"
                 value={sourceIndex}
@@ -130,12 +152,20 @@ export function MergeItemEditor({
               </select>
             )}
           </div>
-          <ContentPreview item={incoming.content} note={note} resolveMedia={resolveMedia} />
-        </SectionCard>
+          <ContentPreview
+            item={incoming.content}
+            note={note}
+            resolveMedia={resolveMedia}
+            showTitle={!sharedTitle}
+          />
+        </section>
       </div>
-      <SectionCard compact className="space-y-4 border-accent/30">
-        <div className="flex flex-wrap items-center justify-between gap-2">
-          <h3 className="font-semibold text-ink">Result</h3>
+      <div className="border-t border-line">
+        <div
+          className="flex flex-wrap items-center justify-between gap-2 px-6 py-3"
+          role="group"
+          aria-label="Merge result"
+        >
           <div className="flex flex-wrap gap-1">
             <Button
               size="sm"
@@ -166,93 +196,107 @@ export function MergeItemEditor({
                 {keepBoth ? 'Keep both' : 'Add copy'}
               </Button>
             )}
-            {!image && (
-              <Button
-                size="sm"
-                variant={edit ? 'inverse' : 'ghost'}
-                aria-pressed={edit}
-                disabled={disabled}
-                onClick={() => setEdit((value) => !value)}
-              >
-                {edit ? 'Preview result' : 'Edit result'}
-              </Button>
-            )}
           </div>
+          {!image && (
+            <Button
+              size="sm"
+              variant={edit ? 'inverse' : 'ghost'}
+              aria-pressed={edit}
+              disabled={disabled}
+              onClick={() => setEdit((value) => !value)}
+            >
+              {edit ? 'Preview result' : 'Edit result'}
+            </Button>
+          )}
         </div>
-        {item.paired && (primary >= 0 || decision?.edited || edit) && (
-          <p className="text-sm text-ink-soft">This result also updates the linked reverse card.</p>
-        )}
-        {edit ? (
-          <div className="space-y-4">
-            {note ? (
-              <Field label="Note title">
-                <Input
-                  autoFocus
-                  value={(result ?? incoming.content).title}
-                  onChange={(event) => withResult({ title: event.target.value })}
-                />
-              </Field>
-            ) : (
-              <MarkdownEditor
-                label="Front"
-                autoFocus
-                value={(result ?? incoming.content).title}
-                onChange={(title) => withResult({ title })}
-                allowImages={false}
-                allowCloze={cloze}
-                compactToolbar
-                hidePreview
-                minRows={3}
-              />
-            )}
-            {payload?.kind === 'numeric' && (
-              <NumericAnswerEditor
-                value={payload.answer}
-                onChange={(numericAnswer) => withResult({ numericAnswer })}
-              />
-            )}
-            {!cloze && (
-              <MarkdownEditor
-                label={
-                  note
-                    ? 'Note content'
-                    : payload?.kind === 'numeric' || payload?.kind === 'working'
-                      ? 'Explanation'
-                      : 'Back'
-                }
-                value={(result ?? incoming.content).body}
-                onChange={(body) => withResult({ body })}
-                allowImages={false}
-                compactToolbar
-                hidePreview
-                minRows={4}
-              />
-            )}
-          </div>
-        ) : result ? (
-          <ContentPreview item={{ ...result, cloze }} note={note} resolveMedia={resolveMedia} />
-        ) : (
-          <p className="text-sm text-ink-soft">Skipped</p>
-        )}
-        {itemEditError(item, decision) && (
-          <p role="alert" className="text-sm text-negative">
-            {itemEditError(item, decision)}
-          </p>
-        )}
-        {copies.map((copy) => (
-          <div key={copy} className="space-y-2 border-t border-line pt-3">
-            <p className="text-xs font-semibold text-ink-soft">
-              Separate copy · {item.incoming[copy].source}
+        <MeasuredHeight>
+          {item.paired && (primary >= 0 || decision?.edited || edit) && (
+            <p className="px-6 pb-4 text-sm text-ink-soft">
+              This result also updates the linked reverse card.
             </p>
-            <ContentPreview
-              item={item.incoming[copy].content}
-              note={note}
-              resolveMedia={resolveMedia}
-            />
-          </div>
-        ))}
-      </SectionCard>
-    </div>
+          )}
+          {showResult && (
+            <div className="border-t border-line px-6 py-5">
+              <h2 className="mb-4 text-sm font-medium text-ink-soft">Result</h2>
+              {edit ? (
+                <div className="space-y-4">
+                  {note ? (
+                    <Field label="Note title">
+                      <Input
+                        autoFocus
+                        value={(result ?? incoming.content).title}
+                        onChange={(event) => withResult({ title: event.target.value })}
+                      />
+                    </Field>
+                  ) : (
+                    <MarkdownEditor
+                      label="Front"
+                      autoFocus
+                      value={(result ?? incoming.content).title}
+                      onChange={(title) => withResult({ title })}
+                      allowImages={false}
+                      allowCloze={cloze}
+                      compactToolbar
+                      hidePreview
+                      minRows={3}
+                    />
+                  )}
+                  {payload?.kind === 'numeric' && (
+                    <NumericAnswerEditor
+                      value={payload.answer}
+                      onChange={(numericAnswer) => withResult({ numericAnswer })}
+                    />
+                  )}
+                  {!cloze && (
+                    <MarkdownEditor
+                      label={
+                        note
+                          ? 'Note content'
+                          : payload?.kind === 'numeric' || payload?.kind === 'working'
+                            ? 'Explanation'
+                            : 'Back'
+                      }
+                      value={(result ?? incoming.content).body}
+                      onChange={(body) => withResult({ body })}
+                      allowImages={false}
+                      compactToolbar
+                      hidePreview
+                      minRows={4}
+                    />
+                  )}
+                </div>
+              ) : result ? (
+                <ContentPreview
+                  item={{ ...result, cloze }}
+                  note={note}
+                  resolveMedia={resolveMedia}
+                />
+              ) : null}
+              {error && (
+                <p
+                  role="alert"
+                  className={showResultError ? 'mt-4 text-sm text-negative' : 'sr-only'}
+                >
+                  {error}
+                </p>
+              )}
+            </div>
+          )}
+          {copies.map((copy) => (
+            <div key={copy} className="space-y-2 border-t border-line px-6 py-5">
+              <p className="text-xs font-semibold text-ink-soft">
+                Separate copy from {item.incoming[copy].source}
+              </p>
+              <ContentPreview
+                item={item.incoming[copy].content}
+                note={note}
+                resolveMedia={resolveMedia}
+              />
+            </div>
+          ))}
+        </MeasuredHeight>
+      </div>
+    </SectionCard>
   );
 }
 
@@ -260,10 +304,12 @@ function ContentPreview({
   item,
   note,
   resolveMedia,
+  showTitle = true,
 }: {
   item: FieldContent;
   note: boolean;
   resolveMedia: (markdown: string) => string;
+  showTitle?: boolean;
 }) {
   if (item.image) return <MergeImagePreview image={item.image} resolveMedia={resolveMedia} />;
   const longContent = item.title.length + item.body.length > 400;
@@ -274,17 +320,18 @@ function ContentPreview({
       aria-label={longContent ? 'Version content' : undefined}
       tabIndex={longContent ? 0 : undefined}
     >
-      {note ? (
-        <p className="font-semibold">{item.title}</p>
-      ) : (
-        <MarkdownView
-          source={resolveMedia(item.title)}
-          clozeMode={item.cloze ? 'back' : 'none'}
-          enlargeImages
-        />
-      )}
+      {showTitle &&
+        (note ? (
+          <p className="font-semibold">{item.title}</p>
+        ) : (
+          <MarkdownView
+            source={resolveMedia(item.title)}
+            clozeMode={item.cloze ? 'back' : 'none'}
+            enlargeImages
+          />
+        ))}
       {(item.payload?.kind === 'numeric' || item.payload?.kind === 'working') && (
-        <div className="space-y-1 border-t border-line pt-3">
+        <div className={showTitle ? 'space-y-1 border-t border-line pt-3' : 'space-y-1'}>
           <p className="text-xs font-semibold text-ink-soft">
             {item.payload.kind === 'numeric' ? 'Graded answer' : 'Mark scheme'}
           </p>
@@ -292,7 +339,14 @@ function ContentPreview({
         </div>
       )}
       {item.body && (
-        <div className={note ? undefined : 'border-t border-line pt-3'}>
+        <div
+          className={
+            !note &&
+            (showTitle || item.payload?.kind === 'numeric' || item.payload?.kind === 'working')
+              ? 'border-t border-line pt-3'
+              : undefined
+          }
+        >
           <MarkdownView source={resolveMedia(item.body)} enlargeImages />
         </div>
       )}

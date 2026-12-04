@@ -39,7 +39,7 @@ it('can keep the original of an already edited new note', () => {
   click('Add copy');
   click('Preview result');
   expect(screen.getByText('My summary')).toBeVisible();
-  expect(screen.getByText('Separate copy · Biology')).toBeVisible();
+  expect(screen.getByText('Separate copy from Biology')).toBeVisible();
   expect(screen.getAllByText('Published summary')).toHaveLength(2);
 });
 

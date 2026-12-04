@@ -1,8 +1,8 @@
 import { useDeferredValue, useEffect, useMemo, useRef, useState, type KeyboardEvent } from 'react';
+import { COURSE_PAGE_TITLE } from '../../components/course/coursePageLayout';
 import { Button } from '../../components/ui/Button';
 import { Input } from '../../components/ui/Field';
 import { ChevronLeftIcon, ChevronRightIcon } from '../../components/ui/icons';
-import { SectionCard } from '../../components/ui/SectionCard';
 import { SegmentedPills } from '../../components/ui/SegmentedPills';
 import { StepSwap, stepSwapTiming } from '../../components/ui/StepSwap';
 import { cn } from '../../components/ui/cn';
@@ -138,17 +138,17 @@ function useFileMedia(
 }
 
 export function MergeWorkspace({
+  courseName,
   preview,
   files,
   busy,
-  onBack,
   onEdit,
   onApply,
 }: {
+  courseName: string;
   preview: Preview;
   files: CourseFile[];
   busy: boolean;
-  onBack: () => void;
   onEdit: () => void;
   onApply: (decisions: MergeDecisions) => void;
 }) {
@@ -192,11 +192,10 @@ export function MergeWorkspace({
   const pinnedIndices = useMemo(() => [currentIndex], [currentIndex]);
   const { totalHeight, virtualItems, containerRef, scrollToIndex } = useVirtualList({
     itemCount: filtered.length,
-    estimateSize: 65,
+    estimateSize: 50,
     overscan: 8,
     pinnedIndices,
   });
-  const workspaceTitle = useRef<HTMLHeadingElement>(null);
 
   function selectIndex(index: number, focus = false) {
     const item = filtered[index];
@@ -232,120 +231,110 @@ export function MergeWorkspace({
   }
 
   return (
-    <section aria-labelledby="merge-workspace-title" className="space-y-5">
-      <div className="flex flex-wrap items-start justify-between gap-4">
-        <div>
-          <h2 id="merge-workspace-title" ref={workspaceTitle} tabIndex={-1} className="sr-only">
-            Merge editor
-          </h2>
-          <p className="mt-1 text-sm text-ink-soft">
-            {[
-              conflicts
-                ? `${conflicts} ${conflicts === 1 ? 'conflict' : 'conflicts'}`
-                : 'No conflicts',
-              preview.newLessons.length
-                ? `${preview.newLessons.length} new ${preview.newLessons.length === 1 ? 'lesson' : 'lessons'}`
-                : '',
-              preview.duplicates
-                ? `${preview.duplicates} ${preview.duplicates === 1 ? 'duplicate' : 'duplicates'} skipped`
-                : '',
-            ]
-              .filter(Boolean)
-              .join(' · ')}
-          </p>
-        </div>
-        <div className="flex flex-wrap gap-2">
-          <Button variant="ghost" disabled={busy} onClick={onBack}>
-            Change sources
-          </Button>
-          <Button
-            variant="primary"
-            disabled={busy || !hasChanges || invalidEdit}
-            onClick={() => onApply(decisions)}
-          >
-            Apply merge
-          </Button>
-        </div>
-      </div>
+    <section aria-labelledby="merge-workspace-title" className="space-y-8">
+      <header className="flex flex-wrap items-end justify-between gap-5 border-b border-line pb-6">
+        <h1 id="merge-workspace-title" tabIndex={-1} className={COURSE_PAGE_TITLE}>
+          Merge into {courseName}
+        </h1>
+        <Button
+          variant="primary"
+          disabled={busy || !hasChanges || invalidEdit}
+          onClick={() => onApply(decisions)}
+        >
+          Merge
+        </Button>
+      </header>
       {preview.excluded > 0 && (
         <p className="text-sm text-ink-soft">
           Questions, question sets and sequences stay in their source courses.
         </p>
       )}
-      <div className="grid items-start gap-5 xl:grid-cols-[minmax(13rem,0.85fr)_minmax(0,2.3fr)]">
-        <SectionCard as="div" compact className="min-w-0 space-y-3">
-          <Input
-            type="search"
-            aria-label="Find a change"
-            placeholder="Find a change"
-            className="mt-0"
-            value={query}
-            onChange={(event) => {
-              setDirection(0);
-              setQuery(event.target.value);
-            }}
-          />
-          <SegmentedPills
-            label="Changes to show"
-            options={[
-              { value: 'all', label: 'All changes' },
-              { value: 'conflicts', label: 'Conflicts' },
-            ]}
-            value={filter}
-            onChange={(value) => {
-              setDirection(0);
-              setFilter(value);
-            }}
-            size="sm"
-          />
-          <div
-            className="max-h-[min(34rem,52vh)] overflow-y-auto -mx-2 px-2"
-            aria-label="Merge changes"
-          >
-            <div ref={containerRef} className="relative" style={{ height: totalHeight }}>
-              {virtualItems.map(({ index, start }) => {
-                const item = filtered[index];
-                const active = current?.id === item.id;
-                const title = item.current?.title || item.incoming[0].content.title;
-                const status = decisions[item.kind][item.key]
-                  ? 'Reviewed'
-                  : isConflict(item)
-                    ? 'Conflict'
-                    : 'New';
-                return (
-                  <button
-                    key={item.id}
-                    type="button"
-                    ref={active ? activeRow : undefined}
-                    tabIndex={active ? 0 : -1}
-                    aria-current={active || undefined}
-                    aria-label={`${title} · ${status} · ${item.lesson}`}
-                    className={cn(
-                      'absolute left-0 right-0 flex h-[61px] flex-col items-start justify-center gap-1 rounded-xl px-3 text-left transition-colors',
-                      active ? 'bg-accent/15 text-ink' : 'text-ink-soft hover:bg-ink/5',
-                    )}
-                    style={{ transform: `translateY(${start}px)` }}
-                    onClick={() => selectIndex(index)}
-                    onKeyDown={navigateRows}
-                  >
-                    <span className="max-w-full truncate text-sm font-semibold">{title}</span>
-                    <span className="max-w-full truncate text-xs">
-                      {item.lesson} · {status}
-                    </span>
-                  </button>
-                );
-              })}
+      {preview.newLessons.length > 0 && (
+        <details className="text-sm">
+          <summary className="w-fit cursor-pointer text-ink-soft">New lessons</summary>
+          <ul className="mt-2 space-y-1 pl-4 text-ink">
+            {preview.newLessons.map((lesson) => (
+              <li key={lesson.key}>{lesson.incoming?.n}</li>
+            ))}
+          </ul>
+        </details>
+      )}
+      <div
+        className={cn(
+          'grid items-start gap-7',
+          items.length > 1 && 'lg:grid-cols-[minmax(12rem,0.85fr)_minmax(0,2.65fr)]',
+        )}
+      >
+        {items.length > 1 && (
+          <div className="min-w-0 space-y-4 border-b border-line pb-5 lg:border-b-0 lg:border-r lg:pb-0 lg:pr-5">
+            <Input
+              type="search"
+              aria-label="Find a change"
+              placeholder="Search"
+              className="mt-0"
+              value={query}
+              onChange={(event) => {
+                setDirection(0);
+                setQuery(event.target.value);
+              }}
+            />
+            {conflicts > 0 && conflicts < items.length && (
+              <SegmentedPills
+                label="Changes to show"
+                options={[
+                  { value: 'all', label: 'All' },
+                  { value: 'conflicts', label: 'Conflicts' },
+                ]}
+                value={filter}
+                onChange={(value) => {
+                  setDirection(0);
+                  setFilter(value);
+                }}
+                size="sm"
+              />
+            )}
+            <div className="max-h-[min(34rem,52vh)] overflow-y-auto" aria-label="Merge changes">
+              <div ref={containerRef} className="relative" style={{ height: totalHeight }}>
+                {virtualItems.map(({ index, start }) => {
+                  const item = filtered[index];
+                  const active = current?.id === item.id;
+                  const title = item.current?.title || item.incoming[0].content.title;
+                  const status = decisions[item.kind][item.key]
+                    ? 'Reviewed'
+                    : isConflict(item)
+                      ? 'Conflict'
+                      : 'New';
+                  return (
+                    <button
+                      key={item.id}
+                      type="button"
+                      ref={active ? activeRow : undefined}
+                      tabIndex={active ? 0 : -1}
+                      aria-current={active || undefined}
+                      aria-label={`${title}, ${item.lesson}, ${status}`}
+                      title={`${title} (${item.lesson})`}
+                      className={cn(
+                        'absolute inset-x-0 flex h-11 items-center rounded-xl px-3 text-left text-sm transition-colors',
+                        active
+                          ? 'bg-ink/10 font-semibold text-ink'
+                          : 'text-ink-soft hover:bg-ink/5',
+                      )}
+                      style={{ transform: `translateY(${start}px)` }}
+                      onClick={() => selectIndex(index)}
+                      onKeyDown={navigateRows}
+                    >
+                      <span className="min-w-0 truncate">{title}</span>
+                    </button>
+                  );
+                })}
+              </div>
+              {!filtered.length && (
+                <p className="py-2 text-sm text-ink-soft">No matching changes.</p>
+              )}
             </div>
-            {!filtered.length && <p className="py-2 text-sm text-ink-soft">No matching changes.</p>}
           </div>
-        </SectionCard>
+        )}
         <div className="min-w-0 space-y-4">
-          {preview.newLessons.length > 0 && (
-            <div className="flex flex-wrap gap-x-2 gap-y-1 text-sm text-ink-soft">
-              <span className="font-semibold">New lessons</span>
-              <span>{preview.newLessons.map((lesson) => lesson.incoming?.n).join(', ')}</span>
-            </div>
-          )}
           {current && (
             <>
               <StepSwap stepKey={current.id} direction={direction}>
@@ -358,23 +347,29 @@ export function MergeWorkspace({
                 />
               </StepSwap>
               {filtered.length > 1 && (
-                <div className="flex items-center justify-between gap-2">
+                <div className="flex items-center justify-end gap-2">
                   <Button
                     variant="ghost"
+                    className="w-11 px-0!"
+                    aria-label="Previous change"
+                    title="Previous change"
                     disabled={currentIndex <= 0}
                     onClick={() => selectIndex(currentIndex - 1)}
                   >
-                    <ChevronLeftIcon width={16} height={16} /> Previous
+                    <ChevronLeftIcon width={18} height={18} />
                   </Button>
-                  <span className="text-xs text-ink-soft" aria-live="polite">
+                  <span className="sr-only" aria-live="polite">
                     {currentIndex + 1} of {filtered.length}
                   </span>
                   <Button
                     variant="ghost"
+                    className="w-11 px-0!"
+                    aria-label="Next change"
+                    title="Next change"
                     disabled={currentIndex >= filtered.length - 1}
                     onClick={() => selectIndex(currentIndex + 1)}
                   >
-                    Next <ChevronRightIcon width={16} height={16} />
+                    <ChevronRightIcon width={18} height={18} />
                   </Button>
                 </div>
               )}

@@ -5,12 +5,13 @@ import { COURSE_PAGE_FRAME, COURSE_PAGE_TITLE } from '../../components/course/co
 import { MissingRecord } from '../../components/course/MissingRecord';
 import { AppLink } from '../../components/ui/AppLink';
 import { Button, buttonClassName } from '../../components/ui/Button';
-import { ChevronLeftIcon, UploadIcon } from '../../components/ui/icons';
+import { CheckIcon, ChevronLeftIcon, UploadIcon } from '../../components/ui/icons';
 import { PageLoading } from '../../components/ui/PageLoadingBoundary';
 import { NavigationGuard, type NavigationGuardHandle } from '../../components/ui/NavigationGuard';
-import { SectionCard } from '../../components/ui/SectionCard';
+import { AnimatedDisclosure } from '../../components/ui/AnimatedDisclosure';
 import { StepSwap } from '../../components/ui/StepSwap';
 import { useToast } from '../../components/ui/Toast';
+import { cn } from '../../components/ui/cn';
 import { db } from '../../db/schema';
 import { decodeCourseFile, MAX_COURSE_FILE_BYTES, type CourseFile } from '../../db/courseFile';
 import { mergeCourses, previewCourseMerge, type CourseMergeInput } from '../../db/mergeCourses';
@@ -104,64 +105,95 @@ function CourseMergePage({ courseId, courseName }: { courseId: string; courseNam
           setDraft(undefined);
         }}
       />
-      <AppLink to={settings} className={`${buttonClassName('ghost')} mt-5 -ml-3 gap-1.5`}>
-        <ChevronLeftIcon width={16} height={16} />
-        Course settings
-      </AppLink>
-      <header className="mb-8 mt-5">
-        <p className="mb-1 text-sm font-semibold text-ink-soft">{courseName}</p>
-        <h1 className={COURSE_PAGE_TITLE}>{draft ? 'Merge editor' : 'Merge courses'}</h1>
-      </header>
-      <StepSwap stepKey={draft ? 'workspace' : 'sources'} direction={draft ? 1 : -1} moveFocus>
+      {draft ? (
+        <Button
+          variant="ghost"
+          className="mt-5 -ml-3 gap-1.5"
+          disabled={busy}
+          onClick={() => navigation.current?.requestLeave()}
+        >
+          <ChevronLeftIcon width={16} height={16} />
+          Sources
+        </Button>
+      ) : (
+        <AppLink to={settings} className={`${buttonClassName('ghost')} mt-5 -ml-3 gap-1.5`}>
+          <ChevronLeftIcon width={16} height={16} />
+          Course settings
+        </AppLink>
+      )}
+      <StepSwap
+        className="mt-8"
+        stepKey={draft ? 'workspace' : 'sources'}
+        direction={draft ? 1 : -1}
+        moveFocus
+      >
         {draft ? (
           <MergeWorkspace
+            courseName={courseName}
             preview={draft.preview}
             files={draft.input.files}
             busy={busy}
-            onBack={() => navigation.current?.requestLeave()}
             onEdit={() => {
               edited.current = true;
             }}
             onApply={(decisions) => void apply(decisions)}
           />
         ) : (
-          <SectionCard className="max-w-2xl">
-            <h2 tabIndex={-1} className="mb-3 text-lg font-semibold text-ink">
-              Source courses
-            </h2>
+          <section className="mx-auto max-w-xl" aria-labelledby="merge-sources-title">
+            <header className="mb-9">
+              <h1 id="merge-sources-title" tabIndex={-1} className={COURSE_PAGE_TITLE}>
+                Merge into {courseName}
+              </h1>
+            </header>
             <form
-              className="space-y-5"
+              className="space-y-7"
               onSubmit={(event) => {
                 event.preventDefault();
                 void preview();
               }}
             >
-              <fieldset className="space-y-2">
-                <legend className="sr-only">Courses to merge</legend>
-                {sources?.map((source) => (
-                  <label
-                    key={source.id}
-                    className="flex min-h-11 items-center gap-3 rounded-xl px-3 text-sm font-medium text-ink hover:bg-ink/5 has-checked:bg-accent/10"
-                  >
-                    <input
-                      type="checkbox"
-                      className="accent-accent"
-                      checked={selected.includes(source.id)}
-                      disabled={busy}
-                      onChange={(event) =>
-                        setSelected((values) =>
-                          event.target.checked
-                            ? [...values, source.id]
-                            : values.filter((id) => id !== source.id),
-                        )
-                      }
-                    />
-                    {source.name}
-                  </label>
-                ))}
-                {sources?.length === 0 && (
-                  <p className="text-sm text-ink-soft">Upload a course file to continue.</p>
-                )}
+              <fieldset className="min-w-0">
+                <legend className="sr-only">Source courses</legend>
+                <div className="divide-y divide-line overflow-hidden rounded-2xl border border-line">
+                  {sources?.map((source) => {
+                    const included = selected.includes(source.id);
+                    return (
+                      <button
+                        key={source.id}
+                        type="button"
+                        aria-pressed={included}
+                        disabled={busy}
+                        className={cn(
+                          'flex min-h-12 w-full items-center gap-3 px-4 py-3 text-left text-sm text-ink transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-accent-ink',
+                          included ? 'bg-accent-soft' : 'hover:bg-ink/[0.03]',
+                        )}
+                        onClick={() =>
+                          setSelected((values) =>
+                            values.includes(source.id)
+                              ? values.filter((id) => id !== source.id)
+                              : [...values, source.id],
+                          )
+                        }
+                      >
+                        <span
+                          aria-hidden="true"
+                          className={cn(
+                            'grid size-5 shrink-0 place-items-center rounded-full border',
+                            included
+                              ? 'border-accent bg-accent text-accent-fg'
+                              : 'border-line-strong',
+                          )}
+                        >
+                          {included && <CheckIcon width={12} height={12} />}
+                        </span>
+                        <span className="min-w-0 break-words">{source.name}</span>
+                      </button>
+                    );
+                  })}
+                  {sources?.length === 0 && (
+                    <p className="px-2 py-4 text-sm text-ink-soft">No other courses</p>
+                  )}
+                </div>
               </fieldset>
               <input
                 ref={fileInput}
@@ -192,7 +224,17 @@ function CourseMergePage({ courseId, courseName }: { courseId: string; courseNam
                   ))}
                 </ul>
               )}
-              <div className="flex flex-wrap gap-2">
+              <div className="flex flex-wrap items-center justify-between gap-3">
+                <Button
+                  type="button"
+                  variant="ghost"
+                  className="-ml-3"
+                  disabled={busy}
+                  onClick={() => fileInput.current?.click()}
+                >
+                  <UploadIcon width={16} height={16} />
+                  Upload course files
+                </Button>
                 <Button
                   type="submit"
                   variant="primary"
@@ -200,18 +242,9 @@ function CourseMergePage({ courseId, courseName }: { courseId: string; courseNam
                 >
                   Review merge
                 </Button>
-                <Button
-                  type="button"
-                  variant="secondary"
-                  disabled={busy}
-                  onClick={() => fileInput.current?.click()}
-                >
-                  <UploadIcon width={16} height={16} />
-                  Upload course files
-                </Button>
               </div>
             </form>
-          </SectionCard>
+          </section>
         )}
       </StepSwap>
       {busy && (
@@ -219,11 +252,11 @@ function CourseMergePage({ courseId, courseName }: { courseId: string; courseNam
           Working…
         </p>
       )}
-      {error && (
-        <p role="alert" className="mt-4 text-sm text-negative">
+      <AnimatedDisclosure open={Boolean(error)} innerClassName="pt-4">
+        <p role="alert" className="text-sm text-negative">
           {error}
         </p>
-      )}
+      </AnimatedDisclosure>
     </div>
   );
 }
