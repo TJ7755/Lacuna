@@ -31,6 +31,10 @@ it('sorts keyboard decisions, advances to the next card and applies only include
   );
   const workspace = screen.getByRole('region', { name: 'Merge review' });
   const rows = within(workspace);
+  fireEvent.click(rows.getByRole('radio', { name: 'Skipped' }));
+  expect(rows.getByRole('status')).toHaveTextContent('Nothing skipped yet.');
+  expect(rows.queryByRole('searchbox')).not.toBeInTheDocument();
+  fireEvent.click(rows.getByRole('radio', { name: 'To review' }));
   const selected = () => rows.getByRole('button', { current: true });
   const first = selected().getAttribute('aria-label');
   fireEvent.keyDown(selected(), { key: 'ArrowRight' });

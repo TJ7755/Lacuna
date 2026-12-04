@@ -164,24 +164,27 @@ export function MergeWorkspace({
   const feedbackDuration = `${MOTION_DURATION.feedback * speedMultiplier(motionSpeed)}s`;
   const deferredQuery = useDeferredValue(query.trim().toLowerCase());
   const [decisions, setDecisions] = useState<MergeDecisions>({ notes: {}, cards: {}, images: {} });
+  const queuedItems = useMemo(
+    () => items.filter((item) => (reviewed[item.id] ?? 'pending') === queue),
+    [items, queue, reviewed],
+  );
   const filtered = useMemo(
     () =>
-      items.filter(
+      queuedItems.filter(
         (item) =>
-          (reviewed[item.id] ?? 'pending') === queue &&
-          (!deferredQuery ||
-            [
-              item.lesson,
-              item.current?.title,
-              item.current?.body,
-              ...item.incoming.flatMap(({ source, content }) => [
-                source,
-                content.title,
-                content.body,
-              ]),
-            ].some((value) => value?.toLowerCase().includes(deferredQuery))),
+          !deferredQuery ||
+          [
+            item.lesson,
+            item.current?.title,
+            item.current?.body,
+            ...item.incoming.flatMap(({ source, content }) => [
+              source,
+              content.title,
+              content.body,
+            ]),
+          ].some((value) => value?.toLowerCase().includes(deferredQuery)),
       ),
-    [items, queue, reviewed, deferredQuery],
+    [queuedItems, deferredQuery],
   );
   const currentIndex = Math.max(
     filtered.findIndex((item) => item.id === activeId),
@@ -311,44 +314,60 @@ export function MergeWorkspace({
       aria-label="Merge review"
       className="space-y-8 focus:outline-none"
     >
-      <div className="flex flex-wrap items-start justify-between gap-3">
-        {preview.newLessons.length > 0 && (
-          <div className="text-sm">
-            <Button
-              variant="ghost"
-              size="sm"
-              className="-ml-3"
-              aria-expanded={lessonsOpen}
-              aria-controls="merge-new-lessons"
-              onClick={() => setLessonsOpen(!lessonsOpen)}
-            >
-              New lessons
-              <ChevronDownIcon
-                width={16}
-                height={16}
-                className={cn('transition-transform', lessonsOpen && 'rotate-180')}
-                style={{ transitionDuration: feedbackDuration }}
-              />
-            </Button>
-            <div id="merge-new-lessons">
-              <AnimatedDisclosure open={lessonsOpen} innerClassName="pt-2">
-                <ul className="space-y-1 pl-4 text-ink">
-                  {preview.newLessons.map((lesson) => (
-                    <li key={lesson.key}>{lesson.incoming?.n}</li>
-                  ))}
-                </ul>
-              </AnimatedDisclosure>
-            </div>
-          </div>
+      <div className="flex flex-wrap items-start justify-between gap-4">
+        {items.length > 0 && (
+          <SegmentedPills
+            label="Review queue"
+            options={[
+              { value: 'pending', label: 'To review' },
+              { value: 'included', label: 'Included' },
+              { value: 'skipped', label: 'Skipped' },
+            ]}
+            value={queue}
+            onChange={(value) => {
+              setDirection(0);
+              setQueue(value);
+            }}
+            size="sm"
+          />
         )}
-        <Button
-          variant="primary"
-          className="ml-auto"
-          disabled={busy || !hasChanges || invalidEdit}
-          onClick={applyReviewed}
-        >
-          Merge
-        </Button>
+        <div className="ml-auto flex flex-wrap items-start gap-3">
+          {preview.newLessons.length > 0 && (
+            <div className="text-sm">
+              <Button
+                variant="ghost"
+                size="sm"
+                aria-expanded={lessonsOpen}
+                aria-controls="merge-new-lessons"
+                onClick={() => setLessonsOpen(!lessonsOpen)}
+              >
+                New lessons
+                <ChevronDownIcon
+                  width={16}
+                  height={16}
+                  className={cn('transition-transform', lessonsOpen && 'rotate-180')}
+                  style={{ transitionDuration: feedbackDuration }}
+                />
+              </Button>
+              <div id="merge-new-lessons">
+                <AnimatedDisclosure open={lessonsOpen} innerClassName="pt-2">
+                  <ul className="space-y-1 pl-4 text-ink">
+                    {preview.newLessons.map((lesson) => (
+                      <li key={lesson.key}>{lesson.incoming?.n}</li>
+                    ))}
+                  </ul>
+                </AnimatedDisclosure>
+              </div>
+            </div>
+          )}
+          <Button
+            variant="primary"
+            disabled={busy || !hasChanges || invalidEdit}
+            onClick={applyReviewed}
+          >
+            Merge
+          </Button>
+        </div>
       </div>
       {preview.excluded > 0 && (
         <p className="text-sm text-ink-soft">
@@ -358,10 +377,10 @@ export function MergeWorkspace({
       <div
         className={cn(
           'grid items-start gap-7',
-          items.length > 0 && 'lg:grid-cols-[minmax(12rem,0.85fr)_minmax(0,2.65fr)]',
+          queuedItems.length > 0 && 'lg:grid-cols-[minmax(12rem,0.85fr)_minmax(0,2.65fr)]',
         )}
       >
-        {items.length > 0 && (
+        {queuedItems.length > 0 && (
           <div className="min-w-0 space-y-4">
             <Input
               type="search"
@@ -373,20 +392,6 @@ export function MergeWorkspace({
                 setDirection(0);
                 setQuery(event.target.value);
               }}
-            />
-            <SegmentedPills
-              label="Review queue"
-              options={[
-                { value: 'pending', label: 'To review' },
-                { value: 'included', label: 'Included' },
-                { value: 'skipped', label: 'Skipped' },
-              ]}
-              value={queue}
-              onChange={(value) => {
-                setDirection(0);
-                setQueue(value);
-              }}
-              size="sm"
             />
             <div className="max-h-[min(34rem,52vh)] overflow-y-auto" aria-label="Merge changes">
               <div ref={containerRef} className="relative" style={{ height: totalHeight }}>
@@ -429,15 +434,6 @@ export function MergeWorkspace({
                   );
                 })}
               </div>
-              {!filtered.length && (
-                <p className="py-2 text-sm text-ink-soft">
-                  {deferredQuery
-                    ? 'No matching changes.'
-                    : queue === 'pending'
-                      ? 'Review complete.'
-                      : 'No changes here.'}
-                </p>
-              )}
             </div>
           </div>
         )}
@@ -445,8 +441,8 @@ export function MergeWorkspace({
           {items.length > 0 && (
             <>
               <MeasuredHeight>
-                <StepSwap stepKey={current?.id ?? 'empty'} direction={direction}>
-                  {current && (
+                <StepSwap stepKey={current?.id ?? `empty-${queue}`} direction={direction}>
+                  {current ? (
                     <MergeItemEditor
                       item={current}
                       decision={currentDecision}
@@ -456,6 +452,16 @@ export function MergeWorkspace({
                       resolveMedia={resolveMedia}
                       disabled={busy}
                     />
+                  ) : (
+                    <p role="status" className="py-12 text-center text-sm text-ink-soft">
+                      {queuedItems.length
+                        ? 'No items match your search.'
+                        : queue === 'pending'
+                          ? 'All items reviewed.'
+                          : queue === 'included'
+                            ? 'Nothing included yet.'
+                            : 'Nothing skipped yet.'}
+                    </p>
                   )}
                 </StepSwap>
               </MeasuredHeight>
