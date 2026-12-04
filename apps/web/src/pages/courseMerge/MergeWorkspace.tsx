@@ -318,6 +318,7 @@ export function MergeWorkspace({
         {items.length > 0 && (
           <SegmentedPills
             label="Review queue"
+            className="[&>button:focus-visible]:ring-0! [&>button:focus-visible]:underline [&>button:focus-visible]:decoration-2 [&>button:focus-visible]:underline-offset-4"
             options={[
               { value: 'pending', label: 'To review' },
               { value: 'included', label: 'Included' },
