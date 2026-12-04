@@ -8,6 +8,7 @@ import { Button } from '../../components/ui/Button';
 import { Field, Input } from '../../components/ui/Field';
 import { MeasuredHeight } from '../../components/ui/MeasuredHeight';
 import { SectionCard } from '../../components/ui/SectionCard';
+import { StepSwap } from '../../components/ui/StepSwap';
 import { assetUrl } from '../../db/assets';
 import { resolveAssetUrl } from '../../db/assetCache';
 import type { MergeImage } from '../../db/courseMergeImages';
@@ -100,9 +101,9 @@ export function MergeItemEditor({
     });
 
   return (
-    <SectionCard compact className="min-w-0 p-0!">
+    <SectionCard compact className="min-w-0 space-y-5 md:p-7">
       {sharedTitle && (
-        <div className="border-b border-line px-6 py-5 text-base font-semibold text-ink">
+        <div className="text-base font-semibold text-ink">
           {note ? (
             sharedTitle
           ) : (
@@ -114,9 +115,9 @@ export function MergeItemEditor({
           )}
         </div>
       )}
-      <div className={item.current ? 'grid min-w-0 md:grid-cols-2' : undefined}>
+      <div className={item.current ? 'grid min-w-0 gap-4 md:grid-cols-2' : undefined}>
         {item.current && (
-          <section className="min-w-0 px-6 py-5">
+          <section className="min-w-0 p-4">
             <h2 className="mb-3 text-sm font-medium text-ink-soft">Current</h2>
             <ContentPreview
               item={item.current}
@@ -126,13 +127,7 @@ export function MergeItemEditor({
             />
           </section>
         )}
-        <section
-          className={
-            item.current
-              ? 'min-w-0 border-t border-line px-6 py-5 md:border-l md:border-t-0'
-              : 'min-w-0 px-6 py-5'
-          }
-        >
+        <section className={item.current ? 'min-w-0 rounded-2xl bg-ink/[0.04] p-4' : 'min-w-0'}>
           <div className="mb-3 flex flex-wrap items-baseline justify-between gap-2">
             <h2 className="text-sm font-medium text-ink-soft">
               {item.incoming.length === 1 ? incoming.source : 'Incoming'}
@@ -152,17 +147,21 @@ export function MergeItemEditor({
               </select>
             )}
           </div>
-          <ContentPreview
-            item={incoming.content}
-            note={note}
-            resolveMedia={resolveMedia}
-            showTitle={!sharedTitle}
-          />
+          <MeasuredHeight>
+            <StepSwap stepKey={String(sourceIndex)}>
+              <ContentPreview
+                item={incoming.content}
+                note={note}
+                resolveMedia={resolveMedia}
+                showTitle={!sharedTitle}
+              />
+            </StepSwap>
+          </MeasuredHeight>
         </section>
       </div>
-      <div className="border-t border-line">
+      <div>
         <div
-          className="flex flex-wrap items-center justify-between gap-2 px-6 py-3"
+          className="flex flex-wrap items-center justify-between gap-2"
           role="group"
           aria-label="Merge result"
         >
@@ -211,67 +210,69 @@ export function MergeItemEditor({
         </div>
         <MeasuredHeight>
           {item.paired && (primary >= 0 || decision?.edited || edit) && (
-            <p className="px-6 pb-4 text-sm text-ink-soft">
+            <p className="pt-4 text-sm text-ink-soft">
               This result also updates the linked reverse card.
             </p>
           )}
           {showResult && (
-            <div className="border-t border-line px-6 py-5">
+            <div className="pt-6">
               <h2 className="mb-4 text-sm font-medium text-ink-soft">Result</h2>
-              {edit ? (
-                <div className="space-y-4">
-                  {note ? (
-                    <Field label="Note title">
-                      <Input
+              <StepSwap stepKey={edit ? 'edit' : 'preview'}>
+                {edit ? (
+                  <div className="space-y-4">
+                    {note ? (
+                      <Field label="Note title">
+                        <Input
+                          autoFocus
+                          value={(result ?? incoming.content).title}
+                          onChange={(event) => withResult({ title: event.target.value })}
+                        />
+                      </Field>
+                    ) : (
+                      <MarkdownEditor
+                        label="Front"
                         autoFocus
                         value={(result ?? incoming.content).title}
-                        onChange={(event) => withResult({ title: event.target.value })}
+                        onChange={(title) => withResult({ title })}
+                        allowImages={false}
+                        allowCloze={cloze}
+                        compactToolbar
+                        hidePreview
+                        minRows={3}
                       />
-                    </Field>
-                  ) : (
-                    <MarkdownEditor
-                      label="Front"
-                      autoFocus
-                      value={(result ?? incoming.content).title}
-                      onChange={(title) => withResult({ title })}
-                      allowImages={false}
-                      allowCloze={cloze}
-                      compactToolbar
-                      hidePreview
-                      minRows={3}
-                    />
-                  )}
-                  {payload?.kind === 'numeric' && (
-                    <NumericAnswerEditor
-                      value={payload.answer}
-                      onChange={(numericAnswer) => withResult({ numericAnswer })}
-                    />
-                  )}
-                  {!cloze && (
-                    <MarkdownEditor
-                      label={
-                        note
-                          ? 'Note content'
-                          : payload?.kind === 'numeric' || payload?.kind === 'working'
-                            ? 'Explanation'
-                            : 'Back'
-                      }
-                      value={(result ?? incoming.content).body}
-                      onChange={(body) => withResult({ body })}
-                      allowImages={false}
-                      compactToolbar
-                      hidePreview
-                      minRows={4}
-                    />
-                  )}
-                </div>
-              ) : result ? (
-                <ContentPreview
-                  item={{ ...result, cloze }}
-                  note={note}
-                  resolveMedia={resolveMedia}
-                />
-              ) : null}
+                    )}
+                    {payload?.kind === 'numeric' && (
+                      <NumericAnswerEditor
+                        value={payload.answer}
+                        onChange={(numericAnswer) => withResult({ numericAnswer })}
+                      />
+                    )}
+                    {!cloze && (
+                      <MarkdownEditor
+                        label={
+                          note
+                            ? 'Note content'
+                            : payload?.kind === 'numeric' || payload?.kind === 'working'
+                              ? 'Explanation'
+                              : 'Back'
+                        }
+                        value={(result ?? incoming.content).body}
+                        onChange={(body) => withResult({ body })}
+                        allowImages={false}
+                        compactToolbar
+                        hidePreview
+                        minRows={4}
+                      />
+                    )}
+                  </div>
+                ) : result ? (
+                  <ContentPreview
+                    item={{ ...result, cloze }}
+                    note={note}
+                    resolveMedia={resolveMedia}
+                  />
+                ) : null}
+              </StepSwap>
               {error && (
                 <p
                   role="alert"
@@ -283,7 +284,7 @@ export function MergeItemEditor({
             </div>
           )}
           {copies.map((copy) => (
-            <div key={copy} className="space-y-2 border-t border-line px-6 py-5">
+            <div key={copy} className="space-y-2 pt-6">
               <p className="text-xs font-semibold text-ink-soft">
                 Separate copy from {item.incoming[copy].source}
               </p>
@@ -331,25 +332,14 @@ function ContentPreview({
           />
         ))}
       {(item.payload?.kind === 'numeric' || item.payload?.kind === 'working') && (
-        <div className={showTitle ? 'space-y-1 border-t border-line pt-3' : 'space-y-1'}>
+        <div className="space-y-1">
           <p className="text-xs font-semibold text-ink-soft">
             {item.payload.kind === 'numeric' ? 'Graded answer' : 'Mark scheme'}
           </p>
           <StructuredCardAnswer payload={item.payload} />
         </div>
       )}
-      {item.body && (
-        <div
-          className={
-            !note &&
-            (showTitle || item.payload?.kind === 'numeric' || item.payload?.kind === 'working')
-              ? 'border-t border-line pt-3'
-              : undefined
-          }
-        >
-          <MarkdownView source={resolveMedia(item.body)} enlargeImages />
-        </div>
-      )}
+      {item.body && <MarkdownView source={resolveMedia(item.body)} enlargeImages />}
     </div>
   );
 }

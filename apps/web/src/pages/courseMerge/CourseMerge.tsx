@@ -9,6 +9,8 @@ import { CheckIcon, ChevronLeftIcon, UploadIcon } from '../../components/ui/icon
 import { PageLoading } from '../../components/ui/PageLoadingBoundary';
 import { NavigationGuard, type NavigationGuardHandle } from '../../components/ui/NavigationGuard';
 import { AnimatedDisclosure } from '../../components/ui/AnimatedDisclosure';
+import { MeasuredHeight } from '../../components/ui/MeasuredHeight';
+import { MOTION_DURATION } from '../../components/ui/motion';
 import { StepSwap } from '../../components/ui/StepSwap';
 import { useToast } from '../../components/ui/Toast';
 import { cn } from '../../components/ui/cn';
@@ -16,6 +18,7 @@ import { db } from '../../db/schema';
 import { decodeCourseFile, MAX_COURSE_FILE_BYTES, type CourseFile } from '../../db/courseFile';
 import { mergeCourses, previewCourseMerge, type CourseMergeInput } from '../../db/mergeCourses';
 import { useCourse } from '../../state/useCourseData';
+import { speedMultiplier, useMotionSpeed } from '../../state/motionSpeed';
 import { MergeWorkspace, type MergeDecisions } from './MergeWorkspace';
 
 export default function CourseMerge() {
@@ -35,6 +38,8 @@ export default function CourseMerge() {
 function CourseMergePage({ courseId, courseName }: { courseId: string; courseName: string }) {
   const navigate = useNavigate();
   const { notify } = useToast();
+  const [motionSpeed] = useMotionSpeed();
+  const feedbackDuration = `${MOTION_DURATION.feedback * speedMultiplier(motionSpeed)}s`;
   const [selected, setSelected] = useState<string[]>([]);
   const [files, setFiles] = useState<File[]>([]);
   const [draft, setDraft] = useState<{
@@ -154,7 +159,7 @@ function CourseMergePage({ courseId, courseName }: { courseId: string; courseNam
             >
               <fieldset className="min-w-0">
                 <legend className="sr-only">Source courses</legend>
-                <div className="divide-y divide-line overflow-hidden rounded-2xl border border-line">
+                <div className="overflow-hidden rounded-2xl bg-surface">
                   {sources?.map((source) => {
                     const included = selected.includes(source.id);
                     return (
@@ -162,6 +167,7 @@ function CourseMergePage({ courseId, courseName }: { courseId: string; courseNam
                         key={source.id}
                         type="button"
                         aria-pressed={included}
+                        style={{ transitionDuration: feedbackDuration }}
                         disabled={busy}
                         className={cn(
                           'flex min-h-12 w-full items-center gap-3 px-4 py-3 text-left text-sm text-ink transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-accent-ink',
@@ -177,14 +183,20 @@ function CourseMergePage({ courseId, courseName }: { courseId: string; courseNam
                       >
                         <span
                           aria-hidden="true"
+                          style={{ transitionDuration: feedbackDuration }}
                           className={cn(
-                            'grid size-5 shrink-0 place-items-center rounded-full border',
+                            'grid size-5 shrink-0 place-items-center rounded-full border transition-colors',
                             included
                               ? 'border-accent bg-accent text-accent-fg'
                               : 'border-line-strong',
                           )}
                         >
-                          {included && <CheckIcon width={12} height={12} />}
+                          <CheckIcon
+                            width={12}
+                            height={12}
+                            className={cn('transition-opacity', !included && 'opacity-0')}
+                            style={{ transitionDuration: feedbackDuration }}
+                          />
                         </span>
                         <span className="min-w-0 break-words">{source.name}</span>
                       </button>
@@ -204,54 +216,61 @@ function CourseMergePage({ courseId, courseName }: { courseId: string; courseNam
                 accept=".lacuna"
                 onChange={(event) => setFiles(Array.from(event.target.files ?? []))}
               />
-              {files.length > 0 && (
-                <ul aria-label="Selected files" className="space-y-2">
-                  {files.map((file, index) => (
-                    <li key={index} className="flex flex-wrap items-center justify-between gap-2">
-                      <span className="break-all text-sm text-ink">{file.name}</span>
-                      <Button
-                        type="button"
-                        variant="ghost"
-                        aria-label={`Remove ${file.name}`}
-                        disabled={busy}
-                        onClick={() =>
-                          setFiles((current) => current.filter((_, item) => item !== index))
-                        }
-                      >
-                        Remove
-                      </Button>
-                    </li>
-                  ))}
-                </ul>
-              )}
-              <div className="flex flex-wrap items-center justify-between gap-3">
-                <Button
-                  type="button"
-                  variant="ghost"
-                  className="-ml-3"
-                  disabled={busy}
-                  onClick={() => fileInput.current?.click()}
-                >
-                  <UploadIcon width={16} height={16} />
-                  Upload course files
-                </Button>
-                <Button
-                  type="submit"
-                  variant="primary"
-                  disabled={busy || (!selected.length && !files.length)}
-                >
-                  Review merge
-                </Button>
+              <div>
+                <MeasuredHeight>
+                  {files.length > 0 && (
+                    <ul aria-label="Selected files" className="space-y-2 pb-7">
+                      {files.map((file, index) => (
+                        <li
+                          key={index}
+                          className="flex flex-wrap items-center justify-between gap-2"
+                        >
+                          <span className="break-all text-sm text-ink">{file.name}</span>
+                          <Button
+                            type="button"
+                            variant="ghost"
+                            aria-label={`Remove ${file.name}`}
+                            disabled={busy}
+                            onClick={() =>
+                              setFiles((current) => current.filter((_, item) => item !== index))
+                            }
+                          >
+                            Remove
+                          </Button>
+                        </li>
+                      ))}
+                    </ul>
+                  )}
+                </MeasuredHeight>
+                <div className="flex flex-wrap items-center justify-between gap-3">
+                  <Button
+                    type="button"
+                    variant="ghost"
+                    className="-ml-3"
+                    disabled={busy}
+                    onClick={() => fileInput.current?.click()}
+                  >
+                    <UploadIcon width={16} height={16} />
+                    Upload course files
+                  </Button>
+                  <Button
+                    type="submit"
+                    variant="primary"
+                    disabled={busy || (!selected.length && !files.length)}
+                  >
+                    Review merge
+                  </Button>
+                </div>
               </div>
             </form>
           </section>
         )}
       </StepSwap>
-      {busy && (
-        <p role="status" className="mt-4 text-sm text-ink-soft">
+      <AnimatedDisclosure open={busy} innerClassName="pt-4">
+        <p role="status" className="text-sm text-ink-soft">
           Working…
         </p>
-      )}
+      </AnimatedDisclosure>
       <AnimatedDisclosure open={Boolean(error)} innerClassName="pt-4">
         <p role="alert" className="text-sm text-negative">
           {error}

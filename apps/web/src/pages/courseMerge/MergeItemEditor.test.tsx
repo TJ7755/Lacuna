@@ -1,4 +1,5 @@
-import { fireEvent, render, screen } from '@testing-library/react';
+import { fireEvent, render, screen, waitFor } from '@testing-library/react';
+import { domAnimation, LazyMotion } from 'motion/react';
 import { useState } from 'react';
 import { expect, it } from 'vitest';
 import type { CourseMergeDecision } from '../../db/mergeCourses';
@@ -17,12 +18,16 @@ function renderEditor(item: ReviewItem) {
       />
     );
   }
-  render(<Editor />);
+  render(
+    <LazyMotion features={domAnimation}>
+      <Editor />
+    </LazyMotion>,
+  );
 }
 
 const click = (name: string) => fireEvent.click(screen.getByRole('button', { name }));
 
-it('can keep the original of an already edited new note', () => {
+it('can keep the original of an already edited new note', async () => {
   renderEditor({
     id: 'note:summary',
     key: 'summary',
@@ -38,12 +43,12 @@ it('can keep the original of an already edited new note', () => {
   });
   click('Add copy');
   click('Preview result');
-  expect(screen.getByText('My summary')).toBeVisible();
+  await waitFor(() => expect(screen.getByText('My summary')).toBeVisible());
   expect(screen.getByText('Separate copy from Biology')).toBeVisible();
   expect(screen.getAllByText('Published summary')).toHaveLength(2);
 });
 
-it('keeps the edited graded answer when adding the original numeric card as a copy', () => {
+it('keeps the edited graded answer when adding the original numeric card as a copy', async () => {
   renderEditor({
     id: 'card:algebra',
     key: 'algebra',
@@ -69,6 +74,6 @@ it('keeps the edited graded answer when adding the original numeric card as a co
   });
   click('Add copy');
   click('Preview result');
-  expect(screen.getByText('5')).toBeVisible();
+  await waitFor(() => expect(screen.getByText('5')).toBeVisible());
   expect(screen.getAllByText('4')).toHaveLength(2);
 });

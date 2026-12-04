@@ -1,8 +1,11 @@
 import { useDeferredValue, useEffect, useMemo, useRef, useState, type KeyboardEvent } from 'react';
 import { COURSE_PAGE_TITLE } from '../../components/course/coursePageLayout';
+import { AnimatedDisclosure } from '../../components/ui/AnimatedDisclosure';
 import { Button } from '../../components/ui/Button';
 import { Input } from '../../components/ui/Field';
-import { ChevronLeftIcon, ChevronRightIcon } from '../../components/ui/icons';
+import { ChevronDownIcon, ChevronLeftIcon, ChevronRightIcon } from '../../components/ui/icons';
+import { MeasuredHeight } from '../../components/ui/MeasuredHeight';
+import { MOTION_DURATION } from '../../components/ui/motion';
 import { SegmentedPills } from '../../components/ui/SegmentedPills';
 import { StepSwap, stepSwapTiming } from '../../components/ui/StepSwap';
 import { cn } from '../../components/ui/cn';
@@ -14,7 +17,7 @@ import {
   type previewCourseMerge,
 } from '../../db/mergeCourses';
 import { useVirtualList } from '../../hooks/useVirtualList';
-import { getMotionMultiplier } from '../../state/motionSpeed';
+import { getMotionMultiplier, speedMultiplier, useMotionSpeed } from '../../state/motionSpeed';
 import { itemEditError, MergeItemEditor, type ReviewItem } from './MergeItemEditor';
 
 type Preview = Awaited<ReturnType<typeof previewCourseMerge>>;
@@ -156,6 +159,9 @@ export function MergeWorkspace({
   const [activeId, setActiveId] = useState(items[0]?.id);
   const [filter, setFilter] = useState<'all' | 'conflicts'>('all');
   const [query, setQuery] = useState('');
+  const [lessonsOpen, setLessonsOpen] = useState(false);
+  const [motionSpeed] = useMotionSpeed();
+  const feedbackDuration = `${MOTION_DURATION.feedback * speedMultiplier(motionSpeed)}s`;
   const deferredQuery = useDeferredValue(query.trim().toLowerCase());
   const [decisions, setDecisions] = useState<MergeDecisions>({ notes: {}, cards: {}, images: {} });
   const conflicts = items.filter(isConflict).length;
@@ -232,7 +238,7 @@ export function MergeWorkspace({
 
   return (
     <section aria-labelledby="merge-workspace-title" className="space-y-8">
-      <header className="flex flex-wrap items-end justify-between gap-5 border-b border-line pb-6">
+      <header className="flex flex-wrap items-end justify-between gap-5">
         <h1 id="merge-workspace-title" tabIndex={-1} className={COURSE_PAGE_TITLE}>
           Merge into {courseName}
         </h1>
@@ -250,14 +256,33 @@ export function MergeWorkspace({
         </p>
       )}
       {preview.newLessons.length > 0 && (
-        <details className="text-sm">
-          <summary className="w-fit cursor-pointer text-ink-soft">New lessons</summary>
-          <ul className="mt-2 space-y-1 pl-4 text-ink">
-            {preview.newLessons.map((lesson) => (
-              <li key={lesson.key}>{lesson.incoming?.n}</li>
-            ))}
-          </ul>
-        </details>
+        <div className="text-sm">
+          <Button
+            variant="ghost"
+            size="sm"
+            className="-ml-3"
+            aria-expanded={lessonsOpen}
+            aria-controls="merge-new-lessons"
+            onClick={() => setLessonsOpen(!lessonsOpen)}
+          >
+            New lessons
+            <ChevronDownIcon
+              width={16}
+              height={16}
+              className={cn('transition-transform', lessonsOpen && 'rotate-180')}
+              style={{ transitionDuration: feedbackDuration }}
+            />
+          </Button>
+          <div id="merge-new-lessons">
+            <AnimatedDisclosure open={lessonsOpen} innerClassName="pt-2">
+              <ul className="space-y-1 pl-4 text-ink">
+                {preview.newLessons.map((lesson) => (
+                  <li key={lesson.key}>{lesson.incoming?.n}</li>
+                ))}
+              </ul>
+            </AnimatedDisclosure>
+          </div>
+        </div>
       )}
       <div
         className={cn(
@@ -266,7 +291,7 @@ export function MergeWorkspace({
         )}
       >
         {items.length > 1 && (
-          <div className="min-w-0 space-y-4 border-b border-line pb-5 lg:border-b-0 lg:border-r lg:pb-0 lg:pr-5">
+          <div className="min-w-0 space-y-4">
             <Input
               type="search"
               aria-label="Find a change"
@@ -319,7 +344,10 @@ export function MergeWorkspace({
                           ? 'bg-ink/10 font-semibold text-ink'
                           : 'text-ink-soft hover:bg-ink/5',
                       )}
-                      style={{ transform: `translateY(${start}px)` }}
+                      style={{
+                        transform: `translateY(${start}px)`,
+                        transitionDuration: feedbackDuration,
+                      }}
                       onClick={() => selectIndex(index)}
                       onKeyDown={navigateRows}
                     >
@@ -337,15 +365,17 @@ export function MergeWorkspace({
         <div className="min-w-0 space-y-4">
           {current && (
             <>
-              <StepSwap stepKey={current.id} direction={direction}>
-                <MergeItemEditor
-                  item={current}
-                  decision={currentDecision}
-                  onChange={(decision) => setDecision(current, decision)}
-                  resolveMedia={resolveMedia}
-                  disabled={busy}
-                />
-              </StepSwap>
+              <MeasuredHeight>
+                <StepSwap stepKey={current.id} direction={direction}>
+                  <MergeItemEditor
+                    item={current}
+                    decision={currentDecision}
+                    onChange={(decision) => setDecision(current, decision)}
+                    resolveMedia={resolveMedia}
+                    disabled={busy}
+                  />
+                </StepSwap>
+              </MeasuredHeight>
               {filtered.length > 1 && (
                 <div className="flex items-center justify-end gap-2">
                   <Button
