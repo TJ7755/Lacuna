@@ -16,7 +16,8 @@ interface StepMotion {
   departure?: StepDeparture;
 }
 
-const CARD_EXIT_DISTANCE = 112;
+// The exit travels one pane width, measured in percentages. Decisions start at rest.
+const CARD_EXIT_DISTANCE = 100;
 
 /** Maximum time the outgoing card can retain resources used by its content. */
 export function stepCardExitDuration(multiplier: number) {
@@ -93,17 +94,22 @@ const StepSwapSurface = forwardRef<
                     : { opacity: 1, x: 0 },
               exit: ({ direction, departure }: StepMotion) => {
                 if (departure?.from === stepKey) {
-                  const x = departure.side === 'left' ? -CARD_EXIT_DISTANCE : CARD_EXIT_DISTANCE;
-                  const flight = cardExitTransition(multiplier, 0, x, 0);
+                  const right = departure.side === 'right';
+                  const x = right ? CARD_EXIT_DISTANCE : -CARD_EXIT_DISTANCE;
+                  const flight = cardExitTransition(multiplier, 0, CARD_EXIT_DISTANCE, 0);
                   return {
-                    opacity: 0,
-                    x,
+                    opacity: 1,
+                    x: `${x}%`,
+                    // Clip only the moving card at the pane edge. The next card and
+                    // any controls it opens keep their normal bounds.
+                    clipPath: [
+                      'inset(0% 0% 0% 0%)',
+                      right ? 'inset(0% 100% 0% 0%)' : 'inset(0% 0% 0% 100%)',
+                    ],
                     transition: {
                       x: flight,
-                      opacity: {
-                        duration: flight.duration,
-                        ease: (progress: number) => progress ** 4,
-                      },
+                      clipPath: flight,
+                      opacity: { duration: 0 },
                     },
                   };
                 }

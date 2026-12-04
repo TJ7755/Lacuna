@@ -466,7 +466,7 @@ export function MergeWorkspace({
       <div
         className={cn(
           'grid items-start gap-7',
-          queuedItems.length > 0 && 'lg:grid-cols-[minmax(12rem,0.85fr)_minmax(0,2.65fr)]',
+          items.length > 0 && 'lg:grid-cols-[minmax(12rem,0.85fr)_minmax(0,2.65fr)]',
         )}
       >
         {queuedItems.length > 0 && (
@@ -526,7 +526,7 @@ export function MergeWorkspace({
             </div>
           </div>
         )}
-        <div className="min-w-0 space-y-4">
+        <div className={cn('min-w-0 space-y-4', items.length > 0 && 'lg:col-start-2')}>
           {items.length > 0 && (
             <>
               <MeasuredHeight>
