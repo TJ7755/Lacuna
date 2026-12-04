@@ -61,6 +61,15 @@ it('sorts keyboard decisions, advances to the next card and applies only include
   expect(skipped).toBeEnabled();
   fireEvent.click(included);
   expect(selected()).toHaveAccessibleName(new RegExp(first!.split(',')[0]));
+  fireEvent.click(rows.getByRole('button', { name: 'Edit result' }));
+  fireEvent.change(rows.getByRole('textbox', { name: 'Back' }), {
+    target: { value: 'Draft answer' },
+  });
+  fireEvent.click(rows.getByRole('button', { name: 'Merge' }));
+  const firstKey = preview.cardItems.find(
+    (item) => item.incoming[0].content.front === first!.split(',')[0],
+  )!.key;
+  expect(onApply.mock.lastCall?.[0].cards[firstKey]).toEqual({ primary: 0 });
   fireEvent.click(skipped);
   expect(selected()).toHaveAccessibleName(new RegExp(second!.split(',')[0]));
 

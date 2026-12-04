@@ -79,3 +79,27 @@ it('keeps the edited graded answer when adding the original numeric card as a co
   await waitFor(() => expect(screen.getByText('5')).toBeVisible());
   expect(screen.getAllByText('4')).toHaveLength(2);
 });
+
+it('offers a copy when a numeric card cannot replace a linked reverse pair', () => {
+  renderEditor({
+    id: 'card:pair',
+    key: 'pair',
+    kind: 'cards',
+    lesson: 'Algebra',
+    paired: true,
+    current: { title: 'Find x.', body: 'Current answer', textType: 'front_back' },
+    incoming: [
+      {
+        source: 'Maths',
+        content: {
+          title: 'Find x.',
+          body: 'Show your working.',
+          textType: 'numeric',
+          payload: { v: 1, kind: 'numeric', answer: { kind: 'exact', value: '4' } },
+        },
+      },
+    ],
+  });
+  expect(screen.getByRole('button', { name: 'Use incoming' })).toBeDisabled();
+  expect(screen.getByRole('button', { name: 'Keep both' })).toBeEnabled();
+});

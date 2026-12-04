@@ -1,4 +1,4 @@
-import { forwardRef, useLayoutEffect, useRef } from 'react';
+import { forwardRef, useLayoutEffect, useRef, useState } from 'react';
 import { AnimatePresence, m as motion, useIsPresent, usePresenceData } from 'motion/react';
 import { speedMultiplier, useMotionSpeed } from '../../state/motionSpeed';
 import { cardExitTransition } from './cardExitTransition';
@@ -57,10 +57,12 @@ const StepSwapSurface = forwardRef<
 ) {
   const isPresent = useIsPresent();
   const presenceMotion: StepMotion | undefined = usePresenceData();
-  const departure =
-    !isPresent && presenceMotion?.departure?.from === stepKey
-      ? presenceMotion.departure.side
-      : undefined;
+  const [retainedDeparture, setRetainedDeparture] = useState<StepDeparture['side']>();
+  const side =
+    presenceMotion?.departure?.from === stepKey ? presenceMotion.departure.side : undefined;
+  const departure = isPresent ? undefined : (retainedDeparture ?? side);
+  // Presence shares the latest custom value across overlapping exits.
+  if (departure !== retainedDeparture) setRetainedDeparture(departure);
   return (
     <motion.div
       ref={ref}

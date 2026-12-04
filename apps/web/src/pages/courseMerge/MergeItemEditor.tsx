@@ -13,6 +13,7 @@ import { assetUrl } from '../../db/assets';
 import { resolveAssetUrl } from '../../db/assetCache';
 import type { MergeImage } from '../../db/courseMergeImages';
 import {
+  canReplaceMergePair,
   mergeEditError,
   type mergeCardTextType,
   type CourseMergeDecision,
@@ -38,9 +39,22 @@ export type ReviewItem = {
 };
 
 export function itemEditError(item: ReviewItem, decision: CourseMergeDecision | undefined) {
-  if (!decision?.edited) return;
+  if (!decision) return;
   const selected = decision.primary < 0 ? item.current : item.incoming[decision.primary]?.content;
-  return mergeEditError(selected?.textType, decision.edited);
+  if (
+    item.paired &&
+    (decision.primary >= 0 || decision.edited) &&
+    (!selected ||
+      !canReplaceMergePair(
+        selected.textType,
+        decision.edited?.title ?? selected.title,
+        decision.edited?.body ?? selected.body,
+        selected.payload,
+      ))
+  ) {
+    return 'Keep the incoming card as a separate copy to preserve this reversed pair.';
+  }
+  if (decision.edited) return mergeEditError(selected?.textType, decision.edited);
 }
 
 export function MergeItemEditor({
@@ -76,6 +90,7 @@ export function MergeItemEditor({
   const image = item.kind === 'images';
   const note = item.kind === 'notes';
   const error = itemEditError(item, decision);
+  const incomingError = itemEditError(item, { primary: sourceIndex });
   const skipped = Boolean(decision && !edited && primary < 0 && !copies.length);
   const included = Boolean(decision && !edited && primary === sourceIndex);
   const showResultError = error && (!edit || payload?.kind !== 'numeric' || !edited?.title.trim());
@@ -194,7 +209,7 @@ export function MergeItemEditor({
               variant={included ? 'inverse' : 'secondary'}
               aria-pressed={included}
               className="[[data-step-departure=right]_&]:border-positive/25 [[data-step-departure=right]_&]:bg-positive/15 [[data-step-departure=right]_&]:text-ink"
-              disabled={disabled || Boolean(edited && error)}
+              disabled={disabled || Boolean(edited ? error : incomingError)}
               onClick={() =>
                 edited && decision ? onChange(decision, true) : changePrimary(sourceIndex)
               }
@@ -376,9 +391,11 @@ function MergeImagePreview({
   useEffect(() => {
     if (local !== reference) return;
     let active = true;
-    void resolveAssetUrl(image.assetHash).then((url) => {
-      if (active) setStored({ hash: image.assetHash, url });
-    });
+    void resolveAssetUrl(image.assetHash)
+      .catch(() => null)
+      .then((url) => {
+        if (active) setStored({ hash: image.assetHash, url });
+      });
     return () => {
       active = false;
     };

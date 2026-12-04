@@ -51,7 +51,11 @@ describe('StepSwap', () => {
     expect(old.closest('[inert]')).toHaveAttribute('data-step-departure', 'right');
     expect(old.closest('[aria-hidden="true"]')).not.toBeNull();
     expect(screen.queryByRole('button', { name: 'Old choice' })).not.toBeInTheDocument();
-    expect(screen.getByRole('button', { name: 'New choice' }).closest('[inert]')).toBeNull();
+    const next = screen.getByRole('button', { name: 'New choice' });
+    expect(next.closest('[inert]')).toBeNull();
+    rerender(view('third', { from: 'second', side: 'left' }));
+    expect(old.closest('[inert]')).toHaveAttribute('data-step-departure', 'right');
+    expect(next.closest('[inert]')).toHaveAttribute('data-step-departure', 'left');
     rerender(view('first'));
     expect(screen.getByRole('button', { name: 'Old choice' })).toBe(old);
     expect(old.closest('[inert]')).toBeNull();

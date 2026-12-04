@@ -238,14 +238,23 @@ it('rejects a blank edited answer and keeps both IDs and histories when applying
   const input = { courseIds: [source.id], files: [] };
   const preview = await previewCourseMerge(destination.id, input);
   const key = preview.cardItems.find((item) => item.existing?.id === card.id)!.key;
+  const reverseKey = preview.cardItems.find(
+    (item) => item.incoming[0].content.front === 'cat (noun)',
+  )!.key;
   await expect(
     mergeCourses(destination.id, input, preview.fingerprint, {
       cards: { [key]: { primary: -1, edited: { title: 'chat', body: ' ' } } },
       notes: {},
     }),
   ).rejects.toThrow('Enter an answer.');
-  await mergeCourses(destination.id, input, preview.fingerprint, {
-    cards: { [key]: { primary: 0 } },
+  await db.cards.update(reverse.id, { tags: ['edited after preview'] });
+  const explicit = { cards: { [key]: { primary: 0 }, [reverseKey]: { primary: 0 } }, notes: {} };
+  await expect(mergeCourses(destination.id, input, preview.fingerprint, explicit)).rejects.toThrow(
+    'changed during review',
+  );
+  const refreshed = await previewCourseMerge(destination.id, input);
+  await mergeCourses(destination.id, input, refreshed.fingerprint, {
+    cards: explicit.cards,
     notes: {},
   });
   expect(await db.cards.get(card.id)).toMatchObject({
@@ -259,6 +268,98 @@ it('rejects a blank edited answer and keeps both IDs and histories when applying
     reverseCardId: card.id,
   });
   expect(await db.cards.where('courseId').equals(destination.id).count()).toBe(2);
+});
+
+it.each(['live', 'legacy file'] as const)(
+  'preserves the reverse-card relationship from a %s source',
+  async (sourceType) => {
+    const destination = await createCourse('French');
+    const source = await createCourse('Vocabulary');
+    const localWords = await createLesson(destination.id, 'Animals');
+    const sourceWords = await createLesson(source.id, 'Animals');
+    await db.lessons.update(sourceWords.id, { answerMode: 'type', requireCorrectSpelling: true });
+    const input = {
+      courseIds: sourceType === 'live' ? [source.id] : [],
+      files: [] as Awaited<ReturnType<typeof decodeCourseFile>>[],
+    };
+    if (sourceType === 'live') {
+      await createLessonBasicReversedPair(source.id, sourceWords.id, 'chat', 'cat');
+    } else {
+      const file = await decodeCourseFile(await buildCourseFile(source.id));
+      file.payload.lessons[0].cards.push({ k: 2, f: 'chat', b: 'cat' });
+      input.files.push(file);
+    }
+
+    const preview = await previewCourseMerge(destination.id, input);
+    await mergeCourses(destination.id, input, preview.fingerprint, { cards: {}, notes: {} });
+    const cards = await db.cards.where('courseId').equals(destination.id).toArray();
+    const card = cards.find(({ front }) => front === 'chat')!;
+    const reverse = cards.find(({ front }) => front === 'cat')!;
+    expect(cards).toHaveLength(2);
+    expect(card).toMatchObject({
+      primaryLessonId: localWords.id,
+      answerMode: 'type',
+      requireCorrectSpelling: true,
+    });
+    expect(reverse).toMatchObject({
+      answerMode: 'type',
+      requireCorrectSpelling: true,
+    });
+    if (sourceType === 'live') {
+      expect(card).toMatchObject({ type: 'basic_reversed', reverseCardId: reverse.id });
+      expect(reverse).toMatchObject({ reverseCardId: card.id, conceptId: card.conceptId });
+    } else {
+      expect(card.type).toBe('front_back');
+      expect(card.reverseCardId).toBeFalsy();
+      expect(reverse.reverseCardId).toBeFalsy();
+    }
+  },
+);
+
+it('does not store media used only by a skipped merge item', async () => {
+  const source = await createCourse('Revision');
+  const lesson = await createLesson(source.id, 'Cells');
+  const image = await storeImageBlob(
+    new Blob(['diagram'], { type: 'image/png' }),
+    'image/png',
+    10,
+    10,
+  );
+  await createNote(lesson.id, 'Diagram', `![Cell](${assetUrl(image.hash)})`);
+  const file = await decodeCourseFile(await buildCourseFile(source.id));
+  await db.delete();
+  await db.open();
+  const destination = await createCourse('Biology');
+  const input = { courseIds: [], files: [file] };
+  const preview = await previewCourseMerge(destination.id, input);
+  await mergeCourses(destination.id, input, preview.fingerprint, {
+    cards: {},
+    notes: { [preview.noteItems[0].key]: { primary: -1 } },
+  });
+  expect(await db.assets.get(image.hash)).toBeUndefined();
+});
+
+it('treats identical text with different inherited answer settings as a choice', async () => {
+  const destination = await createCourse('French');
+  const source = await createCourse('Vocabulary');
+  const localWords = await createLesson(destination.id, 'Animals');
+  const sourceWords = await createLesson(source.id, 'Animals');
+  await db.lessons.update(sourceWords.id, { answerMode: 'type', requireCorrectSpelling: true });
+  const local = await createLessonCard(destination.id, localWords.id, 'front_back', 'chat', 'cat');
+  await createLessonCard(source.id, sourceWords.id, 'front_back', 'chat', 'cat');
+  const input = { courseIds: [source.id], files: [] };
+
+  const preview = await previewCourseMerge(destination.id, input);
+  expect(preview.cardItems).toHaveLength(1);
+  expect(preview.cardItems[0].existing?.id).toBe(local.id);
+  await mergeCourses(destination.id, input, preview.fingerprint, {
+    cards: { [preview.cardItems[0].key]: { primary: 0 } },
+    notes: {},
+  });
+  expect(await db.cards.get(local.id)).toMatchObject({
+    answerMode: 'type',
+    requireCorrectSpelling: true,
+  });
 });
 
 it('saves both an edited new result and its explicitly selected original copy', async () => {

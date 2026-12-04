@@ -5,7 +5,8 @@ import { db, makeId } from './schema';
 import { buildCourseSharePayload } from './shareCoursePayload';
 import type { ShareCard, ShareLesson, SharePayloadV6 } from './sharePayload';
 import { type CourseFile, prepareCourseFileAssets } from './courseFile';
-import { createCards, saveCardEdit, updateCard } from './cardRepository';
+import { createBasicReversedPair, createCards, saveCardEdit, updateCard } from './cardRepository';
+import { referencedAssetHashesInValues } from './assets';
 import { createNote, updateNote } from './noteRepository';
 import {
   ensureCourseBankBackingDeck,
@@ -29,7 +30,12 @@ type CardContent = Pick<
 >;
 type NoteContent = Pick<Note, 'name' | 'content'>;
 type Content = CardContent | NoteContent;
-type Candidate<T> = { content: T; source: string };
+type Candidate<T> = {
+  content: T;
+  source: string;
+  pair?: { key: string; primary: boolean };
+};
+type AnswerDefaults = Pick<Card, 'answerMode' | 'requireCorrectSpelling'>;
 type MergeItem<T> = {
   key: string;
   lessonKey: string | null;
@@ -54,6 +60,15 @@ export function mergeCardTextType(card: Pick<Card, 'type' | 'payload'>) {
   return card.payload?.kind === 'numeric' || card.payload?.kind === 'working'
     ? card.payload.kind
     : card.type;
+}
+
+export function canReplaceMergePair(
+  type: ReturnType<typeof mergeCardTextType> | undefined,
+  front: string,
+  back: string,
+  payload: Card['payload'],
+) {
+  return !payload && type !== 'cloze' && Boolean(front.trim() && back.trim());
 }
 
 export function mergeEditError(
@@ -107,24 +122,48 @@ function localCardContent(card: Card): CardContent {
   };
 }
 
+function lessonDefaults(lesson?: LessonPlan): AnswerDefaults {
+  return (
+    lesson?.existing ?? {
+      answerMode: lesson?.incoming?.am,
+      requireCorrectSpelling: lesson?.incoming?.rs,
+    }
+  );
+}
+
+function effectiveAnswers(content: AnswerDefaults, defaults: AnswerDefaults) {
+  return {
+    answerMode: content.answerMode ?? defaults.answerMode ?? 'reveal',
+    requireCorrectSpelling:
+      content.requireCorrectSpelling ?? defaults.requireCorrectSpelling ?? false,
+  };
+}
+
+function sameCardContent(left: CardContent, right: CardContent, defaults: AnswerDefaults) {
+  return jsonValuesEqual(
+    { ...left, ...effectiveAnswers(left, defaults) },
+    { ...right, ...effectiveAnswers(right, defaults) },
+  );
+}
+
 function addCandidate<T extends Content>(
   groups: Map<string, MergeItem<T>>,
   existing: Map<string, { id: string; content: T }[]>,
   lessonKey: string | null,
   key: string,
   candidate: Candidate<T>,
+  sameContent: (left: T, right: T) => boolean = jsonValuesEqual,
 ) {
   const scoped = scopedKey(lessonKey, key);
   const matches = existing.get(scoped) ?? [];
-  if (matches.some((match) => jsonValuesEqual(match.content, candidate.content))) return false;
+  if (matches.some((match) => sameContent(match.content, candidate.content))) return false;
   const group = groups.get(scoped) ?? {
     key: scoped,
     lessonKey,
     existing: matches.length === 1 ? matches[0] : undefined,
     incoming: [],
   };
-  if (group.incoming.some((entry) => jsonValuesEqual(entry.content, candidate.content)))
-    return false;
+  if (group.incoming.some((entry) => sameContent(entry.content, candidate.content))) return false;
   group.incoming.push(candidate);
   groups.set(scoped, group);
   return true;
@@ -155,6 +194,9 @@ async function readPlan(courseId: string, input: CourseMergeInput) {
   }
   const storedLessons = await db.lessons.where('courseId').equals(courseId).sortBy('orderIndex');
   const storedCards = await db.cards.where('courseId').equals(courseId).toArray();
+  const sourceCards = new Map(
+    (await db.cards.where('courseId').anyOf(sourceIds).toArray()).map((card) => [card.id, card]),
+  );
   const storedNotes = await db.notes
     .where('lessonId')
     .anyOf(storedLessons.map((lesson) => lesson.id))
@@ -265,11 +307,53 @@ async function readPlan(courseId: string, input: CourseMergeInput) {
       const title = titleKey(payload.lessons[index].n);
       lessonsByTitle.set(title, [...(lessonsByTitle.get(title) ?? []), target]);
     }
-    function addCards(incoming: ShareCard[], lessonKey: string | null) {
+    function addCards(incoming: ShareCard[], target?: LessonPlan, sourceLesson?: ShareLesson) {
+      const lessonKey = target?.key ?? null;
+      const defaults = lessonDefaults(target);
+      const targetAnswers = effectiveAnswers({}, defaults);
+      const same = (left: CardContent, right: CardContent) =>
+        sameCardContent(left, right, defaults);
       for (const card of incoming) {
         if (card.si || card.oc) continue;
-        for (const content of cardContent(card)) {
-          if (!addCandidate(cards, existingCards, lessonKey, cardKey(content), { content, source }))
+        const live = sourceIds[sourceIndex] && card.id ? sourceCards.get(card.id) : undefined;
+        const partner = live?.reverseCardId ? sourceCards.get(live.reverseCardId) : undefined;
+        const primary = live?.type === 'basic_reversed' ? live : partner;
+        const livePair =
+          live &&
+          partner?.reverseCardId === live.id &&
+          primary?.type === 'basic_reversed' &&
+          partner.courseId === live.courseId &&
+          partner.primaryLessonId === live.primaryLessonId
+            ? { key: primary.id, primary: primary.id === live.id }
+            : undefined;
+        const sourceAnswers = effectiveAnswers(
+          { answerMode: card.am, requireCorrectSpelling: card.rs },
+          { answerMode: sourceLesson?.am, requireCorrectSpelling: sourceLesson?.rs },
+        );
+        for (const value of cardContent(card)) {
+          const content = {
+            ...value,
+            answerMode:
+              value.answerMode ??
+              (sourceAnswers.answerMode !== targetAnswers.answerMode
+                ? sourceAnswers.answerMode
+                : undefined),
+            requireCorrectSpelling:
+              value.requireCorrectSpelling ??
+              (sourceAnswers.requireCorrectSpelling !== targetAnswers.requireCorrectSpelling
+                ? sourceAnswers.requireCorrectSpelling
+                : undefined),
+          };
+          if (
+            !addCandidate(
+              cards,
+              existingCards,
+              lessonKey,
+              cardKey(content),
+              { content, source, pair: livePair },
+              same,
+            )
+          )
             duplicates++;
         }
       }
@@ -287,9 +371,9 @@ async function readPlan(courseId: string, input: CourseMergeInput) {
         if (!addCandidate(notes, existingNotes, target.key, noteKey(content), { content, source }))
           duplicates++;
       }
-      addCards(lesson.cards, target.key);
+      addCards(lesson.cards, target, lesson);
     }
-    addCards(payload.bankCards ?? [], null);
+    addCards(payload.bankCards ?? []);
     for (const image of payload.occlusions ?? []) {
       const lessonKey = image.pl === undefined ? null : (targets[image.pl]?.key ?? null);
       const content = unpackMergeImage(image);
@@ -308,19 +392,23 @@ async function readPlan(courseId: string, input: CourseMergeInput) {
   const cardItems = [...cards.values()].map((item) => {
     const stored = item.existing && storedCardsById.get(item.existing.id);
     const partner = stored?.reverseCardId && storedCardsById.get(stored.reverseCardId);
-    return {
-      ...item,
-      paired: Boolean(
-        partner &&
-        stored &&
-        partner.reverseCardId === stored.id &&
-        (stored.type === 'basic_reversed' || partner.type === 'basic_reversed'),
-      ),
-    };
+    const reverse =
+      partner &&
+      stored &&
+      partner.reverseCardId === stored.id &&
+      (stored.type === 'basic_reversed' || partner.type === 'basic_reversed')
+        ? { id: partner.id, lessonId: partner.primaryLessonId, content: localCardContent(partner) }
+        : undefined;
+    return { ...item, paired: Boolean(reverse), reverse };
   });
   const imageItems = [...images.values()];
   const fingerprint = JSON.stringify([
     destination.updatedAt,
+    storedLessons.map(({ id, answerMode, requireCorrectSpelling }) => [
+      id,
+      answerMode,
+      requireCorrectSpelling,
+    ]),
     newLessons,
     noteItems,
     cardItems,
@@ -372,12 +460,11 @@ function choose<T extends Content>(item: MergeItem<T>, decision?: CourseMergeDec
       : selected;
   return {
     replacement: item.existing && (primary >= 0 || edited) ? result : undefined,
-    additions: [
-      ...(!item.existing && result ? [result] : []),
-      ...[...new Set(decision?.copies ?? [])].flatMap((index) =>
-        (index !== primary || edited) && item.incoming[index] ? [item.incoming[index].content] : [],
-      ),
-    ],
+    primaryAddition: item.existing ? undefined : result,
+    pair: item.existing || edited ? undefined : item.incoming[primary]?.pair,
+    copies: [...new Set(decision?.copies ?? [])].flatMap((index) =>
+      (index !== primary || edited) && item.incoming[index] ? [item.incoming[index].content] : [],
+    ),
   };
 }
 
@@ -385,6 +472,7 @@ async function replaceMergeCard(
   id: string,
   replacement: CardContent,
   updatedPartners: Set<string>,
+  defaults: AnswerDefaults,
 ) {
   const original = await db.cards.get(id);
   const partner = original?.reverseCardId ? await db.cards.get(original.reverseCardId) : undefined;
@@ -398,16 +486,15 @@ async function replaceMergeCard(
     return;
   }
   if (
-    replacement.payload ||
-    replacement.type === 'cloze' ||
-    !replacement.front.trim() ||
-    !replacement.back.trim()
+    !canReplaceMergePair(replacement.type, replacement.front, replacement.back, replacement.payload)
   ) {
     throw new Error('Keep the incoming card as a separate copy to preserve this reversed pair.');
   }
   const changes = { ...replacement, type: original.type };
   if (updatedPartners.has(id)) {
-    if (!jsonValuesEqual({ ...localCardContent(original), type: original.type }, changes)) {
+    if (
+      !sameCardContent({ ...localCardContent(original), type: original.type }, changes, defaults)
+    ) {
       throw new Error(
         'The two results for a reversed pair disagree. Edit one side or make both results match.',
       );
@@ -433,7 +520,29 @@ export async function mergeCourses(
     const plan = await readPlan(courseId, input);
     if (plan.fingerprint !== fingerprint)
       throw new Error('A course changed during review. Review the merge again.');
-    await storeAssets();
+    const noteChoices = plan.noteItems.map((item) => ({
+      item,
+      ...choose(item, decisions.notes[item.key]),
+    }));
+    const cardChoices = plan.cardItems.map((item) => ({
+      item,
+      ...choose(item, decisions.cards[item.key]),
+    }));
+    const imageChoices = plan.imageItems.filter(
+      (image) => decisions.images?.[image.key]?.primary !== -1,
+    );
+    const contentChoices = [...noteChoices, ...cardChoices].flatMap(
+      ({ replacement, primaryAddition, copies }) => [replacement, primaryAddition, ...copies],
+    );
+    await storeAssets(
+      new Set([
+        ...referencedAssetHashesInValues(
+          contentChoices,
+          plan.newLessons.map(({ incoming }) => incoming?.d),
+        ),
+        ...imageChoices.map(({ content }) => content.assetHash),
+      ]),
+    );
     const now = Date.now();
     const lessonIds = new Map([
       ...plan.storedLessons.map((lesson) => [lesson.id, lesson.id] as const),
@@ -460,22 +569,25 @@ export async function mergeCourses(
     assertLessonPrerequisites([...plan.storedLessons, ...newLessons]);
     await db.lessons.bulkAdd(newLessons);
     await syncCourseSchedulingUnits(courseId);
-    for (const note of plan.noteItems) {
-      const { replacement, additions } = choose(note, decisions.notes[note.key]);
-      if (replacement && note.existing) await updateNote(note.existing.id, replacement);
-      for (const entry of additions) {
-        await createNote(lessonIds.get(note.lessonKey!)!, entry.name, entry.content);
+    const lessonsByKey = new Map([
+      ...plan.storedLessons.map((lesson) => [lesson.id, lesson] as const),
+      ...plan.newLessons.map(({ key }, index) => [key, newLessons[index]] as const),
+    ]);
+    for (const { item, replacement, primaryAddition, copies } of noteChoices) {
+      if (replacement && item.existing) await updateNote(item.existing.id, replacement);
+      for (const entry of primaryAddition ? [primaryAddition, ...copies] : copies) {
+        await createNote(lessonIds.get(item.lessonKey!)!, entry.name, entry.content);
       }
     }
     const updatedPartners = new Set<string>();
-    const cardChoices = plan.cardItems.map((card) => ({
-      card,
-      decision: decisions.cards[card.key],
-      ...choose(card, decisions.cards[card.key]),
-    }));
-    for (const { card, replacement } of cardChoices) {
-      if (replacement && card.existing)
-        await replaceMergeCard(card.existing.id, replacement, updatedPartners);
+    for (const { item, replacement } of cardChoices) {
+      if (replacement && item.existing)
+        await replaceMergeCard(
+          item.existing.id,
+          replacement,
+          updatedPartners,
+          lessonsByKey.get(item.lessonKey ?? '') ?? {},
+        );
     }
     const partners = await db.cards.bulkGet([...updatedPartners]);
     const partnerContent = indexLocal(
@@ -492,25 +604,56 @@ export async function mergeCourses(
       ),
       cardKey,
     );
-    for (const { card, decision, additions } of cardChoices) {
-      if (!additions.length) continue;
-      // A paired replacement may already have produced the default reverse addition.
-      if (
-        !decision &&
-        !card.existing &&
-        partnerContent
-          .get(card.key)
-          ?.some((partner) => jsonValuesEqual(partner.content, additions[0]))
-      )
-        continue;
-      const lessonId = card.lessonKey ? lessonIds.get(card.lessonKey)! : null;
+    const additionsByItem = cardChoices.map(({ item, primaryAddition, copies, pair }) => {
+      const defaults = lessonsByKey.get(item.lessonKey ?? '') ?? {};
+      // Suppress only the matching primary. An explicitly requested copy is still separate.
+      const primary =
+        primaryAddition &&
+        !partnerContent
+          .get(scopedKey(item.lessonKey, cardKey(primaryAddition)))
+          ?.some((partner) => sameCardContent(partner.content, primaryAddition, defaults))
+          ? primaryAddition
+          : undefined;
+      return { item, primary, copies, pair };
+    });
+    const pairSides = new Map<string, { front?: CardContent; back?: CardContent }>();
+    for (const { pair, primary } of additionsByItem) {
+      if (!pair || !primary) continue;
+      const sides = pairSides.get(pair.key) ?? {};
+      if (pair.primary) sides.front = primary;
+      else sides.back = primary;
+      pairSides.set(pair.key, sides);
+    }
+    for (const { item, primary, copies, pair } of additionsByItem) {
+      const sides = primary && pair ? pairSides.get(pair.key) : undefined;
+      const linked =
+        sides?.front && sides.back ? { front: sides.front, back: sides.back } : undefined;
+      const additions = primary && !linked ? [primary, ...copies] : copies;
+      if (!additions.length && !(linked && pair?.primary)) continue;
+      const lessonId = item.lessonKey ? lessonIds.get(item.lessonKey)! : null;
       const deckId = lessonId
         ? await ensureLessonBackingDeck(courseId, lessonId)
         : await ensureCourseBankBackingDeck(courseId);
-      await createCards(deckId, additions, { courseId, primaryLessonId: lessonId });
+      const scope = { courseId, primaryLessonId: lessonId };
+      if (linked && pair?.primary) {
+        const { front, back } = linked;
+        const { reverse } = await createBasicReversedPair(
+          deckId,
+          front.front,
+          front.back,
+          front.tags,
+          {
+            ...scope,
+            answerMode: front.answerMode,
+            requireCorrectSpelling: front.requireCorrectSpelling,
+          },
+        );
+        await updateCard(reverse.id, back);
+      }
+      if (!additions.length) continue;
+      await createCards(deckId, additions, scope);
     }
-    for (const image of plan.imageItems) {
-      if (decisions.images?.[image.key]?.primary === -1) continue;
+    for (const image of imageChoices) {
       const lessonId = image.lessonKey ? lessonIds.get(image.lessonKey)! : null;
       await copyMergeImage(courseId, lessonId, image.content);
     }

@@ -222,7 +222,10 @@ function CourseMergePage({ courseId, courseName }: { courseId: string; courseNam
                   aria-label="Course files to merge"
                   multiple
                   accept=".lacuna"
-                  onChange={(event) => setFiles(Array.from(event.target.files ?? []))}
+                  onChange={(event) => {
+                    setFiles(Array.from(event.currentTarget.files ?? []));
+                    event.currentTarget.value = '';
+                  }}
                 />
                 <div>
                   <MeasuredHeight>

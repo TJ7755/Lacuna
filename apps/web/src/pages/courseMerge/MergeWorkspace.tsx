@@ -188,6 +188,7 @@ export function MergeWorkspace({
   const feedbackDuration = `${MOTION_DURATION.feedback * multiplier}s`;
   const deferredQuery = useDeferredValue(query.trim().toLowerCase());
   const [decisions, setDecisions] = useState<MergeDecisions>({ notes: {}, cards: {}, images: {} });
+  const [confirmed, setConfirmed] = useState<Record<string, CourseMergeDecision>>({});
   const queuedItems = useMemo(
     () => items.filter((item) => (reviewed[item.id] ?? 'pending') === queue),
     [items, queue, reviewed],
@@ -229,10 +230,6 @@ export function MergeWorkspace({
   const activeRow = useRef<HTMLButtonElement>(null);
   const focusNextRow = useRef(false);
   const workspace = useRef<HTMLElement>(null);
-  const invalidEdit = items.some(
-    (item) =>
-      reviewed[item.id] === 'included' && itemEditError(item, decisions[item.kind][item.key]),
-  );
   const hasChanges = Boolean(preview.newLessons.length || counts.included);
   const pinnedIndices = useMemo(() => [currentIndex], [currentIndex]);
   const { totalHeight, virtualItems, containerRef, scrollToIndex } = useVirtualList({
@@ -327,6 +324,7 @@ export function MergeWorkspace({
       [item.kind]: { ...previous[item.kind], [item.key]: value },
     }));
     if (!complete || itemEditError(item, value)) return;
+    setConfirmed((previous) => ({ ...previous, [item.id]: value }));
     const category =
       value.primary < 0 && !value.edited && !value.copies?.length ? 'skipped' : 'included';
     const departure: StepDeparture = {
@@ -352,7 +350,7 @@ export function MergeWorkspace({
     const reviewedDecisions: MergeDecisions = { notes: {}, cards: {}, images: {} };
     for (const item of items) {
       reviewedDecisions[item.kind][item.key] =
-        reviewed[item.id] === 'included' ? decisions[item.kind][item.key] : { primary: -1 };
+        reviewed[item.id] === 'included' ? confirmed[item.id] : { primary: -1 };
     }
     onApply(reviewedDecisions);
   }
@@ -452,7 +450,7 @@ export function MergeWorkspace({
           <Button
             variant="primary"
             className="disabled:bg-ink/10! disabled:text-ink-soft! disabled:opacity-100!"
-            disabled={busy || !hasChanges || invalidEdit}
+            disabled={busy || !hasChanges}
             onClick={applyReviewed}
           >
             Merge
@@ -551,11 +549,7 @@ export function MergeWorkspace({
                     <div className="ms-[calc(100%_-_100cqi)] flex min-h-56 w-[100cqi] flex-col items-center justify-center gap-4 px-4 py-8 text-center">
                       <StudyDrawing kind="course" />
                       <h2 className="font-display text-2xl">
-                        {invalidEdit
-                          ? 'Check your edits'
-                          : hasChanges
-                            ? 'Ready to merge'
-                            : 'Nothing to merge'}
+                        {hasChanges ? 'Ready to merge' : 'Nothing to merge'}
                       </h2>
                     </div>
                   )}

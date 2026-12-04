@@ -86,6 +86,18 @@ beforeEach(async () => {
 });
 
 describe('pollShareUpdates', () => {
+  it('checks only the persisted share when a previous share is still remembered', async () => {
+    const { course } = await importLineageFirstTime(coursePayload());
+    recordShareImport('b'.repeat(32), course.id);
+    await db.courses.update(course.id, { 'distributedCopy.shareId': SHARE_ID });
+    const { fetchImpl } = shareFetch(manifestBytes(1), null);
+
+    expect(await pollShareUpdates({ fetchImpl, throttleMs: 0 })).toEqual([
+      { courseId: course.id, shareId: SHARE_ID, status: 'up-to-date', revision: 1 },
+    ]);
+    expect(fetchImpl).toHaveBeenCalledTimes(1);
+  });
+
   it('applies a compressed subscriber update through the existing course-file importer', async () => {
     const { course } = await importLineageFirstTime(coursePayload());
     recordShareImport(SHARE_ID, course.id);

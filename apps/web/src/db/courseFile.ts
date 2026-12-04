@@ -125,8 +125,10 @@ export async function prepareCourseFileAssets(files: readonly CourseFile[]) {
       if (!byHash.has(asset.hash)) byHash.set(asset.hash, asset);
     }
   }
-  const assets = [...byHash.values()];
-  return async () => {
+  return async (acceptedHashes?: ReadonlySet<string>) => {
+    const assets = [...byHash.values()].filter(
+      (asset) => !acceptedHashes || acceptedHashes.has(asset.hash),
+    );
     if (assets.length === 0) return;
     const existing = await db.assets.bulkGet(assets.map((asset) => asset.hash));
     await db.assets.bulkAdd(assets.filter((_, index) => !existing[index]));
