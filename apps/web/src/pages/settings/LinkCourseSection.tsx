@@ -18,11 +18,10 @@ export function LinkCourseSection({ course, onReview }: { course: Course; onRevi
   const { notify } = useToast();
   const [step, setStep] = useState<'closed' | 'source' | 'library'>('closed');
   const [code, setCode] = useState(
-    course.detachedSource?.shareId ?? getShareIdForCourse(course.id) ?? '',
+    getShareIdForCourse(course.id) ?? course.detachedSource?.shareId ?? '',
   );
   const [browse, setBrowse] = useState<LibraryBrowseState>({ query: '', subject: null });
   const [busy, setBusy] = useState(false);
-  const [error, setError] = useState('');
   const [draft, setDraft] = useState<
     | (Awaited<ReturnType<typeof fetchCourseLinkSource>> & {
         preview: Awaited<ReturnType<typeof previewCourseLink>>;
@@ -50,26 +49,30 @@ export function LinkCourseSection({ course, onReview }: { course: Course; onRevi
     request.current?.abort();
     request.current = null;
     setBusy(false);
-    setError('');
     setDraft(null);
     setStep(next);
     if (next === 'closed') requestAnimationFrame(() => trigger.current?.focus());
   }
   const cancel = () => leaveStep('closed');
 
+  function notifyFailure(cause: unknown, fallback: string) {
+    notify(cause instanceof Error ? cause.message : fallback, 'negative', {
+      replaceKey: `course-source-${course.id}`,
+    });
+  }
+
   async function load(value: string) {
     if (request.current) return;
     const controller = new AbortController();
     request.current = controller;
     setBusy(true);
-    setError('');
     try {
       const source = await fetchCourseLinkSource(value, controller.signal);
       const preview = await previewCourseLink(course.id, source.file, source.shareId);
       if (!controller.signal.aborted) setDraft({ ...source, preview });
     } catch (cause) {
       if (!controller.signal.aborted) {
-        setError(cause instanceof Error ? cause.message : 'Could not load the course source.');
+        notifyFailure(cause, 'Could not load the course source.');
       }
     } finally {
       if (request.current === controller) {
@@ -82,7 +85,6 @@ export function LinkCourseSection({ course, onReview }: { course: Course; onRevi
   async function apply() {
     if (!draft || busy) return;
     setBusy(true);
-    setError('');
     try {
       const result = await linkCourse(
         course.id,
@@ -91,12 +93,12 @@ export function LinkCourseSection({ course, onReview }: { course: Course; onRevi
         draft.preview.fingerprint,
       );
       recordShareImport(draft.shareId, course.id);
-      notify('Course linked.', 'neutral');
+      notify('Course linked.', 'neutral', { replaceKey: `course-source-${course.id}` });
       if (result.queuedForReview) onReview();
     } catch (cause) {
       setDraft(null);
       setStep('source');
-      setError(cause instanceof Error ? cause.message : 'Could not link the course.');
+      notifyFailure(cause, 'Could not link the course.');
     } finally {
       setBusy(false);
     }
@@ -115,7 +117,18 @@ export function LinkCourseSection({ course, onReview }: { course: Course; onRevi
       >
         <div className="flex flex-wrap items-center justify-between gap-4">
           <div>
-            <h2 className="scroll-mt-20 font-semibold text-ink">Course source</h2>
+            <div className="flex items-center gap-2">
+              <h2 className="scroll-mt-20 font-semibold text-ink">Course source</h2>
+              <span role="status" className="sr-only">
+                {busy && (draft ? 'Linking course' : 'Checking course source')}
+              </span>
+              {busy && (
+                <span
+                  aria-hidden="true"
+                  className="size-4 rounded-full border-2 border-current border-r-transparent text-ink-soft motion-safe:animate-spin"
+                />
+              )}
+            </div>
             {course.detachedSource && step === 'closed' && (
               <p className="mt-1 text-sm text-ink-soft">
                 {course.detachedSource.source?.name ?? course.name} · Detached
@@ -167,7 +180,7 @@ export function LinkCourseSection({ course, onReview }: { course: Course; onRevi
                     void load(code);
                   }}
                 >
-                  <Field label="Shared course link">
+                  <Field label="Share link or class code">
                     <Input
                       autoFocus
                       value={code}
@@ -193,16 +206,6 @@ export function LinkCourseSection({ course, onReview }: { course: Course; onRevi
                 </form>
               )}
             </StepSwap>
-            {busy && (
-              <p role="status" className="text-sm text-ink-soft">
-                Working…
-              </p>
-            )}
-            {error && (
-              <p role="alert" className="text-sm text-negative">
-                {error}
-              </p>
-            )}
             {step === 'library' && !draft && (
               <Button variant="ghost" onClick={() => leaveStep('source')}>
                 Back

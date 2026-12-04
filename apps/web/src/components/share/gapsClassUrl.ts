@@ -1,10 +1,11 @@
 import type { Course } from '@lacuna/core/db/types';
 import { getShareIdForCourse } from '../../shareLinks/linkStore';
 
-/** The course's published share id, falling back to its recorded import link. */
+/** The course's published or linked share ID, falling back to its recorded import link. */
 export function shareIdForCourse(course: Course): string | undefined {
   return (
     course.distribution?.shareId ||
+    course.distributedCopy?.shareId ||
     (course.distributedCopy ? (getShareIdForCourse(course.id) ?? undefined) : undefined)
   );
 }
