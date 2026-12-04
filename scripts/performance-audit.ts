@@ -315,6 +315,7 @@ async function measureBuildOutput() {
   const manifestByFile = new Map(Object.entries(manifest).map(([key, chunk]) => [chunk.file, key]));
   const publicPages = await Promise.all(
     (await readdir('dist', { recursive: true }))
+      .map((path) => path.replaceAll('\\', '/'))
       .filter((path) => path.endsWith('.html') && path !== 'index.html')
       .sort()
       .map(async (path) => {

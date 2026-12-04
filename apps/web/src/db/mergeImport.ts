@@ -114,6 +114,7 @@ export {
 export type { MergeReviewItemKind, MergeReviewItemRef } from './mergeReview';
 
 async function lineageIdsInUse(payload: LineagePayload): Promise<boolean> {
+  if (await db.lineageIdMappings.get(payload.li)) return true;
   const lessonIds = payload.lessons.flatMap((lesson) => (lesson.i ? [lesson.i] : []));
   const noteIds = payload.lessons.flatMap((lesson) =>
     lesson.notes.flatMap((note) => (note.oi ? [note.oi] : [])),
@@ -377,11 +378,29 @@ export async function mergeLineageUpdate(
     if (!dc || dc.lineageId !== payload.li) {
       throw new Error('Course is not an imported copy of this lineage.');
     }
+    if (dc.reviewContentUpdates && payload.rv <= dc.revision) {
+      return {
+        createdLessons: 0,
+        createdNotes: 0,
+        createdCards: 0,
+        appliedUpdates: 0,
+        appliedRemovals: 0,
+        queuedForReview: false,
+        conflictCount: 0,
+      };
+    }
 
     const existingMapping = await db.lineageIdMappings.get(payload.li);
     const mapping = existingMapping ?? emptyMapping(payload.li, courseId);
-    await prepareLineageMapping(payload, courseId, mapping);
-    const previousConceptIds = await upsertLineageConcepts(payload, courseId, mapping);
+    await prepareLineageMapping(payload, courseId, mapping, {
+      reviewContentOnly: dc.reviewContentUpdates,
+    });
+    const previousConceptIds = await upsertLineageConcepts(
+      payload,
+      courseId,
+      mapping,
+      dc.reviewContentUpdates,
+    );
     const conceptIdByCard = incomingCardConceptIds(payload);
 
     const [existingLessons, courseCards] = await Promise.all([
@@ -399,6 +418,7 @@ export async function mergeLineageUpdate(
       existingLessons,
       existingNotes,
       courseCards,
+      dc.reviewContentUpdates,
     );
 
     // 1. Creates are always applied immediately (§7.5 step 2) — purely additive.
@@ -420,7 +440,7 @@ export async function mergeLineageUpdate(
       cardIds: removalCardIds,
     };
 
-    if (dc.autoAcceptUpdates) {
+    if (dc.autoAcceptUpdates && !dc.reviewContentUpdates) {
       for (const update of diff.updates.lessons) {
         const { id, ...changes } = update;
         await applyLineageLessonUpdate(id, changes);
@@ -460,7 +480,7 @@ export async function mergeLineageUpdate(
     // student-edit detection compares against what is now on disk. Entities left
     // queued (not auto-accepted) or in conflict keep their old snapshot on purpose —
     // nothing changed locally for them yet.
-    if (dc.autoAcceptUpdates) {
+    if (dc.autoAcceptUpdates && !dc.reviewContentUpdates) {
       for (const update of diff.updates.lessons) {
         const lesson = await db.lessons.get(update.id);
         if (lesson) mapping.lessonSnapshots[update.id] = lessonSnapshot(toExistingLesson(lesson));
@@ -495,32 +515,34 @@ export async function mergeLineageUpdate(
       if (!shareLesson?.i) return null;
       return shareLesson.i;
     };
-    await applySequences(payload, courseId, lessonIdByIndex, mapping);
-    await applyOcclusions(payload, courseId, lessonIdByIndex, mapping);
-    await syncLineageLinks(tx, payload, courseId);
-    if (conceptIdByCard) {
-      for (const [cardId, conceptId] of conceptIdByCard) {
-        const card = await db.cards.get(cardId);
-        if (card && card.conceptId !== conceptId) {
-          await db.cards.update(
-            cardId,
-            stampUpdatedAt({ conceptId }, Math.max(Date.now(), card.updatedAt + 1)),
-          );
+    if (!dc.reviewContentUpdates) {
+      await applySequences(payload, courseId, lessonIdByIndex, mapping);
+      await applyOcclusions(payload, courseId, lessonIdByIndex, mapping);
+      await syncLineageLinks(tx, payload, courseId);
+      if (conceptIdByCard) {
+        for (const [cardId, conceptId] of conceptIdByCard) {
+          const card = await db.cards.get(cardId);
+          if (card && card.conceptId !== conceptId) {
+            await db.cards.update(
+              cardId,
+              stampUpdatedAt({ conceptId }, Math.max(Date.now(), card.updatedAt + 1)),
+            );
+          }
         }
       }
+      await applyLineageQuestions(payload, courseId, mapping);
+      await applyLineageAssessments(payload, courseId, mapping);
+      await applyLineageQuestionSets(payload, courseId, mapping);
+      await applyLineageQuestionSetPracticeNodes(payload, courseId, mapping);
+      await transitionLineageQuestions(payload, courseId);
+      await assertStoredQuestionSetActivities(courseId);
+      await pruneRemovedLineageConcepts(previousConceptIds, mapping, payload.at);
     }
-    await applyLineageQuestions(payload, courseId, mapping);
-    await applyLineageAssessments(payload, courseId, mapping);
-    await applyLineageQuestionSets(payload, courseId, mapping);
-    await applyLineageQuestionSetPracticeNodes(payload, courseId, mapping);
-    await transitionLineageQuestions(payload, courseId);
-    await assertStoredQuestionSetActivities(courseId);
-    await pruneRemovedLineageConcepts(previousConceptIds, mapping, payload.at);
 
     // 6. Course details, revision + mapping bookkeeping. A detail the learner changed
     // since the last import (it no longer matches `dc.source`) is theirs to keep.
     const source = courseSource(payload);
-    const detailChanges = courseDetailChanges(course, source);
+    const detailChanges = dc.reviewContentUpdates ? {} : courseDetailChanges(course, source);
     // A teacher import may update its locked copy; public authoring mutations remain gated.
     await db.courses.update(
       courseId,

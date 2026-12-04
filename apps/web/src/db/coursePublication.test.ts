@@ -139,7 +139,7 @@ describe('clearCourseShareId', () => {
 describe('detachCourse', () => {
   beforeEach(reset);
 
-  it('clears distributedCopy, the lineage mapping and any pending review, leaving content untouched', async () => {
+  it('pauses updates and clears pending reviews while retaining the source and item identities', async () => {
     const course = await createCourse('Detach test');
     const lesson = await createLesson(course.id, 'Lesson 1');
     const lineageId = 'lineage-detach-1';
@@ -180,16 +180,11 @@ describe('detachCourse', () => {
 
     const updated = await db.courses.get(course.id);
     expect(updated?.distributedCopy).toBeUndefined();
-    expect(await db.lineageIdMappings.get(lineageId)).toBeUndefined();
+    expect(updated?.detachedSource).toMatchObject({ lineageId, revision: 2, locked: false });
+    expect(await db.lineageIdMappings.get(lineageId)).toMatchObject({ courseId: course.id });
     expect(await db.pendingMergeReviews.where('courseId').equals(course.id).toArray()).toEqual([]);
     // Lesson content itself is untouched by detach.
     expect(await db.lessons.get(lesson.id)).toBeDefined();
-    // The severed lineage state leaves deletion receipts so a peer sync merge
-    // cannot resurrect it (see mergeSnapshots' tombstone filter).
-    expect(await db.tombstones.get(['lineageIdMappings', lineageId])).toMatchObject({
-      table: 'lineageIdMappings',
-      recordId: lineageId,
-    });
     expect(await db.tombstones.get(['pendingMergeReviews', 'review-1'])).toMatchObject({
       table: 'pendingMergeReviews',
       recordId: 'review-1',

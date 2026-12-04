@@ -36,24 +36,30 @@ describe('StepSwap', () => {
   });
 
   it('retires the outgoing controls during a real step change and revives them on return', async () => {
-    const view = (step: string) => (
+    const view = (step: string, departure?: { from: string; side: 'left' | 'right' }) => (
       <LazyMotion features={domAnimation}>
-        <StepSwap stepKey={step}>
+        <StepSwap stepKey={step} departure={departure}>
           <button>{step === 'first' ? 'Old choice' : 'New choice'}</button>
         </StepSwap>
       </LazyMotion>
     );
     const { rerender } = render(view('first'));
     const old = screen.getByRole('button', { name: 'Old choice' });
-    rerender(view('second'));
+    rerender(view('second', { from: 'first', side: 'right' }));
     expect(old).toBeInTheDocument();
     expect(old.closest('[inert]')).not.toBeNull();
+    expect(old.closest('[inert]')).toHaveAttribute('data-step-departure', 'right');
     expect(old.closest('[aria-hidden="true"]')).not.toBeNull();
     expect(screen.queryByRole('button', { name: 'Old choice' })).not.toBeInTheDocument();
-    expect(screen.getByRole('button', { name: 'New choice' }).closest('[inert]')).toBeNull();
+    const next = screen.getByRole('button', { name: 'New choice' });
+    expect(next.closest('[inert]')).toBeNull();
+    rerender(view('third', { from: 'second', side: 'left' }));
+    expect(old.closest('[inert]')).toHaveAttribute('data-step-departure', 'right');
+    expect(next.closest('[inert]')).toHaveAttribute('data-step-departure', 'left');
     rerender(view('first'));
     expect(screen.getByRole('button', { name: 'Old choice' })).toBe(old);
     expect(old.closest('[inert]')).toBeNull();
+    expect(old.closest('[data-step-departure]')).toBeNull();
     await act(async () => new Promise((resolve) => setTimeout(resolve, 300)));
   });
 });

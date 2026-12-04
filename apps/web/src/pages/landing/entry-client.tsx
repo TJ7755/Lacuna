@@ -2,7 +2,6 @@ import { createRoot, hydrateRoot, type Root } from 'react-dom/client';
 import { LandingRoot } from './LandingRoot';
 import { markLandingHandover } from '../../landingHandover';
 import { isAppHashRoute } from '../../webBootstrap';
-import '../../index.css';
 
 let landingRoot: Root | null = null;
 let upgraded = false;

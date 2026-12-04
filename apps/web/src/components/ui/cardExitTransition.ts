@@ -1,4 +1,4 @@
-export function studyCardExitTransition(
+export function cardExitTransition(
   multiplier: number,
   from: number,
   to: number,

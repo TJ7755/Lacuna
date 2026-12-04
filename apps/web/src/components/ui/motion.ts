@@ -56,6 +56,11 @@ export function expandingActionSpring(multiplier: number) {
   return { ...spring, mass: 1 };
 }
 
+/** Settle a new reading surface without overshooting its resting position. */
+export function cardArrivalSpring(multiplier: number) {
+  return scaledSpring(multiplier, 480, 2 * Math.sqrt(480));
+}
+
 /** Local liquid takes colour, then drains on acceptance without a rebound. */
 export function liquidSpring(multiplier: number, draining = false) {
   return multiplier === 0

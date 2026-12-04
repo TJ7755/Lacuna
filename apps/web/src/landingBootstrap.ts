@@ -1,4 +1,3 @@
-import './index.css';
 import { installStaleChunkRecovery } from './pwa/staleChunkRecovery';
 import { registerProductionServiceWorker } from './webBootstrap';
 import { hydrateLanding } from './pages/landing/entry-client';

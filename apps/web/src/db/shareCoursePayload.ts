@@ -154,7 +154,10 @@ function packNotes(
 /** Pack a whole course, including Concepts, Questions and authored Question Sets. */
 export async function buildCourseSharePayload(
   courseId: string,
-  { includeMedia = false }: { includeMedia?: boolean } = {},
+  {
+    includeMedia = false,
+    includeUnassigned = false,
+  }: { includeMedia?: boolean; includeUnassigned?: boolean } = {},
 ): Promise<SharePayloadV6> {
   const course = await db.courses.get(courseId);
   if (!course) throw new Error('Course not found.');
@@ -288,7 +291,7 @@ export async function buildCourseSharePayload(
   };
   const linkedCardIds = new Set(lessonLinks.map((link) => link.cardId));
   const bankCards = courseCards.filter(
-    (card) => card.primaryLessonId === null && linkedCardIds.has(card.id),
+    (card) => card.primaryLessonId === null && (includeUnassigned || linkedCardIds.has(card.id)),
   );
   const knownCardIds = new Set(courseCards.map((card) => card.id));
   const shareLinks = lessonLinks.flatMap((link) => {
@@ -336,7 +339,7 @@ export async function buildCourseSharePayload(
   // a share carries taught lesson material, not unassigned authoring state.
   const occlusions = (
     await db.occlusions.where('courseId').equals(courseId).sortBy('createdAt')
-  ).filter((o) => o.primaryLessonId !== null);
+  ).filter((o) => includeUnassigned || o.primaryLessonId !== null);
   const shareOcclusions: ShareOcclusion[] = occlusions.map((o) => {
     const pl = o.primaryLessonId ? lessonIndexById.get(o.primaryLessonId) : undefined;
     return {

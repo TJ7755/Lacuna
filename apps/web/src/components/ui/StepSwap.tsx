@@ -1,16 +1,28 @@
-import { forwardRef, useLayoutEffect, useRef } from 'react';
-import { AnimatePresence, m as motion, useIsPresent } from 'motion/react';
+import { forwardRef, useLayoutEffect, useRef, useState } from 'react';
+import { AnimatePresence, m as motion, useIsPresent, usePresenceData } from 'motion/react';
 import { speedMultiplier, useMotionSpeed } from '../../state/motionSpeed';
+import { cardExitTransition } from './cardExitTransition';
+import { cardArrivalSpring } from './motion';
 
 const EASE = [0.16, 1, 0.3, 1] as const;
 
-const VARIANTS = {
-  enter: (direction: number) =>
-    direction === 0 ? { opacity: 0 } : { opacity: 0, x: 18 * direction },
-  center: (direction: number) => (direction === 0 ? { opacity: 1 } : { opacity: 1, x: 0 }),
-  exit: (direction: number) =>
-    direction === 0 ? { opacity: 0 } : { opacity: 0, x: -18 * direction },
-};
+export interface StepDeparture {
+  from: string;
+  side: 'left' | 'right';
+}
+
+interface StepMotion {
+  direction: number;
+  departure?: StepDeparture;
+}
+
+// The exit travels one pane width, measured in percentages. Decisions start at rest.
+const CARD_EXIT_DISTANCE = 100;
+
+/** Maximum time the outgoing card can retain resources used by its content. */
+export function stepCardExitDuration(multiplier: number) {
+  return cardExitTransition(multiplier, 0, CARD_EXIT_DISTANCE, 0).duration;
+}
 
 export function stepSwapTiming(multiplier: number) {
   return {
@@ -30,7 +42,8 @@ function fadeLiftTiming(entering: boolean, multiplier: number) {
 const StepSwapSurface = forwardRef<
   HTMLDivElement,
   {
-    direction: number;
+    stepKey: string;
+    stepMotion: StepMotion;
     effect: 'crossfade' | 'fade-lift';
     multiplier: number;
     motionEnabled: boolean;
@@ -39,14 +52,21 @@ const StepSwapSurface = forwardRef<
     children: React.ReactNode;
   }
 >(function StepSwapSurface(
-  { direction, effect, multiplier, motionEnabled, transition, className, children },
+  { stepKey, stepMotion, effect, multiplier, motionEnabled, transition, className, children },
   ref,
 ) {
   const isPresent = useIsPresent();
+  const presenceMotion: StepMotion | undefined = usePresenceData();
+  const [retainedDeparture, setRetainedDeparture] = useState<StepDeparture['side']>();
+  const side =
+    presenceMotion?.departure?.from === stepKey ? presenceMotion.departure.side : undefined;
+  const departure = isPresent ? undefined : (retainedDeparture ?? side);
+  // Presence shares the latest custom value across overlapping exits.
+  if (departure !== retainedDeparture) setRetainedDeparture(departure);
   return (
     <motion.div
       ref={ref}
-      custom={direction}
+      custom={stepMotion}
       variants={
         effect === 'fade-lift'
           ? {
@@ -61,13 +81,50 @@ const StepSwapSurface = forwardRef<
                 transition: fadeLiftTiming(false, multiplier),
               },
             }
-          : VARIANTS
+          : {
+              enter: ({ direction, departure }: StepMotion) =>
+                departure
+                  ? { opacity: 1, y: 12 }
+                  : direction === 0
+                    ? { opacity: 0 }
+                    : { opacity: 0, x: 18 * direction },
+              center: ({ direction, departure }: StepMotion) =>
+                departure
+                  ? { opacity: 1, x: 0, y: 0, transition: { y: cardArrivalSpring(multiplier) } }
+                  : direction === 0
+                    ? { opacity: 1 }
+                    : { opacity: 1, x: 0 },
+              exit: ({ direction, departure }: StepMotion) => {
+                if (departure?.from === stepKey) {
+                  const right = departure.side === 'right';
+                  const x = right ? CARD_EXIT_DISTANCE : -CARD_EXIT_DISTANCE;
+                  const flight = cardExitTransition(multiplier, 0, CARD_EXIT_DISTANCE, 0);
+                  return {
+                    opacity: 1,
+                    x: `${x}%`,
+                    // Clip only the moving card at the pane edge. The next card and
+                    // any controls it opens keep their normal bounds.
+                    clipPath: [
+                      'inset(0% 0% 0% 0%)',
+                      right ? 'inset(0% 100% 0% 0%)' : 'inset(0% 0% 0% 100%)',
+                    ],
+                    transition: {
+                      x: flight,
+                      clipPath: flight,
+                      opacity: { duration: 0 },
+                    },
+                  };
+                }
+                return direction === 0 ? { opacity: 0 } : { opacity: 0, x: -18 * direction };
+              },
+            }
       }
       initial={motionEnabled ? 'enter' : false}
       animate={motionEnabled ? 'center' : undefined}
       exit={motionEnabled ? 'exit' : undefined}
       transition={transition}
-      style={{ pointerEvents: isPresent ? 'auto' : 'none' }}
+      style={{ pointerEvents: isPresent ? 'auto' : 'none', zIndex: departure ? 1 : undefined }}
+      data-step-departure={motionEnabled ? departure : undefined}
       inert={!isPresent}
       aria-hidden={!isPresent || undefined}
       className={className}
@@ -89,6 +146,7 @@ const StepSwapSurface = forwardRef<
 export function StepSwap({
   stepKey,
   direction = 0,
+  departure,
   children,
   className,
   moveFocus = false,
@@ -97,6 +155,8 @@ export function StepSwap({
   stepKey: string;
   /** 1 = forward, -1 = back, 0 = fade only. */
   direction?: number;
+  /** An explicit swipe for the step that received a decision. */
+  departure?: StepMotion['departure'];
   children: React.ReactNode;
   className?: string;
   /** Focus the new step's heading or first control. For dialogs, not page scenes. */
@@ -107,6 +167,7 @@ export function StepSwap({
   const [motionSpeed] = useMotionSpeed();
   const multiplier = speedMultiplier(motionSpeed);
   const motionEnabled = multiplier > 0;
+  const stepMotion = { direction, departure };
   const rootRef = useRef<HTMLDivElement>(null);
 
   useLayoutEffect(() => {
@@ -127,10 +188,11 @@ export function StepSwap({
 
   return (
     <div ref={rootRef} className="relative">
-      <AnimatePresence initial={false} mode="popLayout" custom={direction}>
+      <AnimatePresence initial={false} mode="popLayout" custom={stepMotion}>
         <StepSwapSurface
           key={stepKey}
-          direction={direction}
+          stepKey={stepKey}
+          stepMotion={stepMotion}
           effect={effect}
           multiplier={multiplier}
           motionEnabled={motionEnabled}

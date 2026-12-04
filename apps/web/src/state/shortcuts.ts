@@ -41,6 +41,14 @@ export const SHORTCUT_GROUPS: ShortcutGroup[] = [
     ],
   },
   {
+    title: 'Course merge',
+    shortcuts: [
+      { keys: ['Right / Enter'], description: 'Include the current item and move to the next one' },
+      { keys: ['Left / S'], description: 'Skip the current item and move to the next one' },
+      { keys: ['Up/Down'], description: 'Move between items in the current queue' },
+    ],
+  },
+  {
     title: 'Studying',
     shortcuts: [
       { keys: ['Space'], description: 'Show the answer' },
