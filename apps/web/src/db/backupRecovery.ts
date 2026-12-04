@@ -448,7 +448,14 @@ async function mergeRecoveryLineage(
   const lineageByCourse = new Map(
     courses.map((course) => [course?.id, course?.distributedCopy?.lineageId]),
   );
-  const incomingMappings = mappings.filter((row) => lineageByCourse.get(row.courseId) === row.id);
+  const detachedLineageByCourse = new Map(
+    courses.map((course) => [course?.id, course?.detachedSource?.lineageId]),
+  );
+  const incomingMappings = mappings.filter(
+    (row) =>
+      lineageByCourse.get(row.courseId) === row.id ||
+      detachedLineageByCourse.get(row.courseId) === row.id,
+  );
   const localMappings = await db.lineageIdMappings.toArray();
   const mergedMappings = mergeLineageMappings(localMappings, incomingMappings);
   const incomingMappingIds = new Set(incomingMappings.map((row) => row.id));

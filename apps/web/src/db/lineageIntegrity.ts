@@ -19,6 +19,7 @@ export async function prepareLineageMapping(
   payload: Payload,
   courseId: string,
   mapping: LineageIdMapping,
+  { reviewContentOnly = false } = {},
 ): Promise<void> {
   if (mapping.id !== payload.li || mapping.courseId !== courseId) {
     integrityError('The lineage tracking row belongs to a different course.');
@@ -200,7 +201,8 @@ export async function prepareLineageMapping(
     (row) => row.courseId,
     'questionSetIds',
   );
-  for (const [id, set] of sets) {
+  // Review-only updates do not write Question Sets or compare their revisions.
+  for (const [id, set] of reviewContentOnly ? [] : sets) {
     if (mapping.questionSetRevisions?.[id] !== undefined) continue;
     const source = set.legacyQuestionId ? await db.questions.get(set.legacyQuestionId) : undefined;
     // A pre-transition publisher never supplied this generated view. Its retained

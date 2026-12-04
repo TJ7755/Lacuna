@@ -19,6 +19,7 @@ export interface SegmentedOption<T extends string> {
   description?: string;
   /** Accessible name when the visible label is only an icon or a glyph. */
   ariaLabel?: string;
+  disabled?: boolean;
 }
 
 /**
@@ -60,6 +61,10 @@ export function SegmentedPills<T extends string>({
   const groupId = useId();
   const buttons = useRef<Array<HTMLButtonElement | null>>([]);
   const selected = options.findIndex((option) => option.value === value);
+  const tabStop =
+    options[selected] && !options[selected].disabled
+      ? selected
+      : options.findIndex((option) => !option.disabled);
   const track = useRef<HTMLDivElement>(null);
   const stacked = useStackWhenCramped(track, buttons, options.length + Number(Boolean(onMore)));
 
@@ -69,19 +74,25 @@ export function SegmentedPills<T extends string>({
   }
 
   function onKeyDown(event: KeyboardEvent, index: number) {
+    const enabledIndices = options.flatMap((option, optionIndex) =>
+      option.disabled ? [] : [optionIndex],
+    );
+    const position = enabledIndices.indexOf(index);
+    const count = enabledIndices.length;
     let next: number | null = null;
     if (event.key === 'ArrowLeft' || event.key === 'ArrowUp') {
-      next = (index - 1 + options.length) % options.length;
+      next = (position - 1 + count) % count;
     } else if (event.key === 'ArrowRight' || event.key === 'ArrowDown') {
-      next = (index + 1) % options.length;
+      next = (position + 1) % count;
     } else if (event.key === 'Home') {
       next = 0;
     } else if (event.key === 'End') {
-      next = options.length - 1;
+      next = count - 1;
     }
     if (next === null) return;
     event.preventDefault();
-    choose(next);
+    const optionIndex = enabledIndices[next];
+    if (optionIndex !== undefined) choose(optionIndex);
   }
 
   const reveal = {
@@ -92,7 +103,7 @@ export function SegmentedPills<T extends string>({
   };
   const pillClass = cn(
     !animateSelection && 'scale-100!',
-    'relative inline-flex min-w-11 shrink-0 items-center justify-center whitespace-nowrap rounded-full text-sm font-semibold transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent-ink',
+    'relative inline-flex min-w-11 shrink-0 items-center justify-center whitespace-nowrap rounded-full text-sm font-semibold transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent-ink disabled:cursor-not-allowed',
     size === 'md' ? 'min-h-11 px-4' : 'min-h-11 px-3.5',
   );
 
@@ -133,6 +144,7 @@ export function SegmentedPills<T extends string>({
                   buttons.current[index] = node;
                 }}
                 type="button"
+                disabled={option.disabled}
                 style={{ transitionDuration: `${150 * multiplier}ms` }}
                 data-press={animateSelection ? undefined : ''}
                 role={semantics === 'radio' ? 'radio' : undefined}
@@ -141,10 +153,13 @@ export function SegmentedPills<T extends string>({
                 aria-label={option.ariaLabel}
                 aria-description={option.description}
                 title={option.description}
-                tabIndex={semantics === 'radio' ? (active ? 0 : -1) : undefined}
+                tabIndex={semantics === 'radio' ? (index === tabStop ? 0 : -1) : undefined}
                 onClick={() => onChange(option.value)}
                 onKeyDown={semantics === 'radio' ? (event) => onKeyDown(event, index) : undefined}
-                className={cn(pillClass, active ? 'text-ink' : 'text-ink-soft hover:text-ink')}
+                className={cn(
+                  pillClass,
+                  active ? 'text-ink' : 'text-ink-soft enabled:hover:text-ink',
+                )}
               >
                 {active && (
                   <motion.span
@@ -156,7 +171,12 @@ export function SegmentedPills<T extends string>({
                     className="absolute inset-x-0 inset-y-1 rounded-full bg-surface shadow-[0_1px_3px_hsl(var(--ink)/0.14)]"
                   />
                 )}
-                <span key="label" data-pill-label className="relative">
+                <span
+                  key="label"
+                  data-pill-label
+                  className={cn('relative transition-opacity', option.disabled && 'opacity-40')}
+                  style={{ transitionDuration: `${150 * multiplier}ms` }}
+                >
                   {option.label}
                 </span>
               </motion.button>

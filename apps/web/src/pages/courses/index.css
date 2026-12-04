@@ -1,0 +1,9 @@
+@import 'tailwindcss' source(none);
+@import '../../styles/foundations.css';
+@import '../../styles/theme.css';
+@import '../../styles/app.css';
+
+/* Keep app-only utilities out of the public courses pages. */
+@source './CoursePage.tsx';
+@source '../quizlet/ComparisonUi.tsx';
+@source '../../library/CourseProvenance.tsx';

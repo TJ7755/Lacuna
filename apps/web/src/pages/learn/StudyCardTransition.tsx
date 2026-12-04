@@ -18,10 +18,10 @@ import {
   useTransform,
 } from 'motion/react';
 import { animate as animateNative } from 'motion/mini';
-import { scaledSpring } from '../../components/ui/motion';
+import { cardExitTransition } from '../../components/ui/cardExitTransition';
+import { cardArrivalSpring } from '../../components/ui/motion';
 import type { Phase } from './types';
 import { StudyCardMotionContext } from './studyCardMotion';
-import { studyCardExitTransition } from './studyCardExit';
 
 interface Departure {
   correct: boolean;
@@ -189,7 +189,7 @@ const StudyCardPresentation = forwardRef<
     // The same value already contains the drag offset, so release never changes owners.
     if (!node.current) return;
     const from = x.get();
-    const transition = studyCardExitTransition(
+    const transition = cardExitTransition(
       m,
       from,
       departure.x,
@@ -264,11 +264,7 @@ const StudyCardPresentation = forwardRef<
           pointerEvents: departure ? 'none' : undefined,
         }}
       >
-        <motion.div
-          initial={{ y: 12 }}
-          animate={{ y: 0 }}
-          transition={scaledSpring(m, 480, 2 * Math.sqrt(480))}
-        >
+        <motion.div initial={{ y: 12 }} animate={{ y: 0 }} transition={cardArrivalSpring(m)}>
           {children}
           {departure && <StudyGradeRim correct={departure.correct} m={m} />}
         </motion.div>

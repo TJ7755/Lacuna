@@ -70,6 +70,8 @@ export const loadMergeReviewPanel = () =>
     default: module.MergeReviewPanel,
   }));
 
+export const loadCourseMerge = () => import('../pages/courseMerge/CourseMerge');
+
 export const loadDownload = () =>
   import('../pages/publicPages').then((module) => ({ default: module.Download }));
 

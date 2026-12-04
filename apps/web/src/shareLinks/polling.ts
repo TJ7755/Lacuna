@@ -87,7 +87,26 @@ export async function pollShareUpdates(
     };
     let imports;
     try {
-      imports = listShareImports();
+      const remembered = listShareImports();
+      const linked = await db.courses
+        .filter((course) => Boolean(course.distributedCopy?.shareId))
+        .toArray();
+      const selectedByCourse = new Map(
+        linked.map((course) => [course.id, course.distributedCopy?.shareId]),
+      );
+      const byShareId = new Map(
+        remembered
+          .filter(
+            ({ courseId, shareId }) =>
+              !selectedByCourse.has(courseId) || selectedByCourse.get(courseId) === shareId,
+          )
+          .map((entry) => [entry.shareId, entry]),
+      );
+      for (const course of linked) {
+        const shareId = course.distributedCopy?.shareId;
+        if (shareId) byShareId.set(shareId, { shareId, courseId: course.id });
+      }
+      imports = [...byShareId.values()];
     } catch {
       return [];
     }
@@ -221,7 +240,14 @@ async function pollOneCourse(
       // Media rides inside the course file, so persist its assets alongside
       // the merge exactly as the manual importer does — otherwise an update
       // carrying new images or audio leaves broken references behind.
-      await withCourseFileAssets(file, () => mergeLineageUpdate(course.id, file.payload));
+      await withCourseFileAssets(file, async () => {
+        const latest = await db.courses.get(courseId);
+        const selectedShare = latest?.distributedCopy?.shareId;
+        if (selectedShare && selectedShare !== shareId) {
+          throw new Error('The course is linked to a different share.');
+        }
+        return mergeLineageUpdate(course.id, file.payload);
+      });
     } catch (error) {
       return { courseId, shareId, status: 'failed', reason: failureReason(error) };
     }

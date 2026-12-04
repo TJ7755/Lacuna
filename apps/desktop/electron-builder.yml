@@ -8,6 +8,8 @@ files:
   # Desktop skips Workbox, but sw.js remains the stale-chunk reachability probe.
   - '!dist/{workbox-*.js,robots.txt,sitemap.xml,llms.txt}'
   - '!dist/courses/**/*.html'
+  # These entry assets only serve the excluded public course pages.
+  - '!dist/assets/courses-*.{css,js}'
   - '!**/*.map'
   - '!**/*.{ts,tsx,cts,mts,jsx,tsbuildinfo}'
   - '!**/{__tests__,__mocks__,test,tests,coverage,test-results,storybook}/**/*'

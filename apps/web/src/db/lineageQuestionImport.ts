@@ -18,6 +18,7 @@ export async function upsertLineageConcepts(
   payload: LineagePayload,
   courseId: string,
   mapping: LineageIdMapping,
+  preserveLocal = false,
 ): Promise<string[]> {
   const previousIds = [...(mapping.conceptIds ?? [])];
   const conceptIds = new Set(payload.concepts.map((concept) => concept.id));
@@ -67,8 +68,16 @@ export async function upsertLineageConcepts(
     createdAt: existingById.get(concept.id)?.createdAt ?? payload.at,
     updatedAt: payload.at,
   }));
-  if (concepts.length > 0) await db.concepts.bulkPut(concepts);
-  mapping.conceptIds = concepts.map((concept) => concept.id);
+  if (preserveLocal) {
+    const newConcepts = concepts.filter((concept) => !existingById.has(concept.id));
+    if (newConcepts.length > 0) await db.concepts.bulkAdd(newConcepts);
+    mapping.conceptIds = [
+      ...new Set([...previousIds, ...newConcepts.map((concept) => concept.id)]),
+    ];
+  } else {
+    if (concepts.length > 0) await db.concepts.bulkPut(concepts);
+    mapping.conceptIds = concepts.map((concept) => concept.id);
+  }
   return previousIds;
 }
 

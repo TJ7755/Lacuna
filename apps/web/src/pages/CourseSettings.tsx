@@ -36,6 +36,9 @@ import { LessonManagementSection } from './settings/LessonManagementSection';
 import { PracticeNodesSection } from './settings/PracticeNodesSection';
 import { DangerZoneSection } from './settings/DangerZoneSection';
 import { DetachCourseSection } from './settings/DetachCourseSection';
+import { LinkCourseSection } from './settings/LinkCourseSection';
+import { AppLink } from '../components/ui/AppLink';
+import { buttonClassName } from '../components/ui/Button';
 
 import { useCourseSettingsForm } from './settings/useCourseSettingsForm';
 import { formatDate } from '../utils/datetime';
@@ -347,7 +350,25 @@ export function CourseSettings() {
             <DetachCourseSection
               courseId={course.id}
               autoAcceptUpdates={course.distributedCopy.autoAcceptUpdates === true}
+              reviewOnly={course.distributedCopy.reviewContentUpdates === true}
             />
+          )}
+          {!course.archived && !course.distributedCopy && (
+            <LinkCourseSection
+              key={`link-${course.id}`}
+              course={course}
+              onReview={() => navigate(`/course/${course.id}/updates`)}
+            />
+          )}
+          {!course.archived && course.distributedCopy?.locked !== true && (
+            <SettingsCard>
+              <div className="flex flex-wrap items-center justify-between gap-4">
+                <h2 className="font-semibold text-ink">Merge courses</h2>
+                <AppLink to={`/course/${course.id}/merge`} className={buttonClassName('secondary')}>
+                  Open merge editor
+                </AppLink>
+              </div>
+            </SettingsCard>
           )}
           {!course.archived && course.distributedCopy !== undefined && (
             <CourseInsightsSection courseId={course.id} />
