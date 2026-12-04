@@ -4,12 +4,21 @@ import { speedMultiplier, useMotionSpeed } from '../../state/motionSpeed';
 
 const EASE = [0.16, 1, 0.3, 1] as const;
 
+interface StepMotion {
+  direction: number;
+  departure?: 'left' | 'right';
+}
+
 const VARIANTS = {
-  enter: (direction: number) =>
+  enter: ({ direction }: StepMotion) =>
     direction === 0 ? { opacity: 0 } : { opacity: 0, x: 18 * direction },
-  center: (direction: number) => (direction === 0 ? { opacity: 1 } : { opacity: 1, x: 0 }),
-  exit: (direction: number) =>
-    direction === 0 ? { opacity: 0 } : { opacity: 0, x: -18 * direction },
+  center: ({ direction }: StepMotion) => (direction === 0 ? { opacity: 1 } : { opacity: 1, x: 0 }),
+  exit: ({ direction, departure }: StepMotion) => {
+    if (departure) {
+      return { opacity: 0, x: departure === 'left' ? -72 : 72, scale: 0.97, zIndex: 1 };
+    }
+    return direction === 0 ? { opacity: 0 } : { opacity: 0, x: -18 * direction };
+  },
 };
 
 export function stepSwapTiming(multiplier: number) {
@@ -30,7 +39,7 @@ function fadeLiftTiming(entering: boolean, multiplier: number) {
 const StepSwapSurface = forwardRef<
   HTMLDivElement,
   {
-    direction: number;
+    stepMotion: StepMotion;
     effect: 'crossfade' | 'fade-lift';
     multiplier: number;
     motionEnabled: boolean;
@@ -39,14 +48,14 @@ const StepSwapSurface = forwardRef<
     children: React.ReactNode;
   }
 >(function StepSwapSurface(
-  { direction, effect, multiplier, motionEnabled, transition, className, children },
+  { stepMotion, effect, multiplier, motionEnabled, transition, className, children },
   ref,
 ) {
   const isPresent = useIsPresent();
   return (
     <motion.div
       ref={ref}
-      custom={direction}
+      custom={stepMotion}
       variants={
         effect === 'fade-lift'
           ? {
@@ -89,6 +98,7 @@ const StepSwapSurface = forwardRef<
 export function StepSwap({
   stepKey,
   direction = 0,
+  departure,
   children,
   className,
   moveFocus = false,
@@ -97,6 +107,8 @@ export function StepSwap({
   stepKey: string;
   /** 1 = forward, -1 = back, 0 = fade only. */
   direction?: number;
+  /** An explicit outgoing swipe for an action that files away the current step. */
+  departure?: StepMotion['departure'];
   children: React.ReactNode;
   className?: string;
   /** Focus the new step's heading or first control. For dialogs, not page scenes. */
@@ -107,6 +119,7 @@ export function StepSwap({
   const [motionSpeed] = useMotionSpeed();
   const multiplier = speedMultiplier(motionSpeed);
   const motionEnabled = multiplier > 0;
+  const stepMotion = { direction, departure };
   const rootRef = useRef<HTMLDivElement>(null);
 
   useLayoutEffect(() => {
@@ -127,10 +140,10 @@ export function StepSwap({
 
   return (
     <div ref={rootRef} className="relative">
-      <AnimatePresence initial={false} mode="popLayout" custom={direction}>
+      <AnimatePresence initial={false} mode="popLayout" custom={stepMotion}>
         <StepSwapSurface
           key={stepKey}
-          direction={direction}
+          stepMotion={stepMotion}
           effect={effect}
           multiplier={multiplier}
           motionEnabled={motionEnabled}

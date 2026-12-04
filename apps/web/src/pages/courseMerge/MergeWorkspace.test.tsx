@@ -31,9 +31,9 @@ it('sorts keyboard decisions, advances to the next card and applies only include
   );
   const workspace = screen.getByRole('region', { name: 'Merge review' });
   const rows = within(workspace);
-  const pending = rows.getByRole('button', { name: 'To review' });
-  const included = rows.getByRole('button', { name: 'Included' });
-  const skipped = rows.getByRole('button', { name: 'Skipped' });
+  const pending = rows.getByRole('button', { name: 'To review, 3 items' });
+  const included = rows.getByRole('button', { name: 'Included, 0 items' });
+  const skipped = rows.getByRole('button', { name: 'Skipped, 0 items' });
   expect(included).toBeDisabled();
   expect(skipped).toBeDisabled();
   const selected = () => rows.getByRole('button', { current: true });
@@ -47,7 +47,11 @@ it('sorts keyboard decisions, advances to the next card and applies only include
 
   fireEvent.keyDown(selected(), { key: 'ArrowRight' });
   expect(selected()).toHaveAttribute('aria-label', second);
+  expect(included).toHaveAccessibleName('Included, 1 item');
+  expect(rows.getByRole('status')).toHaveTextContent(`Included ${first!.split(',')[0]}`);
   fireEvent.keyDown(selected(), { key: 'ArrowLeft' });
+  expect(skipped).toHaveAccessibleName('Skipped, 1 item');
+  expect(rows.getByRole('status')).toHaveTextContent(`Skipped ${second!.split(',')[0]}`);
   const remaining = selected().getAttribute('aria-label');
   expect(remaining).not.toBe(second);
   expect(remaining).not.toBe(first);

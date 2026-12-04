@@ -114,7 +114,7 @@ export function MergeItemEditor({
     );
 
   return (
-    <SectionCard compact className="min-w-0 space-y-5 md:p-7">
+    <SectionCard compact className="min-w-0 space-y-5 rounded-2xl! md:p-7">
       {sharedTitle && (
         <div className="text-xl font-semibold leading-snug text-ink">
           {note ? (

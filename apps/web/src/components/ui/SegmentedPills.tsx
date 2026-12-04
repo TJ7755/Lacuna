@@ -103,7 +103,7 @@ export function SegmentedPills<T extends string>({
   };
   const pillClass = cn(
     !animateSelection && 'scale-100!',
-    'relative inline-flex min-w-11 shrink-0 items-center justify-center whitespace-nowrap rounded-full text-sm font-semibold transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent-ink',
+    'relative inline-flex min-w-11 shrink-0 items-center justify-center whitespace-nowrap rounded-full text-sm font-semibold transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent-ink disabled:cursor-not-allowed',
     size === 'md' ? 'min-h-11 px-4' : 'min-h-11 px-3.5',
   );
 
