@@ -31,28 +31,32 @@ it('sorts keyboard decisions, advances to the next card and applies only include
   );
   const workspace = screen.getByRole('region', { name: 'Merge review' });
   const rows = within(workspace);
-  fireEvent.click(rows.getByRole('radio', { name: 'Skipped' }));
-  expect(rows.getByRole('status')).toHaveTextContent('Nothing skipped yet.');
-  expect(rows.queryByRole('searchbox')).not.toBeInTheDocument();
-  fireEvent.click(rows.getByRole('radio', { name: 'To review' }));
+  const pending = rows.getByRole('button', { name: 'To review' });
+  const included = rows.getByRole('button', { name: 'Included' });
+  const skipped = rows.getByRole('button', { name: 'Skipped' });
+  expect(included).toBeDisabled();
+  expect(skipped).toBeDisabled();
   const selected = () => rows.getByRole('button', { current: true });
   const first = selected().getAttribute('aria-label');
-  fireEvent.keyDown(selected(), { key: 'ArrowRight' });
+  fireEvent.keyDown(pending, { key: 'ArrowDown' });
   const second = selected().getAttribute('aria-label');
   expect(second).not.toBe(first);
+  expect(pending).toHaveAttribute('aria-pressed', 'true');
   fireEvent.keyDown(selected(), { key: 'ArrowUp' });
   expect(selected()).toHaveAttribute('aria-label', first);
 
-  fireEvent.keyDown(selected(), { key: 'Enter' });
+  fireEvent.keyDown(selected(), { key: 'ArrowRight' });
   expect(selected()).toHaveAttribute('aria-label', second);
-  fireEvent.keyDown(selected(), { key: 's' });
+  fireEvent.keyDown(selected(), { key: 'ArrowLeft' });
   const remaining = selected().getAttribute('aria-label');
   expect(remaining).not.toBe(second);
   expect(remaining).not.toBe(first);
 
-  fireEvent.click(rows.getByRole('radio', { name: 'Included' }));
+  expect(included).toBeEnabled();
+  expect(skipped).toBeEnabled();
+  fireEvent.click(included);
   expect(selected()).toHaveAccessibleName(new RegExp(first!.split(',')[0]));
-  fireEvent.click(rows.getByRole('radio', { name: 'Skipped' }));
+  fireEvent.click(skipped);
   expect(selected()).toHaveAccessibleName(new RegExp(second!.split(',')[0]));
 
   fireEvent.click(rows.getByRole('button', { name: 'Merge' }));
@@ -66,4 +70,9 @@ it('sorts keyboard decisions, advances to the next card and applies only include
       ]),
     ),
   });
+
+  fireEvent.keyDown(selected(), { key: 'Enter' });
+  expect(skipped).toBeDisabled();
+  expect(pending).toHaveAttribute('aria-pressed', 'true');
+  expect(selected()).toHaveAttribute('aria-label', remaining);
 });

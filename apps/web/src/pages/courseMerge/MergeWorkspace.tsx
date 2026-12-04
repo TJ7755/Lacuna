@@ -2,7 +2,7 @@ import { useDeferredValue, useEffect, useMemo, useRef, useState, type KeyboardEv
 import { AnimatedDisclosure } from '../../components/ui/AnimatedDisclosure';
 import { Button } from '../../components/ui/Button';
 import { Input } from '../../components/ui/Field';
-import { ChevronDownIcon, ChevronLeftIcon, ChevronRightIcon } from '../../components/ui/icons';
+import { ChevronDownIcon } from '../../components/ui/icons';
 import { MeasuredHeight } from '../../components/ui/MeasuredHeight';
 import { MOTION_DURATION } from '../../components/ui/motion';
 import { SegmentedPills } from '../../components/ui/SegmentedPills';
@@ -168,6 +168,7 @@ export function MergeWorkspace({
     () => items.filter((item) => (reviewed[item.id] ?? 'pending') === queue),
     [items, queue, reviewed],
   );
+  const reviewedQueues = Object.values(reviewed);
   const filtered = useMemo(
     () =>
       queuedItems.filter(
@@ -206,6 +207,7 @@ export function MergeWorkspace({
   );
   const pinnedIndices = useMemo(() => [currentIndex], [currentIndex]);
   const { totalHeight, virtualItems, containerRef, scrollToIndex } = useVirtualList({
+    enabled: queuedItems.length > 0,
     itemCount: filtered.length,
     estimateSize: 50,
     overscan: 8,
@@ -222,7 +224,7 @@ export function MergeWorkspace({
   }
 
   useEffect(() => {
-    workspace.current?.focus({ preventScroll: true });
+    (activeRow.current ?? workspace.current)?.focus({ preventScroll: true });
   }, []);
 
   function navigateReview(event: KeyboardEvent<HTMLElement>) {
@@ -238,38 +240,41 @@ export function MergeWorkspace({
       event.nativeEvent.isComposing
     )
       return;
+    const target = event.target;
     if (
-      !(event.target instanceof HTMLElement) ||
-      event.target.closest(
-        'input,textarea,select,[contenteditable],[role="radiogroup"],a,button:not([data-merge-row])',
-      )
+      !(target instanceof Element) ||
+      target.closest('input,textarea,select,[contenteditable],[role="radiogroup"],a')
     )
       return;
     const key = event.key.toLowerCase();
-    if (key === 'enter' || key === 's') {
+    const otherButton = target.closest('button:not([data-merge-row])');
+    const queueOrNavigation = target.closest('[aria-label="Review queue"],[data-merge-navigation]');
+    if (otherButton && !queueOrNavigation) return;
+    const skip = key === 's' || key === 'arrowleft';
+    if (skip || key === 'enter' || key === 'arrowright') {
+      if (otherButton && (key === 'enter' || key === 's')) return;
       event.preventDefault();
       event.stopPropagation();
-      const value =
-        key === 's'
-          ? { primary: -1 }
-          : currentDecision?.edited
-            ? currentDecision
-            : {
-                ...currentDecision,
-                primary: sourceIndex,
-                copies: currentDecision?.copies?.filter((copy) => copy !== sourceIndex),
-              };
+      const value = skip
+        ? { primary: -1 }
+        : currentDecision?.edited
+          ? currentDecision
+          : {
+              ...currentDecision,
+              primary: sourceIndex,
+              copies: currentDecision?.copies?.filter((copy) => copy !== sourceIndex),
+            };
       if (!itemEditError(current, value)) setDecision(current, value, true);
       return;
     }
     const index =
-      event.key === 'ArrowDown' || event.key === 'ArrowRight'
+      key === 'arrowdown'
         ? currentIndex + 1
-        : event.key === 'ArrowUp' || event.key === 'ArrowLeft'
+        : key === 'arrowup'
           ? currentIndex - 1
-          : event.key === 'Home'
+          : key === 'home'
             ? 0
-            : event.key === 'End'
+            : key === 'end'
               ? filtered.length - 1
               : null;
     if (index === null) return;
@@ -290,9 +295,13 @@ export function MergeWorkspace({
     setReviewed((previous) => ({ ...previous, [item.id]: category }));
     const next = filtered[currentIndex + 1] ?? filtered[currentIndex - 1];
     if (next) selectIndex(filtered.indexOf(next), true);
-    else {
+    else if (category !== queue) {
       setDirection(1);
       setActiveId(undefined);
+      if (queue !== 'pending' && queuedItems.length === 1) {
+        setQueue('pending');
+        setQuery('');
+      }
       workspace.current?.focus({ preventScroll: true });
     }
   }
@@ -312,22 +321,31 @@ export function MergeWorkspace({
       tabIndex={-1}
       onKeyDown={navigateReview}
       aria-label="Merge review"
-      className="space-y-8 focus:outline-none"
+      className="space-y-8 focus:shadow-none"
     >
       <div className="flex flex-wrap items-start justify-between gap-4">
         {items.length > 0 && (
           <SegmentedPills
             label="Review queue"
-            className="[&>button:focus-visible]:ring-0! [&>button:focus-visible]:underline [&>button:focus-visible]:decoration-2 [&>button:focus-visible]:underline-offset-4"
+            semantics="pressed"
             options={[
               { value: 'pending', label: 'To review' },
-              { value: 'included', label: 'Included' },
-              { value: 'skipped', label: 'Skipped' },
+              {
+                value: 'included',
+                label: 'Included',
+                disabled: !reviewedQueues.includes('included'),
+              },
+              { value: 'skipped', label: 'Skipped', disabled: !reviewedQueues.includes('skipped') },
             ]}
             value={queue}
             onChange={(value) => {
+              if (value === queue) return;
               setDirection(0);
+              setActiveId(undefined);
+              setQuery('');
               setQueue(value);
+              const scrollPane = containerRef.current?.parentElement;
+              if (scrollPane) scrollPane.scrollTop = 0;
             }}
             size="sm"
           />
@@ -387,7 +405,7 @@ export function MergeWorkspace({
               type="search"
               aria-label="Find a change"
               placeholder="Search"
-              className="mt-0"
+              className="mt-0 border-line! focus:border-ink-soft! focus-visible:shadow-none"
               value={query}
               onChange={(event) => {
                 setDirection(0);
@@ -455,41 +473,35 @@ export function MergeWorkspace({
                     />
                   ) : (
                     <p role="status" className="py-12 text-center text-sm text-ink-soft">
-                      {queuedItems.length
-                        ? 'No items match your search.'
-                        : queue === 'pending'
-                          ? 'All items reviewed.'
-                          : queue === 'included'
-                            ? 'Nothing included yet.'
-                            : 'Nothing skipped yet.'}
+                      {queuedItems.length ? 'No items match your search.' : 'All items reviewed.'}
                     </p>
                   )}
                 </StepSwap>
               </MeasuredHeight>
               {filtered.length > 1 && (
-                <div className="flex items-center justify-end gap-2">
+                <div data-merge-navigation className="flex items-center justify-end gap-2">
                   <Button
                     variant="ghost"
-                    className="w-11 px-0!"
+                    className="w-11 px-0! focus-visible:bg-ink/15"
                     aria-label="Previous change"
                     title="Previous change"
                     disabled={currentIndex <= 0}
                     onClick={() => selectIndex(currentIndex - 1)}
                   >
-                    <ChevronLeftIcon width={18} height={18} />
+                    <ChevronDownIcon width={18} height={18} className="rotate-180" />
                   </Button>
                   <span className="sr-only" aria-live="polite">
                     {currentIndex + 1} of {filtered.length}
                   </span>
                   <Button
                     variant="ghost"
-                    className="w-11 px-0!"
+                    className="w-11 px-0! focus-visible:bg-ink/15"
                     aria-label="Next change"
                     title="Next change"
                     disabled={currentIndex >= filtered.length - 1}
                     onClick={() => selectIndex(currentIndex + 1)}
                   >
-                    <ChevronRightIcon width={18} height={18} />
+                    <ChevronDownIcon width={18} height={18} />
                   </Button>
                 </div>
               )}

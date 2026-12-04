@@ -103,7 +103,9 @@ function CourseMergePage({ courseId, courseName }: { courseId: string; courseNam
   }
 
   return (
-    <div className={`${COURSE_PAGE_FRAME} pb-12`}>
+    <div
+      className={`${COURSE_PAGE_FRAME} pb-12 [&_:is(button,a):focus-visible]:ring-0! [&_:is(button,a):focus-visible]:ring-offset-0! [&_:is(button,a):focus-visible]:underline [&_:is(button,a):focus-visible]:decoration-2 [&_:is(button,a):focus-visible]:underline-offset-4`}
+    >
       <NavigationGuard
         ref={navigation}
         active={() => edited.current}
@@ -138,7 +140,7 @@ function CourseMergePage({ courseId, courseName }: { courseId: string; courseNam
         id="merge-title"
         ref={pageTitle}
         tabIndex={-1}
-        className={`${COURSE_PAGE_TITLE} my-8 break-words`}
+        className={`${COURSE_PAGE_TITLE} my-8 break-words focus:shadow-none`}
       >
         Merge into {courseName}
       </h1>
@@ -176,7 +178,7 @@ function CourseMergePage({ courseId, courseName }: { courseId: string; courseNam
                           style={{ transitionDuration: feedbackDuration }}
                           disabled={busy}
                           className={cn(
-                            'flex min-h-12 w-full items-center gap-3 px-4 py-3 text-left text-sm text-ink transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-accent-ink',
+                            'flex min-h-12 w-full items-center gap-3 px-4 py-3 text-left text-sm text-ink transition-colors',
                             included ? 'bg-accent-soft' : 'hover:bg-ink/[0.03]',
                           )}
                           onClick={() =>
