@@ -215,16 +215,22 @@ export function LearnHeader({
   const completionText = cardCompletion
     ? `${cardCompletion.completed.toLocaleString('en-GB')} of ${countOf(cardCompletion.total, 'card')} complete`
     : undefined;
-  // The scheduler selects cards as answers arrive. Segments represent review
-  // slots in order, so a repeated card still fills the slot it used.
-  const reviewSegments = reviewBlock && {
-    cardIds: Array.from({ length: reviewBlock.total }, (_, index) => String(index)),
-    outcomes: new Map(reviewBlock.outcomes.map((outcome, index) => [String(index), outcome])),
-    currentCardIds: reviewBlock.active ? [String(reviewBlock.outcomes.length)] : [],
+  const reviewProgress = reviewBlock && {
     value: reviewBlock.outcomes.length / Math.max(1, reviewBlock.total),
     valueText: `${reviewBlock.outcomes.length} of ${countOf(reviewBlock.total, 'review')} complete`,
-    noun: 'Review',
   };
+  // A continuous review pool can span the whole course. Keep the animated slots
+  // for short pools, where each attempt (including a retry) gets its own segment.
+  const reviewSegments =
+    reviewBlock && reviewBlock.total <= 50
+      ? {
+          cardIds: Array.from({ length: reviewBlock.total }, (_, index) => String(index)),
+          outcomes: new Map(reviewBlock.outcomes.map((outcome, index) => [String(index), outcome])),
+          currentCardIds: reviewBlock.active ? [String(reviewBlock.outcomes.length)] : [],
+          ...reviewProgress,
+          noun: 'Review',
+        }
+      : undefined;
   // Segmented practice names the card's place in the bar, as its announcement does. Other
   // modes count progress through the session: their queues serve cards in their own order.
   const sessionTotal = sessionCardIds.length;
@@ -287,7 +293,7 @@ export function LearnHeader({
           {!quietCardPractice && info.subtitle && (
             <p className="mb-1 hidden truncate text-xs text-ink-faint md:block">{info.subtitle}</p>
           )}
-          {reviewSegments || (mode === 'simple' && !cardCompletion) ? (
+          {reviewSegments || (!reviewBlock && mode === 'simple' && !cardCompletion) ? (
             reviewSegments?.cardIds.length !== 0 && (
               <SessionSegments
                 cardIds={sessionCardIds}
@@ -302,9 +308,9 @@ export function LearnHeader({
             )
           ) : (
             <SessionProgressTrack
-              value={displayedProgress}
+              value={reviewProgress?.value ?? displayedProgress}
               label={progressName}
-              valueText={completionText}
+              valueText={reviewProgress?.valueText ?? completionText}
               m={m}
             />
           )}
