@@ -28,7 +28,7 @@ export function collectAppShellScripts(chunks: readonly StaticChunk[]): string[]
   // lesson-order writes, the welcome-course seed and motion features after first paint.
   // Restore also needs the decoder and its mandatory device-local AI cleanup hook.
   const deferredControls = chunks.filter((chunk) =>
-    /^assets\/(?:RouteAnnouncement|CourseActions|CommandPalette|ForecastChart|seed|motionFeatures|markdownAssets|lessonOrder|backups|portability|relay)-[A-Za-z0-9_-]{8}\.js$/.test(
+    /^assets\/(?:RouteAnnouncement|CourseActions|CommandPalette|ForecastChart|SyncStatus|seed|motionFeatures|markdownAssets|lessonOrder|backups|portability|relay)-[A-Za-z0-9_-]{8}\.js$/.test(
       chunk.fileName,
     ),
   );

@@ -49,15 +49,15 @@ describe('SharePage links', () => {
     mockReadShareCredentials.mockResolvedValue(null);
     render(<SharePage />);
     const link = screen.getByRole('link', { name: 'Class insights' });
-    expect(link).toHaveAttribute('href', `https://gaps.getlacuna.app/#course=${shareId}`);
+    expect(link).toHaveAttribute('data-href', `https://gaps.getlacuna.app/#course=${shareId}`);
     expect(link).toHaveAttribute('target', '_blank');
     expect(link).toHaveAttribute('rel', 'noopener noreferrer');
     await screen.findByText(/Managed on the publishing device/);
 
     chooseCourse('Other course');
-    expect(link).toHaveAttribute('href', 'https://gaps.getlacuna.app');
+    expect(link).toHaveAttribute('data-href', 'https://gaps.getlacuna.app');
     chooseCourse('Test Course');
-    expect(link).toHaveAttribute('href', `https://gaps.getlacuna.app/#course=${shareId}`);
+    expect(link).toHaveAttribute('data-href', `https://gaps.getlacuna.app/#course=${shareId}`);
   });
 
   it.each([undefined, 'c'.repeat(32)])(
@@ -76,11 +76,11 @@ describe('SharePage links', () => {
         } as Course);
         render(<SharePage />);
         expect(screen.getByRole('link', { name: 'Class insights' })).toHaveAttribute(
-          'href',
+          'data-href',
           `https://gaps.getlacuna.app/#course=${shareId}`,
         );
         expect(screen.getByRole('link', { name: 'Set up a class in Gaps' })).toHaveAttribute(
-          'href',
+          'data-href',
           `https://gaps.getlacuna.app/#course=${shareId}`,
         );
         expect(screen.getByText(/^Revision 7/)).toBeVisible();
@@ -95,7 +95,7 @@ describe('SharePage links', () => {
     if (state === 'empty') given();
     render(<SharePage />);
     const link = screen.getByRole('link', { name: 'Class insights' });
-    expect(link).toHaveAttribute('href', 'https://gaps.getlacuna.app');
+    expect(link).toHaveAttribute('data-href', 'https://gaps.getlacuna.app');
     expect(link).toHaveAttribute('target', '_blank');
     expect(link).toHaveAttribute('rel', 'noopener noreferrer');
   });

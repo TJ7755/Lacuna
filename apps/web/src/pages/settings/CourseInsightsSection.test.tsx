@@ -101,7 +101,7 @@ describe('CourseInsightsSection', () => {
     );
     expect(screen.getByText(/Insights delivery is not enabled in this build/i)).toBeTruthy();
     expect(screen.getByRole('link', { name: 'School data notice' })).toHaveAttribute(
-      'href',
+      'data-href',
       'https://github.com/TJ7755/Lacuna/blob/master/docs/gaps-school-notice.md',
     );
     expect(screen.queryByText(/anonymous|nothing.*identifies you/i)).not.toBeInTheDocument();

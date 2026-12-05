@@ -1,3 +1,4 @@
+import { WebLink } from '../ui/WebLink';
 import { useId, useState } from 'react';
 import { Button } from '../ui/Button';
 
@@ -27,14 +28,14 @@ export function FeedbackSection() {
             {...{ credentialless: true }}
             sandbox="allow-scripts allow-same-origin allow-forms allow-popups allow-popups-to-escape-sandbox"
           />
-          <a
+          <WebLink
             href={`https://tally.so/r/${formId}`}
             target="_blank"
             rel="noopener noreferrer"
             className="mt-3 inline-block text-xs text-ink-faint underline underline-offset-2 hover:text-ink"
           >
             Open in a new tab
-          </a>
+          </WebLink>
         </div>
       )}
     </section>

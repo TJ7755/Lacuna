@@ -1,3 +1,4 @@
+import { WebLink } from '../../components/ui/WebLink';
 import { useEffect, useRef, useState } from 'react';
 import { AnimatePresence, m as motion } from 'motion/react';
 import type { BackupSnapshot } from '@lacuna/core/db/types';
@@ -281,16 +282,19 @@ export function BackupsSection() {
                       ) : (
                         <>
                           This browser may clear Lacuna’s data. Use{' '}
-                          <a
+                          <WebLink
                             className="text-accent-ink underline"
                             href="#/settings#settings-backups"
                           >
                             Backups
-                          </a>{' '}
+                          </WebLink>{' '}
                           or{' '}
-                          <a className="text-accent-ink underline" href="#/settings#settings-sync">
+                          <WebLink
+                            className="text-accent-ink underline"
+                            href="#/settings#settings-sync"
+                          >
                             Device sync
-                          </a>
+                          </WebLink>
                           .
                         </>
                       )}

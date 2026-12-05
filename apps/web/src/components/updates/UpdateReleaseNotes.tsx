@@ -1,3 +1,4 @@
+import { WebLink } from '../ui/WebLink';
 import ReactMarkdown from 'react-markdown';
 import rehypeRaw from 'rehype-raw';
 import rehypeSanitize from 'rehype-sanitize';
@@ -30,9 +31,9 @@ export function UpdateReleaseNotes({ source }: { source: string }) {
       components={{
         a: ({ href, children }) =>
           href && /^https?:\/\//i.test(href) ? (
-            <a href={href} target="_blank" rel="noopener noreferrer">
+            <WebLink href={href} target="_blank" rel="noopener noreferrer">
               {children}
-            </a>
+            </WebLink>
           ) : (
             <span>{children}</span>
           ),

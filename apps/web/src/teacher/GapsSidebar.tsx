@@ -1,3 +1,4 @@
+import { WebLink } from '../components/ui/WebLink';
 import type { ReactNode } from 'react';
 import { cn } from '../components/ui/cn';
 import {
@@ -165,7 +166,7 @@ export function GapsSidebar({
           hint={hint}
           onClick={onAbout}
         />
-        <a
+        <WebLink
           href="https://getlacuna.app/#/"
           title={hint('Open Lacuna')}
           className={cn(ROW, 'h-11 px-3 pl-[14px]', IDLE)}
@@ -174,7 +175,7 @@ export function GapsSidebar({
             <ShareIcon />
           </span>
           <span className="gaps-sidebar-label overflow-hidden whitespace-nowrap">Open Lacuna</span>
-        </a>
+        </WebLink>
       </nav>
 
       <div

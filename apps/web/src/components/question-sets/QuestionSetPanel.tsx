@@ -70,7 +70,9 @@ export function QuestionSetPanel({
               onClick={(event) => {
                 if (
                   closeOnSelect &&
-                  (event.target as HTMLElement).closest('button:not(:disabled), a[href]')
+                  (event.target as HTMLElement).closest(
+                    'button:not(:disabled), a[href], [role="link"]',
+                  )
                 )
                   close();
               }}

@@ -1,10 +1,11 @@
 import { m as motion } from 'motion/react';
 import { ChevronRightIcon, DownloadIcon, ShareIcon } from '../../components/ui/icons';
 import { speedMultiplier, useMotionSpeed } from '../../state/motionSpeed';
+import { WebLink } from '../../components/ui/WebLink';
 import { SettingsCard } from './SettingsUi';
 
-// Importing cards and sharing a course live on their own pages. These rows are the
-// way in from Your data; they are plain hash links so the section needs no router.
+const MotionWebLink = motion.create(WebLink);
+
 const LINKS = [
   { href: '#/import', label: 'Bring cards in', Icon: DownloadIcon },
   { href: '#/share', label: 'Share a course', Icon: ShareIcon },
@@ -19,7 +20,7 @@ export function DataLinksSection() {
       <ul className="flex flex-col">
         {LINKS.map(({ href, label, Icon }) => (
           <li key={href}>
-            <motion.a
+            <MotionWebLink
               href={href}
               data-press=""
               whileTap={multiplier > 0 ? { scale: 0.985 } : undefined}
@@ -39,7 +40,7 @@ export function DataLinksSection() {
                 height={18}
                 className="text-ink-faint transition-transform duration-150 group-hover:translate-x-0.5"
               />
-            </motion.a>
+            </MotionWebLink>
           </li>
         ))}
       </ul>

@@ -1,3 +1,4 @@
+import { WebLink } from '../../components/ui/WebLink';
 import { Button } from '../../components/ui/Button';
 import { ProgressBar } from '../../components/ui/ProgressBar';
 import { useDesktopUpdater } from '../../electron/useDesktopUpdater';
@@ -33,14 +34,14 @@ export function DesktopUpdatePanel() {
         <div className="text-sm font-medium text-ink">Desktop updates</div>
         <p className="mt-3 text-sm leading-6 text-ink-soft">
           {MANUAL_UPDATE_COPY[state.manualReason ?? 'development']}{' '}
-          <a
+          <WebLink
             href="https://github.com/TJ7755/Lacuna/releases"
             target="_blank"
             rel="noopener noreferrer"
             className="text-accent-ink underline underline-offset-2"
           >
             Download the latest release
-          </a>
+          </WebLink>
           .
         </p>
       </div>

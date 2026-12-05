@@ -16,7 +16,7 @@ function Location() {
 }
 
 describe('app navigation', () => {
-  it('exposes a native destination and navigates within the app', () => {
+  it('navigates on Enter without exposing a native hover destination', () => {
     render(
       <MemoryRouter>
         <AppLink to="/share?course=1">Share</AppLink>
@@ -24,8 +24,10 @@ describe('app navigation', () => {
       </MemoryRouter>,
     );
     const link = screen.getByRole('link', { name: 'Share' });
-    expect(link).toHaveAttribute('href', '/share?course=1');
-    fireEvent.click(link);
+    expect(link).toHaveAttribute('data-href', '/share?course=1');
+    expect(link).not.toHaveAttribute('href');
+    link.focus();
+    fireEvent.keyDown(link, { key: 'Enter' });
     expect(screen.getByRole('status')).toHaveTextContent('/share?course=1');
   });
 
@@ -60,10 +62,10 @@ describe('app navigation', () => {
     fireEvent.click(screen.getByRole('link', { name: 'Share' }));
     expect(screen.getByRole('status')).toHaveTextContent('/');
     expect(screen.getByRole('link', { name: 'Website' })).toHaveAttribute(
-      'href',
+      'data-href',
       'https://example.com',
     );
-    expect(screen.getByRole('link', { name: 'Download' })).toHaveAttribute('href', '/backup');
+    expect(screen.getByRole('link', { name: 'Download' })).toHaveAttribute('data-href', '/backup');
   });
 });
 

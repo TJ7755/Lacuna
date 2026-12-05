@@ -1,3 +1,4 @@
+import { WebLink } from '../ui/WebLink';
 import { storedString } from '../../state/localSetting';
 import { ModalBackdrop } from '../ui/ModalBackdrop';
 import {
@@ -275,7 +276,7 @@ function AppShellLayout() {
       className="relative flex h-screen overflow-hidden flex-col"
     >
       {/* First stop for keyboard users: past the sidebar's courses to the page itself. */}
-      <a
+      <WebLink
         href="#main-content"
         className="skip-link"
         onClick={(event) => {
@@ -287,7 +288,7 @@ function AppShellLayout() {
         }}
       >
         Skip to content
-      </a>
+      </WebLink>
       <div ref={titlebarRef} className="shrink-0">
         <Titlebar />
       </div>

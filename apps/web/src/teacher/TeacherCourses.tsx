@@ -1,3 +1,4 @@
+import { WebLink } from '../components/ui/WebLink';
 import { RememberClassCheckbox } from './gapsUi';
 import { useEffect, useRef, useState, type CSSProperties, type FormEvent } from 'react';
 import { PAGE_FRAME } from '../components/course/coursePageLayout';
@@ -152,9 +153,12 @@ export function TodayPage({
             />
           </div>
           {!classCreated && (
-            <a href="https://getlacuna.app/#/share" className={`${buttonClassName('ghost')} mt-4`}>
+            <WebLink
+              href="https://getlacuna.app/#/share"
+              className={`${buttonClassName('ghost')} mt-4`}
+            >
               Open Share in Lacuna
-            </a>
+            </WebLink>
           )}
         </SectionCard>
       ) : (

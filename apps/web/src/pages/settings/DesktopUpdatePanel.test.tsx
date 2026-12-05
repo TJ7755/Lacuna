@@ -94,7 +94,7 @@ describe('DesktopUpdatePanel', () => {
 
     expect(await screen.findByText(message, { exact: false })).toBeInTheDocument();
     expect(screen.getByRole('link', { name: 'Download the latest release' })).toHaveAttribute(
-      'href',
+      'data-href',
       'https://github.com/TJ7755/Lacuna/releases',
     );
     expect(screen.queryByRole('button', { name: 'Check for updates' })).not.toBeInTheDocument();

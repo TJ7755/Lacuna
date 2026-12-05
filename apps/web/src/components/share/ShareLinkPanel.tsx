@@ -1,3 +1,4 @@
+import { WebLink } from '../ui/WebLink';
 import { forwardRef, lazy, useEffect, useId, useLayoutEffect, useRef, useState } from 'react';
 import { recordUsageAction } from '../../usage/actions';
 import { AnimatePresence, m as motion, useIsPresent, type HTMLMotionProps } from 'motion/react';
@@ -337,14 +338,14 @@ function ShareLinkContent({ course, highlight }: { course: Course; highlight: bo
                   </div>
                 )}
                 <div className="mt-4">
-                  <a
+                  <WebLink
                     href={gapsClassUrl(link.shareId)}
                     target="_blank"
                     rel="noopener noreferrer"
                     className={buttonClassName('primary')}
                   >
                     Set up a class in Gaps
-                  </a>
+                  </WebLink>
                 </div>
                 {state === 'live' && (
                   <div className="mt-4">

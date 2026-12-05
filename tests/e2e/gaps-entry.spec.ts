@@ -37,14 +37,14 @@ for (const viewport of [
     await page.screenshot({ path: testInfo.outputPath('gaps-entry.png'), fullPage: true });
 
     await expect(page.getByRole('link', { name: 'Open sharing on the main site' })).toHaveAttribute(
-      'href',
+      'data-href',
       'https://getlacuna.app/#/share',
     );
     await page.goto('https://gaps.getlacuna.app/#/share');
     await expect(page.getByRole('heading', { name: 'Share', exact: true })).toBeVisible();
     // Class insights opens Gaps itself in a new tab.
     const insights = page.getByRole('link', { name: 'Class insights', exact: true });
-    await expect(insights).toHaveAttribute('href', 'https://gaps.getlacuna.app');
+    await expect(insights).toHaveAttribute('data-href', 'https://gaps.getlacuna.app');
     const [gaps] = await Promise.all([page.waitForEvent('popup'), insights.click()]);
     gaps.on('pageerror', (error) => errors.push(error.message));
     await expect(gaps.getByRole('heading', { name: 'Gaps', exact: true })).toBeVisible();

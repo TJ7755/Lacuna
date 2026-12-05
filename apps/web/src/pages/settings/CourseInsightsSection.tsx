@@ -1,3 +1,4 @@
+import { WebLink } from '../../components/ui/WebLink';
 import { useState } from 'react';
 import { useLiveQuery } from 'dexie-react-hooks';
 import { db } from '../../db/schema';
@@ -208,14 +209,14 @@ export function CourseInsightsSection({
           </li>
         </ul>
       </InlineSettingsDisclosure>
-      <a
+      <WebLink
         href="https://github.com/TJ7755/Lacuna/blob/master/docs/gaps-school-notice.md"
         target="_blank"
         rel="noreferrer"
         className="mt-3 inline-block text-sm text-ink-soft underline"
       >
         School data notice
-      </a>
+      </WebLink>
       {enrolment && (
         <div className="mt-5 border-t border-line pt-5">
           <h3 className="text-sm font-medium text-ink">Disconnect from Gaps</h3>

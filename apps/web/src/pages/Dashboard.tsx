@@ -2,11 +2,11 @@ import { Button } from '../components/ui/Button';
 import { PAGE_FRAME } from '../components/course/coursePageLayout';
 import { usePageShortcuts } from '../hooks/usePageShortcuts';
 import { PageLoading, PageLoadingBoundary } from '../components/ui/PageLoadingBoundary';
-import { useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
+import { lazy, Suspense, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import { useLocation, useNavigate, useNavigation } from 'react-router-dom';
 import { AnimatePresence, m as motion } from 'motion/react';
 import { useCourseDashboardData, usePendingUpdateCourseIds } from '../state/useCourseData';
-import { SyncStatus } from '../components/dashboard/SyncStatus';
+import { claimRouteImportFailure } from '../pwa/routeImportFailures';
 import { forecastStatus } from '../components/dashboard/forecastStatus';
 import type { ForecastLine } from '../components/dashboard/ForecastChart';
 import { useForecastChart } from '../components/dashboard/useForecastChart';
@@ -38,6 +38,15 @@ import {
   type ArchiveTarget,
   type CourseMenuState,
 } from '../components/dashboard/CourseActions';
+
+const SyncStatus = lazy(() =>
+  import('../components/dashboard/SyncStatus')
+    .then(({ SyncStatus }) => ({ default: SyncStatus }))
+    .catch((error) => {
+      claimRouteImportFailure(error);
+      return { default: () => null };
+    }),
+);
 
 export function Dashboard() {
   const frame = useRef<HTMLDivElement>(null);
@@ -222,7 +231,9 @@ export function Dashboard() {
             )}
           </p>
         )}
-        <SyncStatus />
+        <Suspense fallback={null}>
+          <SyncStatus />
+        </Suspense>
         <div
           className={`${emptyToday ? '' : 'ml-auto'} flex max-w-full shrink-0 flex-wrap justify-end gap-2`}
         >

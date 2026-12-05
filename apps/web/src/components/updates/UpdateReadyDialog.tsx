@@ -1,3 +1,4 @@
+import { WebLink } from '../ui/WebLink';
 import { useIsPresent } from 'motion/react';
 import { useId, useState } from 'react';
 import { Button } from '../ui/Button';
@@ -88,14 +89,14 @@ export function UpdateReadyDialog({
                     className="update-ready-notes-scroll"
                   >
                     <UpdateReleaseNotes source={releaseNotes} />
-                    <a
+                    <WebLink
                       href={`https://github.com/TJ7755/Lacuna/releases/tag/v${encodeURIComponent(version)}`}
                       target="_blank"
                       rel="noopener noreferrer"
                       className="update-ready-release-link"
                     >
                       Full release notes
-                    </a>
+                    </WebLink>
                   </div>
                 </AnimatedDisclosure>
               </div>

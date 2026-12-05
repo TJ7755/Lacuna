@@ -178,7 +178,7 @@ export function StepSwap({
     const target =
       headings[headings.length - 1] ??
       root.querySelector<HTMLElement>(
-        'button:not([disabled]), [href], input:not([disabled]), textarea:not([disabled]), select:not([disabled])',
+        'button:not([disabled]), [href], [role="link"][tabindex="0"], input:not([disabled]), textarea:not([disabled]), select:not([disabled])',
       );
     if (target?.matches('h1, h2') && !target.hasAttribute('tabindex')) {
       target.tabIndex = -1;
