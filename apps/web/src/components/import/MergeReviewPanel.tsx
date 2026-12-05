@@ -1,19 +1,19 @@
-import { COURSE_PAGE_FRAME, COURSE_PAGE_TITLE } from '../course/coursePageLayout';
-import { PageLoading } from '../ui/PageLoadingBoundary';
-// Merge review surface (Arc 7 §7.5, Task 7). A course-scoped route reached from the
-// "Update available" entry point on the course card and CoursePath header. It reads the
-// course's `pendingMergeReviews` row and lets the student resolve each queued update,
-// removal and conflict — per row or in bulk — through the resolution functions in
-// `src/db/mergeImport.ts`. British English throughout.
-
-import { useLayoutEffect, useMemo, useRef, useState } from 'react';
-import { useNavigate, useParams } from 'react-router-dom';
-import { AppLink as Link } from '../ui/AppLink';
+﻿import {
+  useDeferredValue,
+  useEffect,
+  useLayoutEffect,
+  useMemo,
+  useRef,
+  useState,
+  type KeyboardEvent,
+} from 'react';
+import { useParams } from 'react-router-dom';
 import { useLiveQuery } from 'dexie-react-hooks';
+import type { Note } from '@lacuna/core/db/types';
 import { db } from '../../db/schema';
 import {
   useCourse,
-  useCourseCards,
+  useCourseCardProjections,
   useLessons,
   usePendingMergeReview,
 } from '../../state/useCourseData';
@@ -22,32 +22,42 @@ import {
   acceptMergeReviewItems,
   rejectMergeReviewItems,
 } from '../../db/mergeImport';
-import type { Note } from '@lacuna/core/db/types';
+import { pruneUnchangedCardConflicts } from '../../db/mergeReview';
 import { useActionFocus } from '../../hooks/useActionFocus';
+import { useVirtualList } from '../../hooks/useVirtualList';
+import { COURSE_PAGE_FRAME, COURSE_PAGE_TITLE } from '../course/coursePageLayout';
+import { AppLink } from '../ui/AppLink';
 import { Button } from '../ui/Button';
 import { ChevronLeftIcon } from '../ui/icons';
+import { MeasuredHeight } from '../ui/MeasuredHeight';
+import { PageLoading } from '../ui/PageLoadingBoundary';
+import { StepSwap, type StepDeparture } from '../ui/StepSwap';
+import { MergeChangeList, MERGE_REVIEW_GRID } from './MergeChangeList';
 import { MergeReviewRow } from './MergeReviewRow';
 import { buildMergeReviewRows, type ReviewRowModel } from './mergeReviewRows';
 
 export function MergeReviewPanel() {
   const { courseId } = useParams<{ courseId: string }>();
-  const navigate = useNavigate();
   const course = useCourse(courseId);
   const review = usePendingMergeReview(courseId);
   const lessons = useLessons(courseId);
-  const cards = useCourseCards(courseId);
+  const cards = useCourseCardProjections(courseId);
   const notes = useLiveQuery(async () => {
     if (!courseId) return [] as Note[];
-    const courseLessons = await db.lessons.where('courseId').equals(courseId).toArray();
-    const ids = courseLessons.map((lesson) => lesson.id);
-    if (ids.length === 0) return [] as Note[];
-    return db.notes.where('lessonId').anyOf(ids).toArray();
+    const courseLessons = await db.lessons.where('courseId').equals(courseId).primaryKeys();
+    return courseLessons.length ? db.notes.where('lessonId').anyOf(courseLessons).toArray() : [];
   }, [courseId]);
-  const [expanded, setExpanded] = useState<Set<string>>(new Set());
+  const [query, setQuery] = useState('');
+  const search = useDeferredValue(query.trim().toLowerCase());
+  const [activeKey, setActiveKey] = useState<string>();
+  const [transition, setTransition] = useState<{ direction: number; departure?: StepDeparture }>({
+    direction: 0,
+  });
   const [pending, setPending] = useState(false);
   const applying = useRef(false);
   const retryTarget = useRef<HTMLElement | null>(null);
   const [error, setError] = useState('');
+  const [checkedReviewId, setCheckedReviewId] = useState<string>();
   const [announcement, setAnnouncement] = useState('');
   const [decision, setDecision] = useState<{
     key?: string;
@@ -55,14 +65,65 @@ export function MergeReviewPanel() {
     result: string;
     beforeCount: number;
   } | null>(null);
-  const root = useRef<HTMLDivElement>(null);
   const back = useRef<HTMLAnchorElement>(null);
+  const activeRow = useRef<HTMLButtonElement>(null);
+  const workspace = useRef<HTMLElement>(null);
   const { remember, restore } = useActionFocus();
   const rows = useMemo(
     () => buildMergeReviewRows(review, lessons, notes, cards),
     [review, lessons, notes, cards],
   );
   const ordered = useMemo(() => [...rows.updates, ...rows.removals, ...rows.conflicts], [rows]);
+  const filtered = useMemo(
+    () =>
+      ordered.filter(
+        (row) =>
+          !search ||
+          [
+            row.title,
+            row.kind,
+            row.status,
+            ...row.fields.flatMap((field) => [field.before, field.after]),
+          ].some((value) => value.toLowerCase().includes(search)),
+      ),
+    [ordered, search],
+  );
+  const selected = filtered.findIndex((row) => row.key === activeKey);
+  const currentIndex =
+    selected < 0 ? Math.min(decision?.index ?? 0, filtered.length - 1) : selected;
+  const current = filtered[currentIndex];
+  const pinnedIndices = useMemo(() => [currentIndex], [currentIndex]);
+  const reviewId = review?.id;
+  const loaded =
+    course !== undefined &&
+    review !== undefined &&
+    (!reviewId || checkedReviewId === reviewId) &&
+    lessons !== undefined &&
+    notes !== undefined &&
+    cards !== undefined;
+  const list = useVirtualList({
+    enabled: loaded && ordered.length > 0,
+    itemCount: filtered.length,
+    estimateSize: 50,
+    overscan: 8,
+    pinnedIndices,
+  });
+
+  useEffect(() => {
+    if (!reviewId) return;
+    let active = true;
+    void pruneUnchangedCardConflicts(reviewId)
+      .catch(() => {
+        if (active)
+          setError('Could not check for unchanged conflicts. Reopen the review to try again.');
+      })
+      .finally(() => {
+        if (active) setCheckedReviewId(reviewId);
+      });
+    return () => {
+      active = false;
+    };
+  }, [reviewId]);
 
   useLayoutEffect(() => {
     if (!pending && error) {
@@ -79,20 +140,17 @@ export function MergeReviewPanel() {
         : ordered.length >= decision.beforeCount
     )
       return;
-    const next = ordered[Math.min(decision.index, ordered.length - 1)];
-    const element = next
-      ? (Array.from(root.current?.querySelectorAll<HTMLElement>('[data-merge-row]') ?? [])
-          .find((row) => row.dataset.mergeRow === next.key)
-          ?.querySelector<HTMLElement>('[data-merge-primary]') ?? null)
-      : back.current;
+    // Keep the neighbouring selection after the resolved card leaves the queue.
+    setActiveKey(current?.key);
+    const element = ordered.length ? (activeRow.current ?? workspace.current) : back.current;
     restore(element);
-    if (element && document.activeElement === element)
+    if (element === activeRow.current && element && document.activeElement === element)
       element.scrollIntoView?.({ block: 'nearest' });
     setAnnouncement(
       `${decision.result} ${ordered.length ? `${ordered.length} change${ordered.length === 1 ? '' : 's'} remaining.` : 'All changes reviewed.'}`,
     );
     setDecision(null);
-  }, [decision, ordered, pending, restore, review]);
+  }, [current, decision, ordered, pending, restore, review]);
 
   const apply = async (accept: boolean, row?: ReviewRowModel) => {
     if (!review || applying.current) return;
@@ -104,10 +162,15 @@ export function MergeReviewPanel() {
     setError('');
     setDecision({
       key: row?.key,
-      index: row ? ordered.indexOf(row) : 0,
+      index: row ? currentIndex : 0,
       result: accept ? (row ? 'Accepted.' : 'Updates accepted.') : 'Kept your version.',
       beforeCount: ordered.length,
     });
+    if (row)
+      setTransition({
+        direction: 0,
+        departure: { from: row.key, side: accept ? 'right' : 'left' },
+      });
     try {
       if (!row) await acceptAllMergeReview(review.id);
       else
@@ -123,92 +186,86 @@ export function MergeReviewPanel() {
     }
   };
 
-  const backTo = courseId ? `/course/${courseId}` : '/';
-  const toggle = (key: string) =>
-    setExpanded((previous) => {
-      const next = new Set(previous);
-      if (next.has(key)) next.delete(key);
-      else next.add(key);
-      return next;
-    });
-  const status = (
-    <p role="status" className="sr-only">
-      {announcement}
-    </p>
-  );
-  const backLink = (
-    <Link
-      ref={back}
-      to={backTo}
-      className="mb-6 inline-flex min-h-11 items-center gap-1.5 text-sm text-ink-faint transition-colors hover:text-ink active:text-ink"
-    >
-      <ChevronLeftIcon width={16} height={16} />
-      Back to course
-    </Link>
-  );
+  function selectIndex(index: number) {
+    const row = filtered[index];
+    if (!row) return;
+    setTransition({ direction: Math.sign(index - currentIndex) });
+    setActiveKey(row.key);
+    list.scrollToIndex(index);
+  }
 
-  // Loading.
-  if (review === undefined || course === undefined) return <PageLoading />;
+  function navigateReview(event: KeyboardEvent<HTMLElement>) {
+    if (
+      !current ||
+      pending ||
+      event.defaultPrevented ||
+      event.altKey ||
+      event.ctrlKey ||
+      event.metaKey ||
+      event.shiftKey ||
+      event.nativeEvent.isComposing ||
+      !(event.target instanceof Element) ||
+      !event.target.closest('[data-merge-row]')
+    )
+      return;
+    const index = {
+      ArrowDown: currentIndex + 1,
+      ArrowUp: currentIndex - 1,
+      Home: 0,
+      End: filtered.length - 1,
+    }[event.key];
+    if (index !== undefined) {
+      event.preventDefault();
+      // Focus moves after React attaches the selected row ref, including virtual rows.
+      if (filtered[index] && index !== currentIndex) {
+        focusRow.current = true;
+        selectIndex(index);
+      }
+    } else if (event.key === 'Enter') {
+      event.preventDefault();
+      workspace.current
+        ?.querySelector<HTMLButtonElement>('[data-merge-incoming]:not([inert] *)')
+        ?.focus();
+    }
+  }
 
-  // Empty state: navigated here with nothing outstanding, or completed this review.
-  if (review === null)
-    return (
-      <div ref={root} className={`${COURSE_PAGE_FRAME} py-6 md:py-8`}>
-        {backLink}
-        {status}
-        <div className="rounded-3xl bg-surface card-surface p-6 text-center md:p-8">
-          <p className="text-sm text-ink-soft">
-            This course is up to date. There is nothing to review.
-          </p>
-        </div>
-      </div>
-    );
+  const focusRow = useRef(false);
+  useLayoutEffect(() => {
+    if (focusRow.current) activeRow.current?.focus({ preventScroll: true });
+    focusRow.current = false;
+  }, [current?.key]);
 
-  const createdCount =
-    review.diff.creates.lessons.length +
-    review.diff.creates.notes.length +
-    review.diff.creates.cards.length;
+  if (!loaded) return <PageLoading />;
+
+  const createdCount = review
+    ? review.diff.creates.lessons.length +
+      review.diff.creates.notes.length +
+      review.diff.creates.cards.length
+    : 0;
   const sourceLabel = course?.distributedCopy?.sourceLabel;
   const headerLine = sourceLabel
-    ? `Update from ${sourceLabel} (revision ${review.revision})`
-    : `Revision ${review.revision}`;
-  const renderRow = (row: ReviewRowModel, section: 'update' | 'removal' | 'conflict') => {
-    const removal = section === 'removal' || row.conflictRemoval;
-    const conflict = section === 'conflict';
-    return (
-      <MergeReviewRow
-        key={row.key}
-        row={row}
-        expanded={expanded.has(row.key)}
-        onToggle={() => toggle(row.key)}
-        pending={pending}
-        note={conflict && removal ? 'Publisher removal conflicts with your edits' : undefined}
-        // Conflicts retain the student's version unless they explicitly choose otherwise (§7.5).
-        primary={{
-          label: conflict ? 'Keep mine' : removal ? 'Remove' : 'Accept',
-          emphasis: conflict || !removal,
-          onClick: () => {
-            void apply(!conflict, row);
-          },
-        }}
-        secondary={{
-          label: conflict ? (removal ? 'Remove' : 'Take theirs') : removal ? 'Keep' : 'Keep mine',
-          emphasis: !conflict && !!removal,
-          onClick: () => {
-            void apply(conflict, row);
-          },
-        }}
-      />
-    );
-  };
+    ? `Update from ${sourceLabel} (revision ${review?.revision})`
+    : `Revision ${review?.revision}`;
+  const hasBulkChanges = rows.updates.length + rows.removals.length > 0;
   return (
-    <div ref={root} className={`${COURSE_PAGE_FRAME} py-6 md:py-8`}>
-      {backLink}
-      {status}
-      <header className="mb-8">
-        <h1 className={COURSE_PAGE_TITLE}>{course?.name ?? 'Course update'}</h1>
-        <p className="mt-1 text-sm text-ink-soft">{headerLine}</p>
-      </header>
+    <div className={`${COURSE_PAGE_FRAME} py-6 md:py-8`}>
+      <AppLink
+        ref={back}
+        to={courseId ? `/course/${courseId}` : '/'}
+        className="mb-6 inline-flex min-h-11 items-center gap-1.5 text-sm text-ink-faint transition-colors hover:text-ink active:text-ink"
+      >
+        <ChevronLeftIcon width={16} height={16} />
+        Back to course
+      </AppLink>
+      <p role="status" className="sr-only">
+        {announcement}
+      </p>
+      {review && (
+        <header className="mb-8">
+          <h1 className={COURSE_PAGE_TITLE}>{course?.name ?? 'Course update'}</h1>
+          <p className="mt-1 text-sm text-ink-soft">{headerLine}</p>
+        </header>
+      )}
       {createdCount > 0 && (
         <p className="mb-8 text-sm text-ink-faint">
           {createdCount} new item{createdCount === 1 ? ' was' : 's were'} added automatically.
@@ -219,52 +276,78 @@ export function MergeReviewPanel() {
           {error}
         </p>
       )}
-      {rows.updates.length > 0 && (
-        <Section title="Updates">{rows.updates.map((row) => renderRow(row, 'update'))}</Section>
-      )}
-      {rows.removals.length > 0 && (
-        <Section title="Removals">{rows.removals.map((row) => renderRow(row, 'removal'))}</Section>
-      )}
-      {rows.conflicts.length > 0 && (
-        <Section title="Conflicts">
-          {rows.conflicts.map((row) => renderRow(row, 'conflict'))}
-        </Section>
-      )}
-      {ordered.length === 0 && (
+      {ordered.length ? (
+        <section
+          ref={workspace}
+          tabIndex={-1}
+          onKeyDown={navigateReview}
+          aria-label="Merge review"
+          className="space-y-8 focus:shadow-none"
+        >
+          {hasBulkChanges && (
+            <div className="flex flex-wrap items-center justify-end gap-3">
+              {rows.removals.length > 0 && (
+                <p className="text-xs text-ink-soft">Accept all includes removals.</p>
+              )}
+              <Button variant="primary" disabled={pending} onClick={() => void apply(true)}>
+                Accept all
+              </Button>
+            </div>
+          )}
+          <div className={MERGE_REVIEW_GRID}>
+            <MergeChangeList
+              items={filtered}
+              describe={(row) => ({
+                id: row.key,
+                title: row.title,
+                status: row.status,
+                context: row.kind,
+              })}
+              list={list}
+              activeIndex={currentIndex}
+              activeRow={activeRow}
+              query={query}
+              onQuery={(value) => {
+                setTransition({ direction: 0 });
+                setQuery(value);
+              }}
+              onSelect={selectIndex}
+            />
+            <div className="min-w-0">
+              <MeasuredHeight>
+                <StepSwap stepKey={current?.key ?? 'empty'} {...transition}>
+                  {current ? (
+                    <MergeReviewRow
+                      row={current}
+                      incomingAction={
+                        current.status === 'Removal' || current.conflictRemoval
+                          ? 'Remove'
+                          : current.status === 'Conflict'
+                            ? 'Use incoming'
+                            : 'Accept'
+                      }
+                      onDecision={(accept) => void apply(accept, current)}
+                      pending={pending}
+                    />
+                  ) : (
+                    <p className="py-12 text-center text-sm text-ink-soft">
+                      No items match your search.
+                    </p>
+                  )}
+                </StepSwap>
+              </MeasuredHeight>
+            </div>
+          </div>
+        </section>
+      ) : (
         <div className="rounded-3xl bg-surface card-surface p-6 text-center md:p-8">
-          <p className="text-sm text-ink-soft">Everything in this update has been reviewed.</p>
+          <p className="text-sm text-ink-soft">
+            {review
+              ? 'Everything in this update has been reviewed.'
+              : 'This course is up to date. There is nothing to review.'}
+          </p>
         </div>
       )}
-      {ordered.length > 0 && (
-        <footer className="flex flex-wrap items-center justify-end gap-x-4 gap-y-2 rounded-3xl bg-surface p-6 card-surface">
-          {rows.removals.length > 0 && (
-            <p className="mr-auto text-xs text-ink-soft">Accept all includes removals.</p>
-          )}
-          <div className="flex flex-wrap gap-2">
-            <Button variant="ghost" onClick={() => navigate(backTo)}>
-              Review later
-            </Button>
-            <Button
-              variant="secondary"
-              disabled={pending || rows.updates.length + rows.removals.length === 0}
-              onClick={() => {
-                void apply(true);
-              }}
-            >
-              Accept all
-            </Button>
-          </div>
-        </footer>
-      )}
     </div>
-  );
-}
-
-function Section({ title, children }: { title: string; children: React.ReactNode }) {
-  return (
-    <section className="mb-8">
-      <h2 className="mb-3 font-display text-xl text-ink">{title}</h2>
-      <ul className="space-y-2">{children}</ul>
-    </section>
   );
 }

@@ -10,7 +10,7 @@ import {
 import { m as motion } from 'motion/react';
 import { AnimatedDisclosure } from '../../components/ui/AnimatedDisclosure';
 import { Button } from '../../components/ui/Button';
-import { Input } from '../../components/ui/Field';
+import { MergeChangeList, MERGE_REVIEW_GRID } from '../../components/import/MergeChangeList';
 import { ChevronDownIcon } from '../../components/ui/icons';
 import { MeasuredHeight } from '../../components/ui/MeasuredHeight';
 import { MOTION_DURATION, motionTransition } from '../../components/ui/motion';
@@ -232,7 +232,7 @@ export function MergeWorkspace({
   const workspace = useRef<HTMLElement>(null);
   const hasChanges = Boolean(preview.newLessons.length || counts.included);
   const pinnedIndices = useMemo(() => [currentIndex], [currentIndex]);
-  const { totalHeight, virtualItems, containerRef, scrollToIndex } = useVirtualList({
+  const list = useVirtualList({
     enabled: queuedItems.length > 0,
     itemCount: filtered.length,
     estimateSize: 50,
@@ -248,7 +248,7 @@ export function MergeWorkspace({
     if (focus && item.id === current?.id) activeRow.current?.focus({ preventScroll: true });
     else focusNextRow.current = focus;
     setActiveId(item.id);
-    scrollToIndex(index);
+    list.scrollToIndex(index);
   }
 
   useLayoutEffect(() => {
@@ -412,7 +412,7 @@ export function MergeWorkspace({
               setActiveId(undefined);
               setQuery('');
               setQueue(value);
-              const scrollPane = containerRef.current?.parentElement;
+              const scrollPane = list.containerRef.current?.parentElement;
               if (scrollPane) scrollPane.scrollTop = 0;
             }}
             size="sm"
@@ -462,68 +462,33 @@ export function MergeWorkspace({
           Questions, question sets and sequences stay in their source courses.
         </p>
       )}
-      <div
-        className={cn(
-          '@container grid items-start gap-7',
-          items.length > 0 && 'lg:grid-cols-[minmax(12rem,0.85fr)_minmax(0,2.65fr)]',
-        )}
-      >
+      <div className={items.length > 0 ? MERGE_REVIEW_GRID : '@container grid items-start gap-7'}>
         {queuedItems.length > 0 && (
-          <div className="min-w-0 space-y-4">
-            <Input
-              type="search"
-              aria-label="Find a change"
-              placeholder="Search"
-              className="mt-0! rounded-2xl! border-line! focus:border-ink-soft! focus-visible:shadow-none"
-              value={query}
-              onChange={(event) => {
-                setTransition({ direction: 0 });
-                setQuery(event.target.value);
-              }}
-            />
-            <div className="max-h-[min(34rem,52vh)] overflow-y-auto" aria-label="Merge changes">
-              <div ref={containerRef} className="relative" style={{ height: totalHeight }}>
-                {virtualItems.map(({ index, start }) => {
-                  const item = filtered[index];
-                  const active = current?.id === item.id;
-                  const title = item.current?.title || item.incoming[0].content.title;
-                  const status =
-                    queue === 'included'
-                      ? 'Included'
-                      : queue === 'skipped'
-                        ? 'Skipped'
-                        : isConflict(item)
-                          ? 'Conflict'
-                          : 'New';
-                  return (
-                    <button
-                      key={item.id}
-                      type="button"
-                      data-merge-row
-                      ref={active ? activeRow : undefined}
-                      tabIndex={active ? 0 : -1}
-                      aria-current={active || undefined}
-                      aria-label={`${title}, ${item.lesson}, ${status}`}
-                      title={`${title} (${item.lesson})`}
-                      className={cn(
-                        'absolute inset-x-0 flex h-11 items-center rounded-2xl px-3 text-left text-sm transition-[color,background-color,transform]',
-                        active
-                          ? 'bg-ink/10 font-semibold text-ink'
-                          : 'text-ink-soft hover:bg-ink/5',
-                      )}
-                      style={{
-                        transform: `translateY(${start}px)`,
-                        transitionDuration: feedbackDuration,
-                      }}
-                      onClick={() => selectIndex(index)}
-                    >
-                      <span className="min-w-0 truncate">{title}</span>
-                    </button>
-                  );
-                })}
-              </div>
-            </div>
-          </div>
+          <MergeChangeList
+            items={filtered}
+            describe={(item) => ({
+              id: item.id,
+              title: item.current?.title || item.incoming[0].content.title,
+              context: item.lesson,
+              status:
+                queue === 'included'
+                  ? 'Included'
+                  : queue === 'skipped'
+                    ? 'Skipped'
+                    : isConflict(item)
+                      ? 'Conflict'
+                      : 'New',
+            })}
+            list={list}
+            activeIndex={currentIndex}
+            activeRow={activeRow}
+            query={query}
+            onQuery={(value) => {
+              setTransition({ direction: 0 });
+              setQuery(value);
+            }}
+            onSelect={selectIndex}
+          />
         )}
         <div className={cn('min-w-0 space-y-4', items.length > 0 && 'lg:col-start-2')}>
           {items.length > 0 && (

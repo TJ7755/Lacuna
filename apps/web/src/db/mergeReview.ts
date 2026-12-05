@@ -8,11 +8,12 @@ import {
   deleteNote,
   updateNote,
 } from './repository';
-import type {
-  LineageConflict,
-  ShareCardInput,
-  ShareLessonInput,
-  ShareNoteInput,
+import {
+  diffLineageCard,
+  type LineageConflict,
+  type ShareCardInput,
+  type ShareLessonInput,
+  type ShareNoteInput,
 } from '@lacuna/core/db/lineageDiff';
 import { assertLineageReviewIntegrity } from './lineageIntegrity';
 import { applyCardUpdate, applyLineageLessonUpdate } from './lineageImportEntities';
@@ -26,6 +27,7 @@ import {
   toExistingNote,
 } from './lineageImportModel';
 import { MERGE_TABLES } from './lineageImportTables';
+import { recordTombstone } from './mutationStamp';
 import type { LineageIdMapping, PendingMergeReview } from '@lacuna/core/db/types';
 
 // ---------------------------------------------------------------------------
@@ -77,6 +79,51 @@ function diffIsEmpty(diff: PendingDiff): boolean {
     diff.removals.cardIds.length === 0 &&
     diff.conflicts.length === 0
   );
+}
+
+/** Drop stale card conflicts only after checking the current rows in the write
+ * transaction. Display text can be identical even when placement has changed. */
+export async function pruneUnchangedCardConflicts(reviewId: string): Promise<void> {
+  await db.transaction('rw', [db.pendingMergeReviews, db.cards, db.tombstones], async (tx) => {
+    const review = await db.pendingMergeReviews.get(reviewId);
+    if (!review) return;
+    const conflicts = review.diff.conflicts;
+    const candidates = conflicts.filter((item) => item.kind === 'card' && item.incoming !== null);
+    if (!candidates.length) return;
+    const cards = await db.cards.bulkGet(candidates.map((item) => item.entityId));
+    const unchanged = new Set(
+      candidates.filter((item, index) => {
+        const card = cards[index];
+        if (
+          !card ||
+          card.courseId !== review.courseId ||
+          card.sequenceItemId ||
+          card.occlusionRegionId
+        )
+          return false;
+        const current = toExistingCard(card);
+        const lessonId = 'lessonId' in item ? item.lessonId : undefined;
+        return !diffLineageCard(
+          item.incoming as ShareCardInput,
+          current,
+          lessonId === undefined ? current.lessonId : lessonId,
+        );
+      }),
+    );
+    if (!unchanged.size) return;
+    review.diff.conflicts = conflicts.filter((item) => !unchanged.has(item));
+    if (diffIsEmpty(review.diff)) {
+      await db.pendingMergeReviews.delete(reviewId);
+      await recordTombstone(
+        tx,
+        'pendingMergeReviews',
+        reviewId,
+        Math.max(Date.now(), review.createdAt),
+      );
+    } else {
+      await db.pendingMergeReviews.put(review);
+    }
+  });
 }
 
 /** Every outstanding item in a review as refs. Conflicts are optionally excluded so a

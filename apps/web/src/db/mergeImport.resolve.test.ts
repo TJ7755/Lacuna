@@ -2,6 +2,7 @@ import { coursePayload } from './mergeImport.testFixtures';
 import 'fake-indexeddb/auto';
 import { beforeEach, describe, expect, it } from 'vitest';
 import { db } from './schema';
+import { pruneUnchangedCardConflicts } from './mergeReview';
 import {
   acceptAllMergeReview,
   acceptMergeReviewItems,
@@ -57,6 +58,40 @@ describe('mergeImport: review resolution', () => {
     // Snapshot refreshed so a re-import at the same content does not re-flag a student edit.
     const mapping = await db.lineageIdMappings.get('lineage-1');
     expect(mapping?.lessonSnapshots['lesson-1']?.name).toBe('Cells (revised)');
+  });
+
+  it('clears already queued identical cards while retaining a genuine move to the bank', async () => {
+    const card = (await db.cards.get('card-1'))!;
+    const review = {
+      id: 'old-review',
+      courseId,
+      lineageId: 'lineage-1',
+      revision: 2,
+      createdAt: 1,
+      diff: {
+        creates: { lessons: [], notes: [], cards: [] },
+        updates: { lessons: [], notes: [], cards: [] },
+        removals: { lessonIds: [], noteIds: [], cardIds: [] },
+        conflicts: [
+          {
+            kind: 'card' as const,
+            entityId: card.id,
+            lessonId: null,
+            incoming: { i: card.id, k: 0 as const, f: card.front, b: card.back },
+          },
+        ],
+      },
+    };
+    await db.pendingMergeReviews.add(review);
+    await pruneUnchangedCardConflicts(review.id);
+    expect(await db.pendingMergeReviews.get(review.id)).toEqual(review);
+
+    // The same card is already in the bank when the review is next opened.
+    await db.cards.update(card.id, { primaryLessonId: null, reps: 4 });
+    const before = await db.cards.get(card.id);
+    await pruneUnchangedCardConflicts(review.id);
+    expect(await db.pendingMergeReviews.get(review.id)).toBeUndefined();
+    expect(await db.cards.get(card.id)).toEqual(before);
   });
 
   it('rejects a queued update, leaving the local copy untouched and clearing the row', async () => {

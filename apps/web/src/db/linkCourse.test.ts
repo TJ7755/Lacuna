@@ -45,6 +45,27 @@ it('links the same course, queues an edited card as a conflict and keeps study p
   expect(await db.pendingMergeReviews.where('courseId').equals(course.id).count()).toBe(1);
 });
 
+it('relinks without a conflict when a saved optional answer field is absent from JSON', async () => {
+  const original = lessonOne();
+  const payload = {
+    v: 1,
+    kind: 'numeric',
+    answer: { kind: 'exact', value: '2' },
+  } as const;
+  original.cards[0].p = payload;
+  const file = source(coursePayload({ lessons: [original] }));
+  const { course } = await importLineageFirstTime(file.payload);
+  await detachCourse(course.id);
+  await db.cards.update('card-1', { payload: { ...payload, fixtures: undefined }, reps: 7 });
+
+  const preview = await previewCourseLink(course.id, file, shareId);
+  expect(preview).toMatchObject({ conflicts: 0, changes: 0 });
+  await expect(linkCourse(course.id, file, shareId, preview.fingerprint)).resolves.toMatchObject({
+    queuedForReview: false,
+  });
+  expect(await db.cards.get('card-1')).toMatchObject({ payload, reps: 7 });
+});
+
 it('can recover a legacy detach from stable item identities and clears the old deletion receipt', async () => {
   const payload = questionPayloadV4();
   const file = source(payload);
