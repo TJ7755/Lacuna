@@ -3,7 +3,6 @@ import { AppNavLink as NavLink } from '../ui/AppLink';
 import { cn } from '../ui/cn';
 import { scaledSpring } from '../ui/motion';
 import { useMotionSpeed, speedMultiplier } from '../../state/motionSpeed';
-import { prefetchRoute } from '../../routes/prefetch';
 import { SidebarHoverCard, type SidebarDetail } from './SidebarHoverCard';
 import { SidebarLabel, useSidebarMotion } from './SidebarMotion';
 
@@ -46,9 +45,6 @@ export function NavItem({
       <NavLink
         to={to}
         end={end}
-        onPointerEnter={() => prefetchRoute(to)}
-        onPointerDown={() => prefetchRoute(to)}
-        onFocus={() => prefetchRoute(to)}
         title={collapsed ? label : undefined}
         aria-label={label}
         className={({ isActive }) =>

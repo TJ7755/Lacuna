@@ -6,7 +6,6 @@ import { cn } from '../ui/cn';
 import { ChevronDownIcon } from '../ui/icons';
 import { CourseGlyph, type GlyphStatus } from '../course/CourseGlyph';
 import type { Lesson } from '@lacuna/core/db/types';
-import { prefetchRoute } from '../../routes/prefetch';
 import { SidebarHoverCard, type SidebarDetail } from './SidebarHoverCard';
 import { SidebarLabel, useSidebarMotion } from './SidebarMotion';
 import { AnimatedDisclosure, animatedDisclosureTiming } from '../ui/AnimatedDisclosure';
@@ -25,9 +24,6 @@ function LessonItem({ lesson, compact }: { lesson: Lesson; compact: boolean }) {
   return (
     <NavLink
       to={`/course/${lesson.courseId}/lesson/${lesson.id}`}
-      onPointerEnter={() => prefetchRoute(`/course/${lesson.courseId}/lesson/${lesson.id}`)}
-      onPointerDown={() => prefetchRoute(`/course/${lesson.courseId}/lesson/${lesson.id}`)}
-      onFocus={() => prefetchRoute(`/course/${lesson.courseId}/lesson/${lesson.id}`)}
       className={({ isActive }) =>
         cn(
           'flex min-h-11 items-center gap-3 rounded-xl transition-colors duration-150',
@@ -98,9 +94,6 @@ export const CourseRow = memo(function CourseRow({
       <SidebarHoverCard title={courseName} details={details}>
         <NavLink
           to={`/course/${courseId}`}
-          onPointerEnter={() => prefetchRoute(`/course/${courseId}`)}
-          onPointerDown={() => prefetchRoute(`/course/${courseId}`)}
-          onFocus={() => prefetchRoute(`/course/${courseId}`)}
           aria-label={courseName}
           title={collapsed ? courseName : undefined}
           className={({ isActive }) =>
@@ -148,9 +141,6 @@ export const CourseRow = memo(function CourseRow({
         <SidebarHoverCard title={courseName} details={details}>
           <NavLink
             to={`/course/${courseId}`}
-            onPointerEnter={() => prefetchRoute(`/course/${courseId}`)}
-            onPointerDown={() => prefetchRoute(`/course/${courseId}`)}
-            onFocus={() => prefetchRoute(`/course/${courseId}`)}
             aria-label={courseName}
             title={collapsed ? courseName : undefined}
             // The link fills the rounded row, so press feedback traces the row rather than a

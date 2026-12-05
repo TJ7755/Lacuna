@@ -26,6 +26,7 @@ describe('service-worker asset caching', () => {
     ['welcome-course seed', 'seed'],
     ['motion features', 'motionFeatures'],
     ['route announcements', 'RouteAnnouncement'],
+    ['sync status', 'SyncStatus'],
   ])('precaches deferred %s and its dependencies', (_feature, chunkName) => {
     const entry = 'assets/app-ENTRY001.js';
     const deferred = `assets/${chunkName}-DEFERRED.js`;
