@@ -85,3 +85,28 @@ test.describe('touch navigation', () => {
     await expect(page.getByRole('tooltip')).toHaveCount(0);
   });
 });
+
+test('sidebar destinations have no browser hover URL and still open by keyboard', async ({
+  page,
+}) => {
+  await enterWithWelcomeCourse(page);
+  const sidebar = page.getByRole('complementary');
+  await expect(sidebar.getByRole('link', { name: 'Welcome to Lacuna', exact: true })).toBeVisible();
+  await expect(sidebar.locator('a[href]')).toHaveCount(0);
+
+  const settings = sidebar.getByRole('link', { name: 'Settings', exact: true });
+  await settings.hover();
+  await expect(settings).not.toHaveAttribute('href');
+  const [newTab] = await Promise.all([
+    page.waitForEvent('popup'),
+    settings.press('ControlOrMeta+Enter'),
+  ]);
+  await expect(newTab).toHaveURL(/#\/settings$/);
+  await newTab.close();
+  await expect(page).toHaveURL(/#\/$/);
+
+  await settings.press('Enter');
+  await expect(page).toHaveURL(/#\/settings$/);
+  await expect(page.getByRole('heading', { name: 'Settings', exact: true })).toBeVisible();
+  await expect(page.getByRole('main').locator('a[href]')).toHaveCount(0);
+});

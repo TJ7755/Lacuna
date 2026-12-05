@@ -1,42 +1,74 @@
 import { forwardRef, useContext } from 'react';
 import { RoutePrefetchContext } from '../../routes/RoutePrefetchContext';
 import {
-  Link,
+  useHref,
+  useLinkClickHandler,
   useLocation,
   useResolvedPath,
   type LinkProps,
   type NavLinkProps,
 } from 'react-router-dom';
+import { WebLink } from './WebLink';
 
-/** Native links retain browser actions while internal destinations warm on intent. */
+/** Internal destinations warm on intent and use router navigation on activation. */
 export const AppLink = forwardRef<HTMLAnchorElement, LinkProps>(function AppLink(
-  { to, relative, onFocus, onPointerEnter, onPointerDown, ...props },
+  {
+    to,
+    relative,
+    reloadDocument,
+    replace,
+    state,
+    preventScrollReset,
+    viewTransition,
+    discover: _discover,
+    prefetch: _prefetch,
+    mask,
+    defaultShouldRevalidate,
+    onClick,
+    onFocus,
+    onPointerEnter,
+    onPointerDown,
+    ...props
+  },
   ref,
 ) {
   const prefetchRoute = useContext(RoutePrefetchContext);
   const resolved = useResolvedPath(to, { relative });
-  const internal =
-    !props.reloadDocument &&
-    !props.target &&
-    !props.download &&
-    !(typeof to === 'string' && /^(?:[a-z][a-z\d+.-]*:|\/\/)/i.test(to));
+  const href = useHref(mask ?? to, { relative });
+  const navigate = useLinkClickHandler(to, {
+    target: props.target,
+    relative,
+    replace,
+    state,
+    preventScrollReset,
+    viewTransition,
+    mask,
+    defaultShouldRevalidate,
+  });
+  const absolute = typeof to === 'string' && /^(?:[a-z][a-z\d+.-]*:|\/\/)/i.test(to);
+  const downloads = props.download === true || typeof props.download === 'string';
+  const internal = !absolute && !reloadDocument && !downloads;
+  const prefetch = internal && !props.target;
   return (
-    <Link
+    <WebLink
       {...props}
       ref={ref}
-      to={to}
-      relative={relative}
+      href={absolute ? to : href}
+      onClick={(event) => {
+        onClick?.(event);
+        if (internal && !event.defaultPrevented) navigate(event);
+      }}
       onFocus={(event) => {
         onFocus?.(event);
-        if (internal && !event.defaultPrevented) prefetchRoute(resolved.pathname);
+        if (prefetch && !event.defaultPrevented) prefetchRoute(resolved.pathname);
       }}
       onPointerEnter={(event) => {
         onPointerEnter?.(event);
-        if (internal && !event.defaultPrevented) prefetchRoute(resolved.pathname);
+        if (prefetch && !event.defaultPrevented) prefetchRoute(resolved.pathname);
       }}
       onPointerDown={(event) => {
         onPointerDown?.(event);
-        if (internal && !event.defaultPrevented && event.button === 0)
+        if (prefetch && !event.defaultPrevented && event.button === 0)
           prefetchRoute(resolved.pathname);
       }}
     />

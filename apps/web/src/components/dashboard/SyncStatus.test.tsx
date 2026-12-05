@@ -33,7 +33,7 @@ describe('Today sync status', () => {
   it('links healthy status to the existing sync destination using the existing labels', async () => {
     await renderStatus(paired);
     const link = screen.getByRole('link', { name: 'Synced just now. Open sync' });
-    expect(link).toHaveAttribute('href', '/settings');
+    expect(link).toHaveAttribute('data-href', '/settings');
     expect(link).toHaveTextContent('Synced just now');
   });
 
@@ -51,7 +51,7 @@ describe('Today sync status', () => {
   ])('keeps a stored error visible: %s', async (lastError, state, label) => {
     await renderStatus({ ...state, lastError });
     const link = screen.getByRole('link', { name: `${label}. Sync failed. Open sync` });
-    expect(link).toHaveAttribute('href', '/settings');
+    expect(link).toHaveAttribute('data-href', '/settings');
     expect(link).toHaveTextContent('Sync failed');
   });
 

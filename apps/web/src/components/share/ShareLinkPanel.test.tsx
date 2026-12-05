@@ -96,7 +96,7 @@ it('forwards an imported course link without publishing a new lineage', async ()
   expect(screen.queryByRole('button', { name: 'Update link' })).not.toBeInTheDocument();
   expect(screen.getByText(/Updates from the publisher/)).toBeVisible();
   expect(screen.getByRole('link', { name: 'Set up a class in Gaps' })).toHaveAttribute(
-    'href',
+    'data-href',
     `https://gaps.getlacuna.app/#course=${shareId}`,
   );
   expect(publish).not.toHaveBeenCalled();
@@ -108,7 +108,7 @@ it('offers class set-up for a published course with only its public share id', a
   credentials.mockResolvedValue({ token: 'private-token' });
   render(view({ ...course, distribution: { shareId, revision: 1, publishedAt: 0 } } as Course));
   const link = await screen.findByRole('link', { name: 'Set up a class in Gaps' });
-  expect(link).toHaveAttribute('href', `https://gaps.getlacuna.app/#course=${shareId}`);
+  expect(link).toHaveAttribute('data-href', `https://gaps.getlacuna.app/#course=${shareId}`);
   expect(link).toHaveAttribute('target', '_blank');
   expect(link).toHaveAttribute('rel', 'noopener noreferrer');
 });

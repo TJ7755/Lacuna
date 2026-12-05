@@ -81,7 +81,7 @@ for (const width of [1280, 390]) {
     await expect(page.getByRole('heading', { name: 'Connect your first class' })).toBeVisible();
     await expect(page).toHaveTitle('Gaps – Lacuna');
     await expect(page.getByRole('link', { name: 'Open Share in Lacuna' })).toHaveAttribute(
-      'href',
+      'data-href',
       'https://getlacuna.app/#/share',
     );
     await expect(page.getByRole('table')).toHaveCount(0);
@@ -90,7 +90,7 @@ for (const width of [1280, 390]) {
     await expect(page.getByRole('heading', { name: 'About Gaps', level: 1 })).toBeFocused();
     const about = page.getByRole('main');
     await expect(about.getByRole('link', { name: 'School data notice' })).toHaveAttribute(
-      'href',
+      'data-href',
       'https://github.com/TJ7755/Lacuna/blob/master/docs/gaps-school-notice.md',
     );
     await expect(about).toContainText(/no report does not mean no study/i);

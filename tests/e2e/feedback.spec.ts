@@ -40,7 +40,7 @@ test('Settings and Help embed feedback only after a deliberate action', async ({
       '',
     );
     await expect(page.getByRole('link', { name: 'Open in a new tab' })).toHaveAttribute(
-      'href',
+      'data-href',
       `https://tally.so/r/${formId}`,
     );
     expect(requests.slice(countBefore)).toEqual([

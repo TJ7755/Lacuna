@@ -1,3 +1,4 @@
+import { WebLink } from '../components/ui/WebLink';
 import { useState, type FormEvent } from 'react';
 import { readShareCredentials } from '../shareLinks/credentials';
 import { DEFAULT_RELAY_URL, validateRecoveryPassphrase } from '../sync/pairingConfig';
@@ -125,9 +126,9 @@ export function GapsConnectionExport({
       )}
       {downloaded && (
         <p role="status" className="text-sm text-ink">
-          <a className="underline" href="https://gaps.getlacuna.app">
+          <WebLink className="underline" href="https://gaps.getlacuna.app">
             Import the connection file in Gaps
-          </a>
+          </WebLink>
         </p>
       )}
     </form>

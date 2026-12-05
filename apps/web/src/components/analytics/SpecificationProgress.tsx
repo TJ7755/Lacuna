@@ -1,3 +1,4 @@
+import { WebLink } from '../ui/WebLink';
 import { useId, useMemo, useState } from 'react';
 import { useLocation, useNavigate } from 'react-router-dom';
 import type { CourseProgressInput } from '../../course/courseProgress';
@@ -310,9 +311,9 @@ function About({
       </p>
       <p>
         {/^https?:\/\//i.test(source.url) ? (
-          <a className="underline" href={source.url} target="_blank" rel="noreferrer">
+          <WebLink className="underline" href={source.url} target="_blank" rel="noreferrer">
             {source.document}
-          </a>
+          </WebLink>
         ) : (
           source.document
         )}

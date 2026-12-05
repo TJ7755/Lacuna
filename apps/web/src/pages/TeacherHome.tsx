@@ -1,5 +1,5 @@
 import { useEffect, useState } from 'react';
-import { Link } from 'react-router-dom';
+import { AppLink as Link } from '../components/ui/AppLink';
 import { buttonClassName } from '../components/ui/buttonStyles';
 import { SectionCard } from '../components/ui/SectionCard';
 import type { Course } from '@lacuna/core/db/types';

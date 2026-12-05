@@ -1,3 +1,4 @@
+import { WebLink } from '../components/ui/WebLink';
 import { useCallback, useEffect, useRef, useState, type ReactNode } from 'react';
 import { PAGE_FRAME, PAGE_HEADER, PAGE_TITLE } from '../components/course/coursePageLayout';
 import { buttonClassName } from '../components/ui/buttonStyles';
@@ -353,14 +354,14 @@ function AboutGaps() {
         Reports are decrypted only on this device. The relay keeps encrypted reports for 84 days;
         physical deletion may lag.
       </p>
-      <a
+      <WebLink
         href="https://github.com/TJ7755/Lacuna/blob/master/docs/gaps-school-notice.md"
         target="_blank"
         rel="noreferrer"
         className="inline-block pt-2 font-semibold text-ink underline decoration-line-strong underline-offset-4 hover:decoration-ink"
       >
         School data notice
-      </a>
+      </WebLink>
     </div>
   );
 }

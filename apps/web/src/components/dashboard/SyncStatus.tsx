@@ -1,5 +1,5 @@
 import { useEffect, useState } from 'react';
-import { Link } from 'react-router-dom';
+import { AppLink as Link } from '../ui/AppLink';
 import { readSyncState } from '../../db/mutationStamp';
 import type { SyncState } from '@lacuna/core/db/types';
 import { formatRelativeTime } from '../../utils/datetime';

@@ -46,11 +46,11 @@ it('distinguishes loading from no published courses', () => {
   );
   expect(screen.getByRole('heading', { name: 'No published courses here' })).toBeInTheDocument();
   expect(screen.getByRole('link', { name: 'Open sharing on the main site' })).toHaveAttribute(
-    'href',
+    'data-href',
     'https://getlacuna.app/#/share',
   );
   expect(screen.getByRole('link', { name: 'Open Lacuna' })).toHaveAttribute(
-    'href',
+    'data-href',
     'https://getlacuna.app/#/',
   );
 });
@@ -78,7 +78,7 @@ it('lists published courses, including archived ones, without pretending to have
     screen.getByText(/Reporting requires an enabled pupil build and relay/),
   ).toBeInTheDocument();
   expect(screen.getByRole('link', { name: 'School data notice' })).toHaveAttribute(
-    'href',
+    'data-href',
     'https://github.com/TJ7755/Lacuna/blob/master/docs/gaps-school-notice.md',
   );
   expect(screen.queryByRole('table')).not.toBeInTheDocument();

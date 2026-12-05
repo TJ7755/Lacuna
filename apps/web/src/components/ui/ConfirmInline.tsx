@@ -49,7 +49,7 @@ function inlineConfirmTiming(multiplier: number) {
 }
 
 const FOCUSABLE_SELECTOR =
-  'button:not([disabled]), [href], input:not([disabled]), textarea:not([disabled]), select:not([disabled])';
+  'button:not([disabled]), [href], [role="link"][tabindex="0"], input:not([disabled]), textarea:not([disabled]), select:not([disabled])';
 
 /** Retain the visual exit without retaining its interactive controls. */
 const SwapSurface = forwardRef<HTMLDivElement, ComponentProps<typeof motion.div>>(

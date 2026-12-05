@@ -157,7 +157,7 @@ test('exports a published course connection without putting ownership secrets in
   await openShare(page, 'Gaps biology');
   const shareId = await createShareLink(page);
   const setup = page.getByRole('link', { name: 'Set up a class in Gaps', exact: true });
-  await expect(setup).toHaveAttribute('href', `https://gaps.getlacuna.app/#course=${shareId}`);
+  await expect(setup).toHaveAttribute('data-href', `https://gaps.getlacuna.app/#course=${shareId}`);
   await expect(setup).toHaveAttribute('target', '_blank');
   await expect(setup).toHaveAttribute('rel', 'noopener noreferrer');
   await expect(setup).toBeVisible();
@@ -311,7 +311,7 @@ async function followsPublisherUpdates(browser: Browser, linkedClass: boolean) {
 
   // Class insights opens Gaps with the published course prefilled.
   await expect(teacher.getByRole('link', { name: 'Class insights', exact: true })).toHaveAttribute(
-    'href',
+    'data-href',
     `https://gaps.getlacuna.app/#course=${sourceCode}`,
   );
   await expect(teacher.getByRole('textbox', { name: 'Share link', exact: true })).toBeVisible();

@@ -1,3 +1,4 @@
+import { WebLink } from '../../components/ui/WebLink';
 import { Button } from '../../components/ui/Button';
 import { DownloadIcon, IosShareIcon } from '../../components/ui/icons';
 import type { useInstallPrompt } from '../../hooks/useInstallPrompt';
@@ -81,14 +82,14 @@ function DesktopDownload({ prefix = 'On Windows, you can download' }: { prefix?:
   return (
     <p className="text-sm text-ink-soft">
       {prefix} the desktop app from the{' '}
-      <a
+      <WebLink
         href="https://github.com/TJ7755/Lacuna/releases"
         target="_blank"
         rel="noopener noreferrer"
         className="text-accent-ink underline"
       >
         GitHub releases page
-      </a>
+      </WebLink>
       .
     </p>
   );

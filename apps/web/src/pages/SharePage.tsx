@@ -1,3 +1,4 @@
+import { WebLink } from '../components/ui/WebLink';
 import { buttonClassName } from '../components/ui/buttonStyles';
 import { useEffect, useMemo, useState } from 'react';
 import { useSearchParams } from 'react-router-dom';
@@ -50,14 +51,14 @@ export function SharePage() {
     <div className={`${PAGE_FRAME} pb-12`}>
       <header className={PAGE_HEADER}>
         <h1 className={PAGE_TITLE}>Share</h1>
-        <a
+        <WebLink
           href={gapsClassUrl(course ? shareIdForCourse(course) : undefined)}
           target="_blank"
           rel="noopener noreferrer"
           className={buttonClassName('secondary')}
         >
           Class insights
-        </a>
+        </WebLink>
         {course && courses && courses.length > 1 && (
           <Menu
             label="Course to share"

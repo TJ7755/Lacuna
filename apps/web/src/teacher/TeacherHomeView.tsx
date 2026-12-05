@@ -1,3 +1,4 @@
+import { WebLink } from '../components/ui/WebLink';
 import type { ReactNode } from 'react';
 import { PAGE_FRAME } from '../components/course/coursePageLayout';
 import { buttonClassName } from '../components/ui/buttonStyles';
@@ -13,9 +14,9 @@ export function TeacherHomeView({ children }: { children?: ReactNode }) {
           <h1 className="font-display text-4xl font-semibold tracking-tight">Gaps</h1>
           <p className="text-ink-soft">Daily class reports</p>
         </div>
-        <a href="https://getlacuna.app/#/" className={buttonClassName('secondary')}>
+        <WebLink href="https://getlacuna.app/#/" className={buttonClassName('secondary')}>
           Open Lacuna
-        </a>
+        </WebLink>
       </header>
       {children ?? <TeacherEmptyState standalone />}
       <footer className="teacher-footer text-sm text-ink-soft">
@@ -38,14 +39,14 @@ export function TeacherHomeView({ children }: { children?: ReactNode }) {
               Names are self-reported, not verified identity or attendance. The relay retains
               encrypted reports for 84 days; physical deletion may lag.
             </p>
-            <a
+            <WebLink
               href="https://github.com/TJ7755/Lacuna/blob/master/docs/gaps-school-notice.md"
               target="_blank"
               rel="noreferrer"
               className="underline"
             >
               School data notice
-            </a>
+            </WebLink>
           </div>
         </details>
       </footer>
@@ -62,9 +63,12 @@ export function TeacherEmptyState({ standalone = false }: { standalone?: boolean
       <p className="mt-3 max-w-2xl text-sm text-ink-soft">
         Open Share on the device that published the course.
       </p>
-      <a href="https://getlacuna.app/#/share" className={`${buttonClassName('secondary')} mt-5`}>
+      <WebLink
+        href="https://getlacuna.app/#/share"
+        className={`${buttonClassName('secondary')} mt-5`}
+      >
         Open sharing on the main site
-      </a>
+      </WebLink>
     </SectionCard>
   );
 }

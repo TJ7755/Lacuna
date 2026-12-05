@@ -36,11 +36,11 @@ describe('backup storage guidance', () => {
 
     const note = await screen.findByRole('note', { name: 'Browser storage' });
     expect(within(note).getByRole('link', { name: 'Backups' })).toHaveAttribute(
-      'href',
+      'data-href',
       '#/settings#settings-backups',
     );
     expect(within(note).getByRole('link', { name: 'Device sync' })).toHaveAttribute(
-      'href',
+      'data-href',
       '#/settings#settings-sync',
     );
     expect(within(note).queryByRole('button')).not.toBeInTheDocument();
