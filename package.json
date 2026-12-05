@@ -1,7 +1,7 @@
 {
   "name": "lacuna",
   "private": true,
-  "version": "0.2.33",
+  "version": "0.2.34",
   "packageManager": "bun@1.4.5",
   "type": "module",
   "main": "apps/desktop/dist-electron/main.js",
