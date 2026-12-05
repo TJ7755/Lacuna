@@ -71,33 +71,42 @@ async function answerManually() {
 }
 
 describe('embedded report continuation', () => {
-  it('keeps the same progress row and offers the eleventh card without a hand-off', async () => {
-    const course = await dueCourse(12);
-    render(
-      <LazyMotion features={domAnimation}>
-        <ThemeProvider>
-          <AccentProvider>
-            <ToastProvider>
-              <MemoryRouter initialEntries={[`/course/${course.id}/study`]}>
-                <Routes>
-                  <Route path="/course/:courseId/study" element={<CourseStudyFlow />} />
-                </Routes>
-              </MemoryRouter>
-            </ToastProvider>
-          </AccentProvider>
-        </ThemeProvider>
-      </LazyMotion>,
-    );
-    const progress = await screen.findByRole('progressbar', { name: 'Session progress' });
-    for (let index = 0; index < 10; index += 1) {
-      await answerManually();
-      await waitFor(async () => expect(await db.reviewHistory.count()).toBe(index + 1));
-    }
-    await screen.findByText(/^show answer$/i, { selector: 'button' }, { timeout: 1500 });
-    expect(screen.getByRole('progressbar', { name: 'Session progress' })).toBe(progress);
-    expect(progress).toHaveAttribute('aria-valuetext', '10 of 12 reviews complete');
-    expect(await db.reviewHistory.count()).toBe(10);
-  });
+  it.each([
+    { reviews: 12, segmented: true },
+    { reviews: 100, segmented: false },
+  ])(
+    'keeps reviewing a pool of $reviews cards without a hand-off',
+    async ({ reviews, segmented }) => {
+      const course = await dueCourse(reviews);
+      render(
+        <LazyMotion features={domAnimation}>
+          <ThemeProvider>
+            <AccentProvider>
+              <ToastProvider>
+                <MemoryRouter initialEntries={[`/course/${course.id}/study`]}>
+                  <Routes>
+                    <Route path="/course/:courseId/study" element={<CourseStudyFlow />} />
+                  </Routes>
+                </MemoryRouter>
+              </ToastProvider>
+            </AccentProvider>
+          </ThemeProvider>
+        </LazyMotion>,
+      );
+      const progress = await screen.findByRole('progressbar', { name: 'Session progress' });
+      expect(progress.querySelectorAll('[data-session-card-status]')).toHaveLength(
+        segmented ? reviews : 0,
+      );
+      for (let index = 0; index < 10; index += 1) {
+        await answerManually();
+        await waitFor(async () => expect(await db.reviewHistory.count()).toBe(index + 1));
+      }
+      await screen.findByText(/^show answer$/i, { selector: 'button' }, { timeout: 1500 });
+      expect(screen.getByRole('progressbar', { name: 'Session progress' })).toBe(progress);
+      expect(progress).toHaveAttribute('aria-valuetext', `10 of ${reviews} reviews complete`);
+      expect(await db.reviewHistory.count()).toBe(10);
+    },
+  );
 
   it('hands a real due-review Learn session back to CourseStudyFlow', async () => {
     motionMultiplier = 1;
