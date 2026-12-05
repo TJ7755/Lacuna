@@ -86,6 +86,16 @@ describe('confirmShareImport', () => {
     expect(getCourseIdForShare(SHARE_A)).toBe('course-1');
   });
 
+  it('prefills the most recently confirmed link when the publisher replaces it', async () => {
+    await db.courses.put(trackedCourse('course-1', 'lineage-1'));
+    await confirmShareImport(SHARE_A, 'lineage-1', 'course-1');
+    await confirmShareImport(SHARE_B, 'lineage-1', 'course-1');
+    expect(getShareIdForCourse('course-1')).toBe(SHARE_B);
+
+    await confirmShareImport(SHARE_A, 'lineage-1', 'course-1');
+    expect(getShareIdForCourse('course-1')).toBe(SHARE_A);
+  });
+
   it('leaves the mapping untouched for a different course', async () => {
     await db.courses.put(trackedCourse('course-1', 'lineage-1'));
     await db.courses.put(trackedCourse('course-2', 'lineage-2'));

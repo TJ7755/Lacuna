@@ -18,6 +18,8 @@ export interface SessionRuntimeParams {
   /** Fixed lesson prefix of a curricular node's milestone; undefined records no milestone. */
   requestMilestoneLessonIds?: string[];
   requestReviewLimit?: number;
+  /** Live break state for ordinary due reviews. Omit for a fixed review limit. */
+  pauseAtReviewCheckpoint?: boolean;
   practiceNodeKeyParam: string | null;
   requestAssessmentId: string | undefined;
   requestPlanId: string | undefined;
