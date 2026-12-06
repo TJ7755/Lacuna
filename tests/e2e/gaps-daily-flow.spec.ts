@@ -170,7 +170,15 @@ test('relays a consenting pupil’s study evidence into the separate teacher wor
     await expect(teacher.getByLabel('Class code', { exact: true })).toHaveValue(
       /^[0-9A-Z]{4}-[0-9A-Z]{4}$/,
     );
-    await expect(teacher.getByRole('button', { name: 'Copy code', exact: true })).toBeVisible();
+    const copyCode = teacher.getByRole('button', { name: 'Copy code', exact: true });
+    await expect(copyCode).toBeVisible();
+    await teacher.context().grantPermissions(['clipboard-read', 'clipboard-write']);
+    const invite = teacher.getByRole('group', { name: 'Give this to pupils' });
+    await teacher.evaluate(() => document.fonts.ready);
+    const beforeCopy = await invite.boundingBox();
+    await copyCode.click();
+    await expect(invite.getByRole('status')).toHaveText('Class code copied');
+    expect(await invite.boundingBox()).toEqual(beforeCopy);
     await expect(teacher.getByText(/Import → Join a class/)).toBeVisible();
     const code = await teacher.getByLabel('Class code', { exact: true }).inputValue();
     expect(code).toMatch(/^[0-9ABCDEFGHJKMNPQRSTVWXYZ]{4}-[0-9ABCDEFGHJKMNPQRSTVWXYZ]{4}$/);
@@ -414,7 +422,7 @@ test('relays a consenting pupil’s study evidence into the separate teacher wor
     const sentBeforeUnchanged = uploads.length;
     await publish.click();
     await expect(
-      pupil.getByRole('status').filter({ hasText: /nothing new|up to date|unchanged/i }),
+      pupil.getByLabel('Notifications').getByText(/nothing new|up to date|unchanged/i),
     ).toBeVisible();
     expect(uploads).toHaveLength(sentBeforeUnchanged);
 
@@ -422,7 +430,7 @@ test('relays a consenting pupil’s study evidence into the separate teacher wor
     await practise();
     failPublication = true;
     await publish.click();
-    await expect(pupil.getByRole('status').filter({ hasText: /could not|failed/i })).toBeVisible();
+    await expect(pupil.getByLabel('Notifications').getByText(/could not|failed/i)).toBeVisible();
     const failedPacket = uploads.at(-1);
     failPublication = false;
     const retryPublication = pupil.waitForResponse(
@@ -525,7 +533,7 @@ test('relays a consenting pupil’s study evidence into the separate teacher wor
     await disconnect.click();
     await pupil.getByRole('button', { name: 'Disconnect', exact: true }).click();
     await expect(
-      pupil.getByRole('status').filter({ hasText: 'Disconnected from Gaps.' }),
+      pupil.getByLabel('Notifications').getByText(/Disconnected from Gaps\./),
     ).toBeVisible();
     await expect(pupil).toHaveURL(new RegExp(`#/course/${importedId}/settings$`));
     await expect(pupilClasses).toHaveCount(0);

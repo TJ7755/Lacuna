@@ -4,6 +4,7 @@ import { beforeEach, expect, it, vi } from 'vitest';
 import type { Course } from '@lacuna/core/db/types';
 import { expectAppDestination } from '../../../../tests/helpers/expectAppDestination';
 import { enrolInClass, createEnrolmentSetting } from '../insights/enrolment';
+import { ToastProvider } from '../components/ui/Toast';
 import { PupilClassPage } from './PupilClassPage';
 
 let course: Course | null | undefined;
@@ -34,6 +35,7 @@ function open() {
         <Route path="/gaps/:courseId" element={<PupilClassPage />} />
       </Routes>
     </MemoryRouter>,
+    { wrapper: ToastProvider },
   );
 }
 it('opens the connected course controls with consent off and a route back to studying', () => {

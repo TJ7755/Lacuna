@@ -1,5 +1,6 @@
 import { useRef, useState } from 'react';
 import { exportQuestionBank, importQuestionBank } from '../../questions/bank';
+import { useToast } from '../ui/Toast';
 import { Button } from '../ui/Button';
 import { DownloadIcon, UploadIcon } from '../ui/icons';
 
@@ -14,17 +15,20 @@ export function QuestionBankControls({
 }) {
   const input = useRef<HTMLInputElement>(null);
   const [busy, setBusy] = useState(false);
-  const [message, setMessage] = useState('');
+  const { notify, dismissByKey } = useToast();
+  const receiptKey = `question-bank-import-${courseId}`;
   const [error, setError] = useState('');
   const [retainedFile, setRetainedFile] = useState<File | null>(null);
   const importFile = async (file: File) => {
+    dismissByKey(receiptKey);
     setBusy(true);
     setError('');
-    setMessage('');
     setRetainedFile(file);
     try {
       const sets = await importQuestionBank(JSON.parse(await file.text()), courseId);
-      setMessage(`Imported ${sets.length} question sets. Saved attempts are retained.`);
+      notify(`Imported ${sets.length} question sets. Saved attempts are retained.`, 'positive', {
+        replaceKey: receiptKey,
+      });
       setRetainedFile(null);
       if (input.current) input.current.value = '';
     } catch (cause) {
@@ -83,11 +87,6 @@ export function QuestionBankControls({
           </Button>
         ))}
       </div>
-      {message && (
-        <p role="status" className="mt-2 text-sm text-ink-soft">
-          {message}
-        </p>
-      )}
       {error && (
         <div className="mt-3 min-w-0">
           <p role="alert" className="qs-error">

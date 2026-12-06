@@ -239,11 +239,16 @@ test('retains a learner mark chosen while a low-confidence result is in flight',
   await expect(page.getByRole('radio', { name: '0 / 1', exact: true })).toBeChecked();
 });
 
-for (const viewport of [
-  { width: 1280, height: 900 },
-  { width: 390, height: 844 },
+for (const { viewport, fontScale } of [
+  { viewport: { width: 1280, height: 900 }, fontScale: 1 },
+  { viewport: { width: 320, height: 844 }, fontScale: 1 },
+  { viewport: { width: 390, height: 844 }, fontScale: 1.3 },
 ]) {
   test(`preserves a throttled answer and manual mark (${viewport.width}px)`, async ({ page }) => {
+    await page.addInitScript((scale) => {
+      localStorage.setItem('lacuna-font-scale', String(scale));
+      localStorage.setItem('lacuna-font-scale-user-set', '1');
+    }, fontScale);
     await page.emulateMedia({ reducedMotion: 'reduce' });
     await page.route('**/api/ai/session', (route) =>
       route.fulfill({
@@ -254,6 +259,14 @@ for (const viewport of [
     );
     await openSet(page);
     await page.setViewportSize(viewport);
+    const setUrl = page.url();
+    const settings = '/#/settings#settings-jev';
+    const card = page.locator('#settings-jev');
+    await page.goto(settings);
+    await expect(card.getByRole('status')).toContainText('Ready.');
+    await page.evaluate(() => document.fonts.ready);
+    const readyHeight = (await card.boundingBox())!.height;
+    await page.goto(setUrl);
     await page.getByRole('button', { name: 'Start', exact: true }).click();
     const answer = page.getByRole('textbox', { name: 'Your answer', exact: true });
     await answer.fill('The nucleus controls cell activities.');
@@ -267,16 +280,18 @@ for (const viewport of [
     await chooseZero(page);
     const attemptUrl = page.url();
     await page.getByRole('button', { name: 'Exit', exact: true }).click();
-    await page.goto('/#/settings#settings-jev');
-    const status = page.getByRole('status').filter({ hasText: 'Paused: too many requests.' });
-    await expect(status).toContainText('Try again after');
-    await expect(status).toContainText('You can still mark answers yourself.');
+    await page.goto(settings);
+    const status = card.getByRole('status').filter({ hasText: 'Paused: too many requests.' });
+    await expect(status).toContainText(/Retry \d{2}\/\d{2}\/\d{4}, \d{2}:\d{2}/);
+    expect((await card.boundingBox())!.height).toBeCloseTo(readyHeight, 0);
     await expect(status).not.toContainText('month');
-    await status.scrollIntoViewIfNeeded();
-    await page.screenshot({
-      path: test.info().outputPath(`session-throttle-${viewport.width}.png`),
-      animations: 'disabled',
-    });
+    if (viewport.width === 1280) {
+      await status.scrollIntoViewIfNeeded();
+      await page.screenshot({
+        path: test.info().outputPath('session-throttle-1280.png'),
+        animations: 'disabled',
+      });
+    }
     await page.goto(attemptUrl);
     await page.reload();
     await expect(page.getByLabel('Original answer')).toContainText(

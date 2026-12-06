@@ -33,7 +33,8 @@ describe('DesktopUpdatePanel', () => {
   it('lets the user check for updates manually', async () => {
     render(<DesktopUpdatePanel />);
 
-    const checkButton = await screen.findByRole('button', { name: 'Check for updates' });
+    await screen.findByText('Checks automatically after launch.');
+    const checkButton = screen.getByRole('button', { name: 'Check for updates' });
     fireEvent.click(checkButton);
 
     expect(checkForUpdates).toHaveBeenCalledOnce();
@@ -110,8 +111,8 @@ describe('DesktopUpdatePanel', () => {
 
     render(<DesktopUpdatePanel />);
 
-    expect(await screen.findByText(updateState.error!)).toBeInTheDocument();
-    fireEvent.click(screen.getByRole('button', { name: 'Try again' }));
+    expect(await screen.findByText('Update failed. Check your connection.')).toBeInTheDocument();
+    fireEvent.click(screen.getByRole('button', { name: 'Check for updates' }));
     expect(checkForUpdates).toHaveBeenCalledOnce();
   });
 });

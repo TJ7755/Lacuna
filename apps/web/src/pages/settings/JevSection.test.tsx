@@ -2,6 +2,7 @@ import { fireEvent, render, screen, waitFor } from '@testing-library/react';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import type * as JevModule from '../../jev';
 import { JEV_CONSENT_VERSION, type JevSettings, type JevStatus } from '../../jev';
+import { ToastProvider } from '../../components/ui/Toast';
 import { JevSection } from './JevSection';
 
 const state = vi.hoisted(() => ({
@@ -35,7 +36,7 @@ describe('JevSection', () => {
   });
 
   it('is off by default and turns on only after the warning is accepted', () => {
-    render(<JevSection />);
+    render(<JevSection />, { wrapper: ToastProvider });
     expect(toggle()).toHaveAttribute('aria-checked', 'false');
     expect(screen.queryByRole('button', { name: 'Copy quota ID' })).not.toBeInTheDocument();
     fireEvent.click(toggle());
@@ -60,7 +61,7 @@ describe('JevSection', () => {
   });
 
   it('sends nothing when the warning is cancelled', () => {
-    render(<JevSection />);
+    render(<JevSection />, { wrapper: ToastProvider });
     fireEvent.click(toggle());
     fireEvent.click(screen.getByRole('button', { name: 'Cancel' }));
     expect(state.enable).not.toHaveBeenCalled();
@@ -68,12 +69,12 @@ describe('JevSection', () => {
 
   it('treats an older consent as off', () => {
     state.settings = { enabled: true, acceptedConsentVersion: JEV_CONSENT_VERSION - 1 };
-    render(<JevSection />);
+    render(<JevSection />, { wrapper: ToastProvider });
     expect(toggle()).toHaveAttribute('aria-checked', 'false');
   });
 
   it('keeps one short line on the card with state-dependent sending text', () => {
-    const { rerender } = render(<JevSection />);
+    const { rerender } = render(<JevSection />, { wrapper: ToastProvider });
     expect(
       screen.getByText('Experimental beta. Check its marks and undo any mistakes.'),
     ).toBeInTheDocument();
@@ -94,7 +95,7 @@ describe('JevSection', () => {
   });
 
   it('keeps marking detail reachable in the How it works disclosure', () => {
-    render(<JevSection />);
+    render(<JevSection />, { wrapper: ToastProvider });
     const disclosure = screen.getByRole('button', { name: 'How it works' });
     expect(disclosure).toHaveAttribute('aria-expanded', 'false');
     expect(screen.queryByText(/100 Jev requests/)).not.toBeVisible();
@@ -116,7 +117,7 @@ describe('JevSection', () => {
   it('turns off immediately and reports its status while on', () => {
     state.settings = { enabled: true, acceptedConsentVersion: JEV_CONSENT_VERSION };
     state.status = { state: 'paused', reason: 'offline', lastUsedAt: null };
-    render(<JevSection />);
+    render(<JevSection />, { wrapper: ToastProvider });
     expect(screen.getByRole('status')).toHaveTextContent('Paused while offline');
     fireEvent.click(toggle());
     expect(state.disable).toHaveBeenCalled();
@@ -128,7 +129,7 @@ describe('JevSection', () => {
     state.quotaId.mockResolvedValue(id);
     const writeText = vi.fn().mockResolvedValue(undefined);
     Object.defineProperty(navigator, 'clipboard', { configurable: true, value: { writeText } });
-    render(<JevSection />);
+    render(<JevSection />, { wrapper: ToastProvider });
     fireEvent.click(screen.getByRole('button', { name: 'Copy quota ID' }));
     await waitFor(() => expect(writeText).toHaveBeenCalledWith(id));
     expect(await screen.findByText(/Quota ID copied/)).toBeInTheDocument();
@@ -144,10 +145,10 @@ describe('JevSection', () => {
       configurable: true,
       value: { writeText: vi.fn().mockRejectedValue(new Error('denied')) },
     });
-    render(<JevSection />);
+    render(<JevSection />, { wrapper: ToastProvider });
     fireEvent.click(screen.getByRole('button', { name: 'Copy quota ID' }));
 
-    expect(await screen.findByText(/Select and copy the quota ID below/)).toBeInTheDocument();
+    expect(await screen.findByText(/Select and copy the quota ID in Settings/)).toBeInTheDocument();
     expect(screen.getByLabelText('Quota ID')).toHaveClass('select-text');
     expect(screen.getByLabelText('Quota ID')).toHaveTextContent(id);
   });
