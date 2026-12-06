@@ -31,7 +31,7 @@ export interface ReviewRowModel {
 }
 
 /** Text label for the change list. The comparison renders the original Markdown. */
-export function toPlainLine(md: string): string {
+function toPlainLine(md: string): string {
   return md
     .replace(/!\[[^\]]*\]\([^)]*\)/g, '')
     .replace(/\[([^\]]*)\]\([^)]*\)/g, '$1')
