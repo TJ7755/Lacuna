@@ -8,6 +8,7 @@ import type {
   ShareNoteInput,
 } from '@lacuna/core/db/lineageDiff';
 import type { MergeReviewItemKind } from '../../db/mergeImport';
+import { jsonValuesEqual } from '@lacuna/core/db/lineageDiff';
 import { renderLineAsEnglish } from '../../items/markSchemeCompiler';
 import { formatDate } from '../../utils/datetime';
 
@@ -24,12 +25,13 @@ export interface ReviewRowModel {
   kind: MergeReviewItemKind;
   entityId: string;
   title: string;
+  status: 'Update' | 'Removal' | 'Conflict';
   fields: ReviewField[];
   conflictRemoval?: boolean;
 }
 
-/** The collapsed glance only; expanded Markdown keeps its original source and assets. */
-export function toPlainLine(md: string): string {
+/** Text label for the change list. The comparison renders the original Markdown. */
+function toPlainLine(md: string): string {
   return md
     .replace(/!\[[^\]]*\]\([^)]*\)/g, '')
     .replace(/\[([^\]]*)\]\([^)]*\)/g, '$1')
@@ -83,24 +85,27 @@ function payloadText(payload: ItemPayload | undefined): string {
 function lessonFields(
   existing: Lesson | undefined,
   next: LessonUpdate,
-  lessons: Map<string, Lesson>,
+  lessonName: LessonName,
 ): ReviewField[] {
   const incoming = { ...existing, ...next };
-  const prerequisites = (ids: string[] = []) =>
-    [...ids]
-      .sort()
-      .map((id) => lessons.get(id)?.name ?? 'Unavailable lesson')
-      .join(', ');
+  const beforePrerequisites = [...(existing?.prerequisiteLessonIds ?? [])].sort();
+  const afterPrerequisites = [...(incoming.prerequisiteLessonIds ?? [])].sort();
+  const prerequisites = field(
+    'Advisory prerequisites',
+    beforePrerequisites.map(lessonName).join('\n'),
+    afterPrerequisites.map(lessonName).join('\n'),
+  );
+  if (
+    prerequisites.state === 'Unchanged' &&
+    !jsonValuesEqual(beforePrerequisites, afterPrerequisites)
+  )
+    prerequisites.state = 'Changed';
   const date = (value?: number, zone?: string) =>
     value === undefined ? '' : formatDate(value, zone);
   return [
     field('Name', existing?.name, incoming.name),
     field('Description', existing?.description, incoming.description, true),
-    field(
-      'Advisory prerequisites',
-      prerequisites(existing?.prerequisiteLessonIds),
-      prerequisites(incoming.prerequisiteLessonIds),
-    ),
+    prerequisites,
     field(
       'Lesson',
       existing?.isExtension ? 'Extension' : 'Core',
@@ -117,7 +122,11 @@ function lessonFields(
       date(incoming.examDate, incoming.timeZone),
     ),
     field('Time zone', existing?.timeZone, incoming.timeZone),
-    field('Study filter', existing?.sessionFilter, incoming.sessionFilter),
+    field(
+      'Study filter',
+      existing?.sessionFilter === 'new' ? undefined : existing?.sessionFilter,
+      incoming.sessionFilter === 'new' ? undefined : incoming.sessionFilter,
+    ),
     field('Answer mode', answerMode(existing?.answerMode), answerMode(incoming.answerMode)),
     ...(Boolean(existing?.requireCorrectSpelling) !== Boolean(incoming.requireCorrectSpelling)
       ? [
@@ -136,11 +145,16 @@ function lessonFields(
   ];
 }
 
-function noteFields(existing: Note | undefined, next: NoteUpdate): ReviewField[] {
+function noteFields(
+  existing: Note | undefined,
+  next: NoteUpdate,
+  placement: LessonPlacement,
+): ReviewField[] {
   const incoming = { ...existing, ...next };
   return [
     field('Name', existing?.name, incoming.name),
     field('Content', existing?.content, incoming.content, true),
+    placement(existing?.lessonId, incoming.lessonId),
     field(
       'Position',
       existing ? String(existing.orderIndex + 1) : '',
@@ -149,8 +163,20 @@ function noteFields(existing: Note | undefined, next: NoteUpdate): ReviewField[]
   ];
 }
 
-function cardFields(existing: Card | undefined, next: CardUpdate): ReviewField[] {
+type LessonId = string | null | undefined;
+type LessonName = (id: LessonId) => string;
+type LessonPlacement = (before: LessonId, after: LessonId) => ReviewField;
+
+function cardFields(
+  existing: Card | undefined,
+  next: CardUpdate,
+  placement: LessonPlacement,
+): ReviewField[] {
   const incoming = { ...existing, ...next };
+  const beforeAnswer = payloadText(existing?.payload);
+  const afterAnswer = payloadText(incoming.payload);
+  const showAnswerDetails =
+    beforeAnswer === afterAnswer && !jsonValuesEqual(existing?.payload, incoming.payload);
   const type = (value?: string) =>
     value === 'front_back'
       ? 'Front and back'
@@ -163,7 +189,15 @@ function cardFields(existing: Card | undefined, next: CardUpdate): ReviewField[]
     field('Front', existing?.front, incoming.front, true),
     field('Back', existing?.back, incoming.back, true),
     field('Card type', type(existing?.type), type(incoming.type)),
-    field('Tags', existing?.tags?.join(', '), incoming.tags?.join(', ')),
+    field(
+      'Tags',
+      [...(existing?.tags ?? [])].sort().join(', '),
+      [...(incoming.tags ?? [])].sort().join(', '),
+    ),
+    placement(
+      existing ? (existing.primaryLessonId ?? null) : undefined,
+      incoming.primaryLessonId ?? (existing ? null : undefined),
+    ),
     field('Answer mode', answerMode(existing?.answerMode), answerMode(incoming.answerMode)),
     ...((existing?.requireCorrectSpelling ?? null) !== (incoming.requireCorrectSpelling ?? null)
       ? [
@@ -174,7 +208,11 @@ function cardFields(existing: Card | undefined, next: CardUpdate): ReviewField[]
           ),
         ]
       : []),
-    field('Answer specification', payloadText(existing?.payload), payloadText(incoming.payload)),
+    field(
+      'Answer specification',
+      showAnswerDetails ? JSON.stringify(existing?.payload, null, 2) : beforeAnswer,
+      showAnswerDetails ? JSON.stringify(incoming.payload, null, 2) : afterAnswer,
+    ),
   ];
 }
 
@@ -192,14 +230,30 @@ export function buildMergeReviewRows(
   const lessonMap = new Map(lessons.map((item) => [item.id, item]));
   const noteMap = new Map(notes.map((item) => [item.id, item]));
   const cardMap = new Map(cards.map((item) => [item.id, item]));
+  const lessonPositions = new Map(lessons.map((lesson, index) => [lesson.id, index + 1]));
+  const lessonName: LessonName = (id) => {
+    if (id === undefined) return '';
+    if (id === null) return 'Card bank';
+    const lesson = lessonMap.get(id);
+    if (!lesson) return 'Unavailable lesson';
+    // Put the position before the editable name so a name cannot imitate
+    // another lesson's label.
+    return `Lesson ${lessonPositions.get(id)} · ${lesson.name}`;
+  };
+  const placement: LessonPlacement = (before, after) => {
+    const comparison = field('Lesson', lessonName(before), lessonName(after));
+    if (comparison.state === 'Unchanged' && before !== after) comparison.state = 'Changed';
+    return comparison;
+  };
   const model = (
-    prefix: string,
+    prefix: 'u' | 'r' | 'c',
     kind: MergeReviewItemKind,
     entityId: string,
     fields: ReviewField[],
   ): ReviewRowModel => ({
     key: `${prefix}-${kind}-${entityId}`,
     kind,
+    status: prefix === 'u' ? 'Update' : prefix === 'r' ? 'Removal' : 'Conflict',
     entityId,
     fields: fields.filter((item) => item.before || item.after),
     title:
@@ -211,18 +265,18 @@ export function buildMergeReviewRows(
   });
   const fieldsFor = (kind: MergeReviewItemKind, id: string) =>
     kind === 'lesson'
-      ? lessonFields(lessonMap.get(id), { id }, lessonMap)
+      ? lessonFields(lessonMap.get(id), { id }, lessonName)
       : kind === 'note'
-        ? noteFields(noteMap.get(id), { id })
-        : cardFields(cardMap.get(id), { id });
+        ? noteFields(noteMap.get(id), { id }, placement)
+        : cardFields(cardMap.get(id), { id }, placement);
   for (const next of review.diff.updates.lessons)
     updates.push(
-      model('u', 'lesson', next.id, lessonFields(lessonMap.get(next.id), next, lessonMap)),
+      model('u', 'lesson', next.id, lessonFields(lessonMap.get(next.id), next, lessonName)),
     );
   for (const next of review.diff.updates.notes)
-    updates.push(model('u', 'note', next.id, noteFields(noteMap.get(next.id), next)));
+    updates.push(model('u', 'note', next.id, noteFields(noteMap.get(next.id), next, placement)));
   for (const next of review.diff.updates.cards)
-    updates.push(model('u', 'card', next.id, cardFields(cardMap.get(next.id), next)));
+    updates.push(model('u', 'card', next.id, cardFields(cardMap.get(next.id), next, placement)));
   for (const [kind, ids] of [
     ['lesson', review.diff.removals.lessonIds],
     ['note', review.diff.removals.noteIds],
@@ -274,7 +328,7 @@ export function buildMergeReviewRows(
               answerMode: next.am,
               requireCorrectSpelling: next.rs ?? null,
             },
-            lessonMap,
+            lessonName,
           ),
         ),
       );
@@ -285,11 +339,18 @@ export function buildMergeReviewRows(
           'c',
           kind,
           entityId,
-          noteFields(noteMap.get(entityId), {
-            id: entityId,
-            name: next.n.trim() || 'Untitled note',
-            content: next.c,
-          }),
+          noteFields(
+            noteMap.get(entityId),
+            {
+              id: entityId,
+              name: next.n.trim() || 'Untitled note',
+              content: next.c,
+              ...('lessonId' in conflict && conflict.lessonId
+                ? { lessonId: conflict.lessonId }
+                : {}),
+            },
+            placement,
+          ),
         ),
       );
     } else {
@@ -299,16 +360,23 @@ export function buildMergeReviewRows(
           'c',
           kind,
           entityId,
-          cardFields(cardMap.get(entityId), {
-            id: entityId,
-            front: next.f,
-            back: next.k === 1 ? '' : (next.b ?? ''),
-            type: next.k === 1 ? 'cloze' : 'front_back',
-            tags: next.g ?? [],
-            payload: next.p,
-            answerMode: next.am,
-            requireCorrectSpelling: next.rs ?? null,
-          }),
+          cardFields(
+            cardMap.get(entityId),
+            {
+              id: entityId,
+              front: next.f,
+              back: next.k === 1 ? '' : (next.b ?? ''),
+              type: next.k === 1 ? 'cloze' : 'front_back',
+              tags: next.g ?? [],
+              payload: next.p,
+              answerMode: next.am,
+              requireCorrectSpelling: next.rs ?? null,
+              ...('lessonId' in conflict && conflict.lessonId !== undefined
+                ? { primaryLessonId: conflict.lessonId }
+                : {}),
+            },
+            placement,
+          ),
         ),
       );
     }

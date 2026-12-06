@@ -109,12 +109,11 @@ describe('advisory Lesson prerequisites and Course creator', () => {
     expect((await db.courses.get(course.id))?.distributedCopy?.sourceLabel).toBe(next.by);
     expect((await db.lessons.get('atp'))?.prerequisiteLessonIds).toEqual(['cells']);
     const review = (await db.pendingMergeReviews.toArray())[0];
-    expect(
-      buildMergeReviewRows(review, await db.lessons.toArray()).updates[0].fields,
-    ).toContainEqual(
+    const lessons = (await db.lessons.toArray()).sort((a, b) => a.orderIndex - b.orderIndex);
+    expect(buildMergeReviewRows(review, lessons).updates[0].fields).toContainEqual(
       expect.objectContaining({
         label: 'Advisory prerequisites',
-        before: 'Animal cell structures',
+        before: 'Lesson 1 · Animal cell structures',
         after: '',
       }),
     );

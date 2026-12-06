@@ -282,8 +282,14 @@ export function jsonValuesEqual(a: unknown, b: unknown): boolean {
   }
   const aRecord = a as Record<string, unknown>;
   const bRecord = b as Record<string, unknown>;
-  const aKeys = Object.keys(aRecord).sort();
-  const bKeys = Object.keys(bRecord).sort();
+  // JSON omits undefined object properties. Local structured clones can retain
+  // them even when the published value is identical.
+  const aKeys = Object.keys(aRecord)
+    .filter((key) => aRecord[key] !== undefined)
+    .sort();
+  const bKeys = Object.keys(bRecord)
+    .filter((key) => bRecord[key] !== undefined)
+    .sort();
   return (
     arraysEqual(aKeys, bKeys) && aKeys.every((key) => jsonValuesEqual(aRecord[key], bRecord[key]))
   );
@@ -376,7 +382,7 @@ function diffNote(
   return changed ? update : undefined;
 }
 
-function diffCard(
+export function diffLineageCard(
   incoming: ShareCardInput,
   existing: ExistingCard,
   lessonId: string | null,
@@ -484,7 +490,7 @@ export function diffLineage(input: LineageDiffInput): LineageDiffResult {
       });
       return;
     }
-    const update = diffCard(incomingCard, existingCard, lessonId);
+    const update = diffLineageCard(incomingCard, existingCard, lessonId);
     if (!update) return;
     if (studentEdits.has(incomingCard.i)) {
       conflicts.push({ entityId: incomingCard.i, kind: 'card', incoming: incomingCard, lessonId });

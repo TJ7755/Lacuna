@@ -1,5 +1,6 @@
 import { useEffect, useState } from 'react';
 import type { ItemPayload } from '@lacuna/core/db/types';
+import { MergeVersions } from '../../components/import/MergeVersions';
 import { NumericAnswerEditor } from '../../components/items/NumericAnswerEditor';
 import { StructuredCardAnswer } from '../../components/items/StructuredCardAnswer';
 import { MarkdownEditor } from '../../components/markdown/MarkdownEditor';
@@ -143,38 +144,35 @@ export function MergeItemEditor({
           )}
         </div>
       )}
-      <div className={item.current ? 'grid min-w-0 gap-4 md:grid-cols-2' : undefined}>
-        {item.current && (
-          <section className="min-w-0 p-4">
-            <h2 className="mb-3 text-sm font-medium text-ink-soft">Current</h2>
+      <MergeVersions
+        current={
+          item.current && (
             <ContentPreview
               item={item.current}
               note={note}
               resolveMedia={resolveMedia}
               showTitle={!sharedTitle}
             />
-          </section>
-        )}
-        <section className={item.current ? 'min-w-0 rounded-2xl bg-ink/[0.04] p-4' : 'min-w-0'}>
-          <div className="mb-3 flex flex-wrap items-baseline justify-between gap-2">
-            <h2 className="text-sm font-medium text-ink-soft">
-              {item.incoming.length === 1 ? incoming.source : 'Incoming'}
-            </h2>
-            {item.incoming.length > 1 && (
-              <select
-                aria-label="Incoming source"
-                value={sourceIndex}
-                className="max-w-full rounded-lg border border-line bg-surface px-2 py-1 text-sm text-ink"
-                onChange={(event) => onSourceChange(Number(event.target.value))}
-              >
-                {item.incoming.map(({ source }, index) => (
-                  <option value={index} key={index}>
-                    {source}
-                  </option>
-                ))}
-              </select>
-            )}
-          </div>
+          )
+        }
+        incomingLabel={item.incoming.length === 1 ? incoming.source : 'Incoming'}
+        sourcePicker={
+          item.incoming.length > 1 && (
+            <select
+              aria-label="Incoming source"
+              value={sourceIndex}
+              className="max-w-full rounded-lg border border-line bg-surface px-2 py-1 text-sm text-ink"
+              onChange={(event) => onSourceChange(Number(event.target.value))}
+            >
+              {item.incoming.map(({ source }, index) => (
+                <option value={index} key={index}>
+                  {source}
+                </option>
+              ))}
+            </select>
+          )
+        }
+        incoming={
           <MeasuredHeight>
             <StepSwap stepKey={String(sourceIndex)}>
               <ContentPreview
@@ -185,8 +183,8 @@ export function MergeItemEditor({
               />
             </StepSwap>
           </MeasuredHeight>
-        </section>
-      </div>
+        }
+      />
       <div>
         <div
           className="flex flex-wrap items-center justify-between gap-2"

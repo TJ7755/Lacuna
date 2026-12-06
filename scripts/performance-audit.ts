@@ -50,8 +50,9 @@ const INITIAL_ASSET_BUDGET = {
   javascriptBytes: 910_000,
   // Separate landing dependencies add a small amount of study-entry chunk framing, and the
   // entry graph embeds hashed lazy-chunk names, so any route change moves it by a few bytes.
-  // Motion 14.14 requires 1 KB more gzip headroom than 14.10.
-  javascriptGzipBytes: 294_000,
+  // Motion 14.14 requires 1 KB more gzip headroom than 14.10. The merge review change list
+  // measures 294,037 gzip bytes on the entry graph.
+  javascriptGzipBytes: 295_000,
   scriptRequests: 16,
   // Include the landing styles required to paint prerendered HTML before hydration.
   cssBytes: 150_000,
