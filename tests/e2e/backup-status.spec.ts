@@ -55,9 +55,14 @@ for (const mode of [
       await local.getByRole('button', { name: 'Choose folder' }).click();
       await expect(local.getByText('Folder copy (Lacuna backup test)')).toBeVisible();
     }
-    await local.getByRole('button', { name: 'Save restore point' }).click();
-    await expect(local.getByRole('button', { name: 'Saved', exact: true })).toBeVisible();
+    const save = local.getByRole('button', { name: 'Save restore point' });
+    await expect(save).toBeVisible();
+    await page.evaluate(() => document.fonts.ready);
+    const before = await save.boundingBox();
+    await save.press('Enter');
     await expect(local.getByText('Restore point saved just now')).toBeVisible();
+    await expect(save).toBeEnabled();
+    expect((await save.boundingBox())?.width).toBe(before?.width);
     if (mode === 'saved') {
       await expect(local.getByRole('status')).toHaveText(/^Copied /);
     } else if (mode === 'permission-denied') {

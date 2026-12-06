@@ -1,8 +1,9 @@
 import { WebLink } from '../../components/ui/WebLink';
 import { Button } from '../../components/ui/Button';
+import { cn } from '../../components/ui/cn';
 import { ProgressBar } from '../../components/ui/ProgressBar';
 import { useDesktopUpdater } from '../../electron/useDesktopUpdater';
-import type { ManualUpdateReason } from '../../electron/updateTypes';
+import type { DesktopUpdateState, ManualUpdateReason } from '../../electron/updateTypes';
 import { formatUpdateBytes } from '../../electron/updatePresentation';
 
 const MANUAL_UPDATE_COPY: Record<ManualUpdateReason, string> = {
@@ -18,17 +19,7 @@ const MANUAL_UPDATE_COPY: Record<ManualUpdateReason, string> = {
 export function DesktopUpdatePanel() {
   const { state, checkForUpdates, restartAndInstall } = useDesktopUpdater();
 
-  if (!state)
-    return (
-      <p role="status" className="text-sm text-ink-soft">
-        <span className="invisible" aria-hidden="true">
-          Loading update status…
-        </span>
-        <span className="sr-only">Loading update status…</span>
-      </p>
-    );
-
-  if (state.mode === 'manual') {
+  if (state?.mode === 'manual') {
     return (
       <div className="border-t border-line pt-5">
         <div className="text-sm font-medium text-ink">Desktop updates</div>
@@ -48,73 +39,70 @@ export function DesktopUpdatePanel() {
     );
   }
 
+  const phase = state?.phase;
+  const busy = !phase || phase === 'checking' || phase === 'available' || phase === 'downloading';
+  const ready = phase === 'downloaded';
+  const progress = phase === 'downloading' ? state?.progress : undefined;
+
   return (
     <div className="border-t border-line pt-5">
       <div className="flex items-center justify-between gap-4">
-        <div>
+        <div className="min-w-0">
           <div className="text-sm font-medium text-ink">Desktop updates</div>
-        </div>
-        {state.phase === 'downloaded' ? (
-          <Button size="sm" variant="primary" onClick={() => void restartAndInstall()}>
-            Restart and install
-          </Button>
-        ) : (
-          <Button
-            size="sm"
-            aria-busy={
-              state.phase === 'checking' ||
-              state.phase === 'available' ||
-              state.phase === 'downloading'
-            }
-            disabled={
-              state.phase === 'checking' ||
-              state.phase === 'available' ||
-              state.phase === 'downloading'
-            }
-            onClick={() => void checkForUpdates()}
+          <p
+            role="status"
+            className={cn(
+              'text-sm',
+              phase === 'error'
+                ? 'text-negative'
+                : ready || phase === 'up-to-date'
+                  ? 'text-positive'
+                  : 'text-ink-soft',
+            )}
           >
-            {state.phase === 'error' ? 'Try again' : 'Check for updates'}
-          </Button>
-        )}
+            {updateStatus(phase, state?.availableVersion)}
+          </p>
+        </div>
+        <Button
+          size="sm"
+          variant={ready ? 'primary' : 'secondary'}
+          className="shrink-0"
+          aria-busy={busy}
+          disabled={busy}
+          onClick={() => void (ready ? restartAndInstall() : checkForUpdates())}
+        >
+          {ready ? 'Restart and install' : 'Check for updates'}
+        </Button>
       </div>
-      {state.phase === 'error' && state.error && (
-        <p role="alert" className="mt-3 text-sm text-negative">
-          {state.error}
-        </p>
-      )}
-      {state.phase === 'up-to-date' && (
-        <p className="mt-3 text-sm text-positive">Lacuna is up to date.</p>
-      )}
-      {state.phase === 'idle' && (
-        <p className="mt-3 text-sm text-ink-soft">Lacuna checks automatically after launch.</p>
-      )}
-      {state.phase === 'available' && (
-        <p className="mt-3 text-sm text-ink-soft">
-          Version {state.availableVersion} is available.{' '}
-          <span className="invisible" aria-hidden="true">
-            Preparing the download…
-          </span>
-          <span className="sr-only">Preparing the download…</span>
-        </p>
-      )}
-      {state.phase === 'downloaded' && (
-        <p className="mt-3 text-sm text-positive">
-          Version {state.availableVersion} is ready to install. Lacuna will restart only when you
-          choose.
-        </p>
-      )}
-      {state.phase === 'downloading' && state.progress && (
-        <div className="mt-4">
-          <div className="mb-2 flex items-center justify-between gap-3 text-xs text-ink-soft">
-            <span>Downloading version {state.availableVersion}</span>
-            <span className="tabular">
-              {formatUpdateBytes(state.progress.transferred)} of{' '}
-              {formatUpdateBytes(state.progress.total)}
-            </span>
-          </div>
-          <ProgressBar value={state.progress.percent / 100} label="Update download" height={6} />
+      {progress && (
+        <div className="mt-3">
+          <p className="mb-2 text-xs tabular text-ink-soft">
+            {formatUpdateBytes(progress.transferred)} of {formatUpdateBytes(progress.total)}
+          </p>
+          <ProgressBar value={progress.percent / 100} label="Update download" height={6} />
         </div>
       )}
     </div>
   );
+}
+
+function updateStatus(phase?: DesktopUpdateState['phase'], version?: string): string {
+  switch (phase) {
+    case 'checking':
+      return 'Checking for updates…';
+    case 'up-to-date':
+      return 'Lacuna is up to date.';
+    case 'error':
+      return 'Update failed. Check your connection.';
+    case 'available':
+      return 'Preparing the download…';
+    case 'downloading':
+      return version ? `Downloading version ${version}…` : 'Downloading the update…';
+    case 'downloaded':
+      return version ? `Version ${version} is ready to install.` : 'Update ready to install.';
+    case 'idle':
+      return 'Checks automatically after launch.';
+    default:
+      return 'Loading update status…';
+  }
 }

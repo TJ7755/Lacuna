@@ -1,4 +1,5 @@
 import { useState } from 'react';
+import { useToast } from '../../components/ui/Toast';
 import { Button } from '../../components/ui/Button';
 import { CheckIcon } from '../../components/ui/icons';
 import {
@@ -18,33 +19,30 @@ import { PillSwitch, SETTINGS_HEADING_ROW_CLASS, SettingRow, SettingsCard } from
 import { cn } from '../../components/ui/cn';
 
 const PAUSE_MESSAGES: Record<JevPauseReason, string> = {
-  offline: 'Paused while offline. It resumes automatically.',
-  'session-rejected': 'Paused: the session was not accepted. It will try again later.',
-  'service-disabled': 'Paused: the service is unavailable. It will try again later.',
-  'limit-reached': 'Paused: the automatic marking allowance has been reached.',
+  offline: 'Paused while offline.',
+  'session-rejected': 'Paused: session rejected.',
+  'service-disabled': 'Paused: service unavailable.',
+  'limit-reached': 'Paused: allowance reached.',
   'rate-limited': 'Paused: too many requests.',
-  error: 'Paused after an error. It will try again later.',
+  error: 'Paused after an error.',
 };
 
-function jevStatusMessage(status: JevStatus, now = Date.now()): string | null {
-  const last =
-    status.state === 'paused' && status.lastUsedAt !== null
-      ? ` Last used ${formatRelativeTime(status.lastUsedAt, now)}.`
-      : '';
-  switch (status.state) {
-    case 'off':
-      return null;
-    case 'ready':
-      return status.lastUsedAt === null
-        ? 'Ready. It marks your next typed or written answer.'
-        : `Ready. Last used ${formatRelativeTime(status.lastUsedAt, now)}.`;
-    case 'paused':
-      return `${PAUSE_MESSAGES[status.reason]}${
-        (status.reason === 'rate-limited' || status.reason === 'limit-reached') && status.retryAt
-          ? ` Try again after ${new Date(status.retryAt).toLocaleString('en-GB')}. You can still mark answers yourself.`
-          : ''
-      }${last}`;
-  }
+function jevStatusMessage(status: JevStatus) {
+  if (status.state === 'off') return null;
+
+  const retryAt =
+    status.state === 'paused' &&
+    (status.reason === 'rate-limited' || status.reason === 'limit-reached')
+      ? status.retryAt
+      : null;
+  return {
+    label: status.state === 'ready' ? 'Ready.' : PAUSE_MESSAGES[status.reason],
+    detail: retryAt
+      ? `Retry ${new Date(retryAt).toLocaleString('en-GB', { dateStyle: 'short', timeStyle: 'short' })}.`
+      : status.lastUsedAt === null
+        ? null
+        : `Last used ${formatRelativeTime(status.lastUsedAt)}.`,
+  };
 }
 
 export function JevSection() {
@@ -53,7 +51,7 @@ export function JevSection() {
   const jev = useJevController();
   const [consentOpen, setConsentOpen] = useState(false);
   const [quotaId, setQuotaId] = useState<string | null>(null);
-  const [copyMessage, setCopyMessage] = useState<string | null>(null);
+  const { notify } = useToast();
   const on = settings.enabled && settings.acceptedConsentVersion === JEV_CONSENT_VERSION;
   const message = on ? jevStatusMessage(status) : null;
 
@@ -114,8 +112,9 @@ export function JevSection() {
       </InlineSettingsDisclosure>
 
       {message && (
-        <p role="status" className="mt-3 text-sm text-ink-faint">
-          {message}
+        <p role="status" className="mt-3 min-h-[2lh] text-sm text-ink-faint">
+          {message.label}
+          {message.detail && <span className="block">{message.detail}</span>}
         </p>
       )}
 
@@ -131,27 +130,28 @@ export function JevSection() {
                 id = null;
               }
               if (!id) {
-                setCopyMessage('Could not read the quota ID. Try again.');
+                notify('Could not read the quota ID. Try again.', 'negative', {
+                  replaceKey: 'quota-id',
+                });
                 return;
               }
               setQuotaId(id);
               try {
                 await navigator.clipboard.writeText(id);
-                setCopyMessage(
-                  'Quota ID copied. Share it with the maintainer to request a higher beta allowance.',
-                );
+                notify('Quota ID copied.', 'positive', { replaceKey: 'quota-id' });
               } catch {
-                setCopyMessage('Could not copy automatically. Select and copy the quota ID below.');
+                notify(
+                  'Could not copy automatically. Select and copy the quota ID in Settings.',
+                  'negative',
+                  {
+                    replaceKey: 'quota-id',
+                  },
+                );
               }
             }}
           >
             Copy quota ID
           </Button>
-          {copyMessage && (
-            <p role="status" className="mt-2 text-sm text-ink-faint">
-              {copyMessage}
-            </p>
-          )}
           {quotaId && (
             <code
               aria-label="Quota ID"

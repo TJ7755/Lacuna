@@ -266,8 +266,7 @@ describe('BackupsSection', () => {
     await waitFor(() =>
       expect(mockTakeAutoBackup).toHaveBeenCalledWith(true, expect.any(Function)),
     );
-    expect(await screen.findByRole('button', { name: 'Saved' })).toBeInTheDocument();
-    expect(screen.getByText('Restore point saved just now')).toBeInTheDocument();
+    expect(await screen.findByText('Restore point saved just now')).toBeInTheDocument();
   });
 
   it.each([
@@ -287,8 +286,7 @@ describe('BackupsSection', () => {
       fireEvent.click(screen.getByRole('button', { name: 'Save restore point' }));
 
       expect(await screen.findByRole('alert')).toHaveTextContent(message);
-      expect(await screen.findByRole('button', { name: 'Saved' })).toBeInTheDocument();
-      expect(screen.getByText('Restore point saved just now')).toBeInTheDocument();
+      expect(await screen.findByText('Restore point saved just now')).toBeInTheDocument();
       expect(screen.queryByText(/^Copied /)).not.toBeInTheDocument();
       expect(screen.getByRole('button', { name: 'Choose folder' })).toBeEnabled();
     },

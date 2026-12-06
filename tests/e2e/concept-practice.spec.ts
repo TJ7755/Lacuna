@@ -140,7 +140,13 @@ async function importExample(page: Page, name: string) {
     }
   }
   await upload(page, bank);
-  await expect(page.getByRole('status').filter({ hasText: /Imported/ })).toBeVisible();
+  await expect(page.getByRole('region', { name: 'Question banks' })).toHaveAttribute(
+    'aria-busy',
+    'false',
+  );
+  await expect(
+    page.getByLabel('Notifications').getByText(/^Imported \d+ question sets/),
+  ).toBeVisible();
 }
 
 async function fits(page: Page) {
@@ -256,6 +262,9 @@ test.describe('Exam-skill practice at 1280px', () => {
     await importExample(page, 'static-multipart');
     await upload(page, '{ invalid JSON');
     await expect(page.getByRole('alert')).toContainText('question-bank.json is retained');
+    await expect(
+      page.getByLabel('Notifications').getByText(/^Imported \d+ question sets/),
+    ).toHaveCount(0);
     await page.getByRole('button', { name: 'Retry import', exact: true }).click();
     await expect(page.getByRole('alert')).toContainText('Saved content and attempts are unchanged');
     await page.getByText('Validation details', { exact: true }).click();
@@ -332,7 +341,9 @@ test.describe('Exam-skill practice at 1280px', () => {
   }, info) => {
     const library = await openLibrary(page);
     await upload(page, mixedBank);
-    await expect(page.getByRole('status').filter({ hasText: /Imported/ })).toBeVisible();
+    await expect(
+      page.getByLabel('Notifications').getByText(/^Imported \d+ question sets/),
+    ).toBeVisible();
     await page
       .getByRole('button', { name: 'Practise Compare like with like', exact: true })
       .click();

@@ -2,6 +2,7 @@ import { WebLink } from '../../components/ui/WebLink';
 import { useState } from 'react';
 import { useLiveQuery } from 'dexie-react-hooks';
 import { db } from '../../db/schema';
+import { useToast } from '../../components/ui/Toast';
 import { Toggle } from '../../components/ui/Toggle';
 import { Field, Input } from '../../components/ui/Field';
 import { Button } from '../../components/ui/Button';
@@ -34,7 +35,7 @@ export function CourseInsightsSection({
   const [lastPublished] = createInsightsLastPublishedAtSetting(courseId).use();
   const course = useLiveQuery(() => db.courses.get(courseId), [courseId]);
   const [label, setLabel] = useState(enrolment?.pupilLabel ?? '');
-  const [message, setMessage] = useState('');
+  const { notify } = useToast();
   const [busy, setBusy] = useState(false);
   const [confirmingDisconnect, setConfirmingDisconnect] = useState(false);
   const [disconnecting, setDisconnecting] = useState(false);
@@ -47,10 +48,13 @@ export function CourseInsightsSection({
       await disconnectFromClass(courseId);
       setLabel('');
       setConfirmingDisconnect(false);
-      setMessage('Disconnected from Gaps. Your course and study history are kept.');
+      notify('Disconnected from Gaps. Your course and study history are kept.', 'positive');
       onDisconnected?.();
     } catch (error) {
-      setMessage(error instanceof Error ? error.message : 'Could not disconnect from Gaps.');
+      notify(
+        error instanceof Error ? error.message : 'Could not disconnect from Gaps.',
+        'negative',
+      );
     } finally {
       setDisconnecting(false);
     }
@@ -58,26 +62,34 @@ export function CourseInsightsSection({
 
   async function publish() {
     setBusy(true);
-    setMessage('');
+    const notification = { replaceKey: `class-insights-${courseId}` };
     try {
       if (!navigator.onLine) {
-        setMessage('You are offline. Connect to the internet and send again.');
+        notify(
+          'You are offline. Connect to the internet and send again.',
+          'negative',
+          notification,
+        );
         return;
       }
       const { publishCourseInsights } = await import('../../insights/delivery');
       const result = await publishCourseInsights(courseId);
-      setMessage(
+      notify(
         result === 'sent'
           ? 'Your latest progress was accepted. Your teacher can refresh the class view to read it.'
           : result === 'unchanged'
             ? 'Nothing new to send. Your latest progress is already published.'
             : 'Nothing was sent. Check sharing is enabled and this course is still connected.',
+        result === 'sent' ? 'positive' : result === 'unchanged' ? 'neutral' : 'negative',
+        notification,
       );
     } catch {
-      setMessage(
+      notify(
         navigator.onLine
           ? 'Could not send your latest progress. Try again.'
           : 'You are offline. Connect to the internet and send again.',
+        'negative',
+        notification,
       );
     } finally {
       setBusy(false);
@@ -153,9 +165,11 @@ export function CourseInsightsSection({
           onChange={(checked) => {
             try {
               setReportingConsent(courseId, checked, label);
-              setMessage('');
             } catch (error) {
-              setMessage(error instanceof Error ? error.message : 'Could not save your choice.');
+              notify(
+                error instanceof Error ? error.message : 'Could not save your choice.',
+                'negative',
+              );
             }
           }}
         />
@@ -170,11 +184,6 @@ export function CourseInsightsSection({
         >
           Send latest progress
         </button>
-      )}
-      {message && (
-        <p role="status" className="mt-3 text-sm text-ink-soft">
-          {message}
-        </p>
       )}
       <InlineSettingsDisclosure
         className="mt-5 border-t border-line pt-4"

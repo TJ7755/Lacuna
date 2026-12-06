@@ -35,6 +35,7 @@ interface ToastOptions {
 
 interface ToastContextValue {
   notify: (message: string, tone?: ToastTone, options?: ToastOptions) => void;
+  dismissByKey: (replaceKey: string) => void;
 }
 
 const ToastContext = createContext<ToastContextValue | null>(null);
@@ -58,6 +59,10 @@ export function ToastProvider({ children }: { children: ReactNode }) {
 
   const dismiss = useCallback((id: number) => {
     setToasts((prev) => prev.filter((t) => t.id !== id));
+  }, []);
+
+  const dismissByKey = useCallback((replaceKey: string) => {
+    setToasts((prev) => prev.filter((toast) => toast.replaceKey !== replaceKey));
   }, []);
 
   const MAX_TOASTS = 5;
@@ -96,7 +101,7 @@ export function ToastProvider({ children }: { children: ReactNode }) {
   );
 
   return (
-    <ToastContext.Provider value={{ notify }}>
+    <ToastContext.Provider value={{ notify, dismissByKey }}>
       {children}
       <div
         className="toast-stack fixed bottom-[max(1rem,env(safe-area-inset-bottom))] right-[max(1rem,env(safe-area-inset-right))] z-[60] flex flex-col items-end gap-2"

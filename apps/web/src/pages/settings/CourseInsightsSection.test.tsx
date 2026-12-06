@@ -1,5 +1,6 @@
 import { describe, expect, it, vi, beforeEach, afterEach } from 'vitest';
 import { render, screen, fireEvent, waitFor } from '@testing-library/react';
+import { ToastProvider } from '../../components/ui/Toast';
 import { CourseInsightsSection } from './CourseInsightsSection';
 import { enrolInClass, setReportingConsent } from '../../insights/enrolment';
 
@@ -23,7 +24,7 @@ function joinClass() {
 }
 
 function renderSection() {
-  return render(<CourseInsightsSection courseId={COURSE_ID} />);
+  return render(<CourseInsightsSection courseId={COURSE_ID} />, { wrapper: ToastProvider });
 }
 
 describe('CourseInsightsSection', () => {
@@ -71,7 +72,9 @@ describe('CourseInsightsSection', () => {
       lineageId: 'other-lineage',
       recipient: { keyId: 'd'.repeat(64), publicKey: 'otherpublic' },
     });
-    const other = render(<CourseInsightsSection courseId="other-course" />);
+    const other = render(<CourseInsightsSection courseId="other-course" />, {
+      wrapper: ToastProvider,
+    });
     expect(screen.getByRole('switch')).toHaveAttribute('aria-checked', 'false');
     other.unmount();
     renderSection();
@@ -150,7 +153,7 @@ describe('CourseInsightsSection', () => {
     vi.mocked(publishCourseInsights).mockResolvedValue(result);
     renderSection();
     fireEvent.click(screen.getByRole('button', { name: 'Send latest progress' }));
-    await waitFor(() => expect(screen.getByRole('status')).toHaveTextContent(message));
+    await waitFor(() => expect(screen.getByLabelText('Notifications')).toHaveTextContent(message));
     expect(publishCourseInsights).toHaveBeenCalledWith(COURSE_ID);
   });
 
@@ -171,7 +174,7 @@ describe('CourseInsightsSection', () => {
     expect(screen.getByRole('button', { name: 'Send latest progress' })).toBeDisabled();
     fail(new Error('Storage full'));
     await waitFor(() =>
-      expect(screen.getByRole('status')).toHaveTextContent(
+      expect(screen.getByLabelText('Notifications')).toHaveTextContent(
         'Could not send your latest progress. Try again.',
       ),
     );
@@ -185,7 +188,9 @@ describe('CourseInsightsSection', () => {
     setReportingConsent(COURSE_ID, true, 'Pupil A');
     renderSection();
     fireEvent.click(screen.getByRole('button', { name: 'Send latest progress' }));
-    await waitFor(() => expect(screen.getByRole('status')).toHaveTextContent('You are offline.'));
+    await waitFor(() =>
+      expect(screen.getByLabelText('Notifications')).toHaveTextContent('You are offline.'),
+    );
     expect(publishCourseInsights).not.toHaveBeenCalled();
   });
 

@@ -1,7 +1,6 @@
 import { useEffect, useRef, useState } from 'react';
 import { buttonClassName } from '../components/ui/buttonStyles';
 import { Field, Input } from '../components/ui/Field';
-import { CheckIcon } from '../components/ui/icons';
 import { SectionCard } from '../components/ui/SectionCard';
 import { StudyDrawing } from '../components/ui/StudyDrawing';
 import { publishClassRecipient } from '../insights/classKey';
@@ -77,7 +76,7 @@ export function Invite({
       await navigator.clipboard.writeText(text);
       setCopied(message);
     } catch {
-      setCopied('Select the field and copy it manually.');
+      setCopied('Copy directly from the field.');
     }
   }
 
@@ -124,31 +123,28 @@ export function Invite({
                 />
               </Field>
             )}
-            <div className="flex flex-wrap items-center gap-3">
-              <button
-                type="button"
-                className={`${buttonClassName('primary')} gaps-press`}
-                onClick={() => void copy(link, 'Join link copied')}
-              >
-                Copy join link
-              </button>
-              {shortCode && (
+            <div>
+              <div className="flex flex-wrap items-center gap-3">
                 <button
                   type="button"
-                  className={`${buttonClassName('secondary')} gaps-press`}
-                  onClick={() => void copy(shortCode, 'Class code copied')}
+                  className={`${buttonClassName('primary')} gaps-press`}
+                  onClick={() => void copy(link, 'Join link copied')}
                 >
-                  Copy code
+                  Copy join link
                 </button>
-              )}
-              {copied && (
-                <span
-                  role="status"
-                  className="gaps-fade inline-flex items-center gap-1.5 text-sm font-semibold text-positive"
-                >
-                  <CheckIcon width={16} height={16} /> {copied}
-                </span>
-              )}
+                {shortCode && (
+                  <button
+                    type="button"
+                    className={`${buttonClassName('secondary')} gaps-press`}
+                    onClick={() => void copy(shortCode, 'Class code copied')}
+                  >
+                    Copy code
+                  </button>
+                )}
+              </div>
+              <p role="status" className="mt-2 min-h-5 text-sm text-ink-soft">
+                {copied}
+              </p>
             </div>
           </div>
         )}
