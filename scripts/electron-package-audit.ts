@@ -25,10 +25,10 @@ const LOCALE = /(?:^|[\\/])locales[\\/][^\\/]+\.pak$/i;
 const WINDOWS_PACKAGE_BUDGET = {
   // Course relinking and the merge editor bring the measured Windows archive to
   // 18,329,079 bytes and its payload to 18,129,323 bytes in 749 files; the merge
-  // review change list adds one renderer file.
+  // review change list and the runtime dependency build each add one renderer file.
   archiveBytes: 18_345_000,
   payloadBytes: 18_145_000,
-  payloadFileCount: 750,
+  payloadFileCount: 751,
   sourceMapBytes: 0,
   buildOnlyAssetBytes: 10_000,
   localeBytes: 1_300_000,
