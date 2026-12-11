@@ -31,7 +31,7 @@ export function Landing() {
         <LandingTeacherFilm />
         <LandingFaq />
         <section className="landing-ending" aria-labelledby="landing-ending-title">
-          <h2 id="landing-ending-title">Your exam has a date. Start there.</h2>
+          <h2 id="landing-ending-title">Ready for your first session?</h2>
           <LandingCta>Start revising</LandingCta>
         </section>
       </main>
