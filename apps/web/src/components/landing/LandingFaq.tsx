@@ -1,5 +1,9 @@
 const questions = [
   ['Is Lacuna free?', 'Yes. Lacuna is free and open source, with no subscription.'],
+  [
+    'Do I need an account?',
+    'No. Your work stays on your device unless you choose to share it, use encrypted sync or turn on automatic marking. You can back it up to a file.',
+  ],
   ['Can I bring my Anki decks?', 'Yes. Import an Anki .apkg file to bring your cards into Lacuna.'],
   [
     'Can I study offline?',
@@ -10,7 +14,7 @@ const questions = [
 export function LandingFaq() {
   return (
     <section className="landing-faq" aria-labelledby="landing-faq-title">
-      <h2 id="landing-faq-title">A few questions.</h2>
+      <h2 id="landing-faq-title">Common questions</h2>
       <div>
         {questions.map(([question, answer]) => (
           <details key={question}>

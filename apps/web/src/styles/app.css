@@ -128,8 +128,10 @@
   [role='button']:focus-visible {
     border-radius: 10px;
   }
-  :is(button:not([role]), [role='button'], .button-control):focus-visible {
-    /* Button focus stays functional without a ring, including page-specific styles. */
+  :is(button:not([role]), [role='button'], .button-control):not(
+      :where(.landing-page *)
+    ):focus-visible {
+    /* The illustrated landing page supplies its own contrasting focus rings. */
     outline: none !important;
     box-shadow: none !important;
   }

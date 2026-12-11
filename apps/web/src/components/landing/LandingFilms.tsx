@@ -4,31 +4,30 @@ import './LandingFilms.css';
 function FilmStill({ film }: { film: keyof typeof films }) {
   const content = films[film];
   return (
-    <figure className="landing-film">
-      <div className="landing-film-screen">
-        <img
-          src={content.poster}
-          width={1920}
-          height={1080}
-          loading="lazy"
-          alt={content.description}
-        />
-      </div>
-      <figcaption>
-        <span>{content.title}</span>
-        <span>Demo data</span>
-      </figcaption>
-    </figure>
+    <img
+      className="landing-film"
+      src={content.poster}
+      width={1920}
+      height={1080}
+      loading="lazy"
+      alt={content.description}
+    />
   );
 }
 
 export function LandingStudentFilm() {
   return (
-    <section className="landing-student-film" aria-labelledby="student-film-title">
-      <div className="landing-film-introduction">
-        <h2 id="student-film-title">From exam date to everyday revision.</h2>
-        <p>Plan your revision, study lesson by lesson, and put what you know into practice.</p>
-      </div>
+    <section
+      id="how-it-works"
+      tabIndex={-1}
+      className="landing-student-film"
+      aria-labelledby="student-film-title"
+    >
+      <h2 id="student-film-title">Scheduled for your exam, not for ever.</h2>
+      <p>
+        Lacuna picks the cards most likely to improve your recall on exam day. A forecast of 88%
+        means you’re expected to remember 88 out of every 100 cards.
+      </p>
       <FilmStill film="student" />
     </section>
   );
@@ -41,14 +40,15 @@ export function LandingTeacherFilm() {
       className="landing-teacher-film"
       aria-labelledby="teacher-film-title"
     >
-      <div className="landing-teacher-introduction">
-        <h2 id="teacher-film-title">Know what to teach next.</h2>
-        <div className="landing-teacher-copy">
-          <p>See where your class or an individual learner needs help.</p>
-          <a className="landing-teacher-cta" href="https://gaps.getlacuna.app">
-            Open Gaps
-          </a>
-        </div>
+      <div>
+        <h2 id="teacher-film-title">See where your class got stuck.</h2>
+        <p>
+          Gaps shows how each pupil answered each question. Pick out a topic to revisit together or
+          see who needs a hand.
+        </p>
+        <a className="landing-teacher-cta" href="https://gaps.getlacuna.app">
+          Open Gaps <span aria-hidden="true">↗</span>
+        </a>
       </div>
       <FilmStill film="gaps" />
     </section>

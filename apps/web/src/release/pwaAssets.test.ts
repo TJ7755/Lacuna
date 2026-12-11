@@ -3,6 +3,9 @@ import { readFile } from 'node:fs/promises';
 import { resolve } from 'node:path';
 import { describe, expect, it } from 'vitest';
 import sharp from 'sharp';
+import { createElement } from 'react';
+import { render } from '@testing-library/react';
+import { LacunaIcon } from '../components/ui/icons';
 
 type ManifestIcon = {
   src: string;
@@ -76,16 +79,16 @@ describe('PWA assets', () => {
 });
 
 describe('brand mark palette', () => {
-  async function landingLime(): Promise<string> {
-    const css = await readFile(resolve(projectRoot, 'apps/web/src/pages/Landing.css'), 'utf8');
-    const colour = css.match(/--amber:\s*(#[0-9a-f]{6})/i)?.[1];
-    if (!colour) throw new Error('Missing landing mark colour');
+  function markColour(): string {
+    const { container } = render(createElement(LacunaIcon));
+    const colour = container.querySelector('g')?.getAttribute('stroke');
+    if (!colour || !/^#[0-9a-f]{6}$/i.test(colour)) throw new Error('Missing Lacuna mark colour');
     return colour;
   }
 
-  it('uses the landing lime in the standalone SVG mark', async () => {
+  it('uses the Lacuna icon colour in the standalone SVG mark', async () => {
     const source = await readFile(assetPath('/icon.svg'), 'utf8');
-    expect(source).toContain(await landingLime());
+    expect(source).toContain(markColour());
   });
 
   it.each([
@@ -99,7 +102,7 @@ describe('brand mark palette', () => {
     'apps/desktop/assets/icon.png',
     'apps/desktop/assets/portable-splash.bmp',
   ])('ships the same lime mark in %s', async (filename) => {
-    const colour = await landingLime();
+    const colour = markColour();
     const rgb = [1, 3, 5].map((offset) => parseInt(colour.slice(offset, offset + 2), 16));
     const input = await readFile(resolve(projectRoot, filename));
     let pixels: Buffer;

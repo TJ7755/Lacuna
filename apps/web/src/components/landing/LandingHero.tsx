@@ -1,4 +1,4 @@
-import { useEffect, useState, type CSSProperties } from 'react';
+import { useState, type CSSProperties } from 'react';
 import { Link } from 'react-router-dom';
 import { LacunaIcon } from '../ui/icons';
 import { LandingCta } from '../welcome/LandingCta';
@@ -16,32 +16,34 @@ export function LandingHero() {
       className="motion-opening"
       aria-label="Revision around your exam"
       data-paused={paused || multiplier === 0}
-      style={{ '--reel-duration': `${24 * (multiplier || 1)}s` } as CSSProperties}
+      style={{ '--reel-duration': `${12 * (multiplier || 1)}s` } as CSSProperties}
     >
+      <RevisionIllustrations />
       <div className="motion-opening-content">
-        <h1 aria-label="Your revision, built around your exam.">
-          <span className="motion-opening-line">
-            Your revision
-            <RevisionIllustrations />,
-          </span>{' '}
-          <span className="motion-opening-line">
-            built around <span className="motion-opening-emphasis">your exam.</span>
-          </span>
+        <h1>
+          Your revision,
+          <br /> built around <span>your exam.</span>
         </h1>
-        <LandingCta>Start revising</LandingCta>
+        <p>
+          Set your exam date. Lacuna plans what to study each day and brings back the questions you
+          find hardest.
+        </p>
+        <div className="motion-opening-actions">
+          <LandingCta>Start revising</LandingCta>
+          <a
+            className="motion-opening-discover"
+            href="#how-it-works"
+            onClick={(event) => {
+              event.preventDefault();
+              const product = document.getElementById('how-it-works');
+              product?.focus({ preventScroll: true });
+              product?.scrollIntoView({ behavior: multiplier === 0 ? 'instant' : 'smooth' });
+            }}
+          >
+            See how it works <span aria-hidden="true">↓</span>
+          </a>
+        </div>
       </div>
-      <a
-        className="motion-opening-discover"
-        href="#how-it-works"
-        onClick={(event) => {
-          event.preventDefault();
-          const product = document.getElementById('how-it-works');
-          product?.focus({ preventScroll: true });
-          product?.scrollIntoView({ behavior: multiplier === 0 ? 'instant' : 'smooth' });
-        }}
-      >
-        See how it works <span aria-hidden="true">↓</span>
-      </a>
       <button
         className="motion-opening-pause"
         aria-label={paused ? 'Play illustrations' : 'Pause illustrations'}
@@ -56,31 +58,11 @@ export function LandingHero() {
 }
 
 export function LandingHeader() {
-  const [docked, setDocked] = useState(false);
-  useEffect(() => {
-    const heroHeadline = document.querySelector('.motion-opening h1');
-    if (!heroHeadline) return;
-    const observer = new IntersectionObserver(
-      ([entry]) => setDocked(entry.boundingClientRect.bottom <= 96),
-      { rootMargin: '-96px 0px 0px 0px' },
-    );
-    observer.observe(heroHeadline);
-    return () => observer.disconnect();
-  }, []);
   return (
-    <nav className="landing-nav motion-header" data-docked={docked} aria-label="Landing navigation">
-      <Link to="/welcome" className="landing-brand" aria-hidden={docked} tabIndex={docked ? -1 : 0}>
+    <nav className="landing-nav motion-header" aria-label="Landing navigation">
+      <Link to="/welcome" className="landing-brand">
         <LacunaIcon />
         Lacuna
-      </Link>
-      <Link
-        to="/welcome"
-        className="motion-nav-mark"
-        aria-label="Lacuna"
-        aria-hidden={!docked}
-        tabIndex={docked ? 0 : -1}
-      >
-        <LacunaIcon />
       </Link>
       <div className="motion-header-actions">
         <a
@@ -93,7 +75,10 @@ export function LandingHeader() {
         </a>
         {!window.electronAPI?.isElectron && (
           <Link className="motion-header-download" to="/download">
-            Download for desktop <span aria-hidden="true">↗</span>
+            <span>
+              Download<span className="desktop-label"> for desktop</span>
+            </span>{' '}
+            <span aria-hidden="true">↗</span>
           </Link>
         )}
       </div>

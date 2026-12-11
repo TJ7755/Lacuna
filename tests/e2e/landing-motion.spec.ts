@@ -14,7 +14,12 @@ test('landing keeps a stable promise, accessible motion control and direct entry
       .evaluateAll((items) => items.map((item) => getComputedStyle(item).transform).join('|'));
   const before = await transforms();
   await expect.poll(transforms).not.toBe(before);
-  await page.getByRole('button', { name: 'Pause illustrations' }).click();
+  const pause = page.getByRole('button', { name: 'Pause illustrations' });
+  await hero.getByRole('link', { name: 'See how it works' }).press('Tab');
+  await expect(pause).toBeFocused();
+  await expect(pause).toHaveCSS('outline-style', 'solid');
+  await expect(pause).toHaveCSS('outline-color', 'rgb(255, 188, 121)');
+  await pause.press('Space');
   await expect(tile).toHaveCSS('animation-play-state', 'paused');
   await page.emulateMedia({ reducedMotion: 'reduce' });
   await expect(tile).toHaveCSS('animation-name', 'none');
