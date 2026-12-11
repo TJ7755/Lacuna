@@ -1,9 +1,9 @@
 .landing-page {
   --cinema: #131910;
-  --ivory: #f0fbdc;
-  /* The existing illustration token now carries Volt's lime. */
-  --amber: #d5ff3d;
-  --stone: #b2c0a8;
+  --ink: #102e3c;
+  --ivory: #f6f8f4;
+  --amber: #ffbc79;
+  --stone: #bdd0d6;
   --sheet: #f3f7ed;
   --landing-gutter: max(7vw, calc((100vw - 1200px) / 2));
   background: var(--cinema);
@@ -175,86 +175,20 @@
   border-top: 1px solid #e5dac91a;
 }
 
-.landing-nav-actions {
-  display: flex;
-  align-items: center;
-  gap: 24px;
-}
-.landing-github {
-  display: inline-flex;
-  align-items: center;
-  gap: 7px;
-  color: var(--stone);
-  font-size: 14px;
-}
-.landing-github:hover {
-  color: var(--ivory);
-}
-@media (max-width: 700px) {
-  .landing-nav-actions {
-    gap: 14px;
-  }
-  .landing-nav-actions .landing-cta {
-    padding-inline: 15px;
-  }
-  .landing-github {
-    display: inline-flex;
-    align-items: center;
-    gap: 7px;
-    font-size: 12px;
-  }
-}
-@media (max-width: 380px) {
-  .landing-nav {
-    gap: 10px;
-  }
-  .landing-nav .landing-brand {
-    font-size: 22px;
-    gap: 6px;
-  }
-  .landing-nav .landing-brand svg {
-    width: 22px;
-  }
-  .landing-nav-actions {
-    gap: 10px;
-  }
-  .landing-github svg {
-    display: none;
-  }
-  .landing-nav-actions .landing-cta {
-    padding-inline: 12px;
-  }
-  .landing-nav-actions .landing-cta:hover .landing-cta-arrow,
-  .landing-nav-actions .landing-cta:focus-visible .landing-cta-arrow {
-    width: 22px;
-  }
-}
-
-@media (max-width: 380px) {
-  .landing-nav-actions .landing-cta-arrow svg {
-    width: 16px;
-  }
-}
-
 .landing-nav .landing-brand,
-.landing-nav .landing-github,
-.landing-nav .motion-header-download,
-.landing-nav .landing-cta {
+.landing-nav .motion-header-download {
   min-height: 44px;
 }
-.landing-nav .landing-cta {
-  border-radius: 999px;
-  font-size: 14px;
+.landing-page main,
+.landing-footer {
+  background: var(--ink);
 }
-.landing-nav .landing-cta-arrow {
-  transition: none;
+.landing-page h2,
+.motion-opening h1 {
+  font-family: Georgia, 'Times New Roman', serif;
+  letter-spacing: -0.045em;
 }
-.motion-header .motion-nav-mark {
-  width: 44px;
-  height: 44px;
-}
-.landing-motion .motion-header,
-.motion-header .landing-brand,
-.motion-header .motion-nav-mark {
-  transition: none;
+.landing-page .landing-skip:focus-visible {
+  background: var(--ink);
+  padding: 12px;
 }
