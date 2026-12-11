@@ -19,16 +19,25 @@ const builds = {
   },
 };
 
-export function readWorkflowRun({ repository, runId, token, request = fetch }) {
+export function readWorkflowRun({ repository, runId, token, request = fetch, sleep = delay }) {
   assert.match(repository ?? '', /^[\w.-]+\/[\w.-]+$/);
   assert.match(String(runId), /^[1-9]\d*$/);
   assert.ok(token, 'The workflow read token is required');
   const runUrl = `https://api.github.com/repos/${repository}/actions/runs/${runId}`;
   return async (path) => {
-    const response = await request(`${runUrl}/${path}`, {
-      headers: { Authorization: `Bearer ${token}`, Accept: 'application/vnd.github+json' },
-      signal: AbortSignal.timeout(10_000),
-    });
+    const get = () =>
+      request(`${runUrl}/${path}`, {
+        headers: { Authorization: `Bearer ${token}`, Accept: 'application/vnd.github+json' },
+        signal: AbortSignal.timeout(10_000),
+      });
+    let response = await get();
+    for (const pause of [250, 750]) {
+      if (response.ok || response.status < 500) break;
+      // The server may already have interrupted the body stream.
+      await response.body?.cancel().catch(() => {});
+      await sleep(pause);
+      response = await get();
+    }
     assert.ok(response.ok, `Cannot read workflow ${path}: HTTP ${response.status}`);
     return response.json();
   };
@@ -69,7 +78,7 @@ export async function waitForRenderer({
   const build = builds[kind];
   assert.match(String(attempt), /^[1-9]\d*$/);
   assert.match(sourceSha ?? '', /^[a-f0-9]{40}$/);
-  const read = readWorkflowRun({ repository, runId, token, request });
+  const read = readWorkflowRun({ repository, runId, token, request, sleep });
   const deadline = Date.now() + timeoutMs;
   const pollIntervals = [
     ...Array(kind === 'web' ? 8 : 3).fill(3_000),

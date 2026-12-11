@@ -58,6 +58,24 @@ test('a copied successful job on a retry still selects the artefact it actually 
   );
 });
 
+test('a transient workflow API failure does not abort the build lookup', async () => {
+  const settings = options([[producer('completed', 'success')]]);
+  const brokenBody = new ReadableStream({
+    start(controller) {
+      controller.error(new Error('Response stream interrupted'));
+    },
+  });
+  let requests = 0;
+  assert.equal(
+    await waitForRenderer({
+      ...settings,
+      request: (url, init) =>
+        ++requests === 1 ? new Response(brokenBody, { status: 500 }) : settings.request(url, init),
+    }),
+    artifact(2).id,
+  );
+});
+
 test('a copied web build selects its own published artefact during browser setup', async () => {
   const renderer = producer('completed', 'success');
   const web = {
