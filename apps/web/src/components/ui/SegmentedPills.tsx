@@ -35,6 +35,7 @@ export function SegmentedPills<T extends string>({
   describedBy,
   className,
   animateSelection = true,
+  motionMultiplier,
   animateLayout = false,
   semantics = 'radio',
   size = 'md',
@@ -49,6 +50,7 @@ export function SegmentedPills<T extends string>({
   className?: string;
   /** Text-size changes reflow immediately, including their selection indicator. */
   animateSelection?: boolean;
+  motionMultiplier?: number;
   /** Reflow dynamic options while their labels keep their natural size. */
   animateLayout?: boolean;
   semantics?: 'radio' | 'pressed';
@@ -57,7 +59,7 @@ export function SegmentedPills<T extends string>({
   moreLabel?: string;
 }) {
   const [motionSpeed] = useMotionSpeed();
-  const multiplier = speedMultiplier(motionSpeed);
+  const multiplier = motionMultiplier ?? speedMultiplier(motionSpeed);
   const groupId = useId();
   const buttons = useRef<Array<HTMLButtonElement | null>>([]);
   const selected = options.findIndex((option) => option.value === value);

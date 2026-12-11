@@ -1,4 +1,4 @@
-import { LazyMotion, domAnimation } from 'motion/react';
+import { LazyMotion } from 'motion/react';
 import { HashRouter, Route, Routes } from 'react-router-dom';
 import { Landing } from '../Landing';
 import { LandingTransition } from '../../components/layout/LandingTransition';
@@ -10,9 +10,11 @@ import { LandingTransition } from '../../components/layout/LandingTransition';
  * initialisation: no database, seed or service worker. Any navigation into an
  * in-app hash route hands over to the full study app (see entry-client).
  */
+const loadMotionFeatures = () => import('../../motionFeatures').then((module) => module.default);
+
 export function LandingRoot() {
   return (
-    <LazyMotion features={domAnimation}>
+    <LazyMotion features={loadMotionFeatures}>
       <HashRouter>
         <Routes>
           <Route path="/" element={<Landing />} />

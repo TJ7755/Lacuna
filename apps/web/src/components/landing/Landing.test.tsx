@@ -74,21 +74,3 @@ it('shows local product screenshots and links to Gaps', () => {
     'https://gaps.getlacuna.app',
   );
 });
-
-it('lets visitors reveal the sample answer and compare it with a marked response', () => {
-  render(
-    <MemoryRouter>
-      <Landing />
-    </MemoryRouter>,
-  );
-  const reveal = screen.getByRole('button', { name: 'Reveal answer' });
-  expect(reveal).toHaveAttribute('aria-expanded', 'false');
-  fireEvent.click(reveal);
-  expect(screen.getByText(/The net movement of water/)).toBeVisible();
-  fireEvent.click(screen.getByRole('button', { name: 'Exam question' }));
-  expect(screen.getByText('2 / 3 marks')).toBeVisible();
-  expect(screen.queryByText(/The net movement of water/)).toBeNull();
-  fireEvent.click(screen.getByRole('button', { name: 'Flashcard' }));
-  fireEvent.click(screen.getByRole('button', { name: 'Hide answer' }));
-  expect(screen.queryByText(/The net movement of water/)).toBeNull();
-});

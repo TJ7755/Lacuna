@@ -1,9 +1,92 @@
-import { useState } from 'react';
+import { useLayoutEffect, useRef, useState, type ReactNode } from 'react';
+import { m as motion } from 'motion/react';
+import { FlipCard } from '../../pages/learn/FlipCard';
+import { StudyControls } from '../../pages/learn/StudyControls';
+import { speedMultiplier, useMotionSpeed, type MotionSpeed } from '../../state/motionSpeed';
+import { SegmentedPills } from '../ui/SegmentedPills';
+import { stepSwapTiming } from '../ui/StepSwap';
+import { QuestionSetPreview } from '../question-sets/QuestionSetPreview';
+import { osmosisCard, osmosisPaper } from './practiceExample';
+import '../question-sets/question-sets.css';
 import './LandingFeatures.css';
 
-export function LandingFeatures() {
-  const [exam, setExam] = useState(false);
+const modes = [
+  { value: 'flashcard', label: 'Flashcard' },
+  { value: 'exam', label: 'Exam question' },
+] as const;
+
+function FlashcardExample({ speed, m }: { speed: MotionSpeed; m: number }) {
   const [revealed, setRevealed] = useState(false);
+  const input = useRef<HTMLInputElement>(null);
+  const phase = revealed ? 'answer' : 'question';
+  const showAnswer = () => setRevealed(true);
+  const showQuestion = () => setRevealed(false);
+  return (
+    <>
+      <FlipCard
+        card={osmosisCard}
+        revealed={revealed}
+        phase={phase}
+        motionSpeed={speed}
+        motionMultiplier={m}
+        mode="simple"
+        answerStrictness="lenient"
+        menuOpen={false}
+        editing={false}
+        hintsOpen={false}
+        allowGradingGestures={false}
+        onReveal={showAnswer}
+        onHide={showQuestion}
+        onAnswer={showQuestion}
+      />
+      <StudyControls
+        phase={phase}
+        isTypingCard={false}
+        isTouchMode={false}
+        gradingMode="silent"
+        typedAnswer=""
+        typingInputRef={input}
+        onTypedAnswer={() => {}}
+        onReveal={showAnswer}
+        onAnswer={showQuestion}
+        m={m}
+      />
+    </>
+  );
+}
+
+function ExamplePane({
+  active,
+  offset,
+  m,
+  children,
+}: {
+  active: boolean;
+  offset: number;
+  m: number;
+  children: ReactNode;
+}) {
+  const transition = stepSwapTiming(m);
+  return (
+    <motion.div
+      inert={!active}
+      initial={false}
+      animate={{ opacity: active ? 1 : 0, x: active || m === 0 ? 0 : offset }}
+      transition={transition}
+      style={{ transitionDuration: `${transition.duration}s` }}
+    >
+      {children}
+    </motion.div>
+  );
+}
+
+export function LandingFeatures() {
+  const [mode, setMode] = useState<(typeof modes)[number]['value']>('flashcard');
+  const [hydrated, setHydrated] = useState(false);
+  const [speed] = useMotionSpeed();
+  useLayoutEffect(() => setHydrated(true), []);
+  const m = hydrated ? speedMultiplier(speed) : 1;
+  const exam = mode === 'exam';
   return (
     <section className="landing-feature" aria-labelledby="practice-title">
       <div className="landing-feature-copy">
@@ -15,49 +98,23 @@ export function LandingFeatures() {
       </div>
       <div className="landing-practice">
         <div className="landing-feature-visual" aria-hidden="true" />
-        <div className="landing-example">
-          <div className="landing-modes" role="group" aria-label="Practice example">
-            <button aria-pressed={!exam} onClick={() => setExam(false)}>
-              Flashcard
-            </button>
-            <button aria-pressed={exam} onClick={() => setExam(true)}>
-              Exam question
-            </button>
-          </div>
-          <div className="landing-prompt" aria-live="polite">
-            {exam ? (
-              <>
-                <h3>Describe osmosis.</h3>
-                <blockquote>
-                  “Water molecules move through a partially permeable membrane.”
-                </blockquote>
-                <div className="landing-mark">
-                  <strong>2 / 3 marks</strong>
-                  <p>
-                    For the last mark, give the direction of movement, from a dilute solution to a
-                    more concentrated one.
-                  </p>
-                </div>
-              </>
-            ) : (
-              <>
-                <h3>What is osmosis?</h3>
-                {revealed && (
-                  <p>
-                    The net movement of water molecules from a dilute solution to a more
-                    concentrated solution through a partially permeable membrane.
-                  </p>
-                )}
-                <button
-                  className="landing-reveal"
-                  aria-expanded={revealed}
-                  onClick={() => setRevealed(!revealed)}
-                >
-                  {revealed ? 'Hide answer' : 'Reveal answer'}
-                </button>
-              </>
-            )}
-          </div>
+        <SegmentedPills
+          className="landing-modes"
+          label="Practice example"
+          value={mode}
+          options={modes}
+          motionMultiplier={m}
+          onChange={setMode}
+        />
+        <div className="landing-examples">
+          <ExamplePane active={!exam} offset={-18} m={m}>
+            <div className="landing-flashcard">
+              <FlashcardExample speed={speed} m={m} />
+            </div>
+          </ExamplePane>
+          <ExamplePane active={exam} offset={18} m={m}>
+            <QuestionSetPreview content={osmosisPaper} singleQuestionDemo />
+          </ExamplePane>
         </div>
       </div>
     </section>

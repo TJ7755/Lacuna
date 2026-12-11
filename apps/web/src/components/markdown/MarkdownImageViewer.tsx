@@ -1,4 +1,4 @@
-import { useState, type ReactNode } from 'react';
+import { useEffect, useState, type ReactNode } from 'react';
 import { createPortal } from 'react-dom';
 import { AnimatePresence, m as motion, useIsPresent } from 'motion/react';
 import { useFocusTrap } from '../../hooks/useFocusTrap';
@@ -10,6 +10,8 @@ import './MarkdownImageViewer.css';
 
 export function MarkdownImageViewer({ children }: { children: ReactNode }) {
   const [image, setImage] = useState<{ src: string; alt: string } | null>(null);
+  const [mounted, setMounted] = useState(false);
+  useEffect(() => setMounted(true), []);
   return (
     <div
       onClick={(event) => {
@@ -29,12 +31,13 @@ export function MarkdownImageViewer({ children }: { children: ReactNode }) {
       }}
     >
       {children}
-      {createPortal(
-        <AnimatePresence>
-          {image && <ImageDialog image={image} onClose={() => setImage(null)} />}
-        </AnimatePresence>,
-        document.body,
-      )}
+      {mounted &&
+        createPortal(
+          <AnimatePresence>
+            {image && <ImageDialog image={image} onClose={() => setImage(null)} />}
+          </AnimatePresence>,
+          document.body,
+        )}
     </div>
   );
 }
