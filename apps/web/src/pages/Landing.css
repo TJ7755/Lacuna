@@ -175,6 +175,7 @@
 .landing-page main :focus-visible {
   outline-color: var(--ink);
 }
+.landing-page .motion-opening-pause:focus-visible,
 .landing-page .landing-ending :focus-visible,
 .landing-page .landing-student-film:focus-visible {
   outline-color: var(--amber);
