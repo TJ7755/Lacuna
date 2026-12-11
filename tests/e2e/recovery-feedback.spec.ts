@@ -128,7 +128,9 @@ test('supports selecting the public quota ID when clipboard access is denied', a
   await page.getByRole('checkbox').check();
   await page.getByRole('button', { name: 'Turn on', exact: true }).click();
   await page.getByRole('button', { name: 'Copy quota ID' }).click();
-  await expect(page.getByText(/Select and copy the quota ID below/)).toBeVisible();
+  await expect(
+    page.getByText('Could not copy automatically. Select and copy the quota ID in Settings.'),
+  ).toBeVisible();
   const quota = page.getByLabel('Quota ID', { exact: true });
   expect(await quota.evaluate((element) => getComputedStyle(element).userSelect)).toBe('text');
   await quota.dblclick();
