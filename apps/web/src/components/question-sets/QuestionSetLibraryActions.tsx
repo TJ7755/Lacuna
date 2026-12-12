@@ -1,9 +1,13 @@
-import { QuestionSetPanel } from './QuestionSetPanel';
 import { useRef, useState } from 'react';
-import { AppLink as Link } from '../ui/AppLink';
+import { createPortal } from 'react-dom';
+import { useNavigate } from 'react-router-dom';
+import { dialogKeyDown } from '../../hooks/dialogKeys';
+import { useFocusTrap } from '../../hooks/useFocusTrap';
 import { removeAuthoredQuestionSet } from '../../questions/questionSetRepository';
 import { Button } from '../ui/Button';
-import { ConfirmInline } from '../ui/ConfirmInline';
+import { DialogHeader, DialogPanel } from '../ui/DialogPanel';
+import { MoreIcon, ShareIcon, TrashIcon } from '../ui/icons';
+import { Menu } from '../ui/Menu';
 
 export function QuestionSetLibraryActions({
   courseId,
@@ -20,7 +24,7 @@ export function QuestionSetLibraryActions({
   draftRevisionId: string | null;
   onRemoved: () => void;
 }) {
-  const root = useRef<HTMLDivElement>(null);
+  const navigate = useNavigate();
   const pending = useRef(false);
   const [confirmation, setConfirmation] = useState<{
     expectedContentRevisionId: string | null;
@@ -28,13 +32,13 @@ export function QuestionSetLibraryActions({
   } | null>(null);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState('');
+
   const cancel = () => {
+    if (pending.current) return;
     setConfirmation(null);
     setError('');
-    requestAnimationFrame(() =>
-      root.current?.querySelector<HTMLButtonElement>('[data-remove-set]')?.focus(),
-    );
   };
+
   const remove = async () => {
     if (!confirmation || pending.current) return;
     pending.current = true;
@@ -42,6 +46,7 @@ export function QuestionSetLibraryActions({
     setError('');
     try {
       await removeAuthoredQuestionSet(courseId, setId, confirmation);
+      setConfirmation(null);
       onRemoved();
     } catch (cause) {
       setError(cause instanceof Error ? cause.message : 'Could not remove this set.');
@@ -50,53 +55,96 @@ export function QuestionSetLibraryActions({
       setBusy(false);
     }
   };
+
   return (
-    <QuestionSetPanel
-      title={`Options for ${title}`}
-      triggerLabel="Options"
-      className="qs-library-options"
-    >
-      <div ref={root}>
-        {busy ? (
-          <p role="status">
-            <span aria-hidden="true" className="invisible">
-              Removing…
-            </span>
-            <span className="sr-only">Removing…</span>
-          </p>
-        ) : confirmation ? (
-          <ConfirmInline
-            message="Remove this set? Saved attempts will remain."
-            confirmLabel="Remove set"
-            focusOnMount="cancel"
-            announce
-            onConfirm={() => void remove()}
+    <>
+      <Menu
+        label={`Options for ${title}`}
+        triggerWidth={44}
+        items={[
+          {
+            label: 'Share course',
+            icon: <ShareIcon width={16} height={16} />,
+            disabled: busy,
+            onSelect: () => {
+              void navigate(`/share?courseId=${encodeURIComponent(courseId)}`);
+            },
+          },
+          {
+            label: 'Remove set',
+            icon: <TrashIcon width={16} height={16} />,
+            disabled: busy,
+            onSelect: () => {
+              setError('');
+              setConfirmation({
+                expectedContentRevisionId: contentRevisionId,
+                expectedDraftRevisionId: draftRevisionId,
+              });
+            },
+          },
+        ]}
+      >
+        <MoreIcon width={18} height={18} />
+      </Menu>
+      {confirmation &&
+        createPortal(
+          <RemoveQuestionSetDialog
+            title={title}
+            busy={busy}
+            error={error}
             onCancel={cancel}
-          />
-        ) : (
-          <>
-            <Link to={`/share?courseId=${encodeURIComponent(courseId)}`}>Share course</Link>
-            <Button
-              variant="ghost"
-              data-remove-set
-              onClick={() => {
-                setError('');
-                setConfirmation({
-                  expectedContentRevisionId: contentRevisionId,
-                  expectedDraftRevisionId: draftRevisionId,
-                });
-              }}
-            >
-              Remove set
-            </Button>
-          </>
+            onConfirm={() => void remove()}
+          />,
+          document.body,
+        )}
+    </>
+  );
+}
+
+function RemoveQuestionSetDialog({
+  title,
+  busy,
+  error,
+  onCancel,
+  onConfirm,
+}: {
+  title: string;
+  busy: boolean;
+  error: string;
+  onCancel: () => void;
+  onConfirm: () => void;
+}) {
+  const trapRef = useFocusTrap(true, { autoFocusSelector: '[data-cancel]' });
+  return (
+    <DialogPanel
+      label={`Remove ${title}?`}
+      trapRef={trapRef}
+      onBackdropClick={onCancel}
+      className="max-w-md"
+      onKeyDown={dialogKeyDown({ onCancel })}
+    >
+      <DialogHeader title={`Remove ${title}?`} onClose={onCancel} closeLabel="Close" />
+      <div className="px-6 py-5">
+        <p className="text-sm text-ink-soft">Remove this set? Saved attempts will remain.</p>
+        {busy && (
+          <p role="status" className="sr-only">
+            Removing…
+          </p>
         )}
         {error && (
-          <p role="alert" className="qs-error">
+          <p role="alert" className="qs-error mt-4">
             {error}
           </p>
         )}
       </div>
-    </QuestionSetPanel>
+      <footer className="flex justify-end gap-2 border-t border-line px-6 py-4">
+        <Button variant="ghost" data-cancel disabled={busy} onClick={onCancel}>
+          Cancel
+        </Button>
+        <Button variant="danger" disabled={busy} onClick={onConfirm}>
+          Remove set
+        </Button>
+      </footer>
+    </DialogPanel>
   );
 }

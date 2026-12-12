@@ -1,52 +1,50 @@
-.qs-library .qs-set-list {
-  overflow: visible;
-}
-.qs-library .qs-set-row {
-  padding: 20px;
-}
-.qs-library .qs-set-row h2,
-.qs-library .qs-empty h2 {
-  font-size: var(--text-xl);
-  line-height: var(--text-xl--line-height);
-}
-.qs-library .qs-set-row h2 {
-  margin-bottom: 4px;
-}
 .qs-library .qs-empty {
   padding: 32px;
 }
 .qs-library .qs-empty h2 {
+  font-size: var(--text-xl);
+  line-height: var(--text-xl--line-height);
   margin-bottom: 8px;
 }
 .qs-library-row {
+  position: relative;
   display: flex;
   align-items: center;
-  border-bottom: 1px solid hsl(var(--line));
+  border-radius: 16px;
+  transition: background-color 150ms ease;
 }
-.qs-library-row:last-child {
-  border-bottom: 0;
+.qs-library-row:has([aria-expanded='true']) {
+  z-index: 20;
 }
-/* A set with its score and its own action: the title links, the button acts. */
+.qs-library-row:hover {
+  background: hsl(var(--ink) / 0.03);
+}
+.qs-library-row:has(.qs-library-select-row[aria-pressed='true']) {
+  background: hsl(var(--accent-soft));
+}
+/* A set with its score and its own action: the title links, trailing controls sit above it. */
 .qs-scored-row {
   position: relative;
-}
-.qs-scored-row:hover {
-  background: transparent;
-}
-.qs-scored-title {
+  display: flex;
   flex: 1;
   min-width: 0;
+  align-items: center;
+  gap: 18px;
+  padding: 14px 12px;
+}
+.qs-scored-title {
+  display: flex;
+  flex: 1;
+  min-width: 0;
+  align-items: center;
+  gap: 18px;
   border-radius: 12px;
 }
 .qs-scored-title::after {
-  /* The whole row opens the set, except where the score or the action sits above it. */
+  /* The whole row opens the set, except where the score or action sits above it. */
   content: '';
   position: absolute;
   inset: 0;
-}
-.qs-scored-title:hover h2 {
-  text-decoration: underline;
-  text-underline-offset: 4px;
 }
 .qs-scored-title:focus-visible {
   outline: 2px solid hsl(var(--accent) / 0.6);
@@ -55,10 +53,6 @@
 .qs-scored-row > :not(.qs-scored-title) {
   position: relative;
   flex-shrink: 0;
-}
-.qs-scored-hint {
-  font-size: 12px;
-  color: hsl(var(--ink-soft));
 }
 @media (max-width: 560px) {
   .qs-scored-row {
@@ -69,16 +63,12 @@
     flex-basis: 100%;
   }
 }
-.qs-library-row > .qs-set-row {
-  flex: 1;
-  min-width: 0;
-  border: 0;
-}
 .qs-library-select-row {
   width: 100%;
   display: flex;
   align-items: center;
-  gap: 16px;
+  gap: 18px;
+  padding: 14px 12px;
   text-align: left;
   border-radius: 16px;
   transition: background-color 150ms ease;
@@ -87,40 +77,11 @@
   outline: 2px solid hsl(var(--accent) / 0.6);
   outline-offset: -2px;
 }
-.qs-library-row h2 {
+.qs-library-row h3 {
   overflow-wrap: anywhere;
 }
-.qs-library-options {
+.qs-library-actions {
   position: relative;
-  margin-right: 20px;
-}
-.qs-library-options > summary {
-  cursor: pointer;
-  padding: 12px 8px;
-  font-size: 12px;
-  color: hsl(var(--ink-soft));
-}
-.qs-library-options-panel {
-  position: absolute;
-  right: 0;
-  top: 100%;
-  z-index: 10;
-  width: min(340px, calc(100vw - 64px));
-  padding: 14px;
-  border: 1px solid hsl(var(--line));
-  border-radius: 10px;
-  background: hsl(var(--surface-raised));
-  box-shadow: none;
-}
-.qs-library-options-panel > a {
-  display: block;
-  padding: 12px 16px;
-  font-size: 14px;
-}
-.qs-library-options-panel > div {
-  flex-wrap: wrap;
-}
-.qs-library-options-panel > div > span {
-  flex-basis: 100%;
-  margin-bottom: 8px;
+  flex-shrink: 0;
+  padding-right: 6px;
 }
