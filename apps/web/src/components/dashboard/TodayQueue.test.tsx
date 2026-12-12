@@ -43,7 +43,7 @@ describe('TodayQueue navigation', () => {
     );
     expect(screen.getByText('Practice available')).toBeInTheDocument();
     expect(screen.getByRole('button', { name: 'Study Biology' })).toBeInTheDocument();
-    expect(screen.queryByText('Cards due:')).not.toBeInTheDocument();
+    expect(screen.queryByText(/\d+ reviews?/)).not.toBeInTheDocument();
     expect(screen.queryByText(/\d+ min/)).not.toBeInTheDocument();
   });
   it('opens the course without a native link and keeps Study and menu actions independent', () => {

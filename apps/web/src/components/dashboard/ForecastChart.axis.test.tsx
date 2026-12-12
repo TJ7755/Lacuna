@@ -116,8 +116,13 @@ describe('ForecastChart axis', () => {
     );
     // Only the spotlit courses carry today's figure; identity colours survive ranking.
     const labels = [...container.querySelectorAll('text.font-display')];
-    expect(labels.map((label) => label.textContent)).toEqual(['90%', '80%', '80%']);
-    const colours = ['hsl(var(--series-1))', 'hsl(var(--series-5))', 'hsl(var(--accent-ink))'];
+    expect(labels.map((label) => label.textContent)).toEqual(['90%', '80%', '80%', '80%']);
+    const colours = [
+      'hsl(var(--series-1))',
+      'hsl(var(--series-5))',
+      'hsl(var(--accent-ink))',
+      'hsl(var(--series-2))',
+    ];
     labels.forEach((label, index) => {
       expect(label.closest('g')).toHaveAttribute('fill', colours[index]);
       expect(label.closest('g')!.querySelector('path')).toHaveAttribute('stroke', colours[index]);
@@ -125,23 +130,23 @@ describe('ForecastChart axis', () => {
     const legend = screen.getByRole('list', { name: 'Courses' });
     const courseNames = () =>
       [...legend.querySelectorAll('span[title]')].map((name) => name.textContent);
-    expect(courseNames()).toEqual(['H', 'F', 'G']);
+    expect(courseNames()).toEqual(['H', 'F', 'G', 'I']);
     const strokes = [...container.querySelectorAll('path')].map((path) =>
       path.getAttribute('stroke'),
     );
     expect(new Set(strokes).size).toBe(6);
-    expect(container.querySelector('g[data-course-id="A"]')).toHaveStyle({ opacity: '0.45' });
+    expect(container.querySelector('g[data-course-id="A"]')).toHaveStyle({ opacity: '0' });
     expect(screen.queryByRole('button', { name: 'D Behind' })).not.toBeInTheDocument();
 
-    fireEvent.click(screen.getByRole('button', { name: '6 more' }));
-    expect(courseNames()).toEqual(['H', 'F', 'G', 'A', 'B', 'C', 'D', 'E', 'I']);
+    fireEvent.click(screen.getByRole('button', { name: '5 more' }));
+    expect(courseNames()).toEqual(['H', 'F', 'G', 'I', 'A', 'B', 'C', 'D', 'E']);
     const d = screen.getByRole('button', { name: 'D Behind' });
     fireEvent.focus(d);
     expect(container.querySelector('g[data-course-id="D"] path')).toHaveAttribute(
       'stroke',
       'hsl(var(--series-3))',
     );
-    expect(container.querySelectorAll('text.font-display')).toHaveLength(4);
+    expect(container.querySelectorAll('text.font-display')).toHaveLength(1);
     expect(screen.getByRole('button', { name: 'Fewer' })).toHaveAttribute('aria-expanded', 'true');
   });
 });

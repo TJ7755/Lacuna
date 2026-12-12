@@ -89,12 +89,12 @@ test('an expanded multi-course forecast fits its surface in a short desktop wind
   }
   await page
     .getByRole('list', { name: 'Courses', exact: true })
-    .getByRole('button', { name: '2 more', exact: true })
+    .getByRole('button', { name: '1 more', exact: true })
     .click();
   await expect
     .poll(() =>
       page
-        .locator('.today-forecast-chart')
+        .locator('.today-forecast')
         .evaluate((element) => element.scrollHeight - element.clientHeight),
     )
     .toBeLessThanOrEqual(1);
