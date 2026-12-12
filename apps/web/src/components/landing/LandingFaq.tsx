@@ -1,5 +1,5 @@
 const questions = [
-  ['Is Lacuna free?', 'Yes. Lacuna is free and open source, with no subscription.'],
+  ['Is Lacuna free?', 'Yes. Lacuna is completely free and open source, with no subscription.'],
   [
     'Do I need an account?',
     'No. Your work stays on your device unless you choose to share it, use encrypted sync or turn on automatic marking. You can back it up to a file.',
@@ -7,7 +7,7 @@ const questions = [
   ['Can I bring my Anki decks?', 'Yes. Import an Anki .apkg file to bring your cards into Lacuna.'],
   [
     'Can I study offline?',
-    'Yes. Once the app and your material are on your device, you can study offline. Embedded online videos still need an internet connection.',
+    'Yes. The desktop app allows you to study offline.Once the app and your material are on your device, you can study offline. Embedded online videos still need an internet connection.',
   ],
 ] as const;
 

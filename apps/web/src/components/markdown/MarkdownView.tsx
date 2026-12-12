@@ -166,7 +166,7 @@ export const MarkdownView = memo(function MarkdownView({
     });
     observer.observe(document.documentElement, {
       attributes: true,
-      attributeFilter: ['class', 'data-accent', 'style'],
+      attributeFilter: ['class', 'data-accent', 'data-palette', 'style'],
     });
     return () => {
       cancelled = true;

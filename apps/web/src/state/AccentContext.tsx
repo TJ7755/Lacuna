@@ -1,5 +1,7 @@
 import { createContext, useCallback, useContext, useEffect, useState, type ReactNode } from 'react';
 
+import { useThemePalette } from './ThemeContext';
+import { paletteDefaultAccent } from './themePalettes';
 import { createStoredValue } from './localSetting';
 
 // A device-local accent-colour control. The chosen accent is applied as a
@@ -17,7 +19,7 @@ export interface Accent {
   swatch: string;
 }
 
-/** The selectable accents. The first entry is the default. */
+/** The selectable accent overrides. */
 export const ACCENTS: readonly Accent[] = [
   { key: 'volt', label: 'Volt', swatch: 'hsl(73 100% 62%)' },
   { key: 'amber', label: 'Amber', swatch: 'hsl(32 90% 48%)' },
@@ -30,10 +32,11 @@ export const ACCENTS: readonly Accent[] = [
   { key: 'green', label: 'Green', swatch: 'hsl(150 70% 38%)' },
 ] as const;
 
-const DEFAULT_ACCENT = ACCENTS[0].key;
+const DEFAULT_ACCENT = 'default';
 
 interface AccentValue {
   accent: string;
+  accentOverride: string;
   setAccent: (accent: string) => void;
 }
 
@@ -56,23 +59,30 @@ function readStored(): string {
 }
 
 export function AccentProvider({ children }: { children: ReactNode }) {
-  const [accent, setAccentState] = useState<string>(readStored);
+  const palette = useThemePalette();
+  const [accentOverride, setAccentState] = useState<string>(readStored);
+  const accent = accentOverride === 'default' ? paletteDefaultAccent(palette) : accentOverride;
 
   useEffect(() => {
-    document.documentElement.dataset.accent = accent;
+    if (accentOverride === 'default') delete document.documentElement.dataset.accent;
+    else document.documentElement.dataset.accent = accentOverride;
     try {
-      storedAccent.write(accent);
+      storedAccent.write(accentOverride);
       voltAdoption.write('1');
     } catch {
       // Persistence is best-effort.
     }
-  }, [accent]);
+  }, [accentOverride]);
 
   const setAccent = useCallback((next: string) => {
     setAccentState(ACCENTS.some((a) => a.key === next) ? next : DEFAULT_ACCENT);
   }, []);
 
-  return <AccentContext.Provider value={{ accent, setAccent }}>{children}</AccentContext.Provider>;
+  return (
+    <AccentContext.Provider value={{ accent, accentOverride, setAccent }}>
+      {children}
+    </AccentContext.Provider>
+  );
 }
 
 export function useAccent(): AccentValue {

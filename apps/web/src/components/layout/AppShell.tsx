@@ -273,7 +273,7 @@ function AppShellLayout() {
       initial={arrivedFromLanding && motionEnabled ? { scale: 0.975 } : false}
       animate={arrivedFromLanding && motionEnabled ? { scale: 1 } : undefined}
       transition={{ type: 'spring', duration: 0.32 * m, bounce: 0 }}
-      className="relative flex h-screen overflow-hidden flex-col"
+      className="app-shell relative flex h-screen overflow-hidden flex-col"
     >
       {/* First stop for keyboard users: past the sidebar's courses to the page itself. */}
       <WebLink

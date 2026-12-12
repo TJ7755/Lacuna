@@ -25,8 +25,8 @@ export function LandingHero() {
           <br /> built around <span>your exam.</span>
         </h1>
         <p>
-          Set your exam date. Lacuna plans what to study each day and brings back the questions you
-          find hardest.
+          Lacuna plans around your exam date. Learn, and revise with a clear view of your progress
+          and what’s next.
         </p>
         <div className="motion-opening-actions">
           <LandingCta>Start revising</LandingCta>

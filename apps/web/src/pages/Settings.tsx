@@ -61,7 +61,7 @@ export function Settings() {
       </Rise>
       <Rise
         index={1}
-        className="grid items-stretch gap-5 min-[1100px]:grid-cols-[1.15fr_1fr] [&>section]:mb-0 [&>section]:min-w-0 min-[1100px]:[&>section:first-child]:row-span-2"
+        className="grid items-stretch gap-5 min-[1100px]:grid-cols-2 [&>section]:mb-0 [&>section]:min-w-0 min-[1100px]:[&>section:first-child]:col-span-full"
       >
         <AppearanceSection />
         <InputModeSection />

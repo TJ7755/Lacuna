@@ -23,7 +23,7 @@ export function LandingStudentFilm() {
       className="landing-student-film"
       aria-labelledby="student-film-title"
     >
-      <h2 id="student-film-title">Scheduled for your exam, not for ever.</h2>
+      <h2 id="student-film-title">Scheduled for your exam rather than forever.</h2>
       <p>
         Lacuna picks the cards most likely to improve your recall on exam day. A forecast of 88%
         means you’re expected to remember 88 out of every 100 cards.
@@ -41,10 +41,11 @@ export function LandingTeacherFilm() {
       aria-labelledby="teacher-film-title"
     >
       <div>
-        <h2 id="teacher-film-title">See where your class got stuck.</h2>
+        <h2 id="teacher-film-title">See where your class is.</h2>
         <p>
-          Gaps shows how each pupil answered each question. Pick out a topic to revisit together or
-          see who needs a hand.
+          Gaps shows how each pupil answered each question. Pick a topic to revise together, and
+          focus your lesson. Plus, exam-question practice and spaced repetition flashcards, all
+          bundled in one app.
         </p>
         <a className="landing-teacher-cta" href="https://gaps.getlacuna.app">
           Open Gaps <span aria-hidden="true">↗</span>

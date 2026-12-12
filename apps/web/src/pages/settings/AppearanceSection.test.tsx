@@ -1,4 +1,4 @@
-import { fireEvent, render, screen } from '@testing-library/react';
+import { fireEvent, render, screen, within } from '@testing-library/react';
 import { describe, expect, it } from 'vitest';
 import { AccentProvider } from '../../state/AccentContext';
 import { FontScaleProvider } from '../../state/FontScaleContext';
@@ -29,7 +29,7 @@ describe('AppearanceSection', () => {
     expect(screen.getByRole('radio', { name: 'Default' })).toHaveAttribute('aria-checked', 'false');
   });
 
-  it('chooses the theme from a pill', () => {
+  it('chooses light and dark mode from their previews', () => {
     renderAppearance();
 
     fireEvent.click(screen.getByRole('radio', { name: 'Dark' }));
@@ -43,11 +43,17 @@ describe('AppearanceSection', () => {
 
     const group = screen.getByRole('radiogroup', { name: 'Accent colour' });
     expect(group.querySelectorAll('[role="radio"]').length).toBeGreaterThan(1);
-    expect(screen.getByRole('radio', { name: 'Volt' })).toHaveAttribute('aria-checked', 'true');
+    expect(within(group).getByRole('radio', { name: 'Theme default' })).toHaveAttribute(
+      'aria-checked',
+      'true',
+    );
     expect(screen.getByRole('radio', { name: 'Amber' })).toHaveAttribute('aria-checked', 'false');
 
     fireEvent.click(screen.getByRole('radio', { name: 'Teal' }));
     expect(screen.getByRole('radio', { name: 'Teal' })).toHaveAttribute('aria-checked', 'true');
-    expect(screen.getByRole('radio', { name: 'Volt' })).toHaveAttribute('aria-checked', 'false');
+    expect(within(group).getByRole('radio', { name: 'Theme default' })).toHaveAttribute(
+      'aria-checked',
+      'false',
+    );
   });
 });

@@ -19,10 +19,10 @@ function read(varName: string): string {
 
 /**
  * Resolve the palette's CSS custom properties to concrete `hsl(...)` strings that
- * Recharts can use as SVG fills/strokes. Re-reads after accent and resolved theme changes.
+ * Recharts can use as SVG fills/strokes. Re-reads after accent, palette and resolved theme changes.
  */
 export function useChartColours(): ChartColours {
-  const { resolvedTheme } = useTheme();
+  const { resolvedTheme, palette } = useTheme();
   const { accent } = useAccent();
   const [colours, setColours] = useState<ChartColours>(() => readAll());
 
@@ -30,7 +30,7 @@ export function useChartColours(): ChartColours {
     // Defer one frame so the `.dark` class toggle has applied before reading.
     const id = requestAnimationFrame(() => setColours(readAll()));
     return () => cancelAnimationFrame(id);
-  }, [resolvedTheme, accent]);
+  }, [resolvedTheme, palette, accent]);
 
   return colours;
 }

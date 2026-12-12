@@ -1,26 +1,16 @@
-import { LayoutGroup, m as motion } from 'motion/react';
 import { MoonIcon } from '../../components/ui/icons';
 import { cn } from '../../components/ui/cn';
-import { scaledSpring } from '../../components/ui/motion';
 import { ACCENTS, useAccent } from '../../state/AccentContext';
 import { FONT_SCALE_STEPS, useFontScale } from '../../state/FontScaleContext';
-import { speedMultiplier, useMotionSpeed } from '../../state/motionSpeed';
-import { useTheme, type Theme } from '../../state/ThemeContext';
+import { useMotionSpeed } from '../../state/motionSpeed';
+import { AppearanceChoices, ThemeChoices } from './ThemeChoices';
 import { MotionSpeedControl } from './MotionSpeedControl';
 import { SettingsSectionHeading } from './SettingsSectionHeading';
 import { SegmentedPills, SETTINGS_HEADING_ROW_CLASS, SettingRow, SettingsCard } from './SettingsUi';
 
-const THEME_OPTIONS: { value: Theme; label: string }[] = [
-  { value: 'light', label: 'Light' },
-  { value: 'dark', label: 'Dark' },
-  { value: 'auto', label: 'Auto' },
-];
-
 export function AppearanceSection() {
   const [motionSpeed, setMotionSpeed] = useMotionSpeed();
-  const multiplier = speedMultiplier(motionSpeed);
-  const { theme, setTheme } = useTheme();
-  const { accent, setAccent } = useAccent();
+  const { accentOverride, setAccent } = useAccent();
   const { scale, setScale } = useFontScale();
 
   const scaleOptions = FONT_SCALE_STEPS.map((step) => ({
@@ -41,47 +31,43 @@ export function AppearanceSection() {
         </SettingsSectionHeading>
       </div>
 
-      <SettingRow label="Theme">
-        <SegmentedPills label="Theme" value={theme} options={THEME_OPTIONS} onChange={setTheme} />
-      </SettingRow>
+      <ThemeChoices />
 
       <SettingRow label="Accent colour" className="[&>div:first-child]:basis-28">
-        <div role="radiogroup" aria-label="Accent colour" className="flex flex-wrap">
-          <LayoutGroup id="accent-swatches">
-            {ACCENTS.map((option) => {
-              const active = accent === option.key;
-              return (
-                <motion.button
-                  key={option.key}
-                  type="button"
-                  role="radio"
-                  aria-checked={active}
-                  onClick={() => setAccent(option.key)}
-                  whileHover={multiplier > 0 ? { scale: 1.1 } : undefined}
-                  transition={scaledSpring(multiplier, 520, 32)}
-                  title={option.label}
-                  aria-label={option.label}
-                  className="relative grid h-11 w-11 place-items-center rounded-full focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent-ink"
-                >
-                  <span
-                    aria-hidden="true"
-                    className="absolute inset-2.5 rounded-full"
-                    style={{ backgroundColor: option.swatch }}
-                  />
-                  {active && (
-                    <motion.span
-                      layoutId={multiplier > 0 ? 'accent-ring' : undefined}
-                      layoutDependency={accent}
-                      aria-hidden="true"
-                      transition={scaledSpring(multiplier, 520, 32)}
-                      className="absolute inset-1.5 rounded-full ring-2 ring-ink"
-                    />
-                  )}
-                </motion.button>
-              );
-            })}
-          </LayoutGroup>
-        </div>
+        <AppearanceChoices
+          label="Accent colour"
+          value={accentOverride}
+          onChange={setAccent}
+          className="flex flex-wrap"
+          optionClassName="accent-choice"
+          options={[
+            {
+              value: 'default',
+              label: 'Theme default',
+              preview: (
+                <span
+                  aria-hidden="true"
+                  className="absolute inset-2.5 rounded-full border border-ink-faint"
+                  style={{
+                    background:
+                      'conic-gradient(hsl(var(--accent)) 0deg 180deg, hsl(var(--paper)) 180deg)',
+                  }}
+                />
+              ),
+            },
+            ...ACCENTS.map((option) => ({
+              value: option.key,
+              label: option.label,
+              preview: (
+                <span
+                  aria-hidden="true"
+                  className="absolute inset-2.5 rounded-full"
+                  style={{ backgroundColor: option.swatch }}
+                />
+              ),
+            })),
+          ]}
+        />
       </SettingRow>
 
       <SettingRow label="Text size">

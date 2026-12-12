@@ -454,3 +454,8 @@
   border-color: transparent !important;
   box-shadow: none !important;
 }
+
+/* Keep atmospheric colour on the shell, beneath opaque reading surfaces. */
+.app-shell {
+  background-image: var(--shell-wash);
+}

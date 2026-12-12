@@ -35,8 +35,8 @@ export function LandingFeatures() {
       <div className="landing-feature-copy">
         <h2 id="practice-title">From memory to marks.</h2>
         <p>
-          Recall a fact with a flashcard, then use it in an exam question. Lacuna schedules both in
-          your daily revision.
+          Recall a fact with a flashcard, then use it in an exam question. Lacuna schedules both for
+          your revision, giving you peace of mind for your exams.
         </p>
       </div>
       <div className="landing-practice">
