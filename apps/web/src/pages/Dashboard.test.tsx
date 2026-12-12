@@ -87,7 +87,7 @@ describe('Dashboard Today queue', () => {
       summaries: { poems: summary(0, { completedLessonCount: 0 }) },
     });
     render(<Dashboard />);
-    expect(screen.getByText('New learning')).toBeInTheDocument();
+    expect(screen.getByLabelText('Today: 0 reviews due')).toBeInTheDocument();
     fireEvent.click(screen.getByRole('button', { name: 'Study Poems' }));
     expect(mockOpenStudySheet).toHaveBeenCalledWith('poems');
   });
@@ -99,7 +99,7 @@ describe('Dashboard Today queue', () => {
       forecastCardCounts: { [mockCourse.id]: 10 },
     });
     render(<Dashboard />);
-    expect(screen.getByText('6 min')).toBeInTheDocument();
+    expect(screen.getByLabelText('Today: 2 reviews due, about 6 minutes')).toBeInTheDocument();
   });
 
   it('does not render archived courses or restoration controls', () => {
@@ -147,14 +147,14 @@ describe('Dashboard Today queue', () => {
     render(<Dashboard />);
 
     expect(screen.queryByText('Archived Course')).not.toBeInTheDocument();
-    expect(screen.getByText('4 reviews')).toBeInTheDocument();
+    expect(screen.getByLabelText('Today: 4 reviews due, about 6 minutes')).toBeInTheDocument();
   });
 
-  it('has a Today heading', () => {
+  it('has a visually hidden Today heading', () => {
     setCourseData();
     render(<Dashboard />);
     const heading = screen.getByRole('heading', { level: 1, name: 'Today' });
-    expect(heading).toBeInTheDocument();
+    expect(heading).toHaveClass('sr-only');
   });
 
   it('never reads a non-empty queue as zero minutes', () => {
@@ -163,7 +163,7 @@ describe('Dashboard Today queue', () => {
       minutes: { 'course-1': 0.2 },
     });
     render(<Dashboard />);
-    expect(screen.getByText('1 min')).toBeInTheDocument();
+    expect(screen.getByLabelText('Today: 2 reviews due, about 1 minute')).toBeInTheDocument();
   });
 
   it('totals the cards and minutes due across active courses', () => {

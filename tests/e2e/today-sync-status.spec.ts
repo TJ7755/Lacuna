@@ -42,9 +42,9 @@ for (const theme of ['light', 'dark'] as const) {
       const link = page.getByRole('link', { name: /Open sync$/ });
       await expect(link).toBeVisible();
       await expect(link).toHaveAttribute('data-href', '#/settings');
-      const title = await page.getByRole('heading', { name: 'Today', exact: true }).boundingBox();
+      const stats = await page.getByLabel(/^Today: \d+ reviews due/).boundingBox();
       const bounds = await link.boundingBox();
-      expect(Math.abs(bounds!.y + bounds!.height / 2 - title!.y - title!.height / 2)).toBeLessThan(
+      expect(Math.abs(bounds!.y + bounds!.height / 2 - stats!.y - stats!.height / 2)).toBeLessThan(
         1,
       );
       expect(bounds!.width).toBeLessThan(180);

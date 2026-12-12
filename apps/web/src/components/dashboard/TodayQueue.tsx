@@ -2,7 +2,7 @@ import { scaledSpring } from '../ui/motion';
 import { m as motion } from 'motion/react';
 import { useRef } from 'react';
 import { useNavigate } from 'react-router-dom';
-import { ArrowRightIcon, ClockIcon, MoreIcon } from '../ui/icons';
+import { ArrowRightIcon, CardsIcon, CheckIcon, ClockIcon, MoreIcon } from '../ui/icons';
 import { Button } from '../ui/Button';
 import { MOTION_DURATION, MOTION_EASING } from '../ui/motion';
 import { prefetchRoute } from '../../routes/prefetch';
@@ -72,8 +72,6 @@ export function TodayQueue({
   onStudy,
   onMenu,
   openMenuId,
-  onHoverCourse,
-  onFocusCourse,
 }: {
   rows: QueueRow[];
   delay?: number;
@@ -81,8 +79,6 @@ export function TodayQueue({
   onStudy: (id: string) => void;
   onMenu: (id: string, position: { x: number; y: number }, trigger: HTMLButtonElement) => void;
   openMenuId?: string;
-  onHoverCourse?: (id: string | null) => void;
-  onFocusCourse?: (id: string | null) => void;
 }) {
   const colours = useCourseColours();
   const navigate = useNavigate();
@@ -97,25 +93,13 @@ export function TodayQueue({
   };
   const lead = leadStudyRow(rows);
   return (
-    <section
-      aria-label="Today, most urgent first"
-      className="today-queue flex flex-col overflow-clip rounded-3xl bg-surface outline outline-1 outline-line"
-    >
+    <section aria-label="Today, most urgent first" className="flex flex-col gap-2">
       {rows.map((row, index) => {
         const arrival = delay + Math.min(index, STAGGER_ROWS) * STAGGER_STEP;
         return (
           <motion.div
             key={row.id}
             {...contextMenuHandlers(() => openActions(row.id))}
-            data-lead={row === lead || undefined}
-            onPointerEnter={(event) => {
-              if (event.pointerType === 'mouse') onHoverCourse?.(row.id);
-            }}
-            onPointerLeave={() => onHoverCourse?.(null)}
-            onFocus={() => onFocusCourse?.(row.id)}
-            onBlur={(event) => {
-              if (!event.currentTarget.contains(event.relatedTarget)) onFocusCourse?.(null);
-            }}
             layout={multiplier > 0 ? 'position' : false}
             initial={false}
             animate={{
@@ -133,7 +117,7 @@ export function TodayQueue({
               duration: MOTION_DURATION.local * multiplier,
               ease: MOTION_EASING.emphasised,
             }}
-            className="today-course-row group flex items-center gap-3 px-3 py-1 transition-colors hover:bg-surface-raised"
+            className="today-course-row group flex items-center gap-3 rounded-[18px] bg-surface py-3 pl-4 pr-2 sm:gap-4 sm:pl-5 sm:pr-3 card-surface card-surface-control transition-colors hover:bg-surface-raised"
           >
             <span
               aria-hidden="true"
@@ -146,7 +130,7 @@ export function TodayQueue({
               onClick={() => navigate(row.href)}
               onPointerEnter={() => prefetchRoute(row.href)}
               onFocus={() => prefetchRoute(row.href)}
-              className="flex min-h-11 min-w-0 flex-1 items-center text-left font-display text-lg font-semibold leading-tight tracking-tight text-ink hover:underline hover:decoration-2 hover:underline-offset-4"
+              className="flex min-h-11 min-w-0 flex-1 items-center text-left font-display text-lg font-semibold leading-tight sm:text-xl tracking-tight text-ink hover:underline hover:decoration-2 hover:underline-offset-4"
             >
               <span className="line-clamp-2 break-words">
                 {row.name}
@@ -158,9 +142,9 @@ export function TodayQueue({
               </span>
             </button>
             {row.state === 'done' ? (
-              <span className="today-course-state inline-flex items-center justify-center text-positive">
+              <span className="inline-flex items-center gap-2 text-sm font-semibold text-positive">
                 <motion.span
-                  className="grid h-8 w-8 place-items-center"
+                  className="grid h-6 w-6 place-items-center rounded-full bg-positive text-paper"
                   initial={multiplier > 0 ? { scale: 0, rotate: -90 } : false}
                   animate={{ scale: 1, rotate: 0 }}
                   transition={{
@@ -168,40 +152,30 @@ export function TodayQueue({
                     delay: (arrival + 0.2) * multiplier,
                   }}
                 >
-                  <svg
-                    aria-hidden="true"
-                    width="27"
-                    height="25"
-                    viewBox="0 0 28 24"
-                    fill="none"
-                    stroke="currentColor"
-                    strokeWidth="2"
-                    strokeLinecap="round"
-                    strokeLinejoin="round"
-                  >
-                    <path d="M2 12l5 5 10-11M11.5 14.5l2.5 2.5 11-11" />
-                  </svg>
+                  <CheckIcon width={14} height={14} />
                 </motion.span>
-                <span className="sr-only">Done for today</span>
+                <span className="max-sm:sr-only">Done for today</span>
               </span>
             ) : row.state === 'clear' || row.state === 'empty' ? (
-              <span className="today-course-state text-sm text-ink-faint">
+              <span className="text-sm text-ink-faint">
                 {row.state === 'empty' ? 'No cards yet' : 'No reviews due'}
               </span>
             ) : row.state === 'study' ? (
               <>
                 {row.due > 0 ? (
                   <>
-                    <span className="today-course-due max-sm:sr-only whitespace-nowrap text-sm text-ink-soft tabular-nums sm:inline-flex">
-                      {row.due} {row.due === 1 ? 'review' : 'reviews'}
+                    <span className="hidden items-center gap-1.5 text-ink-soft tabular-nums sm:inline-flex">
+                      <CardsIcon width={16} height={16} aria-hidden="true" />
+                      <span className="sr-only">Cards due:</span>
+                      {row.due}
                     </span>
-                    <span className="today-course-time max-sm:sr-only items-center gap-1.5 whitespace-nowrap text-sm text-ink-soft tabular-nums sm:inline-flex">
+                    <span className="hidden min-w-[72px] items-center gap-1.5 whitespace-nowrap text-ink-soft tabular-nums sm:inline-flex">
                       <ClockIcon width={16} height={16} aria-hidden="true" />
                       {Math.max(1, Math.round(row.minutes))} min
                     </span>
                   </>
                 ) : (
-                  <span className="today-course-state text-sm text-ink-faint max-sm:sr-only">
+                  <span className="text-sm text-ink-faint max-sm:sr-only">
                     {row.learning ?? 'Practice available'}
                   </span>
                 )}
@@ -209,7 +183,6 @@ export function TodayQueue({
                 <Button
                   data-study-trigger={row.id}
                   variant={row === lead ? 'primary' : 'secondary'}
-                  size="sm"
                   onClick={() => onStudy(row.id)}
                   aria-label={`Study ${row.name}`}
                 >
