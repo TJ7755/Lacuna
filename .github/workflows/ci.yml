@@ -111,7 +111,7 @@ jobs:
 
   typecheck:
     name: typecheck
-    needs: changes
+    needs: [changes, web-build]
     if: needs.changes.result == 'success'
     runs-on: ubuntu-latest
     steps:
