@@ -56,7 +56,9 @@ test('course actions remain usable when an optional action download fails', asyn
   await expect(page.getByRole('heading', { name: 'Today', exact: true })).toBeVisible();
 });
 
-test('a multi-course forecast fits its surface in a short desktop window', async ({ page }) => {
+test('an expanded multi-course forecast fits its surface in a short desktop window', async ({
+  page,
+}) => {
   await enterWithWelcomeCourse(page);
   const template = readFileSync(
     new URL('./fixtures/welcome-course.lacuna', import.meta.url),
@@ -85,13 +87,14 @@ test('a multi-course forecast fits its surface in a short desktop window', async
     });
     await expect(page.getByRole('heading', { name: 'Today', exact: true })).toBeVisible();
   }
-  const legend = page.getByRole('list', { name: 'Courses', exact: true });
-  await expect(legend.getByRole('button')).toHaveCount(4);
-  await expect(legend.getByRole('button', { name: /more$/ })).toHaveCount(0);
+  await page
+    .getByRole('list', { name: 'Courses', exact: true })
+    .getByRole('button', { name: '2 more', exact: true })
+    .click();
   await expect
     .poll(() =>
       page
-        .locator('.today-forecast')
+        .locator('.today-forecast-chart')
         .evaluate((element) => element.scrollHeight - element.clientHeight),
     )
     .toBeLessThanOrEqual(1);

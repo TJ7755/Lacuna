@@ -24,12 +24,13 @@ const TOP = 14;
 const BOTTOM = 34;
 
 /**
- * Drawing at the rendered width keeps labels legible as the panels resize.
- * The surface grows when the legend wraps.
+ * The chart is drawn at its rendered width so text keeps its real pixel size on a phone
+ * instead of shrinking with the viewBox. Plot height follows the viewport; the surrounding
+ * surface grows with its legend.
  * The first measurement lands before paint, so the chart never shows at a guessed size
  * and then resizes, shifting everything below it.
  */
-function useChartSize(compact: boolean) {
+function useChartSize() {
   const ref = useRef<SVGSVGElement>(null);
   const [size, setSize] = useState({ width: WIDE_WIDTH, height: 260 });
   useLayoutEffect(() => {
@@ -42,7 +43,7 @@ function useChartSize(compact: boolean) {
       );
       // Legend rows grow the page instead of taking space away from the plot.
       const height = Math.round(
-        compact ? 158 : Math.max(140, Math.min(260, window.innerHeight - 460, width * 0.5)),
+        Math.max(140, Math.min(260, window.innerHeight - 460, width * 0.5)),
       );
       setSize((current) =>
         current.width === width && current.height === height ? current : { width, height },
@@ -58,7 +59,7 @@ function useChartSize(compact: boolean) {
       observer.disconnect();
       window.removeEventListener('resize', onResize);
     };
-  }, [compact]);
+  }, []);
   return { ref, W: size.width, H: size.height, narrow: size.width < 480 };
 }
 
@@ -67,9 +68,11 @@ const DAY = 86_400_000;
 const LABEL_GAP = 22;
 /**
  * Beyond this many courses the chart spotlights the highest stop-now forecasts, descending,
- * and keeps the others available through their queue rows or the expanded legend.
+ * and keeps the rest as quiet context: nine prominent lines and labels read as noise, and
+ * the series palette starts repeating after six.
  */
 const SPOTLIGHT_LIMIT = 4;
+const SPOTLIGHT = 3;
 
 /**
  * Exam-day forecast: how much of each course would be recalled on exam day if study
@@ -77,20 +80,16 @@ const SPOTLIGHT_LIMIT = 4;
  * `past` days back and `future` days ahead; nothing is projected after today, which only
  * holds the exam markers. Lines draw in, today's points land with a small spring, and
  * choosing a course in the legend brings its line forward. With many courses only the highest
- * stop-now forecasts are prominent and labelled; the rest appear when chosen.
+ * stop-now forecasts are prominent and labelled; the rest stay faint until chosen.
  */
 export function ForecastChart({
   lines: inputLines,
-  compact = false,
-  queueCourse,
   now,
   past,
   future,
   multiplier,
 }: {
   lines: ForecastLine[];
-  compact?: boolean;
-  queueCourse?: string | null;
   now: number;
   past: number;
   future: number;
@@ -98,19 +97,15 @@ export function ForecastChart({
 }) {
   const colours = useCourseColours();
   const titleId = useId();
-  const { ref, W, H, narrow } = useChartSize(compact);
+  const { ref, W, H, narrow } = useChartSize();
   const [preview, setFocus] = useState<string | null>(null);
-  const [prevQueueCourse, setPrevQueueCourse] = useState(queueCourse);
-  if (queueCourse !== prevQueueCourse) {
-    setPrevQueueCourse(queueCourse);
-    // A new queue interaction supersedes a retained legend preview.
-    if (queueCourse) setFocus(null);
-  }
   const [selected, setSelected] = useState<string | null>(null);
+  const focus = preview ?? selected;
   const allExam = inputLines.every((line) => line.forecast.hasExam);
   const noExam = inputLines.every((line) => !line.forecast.hasExam);
   const title = allExam ? 'Exam-day forecast' : noExam ? 'Four-week forecast' : 'Recall forecast';
   const [expanded, setExpanded] = useState(false);
+  const spotlit = inputLines.length <= SPOTLIGHT_LIMIT ? inputLines.length : SPOTLIGHT;
   const lines = useMemo(() => {
     const availableLines = inputLines.filter(
       (line): line is typeof line & { forecast: typeof line.forecast & { ifStopped: number } } =>
@@ -118,19 +113,15 @@ export function ForecastChart({
     );
     const ranked = [...availableLines]
       .sort((a, b) => b.forecast.ifStopped - a.forecast.ifStopped)
-      .slice(0, SPOTLIGHT_LIMIT);
+      .slice(0, spotlit);
     const ids = new Set(ranked.map((line) => line.id));
     return [...ranked, ...availableLines.filter((line) => !ids.has(line.id))];
-  }, [inputLines]);
-  const spotlit = Math.min(SPOTLIGHT_LIMIT, lines.length);
-  const focus = [preview, queueCourse, selected].find((id) => lines.some((line) => line.id === id));
+  }, [inputLines, spotlit]);
   const hidden = lines.length - spotlit;
   const colour = (index: number) => colours.get(lines[index].id);
   const target = lines[0]?.forecast.target ?? 0.9;
   const sharedTarget = lines.every((line) => Math.abs(line.forecast.target - target) < 0.005);
 
-  const direct = compact && !narrow && past > 0;
-  const left = direct ? 6 : LEFT;
   const geometry = useMemo(() => {
     const start = now - past * DAY;
     const stop = now + future * DAY;
@@ -142,15 +133,7 @@ export function ForecastChart({
     ]);
     const top = ticks[0];
     const bottom = ticks[ticks.length - 1];
-    // Reserve the end of the plot for the course names. Dates after today
-    // still run along the axis below them.
-    const todayX = W - 193;
-    const x = (at: number) => {
-      if (!direct) return left + ((at - start) / (stop - start)) * (W - left - RIGHT);
-      return at <= now
-        ? left + ((at - start) / (now - start)) * (todayX - left)
-        : todayX + ((at - now) / (stop - now)) * (W - RIGHT - todayX);
-    };
+    const x = (at: number) => LEFT + ((at - start) / (stop - start)) * (W - LEFT - RIGHT);
     const y = (recall: number) =>
       TOP + ((top - Math.max(bottom, Math.min(top, recall))) / (top - bottom)) * (H - TOP - BOTTOM);
 
@@ -185,7 +168,7 @@ export function ForecastChart({
     const beyond = exams.find((at) => at > stop);
 
     return { x, y, ticks, marks, inside, beyond };
-  }, [lines, now, past, future, target, W, H, narrow, direct, left]);
+  }, [lines, now, past, future, target, W, H, narrow]);
 
   const { x, y, ticks, marks, inside, beyond } = geometry;
   useLayoutEffect(() => {
@@ -217,13 +200,7 @@ export function ForecastChart({
   // Only spotlit courses, and whichever course is chosen in the legend, carry today's
   // figure. The figures sit beside their points, nudged apart where courses agree and
   // kept off the axis.
-  // Keep the legend still as its buttons gain focus. A queue preview can
-  // instead show a course outside the default four.
-  const isolated = direct && focus !== queueCourse ? null : focus;
-  const isolatedIndex = isolated ? lines.findIndex((line) => line.id === isolated) : -1;
-  const labelled = lines.filter((line, index) =>
-    isolated ? line.id === isolated : index < spotlit,
-  );
+  const labelled = lines.filter((line, index) => index < spotlit || line.id === focus);
   const spread = spreadLabels(
     labelled.map((line) => y(line.forecast.ifStopped)),
     plotTop + LABEL_GAP / 2,
@@ -231,31 +208,13 @@ export function ForecastChart({
     LABEL_GAP,
   );
   const labelY = new Map(labelled.map((line, i) => [line.id, spread[i]]));
+  // Context lines draw first so the spotlit courses stay on top.
+  const drawOrder = lines
+    .map((line, index) => ({ line, index }))
+    .sort((a, b) => Number(a.index < spotlit) - Number(b.index < spotlit));
 
-  const legendItem = (line: (typeof lines)[number], index: number) => (
-    <li
-      key={line.id}
-      style={
-        direct
-          ? {
-              position: 'absolute',
-              top: labelY.get(line.id) ?? y(line.forecast.ifStopped),
-              left: x(now) + 10,
-              right: 49,
-              transform: 'translateY(-50%)',
-              color: colour(index),
-              opacity: isolated
-                ? isolated === line.id
-                  ? 1
-                  : 0
-                : focus && focus !== line.id
-                  ? 0.6
-                  : 1,
-              pointerEvents: isolated && isolated !== line.id ? 'none' : undefined,
-            }
-          : undefined
-      }
-    >
+  const legendItem = (line: ForecastLine, index: number) => (
+    <li key={line.id}>
       <button
         type="button"
         aria-pressed={selected === line.id}
@@ -264,26 +223,18 @@ export function ForecastChart({
         onPointerLeave={() => setFocus(null)}
         onFocus={() => setFocus(line.id)}
         onBlur={() => setFocus(null)}
-        className={
-          direct
-            ? 'flex w-full items-center text-sm font-semibold hover:underline'
-            : 'inline-flex min-h-8 items-center gap-1.5 rounded-full px-2 transition-colors hover:bg-ink/5'
-        }
+        className="inline-flex min-h-11 items-center gap-2 rounded-full px-2 transition-colors hover:bg-ink/5"
       >
         <span
           aria-hidden="true"
-          className={direct ? 'hidden' : 'h-2.5 w-2.5 rounded-full'}
+          className="h-2.5 w-2.5 rounded-full"
           style={{ background: colour(index) }}
         />
-        <span className="max-w-36 truncate" title={line.name}>
+        <span className="max-w-[14rem] truncate" title={line.name}>
           {line.name}
         </span>
         {STATUS_LABEL[line.status] && (
-          <span
-            className={
-              direct ? 'sr-only' : line.status === 'behind' ? 'text-warning-fg' : 'text-ink-faint'
-            }
-          >
+          <span className={line.status === 'behind' ? 'text-warning-fg' : 'text-ink-faint'}>
             {STATUS_LABEL[line.status]}
           </span>
         )}
@@ -292,81 +243,48 @@ export function ForecastChart({
   );
 
   return (
-    <div className="relative flex flex-col gap-1">
-      <div className="flex flex-wrap items-baseline justify-between gap-x-4 gap-y-1">
-        <div>
-          <h2
-            id={titleId}
-            className={compact ? 'font-display text-xl' : 'font-display text-xl sm:text-2xl'}
-          >
-            {title}
-          </h2>
-          <p className="text-sm text-ink-soft">
-            {!allExam && !noExam
-              ? 'At exams or in four weeks if you stop now'
-              : 'If you stop studying now'}
-          </p>
-        </div>
-        {sharedTarget && (
-          <p className="inline-flex items-center gap-2 self-start text-xs text-ink-soft pt-1">
-            <span
-              aria-hidden="true"
-              className="w-[18px] border-t-[1.5px] border-dashed border-ink"
-            />
-            {!compact && 'Target recall '}
-            <strong className="font-bold tabular-nums">{Math.round(target * 100)}%</strong>
-            {compact && ' target'}
-          </p>
-        )}
-      </div>
-      <ul
-        className={
-          direct
-            ? 'absolute inset-x-0 bottom-0 z-[1]'
-            : '-mx-2 flex flex-wrap gap-x-1 text-xs text-ink-soft'
-        }
-        style={direct ? { height: H } : undefined}
-        aria-label="Courses"
-      >
-        {lines.slice(0, spotlit).map((line, index) => legendItem(line, index))}
-        {expanded && lines.slice(spotlit).map((line, index) => legendItem(line, spotlit + index))}
-        {!compact && hidden > 0 && (
-          <li>
-            <button
-              type="button"
-              aria-expanded={expanded}
-              onClick={() => {
-                if (expanded) setSelected(null);
-                setExpanded((open) => !open);
-              }}
-              className="inline-flex min-h-8 items-center gap-2 rounded-full px-2 text-ink-faint transition-colors hover:bg-ink/5 hover:text-ink"
-            >
-              {expanded ? 'Fewer' : `${hidden} more`}
-            </button>
-          </li>
-        )}
-      </ul>
-      {isolated && direct && isolatedIndex >= spotlit && (
-        <div
-          aria-hidden="true"
-          className="pointer-events-none absolute inset-x-0 bottom-0 z-[1]"
-          style={{ height: H }}
+    <div className="flex flex-col gap-3">
+      {/* The title keeps to the top edge, level with the legend's first 44px row, however
+          many rows the legend wraps to. */}
+      <div className="flex flex-col items-start gap-2 sm:flex-row sm:justify-between sm:gap-6">
+        <h2 id={titleId} className="shrink-0 font-display text-2xl sm:py-1.5">
+          {title}
+        </h2>
+        <ul
+          className="-mx-2 flex flex-wrap gap-x-3 gap-y-0 text-sm text-ink-soft sm:justify-end sm:gap-x-4"
+          aria-label="Courses"
         >
-          <span
-            className="flex items-center text-sm font-semibold"
-            style={{
-              position: 'absolute',
-              top: labelY.get(isolated),
-              left: x(now) + 10,
-              right: 49,
-              transform: 'translateY(-50%)',
-              color: colour(isolatedIndex),
-            }}
-          >
-            <span className="max-w-36 truncate">{lines[isolatedIndex].name}</span>
-          </span>
-        </div>
-      )}
+          {lines.slice(0, spotlit).map((line, index) => legendItem(line, index))}
+          {expanded && lines.slice(spotlit).map((line, index) => legendItem(line, spotlit + index))}
+          {hidden > 0 && (
+            <li>
+              <button
+                type="button"
+                aria-expanded={expanded}
+                onClick={() => setExpanded((open) => !open)}
+                className="inline-flex min-h-11 items-center gap-2 rounded-full px-2 text-ink-faint transition-colors hover:bg-ink/5 hover:text-ink"
+              >
+                {expanded ? 'Fewer' : `${hidden} more`}
+              </button>
+            </li>
+          )}
+          {sharedTarget && (
+            <li className="inline-flex min-h-11 items-center gap-2 px-2 text-ink">
+              <span
+                aria-hidden="true"
+                className="w-[18px] border-t-[1.5px] border-dashed border-ink"
+              />
+              Target recall{' '}
+              <strong className="font-bold tabular-nums">{Math.round(target * 100)}%</strong>
+            </li>
+          )}
+        </ul>
+      </div>
+      <p className="text-sm text-ink-soft">
+        {!allExam && !noExam
+          ? 'At exams or in four weeks if you stop now'
+          : 'If you stop studying now'}
+      </p>
       <svg
         ref={ref}
         viewBox={`0 0 ${W} ${H}`}
@@ -389,22 +307,21 @@ export function ForecastChart({
           className="fill-ink-faint text-sm tabular-nums"
           style={{ fontFamily: 'var(--font-body)' }}
         >
-          {!direct &&
-            ticks.map((tick) => {
-              const isTarget = sharedTarget && Math.abs(tick - target) < 0.005;
-              return (
-                <text
-                  key={tick}
-                  x={LEFT - 12}
-                  y={y(tick)}
-                  textAnchor="end"
-                  dominantBaseline="central"
-                  className={isTarget ? 'fill-ink font-bold' : undefined}
-                >
-                  {Math.round(tick * 100)}
-                </text>
-              );
-            })}
+          {ticks.map((tick) => {
+            const isTarget = sharedTarget && Math.abs(tick - target) < 0.005;
+            return (
+              <text
+                key={tick}
+                x={LEFT - 12}
+                y={y(tick)}
+                textAnchor="end"
+                dominantBaseline="central"
+                className={isTarget ? 'fill-ink font-bold' : undefined}
+              >
+                {Math.round(tick * 100)}
+              </text>
+            );
+          })}
           {marks.map((mark) => (
             <text
               key={mark.at}
@@ -429,27 +346,21 @@ export function ForecastChart({
             </text>
           )}
         </g>
-        <line
-          x1={left}
-          x2={direct ? x(now) : W - RIGHT}
-          y1={plotBottom}
-          y2={plotBottom}
-          className="stroke-line"
-        />
+        <line x1={LEFT} x2={W - RIGHT} y1={plotBottom} y2={plotBottom} className="stroke-line" />
         {[now, ...inside].map((at) => (
           <line
             key={at}
             x1={x(at)}
             x2={x(at)}
-            y1={direct && at > now ? plotBottom - 4 : plotTop}
+            y1={plotTop}
             y2={plotBottom}
             className="stroke-line"
           />
         ))}
         {sharedTarget && (
           <line
-            x1={left}
-            x2={direct ? x(now) : W - RIGHT}
+            x1={LEFT}
+            x2={W - RIGHT}
             y1={y(target)}
             y2={y(target)}
             className="stroke-ink"
@@ -458,10 +369,9 @@ export function ForecastChart({
             strokeOpacity={0.7}
           />
         )}
-        {lines.map((line, index) => {
+        {drawOrder.map(({ line, index }) => {
           const context = index >= spotlit;
           const focused = focus === line.id;
-          const visible = focus ? focused : !context;
           const stroke = colour(index);
           const eased = easeSeries(
             line.history.flatMap((point) => (point.recall === null ? [] : [point.recall])),
@@ -471,6 +381,7 @@ export function ForecastChart({
             .map((point, i) => ({ x: x(point.at), y: y(eased[i]) }));
           const last = points[points.length - 1];
           if (!last) return null;
+          const dimmed = focus !== null && !focused;
           const delay = 0.15 + Math.min(index, spotlit) * 0.12;
           return (
             <g
@@ -478,7 +389,7 @@ export function ForecastChart({
               data-course-id={line.id}
               fill={stroke}
               style={{
-                opacity: visible ? 1 : 0,
+                opacity: dimmed ? 0.18 : context && !focused ? 0.45 : 1,
                 transition: `opacity ${200 * multiplier}ms`,
               }}
             >
@@ -486,7 +397,7 @@ export function ForecastChart({
                 d={smoothPath(points)}
                 fill="none"
                 stroke={stroke}
-                strokeWidth={focused ? 3.5 : 2.6}
+                strokeWidth={context ? (focused ? 3.5 : 2) : focused ? 4.5 : 3.5}
                 strokeLinecap="round"
                 initial={draw ? { pathLength: 0 } : false}
                 animate={{ pathLength: 1 }}
@@ -496,7 +407,7 @@ export function ForecastChart({
                   ease: MOTION_EASING.emphasised,
                 }}
               />
-              {visible && (
+              {last && (!context || focused) && (
                 <>
                   <motion.circle
                     cx={last.x}
@@ -508,10 +419,7 @@ export function ForecastChart({
                     style={{ transformBox: 'fill-box', transformOrigin: 'center' }}
                     transition={
                       draw
-                        ? {
-                            ...scaledSpring(multiplier, 520, 14),
-                            delay: (delay + 1) * multiplier,
-                          }
+                        ? { ...scaledSpring(multiplier, 520, 14), delay: (delay + 1) * multiplier }
                         : { duration: 0 }
                     }
                   />
@@ -543,11 +451,10 @@ export function ForecastChart({
                   />
                   <text
                     id={`${titleId}-label-${index}`}
-                    x={direct ? W : last.x + 12}
-                    textAnchor={direct ? 'end' : 'start'}
+                    x={last.x + 12}
                     y={labelY.get(line.id) ?? last.y}
                     dominantBaseline="central"
-                    className="font-display text-base font-semibold tabular-nums"
+                    className="font-display text-xl font-semibold tabular-nums"
                   >
                     {Math.round(line.forecast.ifStopped * 100)}%
                   </text>

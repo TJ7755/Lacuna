@@ -143,7 +143,7 @@ test('empty toolbar stays beside its instruction and the short desktop keeps Stu
   await settle(study);
   const bounds = (await study.boundingBox())!;
   expect(bounds.y + bounds.height).toBeLessThanOrEqual(600);
-  await expect(page.getByLabel('Today: 0 reviews due', { exact: true })).toHaveCount(0);
+  await expect(page.getByLabel('Today: 0 reviews due', { exact: true })).toBeVisible();
   await expect(page.locator('main').getByText('0 min', { exact: true })).toBeHidden();
   if (evidence) await page.screenshot({ path: `${evidence}/today-short-1280x600.png` });
 });
