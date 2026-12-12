@@ -5,6 +5,7 @@ import { expect, it, vi } from 'vitest';
 import { createCourseCard } from '../../db/cardRepository';
 import { createCourse } from '../../db/courseRepository';
 import { previewCourseMerge } from '../../db/mergeCourses';
+import { recordReview } from '../../db/reviewRepository';
 import { db } from '../../db/schema';
 import { MergeWorkspace } from './MergeWorkspace';
 
@@ -98,4 +99,50 @@ it('sorts keyboard decisions, advances to the next card and applies only include
   for (let index = 0; index < 3; index++) fireEvent.keyDown(selected(), { key: 'ArrowLeft' });
   expect(rows.getByRole('heading', { name: 'Nothing to merge' })).toBeVisible();
   expect(rows.getByRole('button', { name: 'Merge' })).toBeDisabled();
+});
+
+it('enables Merge when identical courses still have progress to carry over', async () => {
+  await db.delete();
+  await db.open();
+  const destination = await createCourse('Biology');
+  const source = await createCourse('Biology copy');
+  await createCourseCard(destination.id, 'front_back', 'Osmosis', 'Water movement');
+  const sourceCard = await createCourseCard(source.id, 'front_back', 'Osmosis', 'Water movement');
+  await recordReview({
+    card: sourceCard,
+    deck: source,
+    kind: 'course',
+    sessionId: 'session-1',
+    eventId: 'event-1',
+    sessionKind: 'deck',
+    grade: 3,
+    correct: true,
+    responseTimeSec: 2,
+    distracted: false,
+    now: 1_700_000_000_000,
+  });
+
+  const preview = await previewCourseMerge(destination.id, { courseIds: [source.id], files: [] });
+  expect(preview.cardItems).toHaveLength(0);
+  expect(preview.progressUpdates).toBe(1);
+
+  const onApply = vi.fn();
+  render(
+    <LazyMotion features={domAnimation}>
+      <MergeWorkspace
+        preview={preview}
+        files={[]}
+        busy={false}
+        onEdit={() => {}}
+        onApply={onApply}
+      />
+    </LazyMotion>,
+  );
+  const workspace = screen.getByRole('region', { name: 'Merge review' });
+  const rows = within(workspace);
+  expect(rows.getByRole('heading', { name: 'Ready to merge' })).toBeVisible();
+  const mergeButton = rows.getByRole('button', { name: 'Merge' });
+  expect(mergeButton).toBeEnabled();
+  fireEvent.click(mergeButton);
+  expect(onApply).toHaveBeenCalledWith({ notes: {}, cards: {}, images: {} });
 });

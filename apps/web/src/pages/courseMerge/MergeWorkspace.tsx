@@ -230,7 +230,9 @@ export function MergeWorkspace({
   const activeRow = useRef<HTMLButtonElement>(null);
   const focusNextRow = useRef(false);
   const workspace = useRef<HTMLElement>(null);
-  const hasChanges = Boolean(preview.newLessons.length || counts.included);
+  const hasChanges = Boolean(
+    preview.newLessons.length || counts.included || preview.progressUpdates,
+  );
   const pinnedIndices = useMemo(() => [currentIndex], [currentIndex]);
   const list = useVirtualList({
     enabled: queuedItems.length > 0,
@@ -549,9 +551,16 @@ export function MergeWorkspace({
               )}
             </>
           )}
-          {!items.length && !preview.newLessons.length && (
-            <p className="text-sm text-ink-soft">There is no new content to merge.</p>
-          )}
+          {!items.length &&
+            !preview.newLessons.length &&
+            (preview.progressUpdates > 0 ? (
+              <div className="flex min-h-56 flex-col items-center justify-center gap-4 px-4 py-8 text-center">
+                <StudyDrawing kind="course" />
+                <h2 className="font-display text-2xl">Ready to merge</h2>
+              </div>
+            ) : (
+              <p className="text-sm text-ink-soft">There is no new content to merge.</p>
+            ))}
         </div>
       </div>
     </section>
