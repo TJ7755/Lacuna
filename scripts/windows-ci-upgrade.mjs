@@ -45,12 +45,11 @@ async function buildInstaller(env) {
       '--x64',
       '--config',
       'apps/desktop/electron-builder.yml',
-      // Skip 7z payload compression for CI upgrade probes; release builds keep default compression.
-      '--config.compression=store',
       '--publish',
       'never',
     ],
-    env,
+    // Use faster lossless compression for CI. The release builds with its usual compression.
+    { ...env, ELECTRON_BUILDER_COMPRESSION_LEVEL: '1' },
   );
   await run('bun', ['run', 'perf:check:electron-package'], env);
 }

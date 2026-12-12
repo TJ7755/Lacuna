@@ -124,6 +124,7 @@ for (const width of [1280, 390]) {
     expect(state.storage).toEqual({
       'existing-teacher-data': 'keep',
       'lacuna-ai-settings': '{"enabled":true}',
+      'lacuna-palette': 'volt',
       'lacuna-theme': 'dark',
     });
     expect(state.fits).toBe(true);
