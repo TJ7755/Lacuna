@@ -299,5 +299,13 @@ export async function markLessonComplete(
   });
 }
 
-export { snapshotLesson, restoreLesson, deleteLesson } from './lessonDeletion';
+export {
+  snapshotLesson,
+  snapshotLessons,
+  restoreLesson,
+  restoreLessons,
+  deleteLesson,
+  deleteLessons,
+  deleteLessonsWithSnapshot,
+} from './lessonDeletion';
 export type { LessonSnapshot } from './lessonDeletion';

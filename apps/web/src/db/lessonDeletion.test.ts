@@ -8,13 +8,18 @@ import {
   createLessonCard,
   createNote,
   deleteLesson,
+  deleteLessons,
+  deleteLessonsWithSnapshot,
   createCourseCard,
   createSequence,
   linkCardToLesson,
   recordReview,
   restoreLesson,
+  restoreLessons,
   snapshotLesson,
+  snapshotLessons,
   updateCourseAssessment,
+  updateLesson,
 } from './repository';
 import { listLessons } from './read';
 import { hydrateCardsWithHistory } from './reviewHistoryRead';
@@ -325,5 +330,172 @@ describe('deleteLesson', () => {
     const resolved = resolveAssessmentCoverage(retargeted!, lessons, [], []);
 
     expect(resolved.coveredLessons.map((lesson) => lesson.id)).toEqual([second.id]);
+  });
+});
+
+describe('deleteLessons', () => {
+  beforeEach(reset);
+
+  it('leaves persisted state untouched for empty or missing lesson ids', async () => {
+    const course = await createCourse('Batch empty');
+    const lesson = await createLesson(course.id, 'Keep');
+    const before = await Promise.all(db.tables.map((table) => table.toArray()));
+
+    expect(await snapshotLessons([])).toBeNull();
+    expect(await snapshotLessons(['missing-1', 'missing-2'])).toBeNull();
+    await deleteLessons([]);
+    await deleteLessons(['missing-1', 'missing-2']);
+
+    expect(await Promise.all(db.tables.map((table) => table.toArray()))).toEqual(before);
+    expect(await db.lessons.get(lesson.id)).toEqual(lesson);
+  });
+
+  it('deletes multiple lessons atomically, unassigns cards, removes notes and restores on undo', async () => {
+    const course = await createCourse('Batch biology');
+    const l1 = await createLesson(course.id, 'Cells');
+    const l2 = await createLesson(course.id, 'Tissues');
+    const l3 = await createLesson(course.id, 'Organs');
+    await createNote(l1.id, 'Cell note');
+    await createNote(l2.id, 'Tissue note');
+    await createNote(l3.id, 'Organ note');
+    const c1 = await createLessonCard(course.id, l1.id, 'front_back', 'Q1', 'A1');
+    const c2 = await createLessonCard(course.id, l2.id, 'front_back', 'Q2', 'A2');
+    const c3 = await createLessonCard(course.id, l3.id, 'front_back', 'Q3', 'A3');
+    await linkCardToLesson(l1.id, c3.id);
+
+    const snapshot = (await snapshotLessons([l1.id, l2.id, l1.id]))!;
+    expect(snapshot.lessons.map((l) => l.id)).toHaveLength(2);
+
+    await deleteLessons([l1.id, l2.id]);
+
+    expect((await listLessons(course.id)).map((l) => l.id)).toEqual([l3.id]);
+    expect(await db.notes.where('lessonId').anyOf([l1.id, l2.id]).count()).toBe(0);
+    expect(await db.notes.where('lessonId').equals(l3.id).count()).toBe(1);
+    expect(await db.cards.get(c1.id)).toMatchObject({ primaryLessonId: null });
+    expect(await db.cards.get(c2.id)).toMatchObject({ primaryLessonId: null });
+    expect(await db.cards.get(c3.id)).toMatchObject({ primaryLessonId: l3.id });
+    expect(await db.lessonCards.where('lessonId').equals(l1.id).count()).toBe(0);
+    expect(await db.tombstones.get(['lessons', l1.id])).toBeDefined();
+    expect(await db.tombstones.get(['lessons', l2.id])).toBeDefined();
+
+    await restoreLessons(snapshot);
+
+    expect((await listLessons(course.id)).map((l) => l.id)).toEqual([l1.id, l2.id, l3.id]);
+    expect(await db.notes.where('lessonId').anyOf([l1.id, l2.id]).count()).toBe(2);
+    expect(await db.cards.get(c1.id)).toMatchObject({ primaryLessonId: l1.id });
+    expect(await db.cards.get(c2.id)).toMatchObject({ primaryLessonId: l2.id });
+    expect(await db.lessonCards.where('lessonId').equals(l1.id).count()).toBe(1);
+    expect(await db.tombstones.get(['lessons', l1.id])).toBeUndefined();
+    expect(await db.tombstones.get(['lessons', l2.id])).toBeUndefined();
+  });
+
+  it('retargets assessment placement past consecutive deleted lessons to the nearest surviving predecessor', async () => {
+    const course = await createCourse('Consecutive delete');
+    const l1 = await createLesson(course.id, 'One');
+    const l2 = await createLesson(course.id, 'Two');
+    const l3 = await createLesson(course.id, 'Three');
+    const l4 = await createLesson(course.id, 'Four');
+    const midCheckpoint = await createCourseAssessment(course.id, 'Mid', Date.now() + 1000, {
+      afterLessonId: l3.id,
+      coverageMode: 'custom',
+      lessonIds: [l1.id, l2.id, l3.id],
+    });
+    const earlyCheckpoint = await createCourseAssessment(course.id, 'Early', Date.now() + 2000, {
+      afterLessonId: l2.id,
+    });
+
+    const snapshot = (await snapshotLessons([l2.id, l3.id]))!;
+    await deleteLessons([l2.id, l3.id]);
+
+    expect(await db.courseAssessments.get(midCheckpoint.id)).toMatchObject({
+      afterLessonId: l1.id,
+      lessonIds: [l1.id],
+      needsAuthorConfirmation: true,
+    });
+    expect(await db.courseAssessments.get(earlyCheckpoint.id)).toMatchObject({
+      afterLessonId: l1.id,
+      needsAuthorConfirmation: true,
+    });
+    expect((await listLessons(course.id)).map((l) => l.id)).toEqual([l1.id, l4.id]);
+
+    await restoreLessons(snapshot);
+
+    const restoredMid = await db.courseAssessments.get(midCheckpoint.id);
+    expect(restoredMid).toMatchObject({
+      afterLessonId: midCheckpoint.afterLessonId,
+      lessonIds: midCheckpoint.lessonIds,
+    });
+    expect(restoredMid?.needsAuthorConfirmation).toBeUndefined();
+    const restoredEarly = await db.courseAssessments.get(earlyCheckpoint.id);
+    expect(restoredEarly).toMatchObject({
+      afterLessonId: earlyCheckpoint.afterLessonId,
+    });
+    expect(restoredEarly?.needsAuthorConfirmation).toBeUndefined();
+  });
+
+  it('uses canonical lessonOrder for predecessor retargeting when orderIndex ties', async () => {
+    const course = await createCourse('Tied order');
+    const a = await createLesson(course.id, 'First created');
+    const b = await createLesson(course.id, 'Second created');
+    const c = await createLesson(course.id, 'Third');
+    // Force equal orderIndex with A created earlier, even if B has a smaller id.
+    await db.lessons.put({ ...a, id: 'lesson-z', orderIndex: 0, createdAt: 100 });
+    await db.lessons.put({ ...b, id: 'lesson-a', orderIndex: 0, createdAt: 200 });
+    await db.lessons.delete(a.id);
+    await db.lessons.delete(b.id);
+    const checkpoint = await createCourseAssessment(course.id, 'Check', Date.now() + 1000, {
+      afterLessonId: 'lesson-a',
+    });
+
+    await deleteLessonsWithSnapshot(['lesson-a', c.id]);
+
+    expect((await db.courseAssessments.get(checkpoint.id))?.afterLessonId).toBe('lesson-z');
+  });
+
+  it('advances write stamps past tombstones on restoreLessons and does not overwrite untouched assessments', async () => {
+    const course = await createCourse('Out of order undo');
+    const a = await createLesson(course.id, 'A');
+    const b = await createLesson(course.id, 'B');
+    const c = await createLesson(course.id, 'C');
+    const d = await createLesson(course.id, 'D');
+    const noteB = await createNote(b.id, 'Note B');
+    await db.lessons.update(b.id, { updatedAt: 10 });
+    await db.notes.update(noteB.id, { updatedAt: 10 });
+    const dCheckpoint = await createCourseAssessment(course.id, 'After D', Date.now() + 1000, {
+      afterLessonId: d.id,
+    });
+
+    const firstSnapshot = (await deleteLessonsWithSnapshot([b.id, c.id]))!;
+    const tombstoneB = (await db.tombstones.get(['lessons', b.id]))!;
+    const tombstoneNoteB = (await db.tombstones.get(['notes', noteB.id]))!;
+
+    // Delete D afterwards, which retargets dCheckpoint to A.
+    await deleteLesson(d.id);
+    expect((await db.courseAssessments.get(dCheckpoint.id))?.afterLessonId).toBe(a.id);
+
+    // Undoing the first deletion must not restore a dangling anchor to D, and must advance timestamps.
+    await restoreLessons(firstSnapshot);
+    expect((await db.courseAssessments.get(dCheckpoint.id))?.afterLessonId).toBe(a.id);
+    expect((await db.lessons.get(b.id))!.updatedAt).toBeGreaterThan(tombstoneB.deletedAt);
+    expect((await db.notes.get(noteB.id))!.updatedAt).toBeGreaterThan(tombstoneNoteB.deletedAt);
+  });
+
+  it('deletes and restores lessons with chained prerequisites without failing validation', async () => {
+    const course = await createCourse('Prerequisite chain');
+    const l1 = await createLesson(course.id, 'Foundations');
+    const l2 = await createLesson(course.id, 'Intermediate');
+    const l3 = await createLesson(course.id, 'Advanced');
+    await updateLesson(l2.id, { prerequisiteLessonIds: [l1.id] });
+    await updateLesson(l3.id, { prerequisiteLessonIds: [l1.id, l2.id] });
+
+    const snapshot = (await snapshotLessons([l1.id, l2.id]))!;
+    await deleteLessons([l1.id, l2.id]);
+
+    expect((await db.lessons.get(l3.id))?.prerequisiteLessonIds).toEqual([]);
+
+    await restoreLessons(snapshot);
+
+    expect((await db.lessons.get(l2.id))?.prerequisiteLessonIds).toEqual([l1.id]);
+    expect((await db.lessons.get(l3.id))?.prerequisiteLessonIds).toEqual([l1.id, l2.id]);
   });
 });
