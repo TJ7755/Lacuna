@@ -1,4 +1,4 @@
-import { fireEvent, render, screen } from '@testing-library/react';
+import { act, fireEvent, render, screen } from '@testing-library/react';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { ForecastChart } from './ForecastChart';
 import type { CourseForecast } from '@lacuna/core/fsrs/courseForecast';
@@ -148,5 +148,89 @@ describe('ForecastChart axis', () => {
     );
     expect(container.querySelectorAll('text.font-display')).toHaveLength(1);
     expect(screen.getByRole('button', { name: 'Fewer' })).toHaveAttribute('aria-expanded', 'true');
+  });
+
+  it('lets a new queue preview supersede a retained legend focus without unmounting legend buttons', () => {
+    const history = [0, 1, 2].map((k) => ({ at: NOW - (2 - k) * 9 * DAY, recall: 0.5 + k * 0.1 }));
+    const names = ['A', 'B', 'C', 'D', 'E'];
+    courseIds = names;
+    const recalls = [0.95, 0.85, 0.75, 0.65, 0.45];
+    const lines = names.map((name, i) => ({
+      id: name,
+      name,
+      status: 'behind' as const,
+      forecast: { ...forecast(7), ifStopped: recalls[i] },
+      history: history.map((point) => ({ ...point, recall: recalls[i] })),
+    }));
+    const { container, rerender } = render(
+      <ForecastChart
+        lines={lines}
+        compact
+        queueCourse={null}
+        now={NOW}
+        past={18}
+        future={12}
+        multiplier={0}
+      />,
+    );
+
+    const legendA = screen.getByRole('button', { name: 'A Behind' });
+    act(() => legendA.focus());
+    expect(container.querySelector('g[data-course-id="A"]')).toHaveStyle({ opacity: '1' });
+    expect(container.querySelector('g[data-course-id="B"]')).toHaveStyle({ opacity: '0' });
+
+    // A new queue hover supersedes the retained keyboard focus on A.
+    rerender(
+      <ForecastChart
+        lines={lines}
+        compact
+        queueCourse="B"
+        now={NOW}
+        past={18}
+        future={12}
+        multiplier={0}
+      />,
+    );
+    expect(container.querySelector('g[data-course-id="B"]')).toHaveStyle({ opacity: '1' });
+    expect(container.querySelector('g[data-course-id="A"]')).toHaveStyle({ opacity: '0' });
+    expect(legendA).toBeInTheDocument();
+
+    // A newer legend interaction still supersedes a retained queue focus.
+    const legendC = screen.getByRole('button', { name: 'C Behind' });
+    fireEvent.pointerEnter(legendC);
+    expect(container.querySelector('g[data-course-id="C"]')).toHaveStyle({ opacity: '1' });
+    expect(container.querySelector('g[data-course-id="B"]')).toHaveStyle({ opacity: '0' });
+
+    // Previewing a fifth course outside the spotlight keeps the legend buttons mounted.
+    rerender(
+      <ForecastChart
+        lines={lines}
+        compact
+        queueCourse="E"
+        now={NOW}
+        past={18}
+        future={12}
+        multiplier={0}
+      />,
+    );
+    expect(container.querySelector('g[data-course-id="E"]')).toHaveStyle({ opacity: '1' });
+    expect(screen.getByText('E')).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: 'A Behind' })).toBe(legendA);
+
+    // Clearing queue focus as keyboard focus enters the legend leaves the destination mounted.
+    rerender(
+      <ForecastChart
+        lines={lines}
+        compact
+        queueCourse={null}
+        now={NOW}
+        past={18}
+        future={12}
+        multiplier={0}
+      />,
+    );
+    act(() => legendA.focus());
+    expect(document.activeElement).toBe(legendA);
+    expect(container.querySelector('g[data-course-id="A"]')).toHaveStyle({ opacity: '1' });
   });
 });

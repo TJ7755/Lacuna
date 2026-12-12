@@ -100,6 +100,12 @@ export function ForecastChart({
   const titleId = useId();
   const { ref, W, H, narrow } = useChartSize(compact);
   const [preview, setFocus] = useState<string | null>(null);
+  const [prevQueueCourse, setPrevQueueCourse] = useState(queueCourse);
+  if (queueCourse !== prevQueueCourse) {
+    setPrevQueueCourse(queueCourse);
+    // A new queue interaction supersedes a retained legend preview.
+    if (queueCourse) setFocus(null);
+  }
   const [selected, setSelected] = useState<string | null>(null);
   const allExam = inputLines.every((line) => line.forecast.hasExam);
   const noExam = inputLines.every((line) => !line.forecast.hasExam);
@@ -214,6 +220,7 @@ export function ForecastChart({
   // Keep the legend still as its buttons gain focus. A queue preview can
   // instead show a course outside the default four.
   const isolated = direct && focus !== queueCourse ? null : focus;
+  const isolatedIndex = isolated ? lines.findIndex((line) => line.id === isolated) : -1;
   const labelled = lines.filter((line, index) =>
     isolated ? line.id === isolated : index < spotlit,
   );
@@ -225,19 +232,26 @@ export function ForecastChart({
   );
   const labelY = new Map(labelled.map((line, i) => [line.id, spread[i]]));
 
-  const legendItem = (line: ForecastLine, index: number) => (
+  const legendItem = (line: (typeof lines)[number], index: number) => (
     <li
       key={line.id}
       style={
         direct
           ? {
               position: 'absolute',
-              top: labelY.get(line.id),
+              top: labelY.get(line.id) ?? y(line.forecast.ifStopped),
               left: x(now) + 10,
               right: 49,
               transform: 'translateY(-50%)',
               color: colour(index),
-              opacity: focus && focus !== line.id ? 0.6 : 1,
+              opacity: isolated
+                ? isolated === line.id
+                  ? 1
+                  : 0
+                : focus && focus !== line.id
+                  ? 0.6
+                  : 1,
+              pointerEvents: isolated && isolated !== line.id ? 'none' : undefined,
             }
           : undefined
       }
@@ -314,9 +328,7 @@ export function ForecastChart({
         style={direct ? { height: H } : undefined}
         aria-label="Courses"
       >
-        {isolated && direct
-          ? legendItem(labelled[0], lines.indexOf(labelled[0]))
-          : lines.slice(0, spotlit).map((line, index) => legendItem(line, index))}
+        {lines.slice(0, spotlit).map((line, index) => legendItem(line, index))}
         {expanded && lines.slice(spotlit).map((line, index) => legendItem(line, spotlit + index))}
         {!compact && hidden > 0 && (
           <li>
@@ -334,6 +346,27 @@ export function ForecastChart({
           </li>
         )}
       </ul>
+      {isolated && direct && isolatedIndex >= spotlit && (
+        <div
+          aria-hidden="true"
+          className="pointer-events-none absolute inset-x-0 bottom-0 z-[1]"
+          style={{ height: H }}
+        >
+          <span
+            className="flex items-center text-sm font-semibold"
+            style={{
+              position: 'absolute',
+              top: labelY.get(isolated),
+              left: x(now) + 10,
+              right: 49,
+              transform: 'translateY(-50%)',
+              color: colour(isolatedIndex),
+            }}
+          >
+            <span className="max-w-36 truncate">{lines[isolatedIndex].name}</span>
+          </span>
+        </div>
+      )}
       <svg
         ref={ref}
         viewBox={`0 0 ${W} ${H}`}

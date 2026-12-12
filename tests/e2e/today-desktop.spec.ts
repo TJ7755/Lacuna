@@ -174,8 +174,15 @@ for (const count of [1, 10]) {
     await testInfo.attach(screenshot, { path, contentType: 'image/png' });
     if (count > 1) {
       await expect(queue.getByText('Done for today')).toHaveCount(6);
-      await rows.first().hover();
+      await names.first().focus();
       await expect(visibleSeries).toHaveCount(1);
+      await rows.first().hover();
+      const firstMenu = rows.first().getByRole('button', { name: /^More for/ });
+      await expect(visibleSeries).toHaveCount(1);
+      await expect(visibleSeries).toHaveAttribute(
+        'data-course-id',
+        (await firstMenu.getAttribute('data-course-menu-trigger'))!,
+      );
       const nextMenu = rows.nth(1).getByRole('button', { name: /^More for/ });
       await nextMenu.focus();
       await expect(visibleSeries).toHaveAttribute(
@@ -193,6 +200,8 @@ for (const count of [1, 10]) {
       await expect(page.getByRole('menuitem', { name: 'Archive' })).toBeFocused();
       await page.keyboard.press('Escape');
       await expect(lastMenu).toBeFocused();
+      await page.keyboard.press('Tab');
+      await expect(names.first()).toBeFocused();
     }
   });
 }
