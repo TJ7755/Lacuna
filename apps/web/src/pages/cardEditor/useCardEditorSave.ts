@@ -1,6 +1,7 @@
 import { useRef, useState } from 'react';
 import { recordUsageAction } from '../../usage/actions';
 import { canEditLessons, isLessonAuthoringMode } from '../../course/lessonViewMode';
+import { useDeleteCard } from '../../components/cards/useDeleteCard';
 import { useToast } from '../../components/ui/Toast';
 import {
   createLessonCard,
@@ -80,6 +81,24 @@ export function useCardEditorSave({
   const frontValid = content.frontValid && (!isAudio || isAudioCardFront(front));
   const editable = Boolean(course && canEditLessons(course));
   const canConfigureSpelling = editable && !course?.archived && !isStructured;
+  const deleteCard = useDeleteCard();
+  // A linked lesson may only remove its link, never delete the underlying card.
+  const canDelete =
+    editable && editing && card && (!lessonMode || card.primaryLessonId === lessonId);
+
+  async function handleDelete() {
+    if (!canDelete || savingRef.current || mediaBusy || draft.draftPrompt) return;
+    savingRef.current = true;
+    setSaving(true);
+    if (await deleteCard(card.id)) {
+      draft.clearSavedDraft();
+      returnTo.goBack();
+    } else {
+      savingRef.current = false;
+      setSaving(false);
+    }
+  }
+
   const canSave =
     editable &&
     !draft.draftPrompt &&
@@ -280,6 +299,8 @@ export function useCardEditorSave({
   return {
     setMediaBusy,
     handleSave,
+    handleDelete: canDelete ? handleDelete : undefined,
+    mediaBusy,
     saving,
     addedCount,
     formKey,
