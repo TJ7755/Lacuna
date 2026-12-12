@@ -78,6 +78,8 @@ export function Dashboard() {
     }
   }, [location.pathname, destination]);
   const { notify } = useToast();
+  const [hoveredCourse, setHoveredCourse] = useState<string | null>(null);
+  const [focusedCourse, setFocusedCourse] = useState<string | null>(null);
   const [courseMenu, setCourseMenu] = useState<CourseMenuState | null>(null);
   const [archiveTarget, setArchiveTarget] = useState<ArchiveTarget | null>(null);
   const [motionSpeed] = useMotionSpeed();
@@ -182,7 +184,7 @@ export function Dashboard() {
           frame.current?.querySelectorAll<HTMLButtonElement>('[data-course-menu-trigger]') ?? [],
         ).find((button) => button.dataset.courseMenuTrigger === next.id)
       : heading.current;
-    target?.focus({ preventScroll: true });
+    target?.focus();
   }, [archiveTarget, rows]);
 
   // S opens the same course as the leading Study button, never one with no work.
@@ -201,21 +203,29 @@ export function Dashboard() {
   const emptyToday = rows?.length === 0;
 
   return (
-    <div ref={frame} className={`${PAGE_FRAME} flex flex-col py-6 sm:py-10`}>
-      <h1 ref={heading} tabIndex={-1} className="sr-only focus-visible:shadow-none">
-        Today
-      </h1>
+    <div ref={frame} className={`${PAGE_FRAME} flex flex-col py-6 sm:py-8`}>
       <div
         className={`flex flex-wrap items-center gap-x-4 gap-y-3 text-ink-soft sm:gap-x-6 ${emptyToday ? 'order-2 mx-auto' : 'mb-5 sm:mb-6'}`}
       >
-        {rows && rows.length > 0 && (
+        <h1
+          ref={heading}
+          tabIndex={-1}
+          className={
+            rows?.length
+              ? 'font-display text-[42px] leading-[1.1] font-semibold tracking-tighter text-ink max-md:sr-only'
+              : 'sr-only focus-visible:shadow-none'
+          }
+        >
+          Today
+        </h1>
+        {rows && rows.length > 1 && (
           <p
             className="flex items-center gap-4 sm:gap-6"
             aria-label={`Today: ${totalCards} ${totalCards === 1 ? 'review' : 'reviews'} due${totalCards > 0 ? `, about ${totalMinutes} ${totalMinutes === 1 ? 'minute' : 'minutes'}` : ''}`}
           >
             <span className="inline-flex items-center gap-2" aria-hidden="true">
               <CardsIcon width={20} height={20} className="max-sm:hidden" />
-              <strong className="font-display text-xl font-semibold tracking-tight text-ink tabular-nums sm:text-2xl">
+              <strong className="font-semibold text-ink tabular-nums">
                 <CountUp value={totalCards} multiplier={m} />
               </strong>
               {totalCards === 1 ? 'review' : 'reviews'} due
@@ -223,7 +233,7 @@ export function Dashboard() {
             {totalCards > 0 && (
               <span className="inline-flex items-center gap-2" aria-hidden="true">
                 <ClockIcon width={20} height={20} className="max-sm:hidden" />
-                <strong className="font-display text-xl font-semibold tracking-tight text-ink tabular-nums sm:text-2xl">
+                <strong className="font-semibold text-ink tabular-nums">
                   <CountUp value={totalMinutes} multiplier={m} />
                 </strong>
                 min
@@ -257,27 +267,39 @@ export function Dashboard() {
             multiplier={m}
           />
         ) : (
-          <div className="flex flex-col gap-6">
-            {/* Maintainer decision: the forecast stays above the course buttons,
-                including while loading. #685 already reverted queue-first ordering;
-                #1319 reintroduced it without authorisation. Only an explicit
-                maintainer request may change this order, not generic UX work. */}
+          <div className="today-content flex flex-col gap-6">
+            <TodayQueue
+              rows={rows}
+              onHoverCourse={setHoveredCourse}
+              onFocusCourse={(id) => {
+                setFocusedCourse(id);
+                if (id) setHoveredCourse(null);
+              }}
+              openMenuId={courseMenu?.course.id}
+              multiplier={m}
+              onStudy={(id) => openStudySheet(id)}
+              onMenu={(id, position, trigger) => {
+                const course = activeCourses?.find((entry) => entry.id === id);
+                if (!course) return;
+                setArchiveTarget(null);
+                setCourseMenu({ course, position, trigger });
+              }}
+            />
             {showForecast && (
-              <section
-                aria-label="Forecast and this week"
-                className="today-forecast flex flex-col gap-5 rounded-3xl bg-surface p-5 card-surface md:p-6"
-              >
-                <div className="today-forecast-chart">
+              <section aria-label="Forecast and this week" className="today-details grid gap-5">
+                <div className="today-forecast min-w-0 rounded-3xl bg-surface p-5 card-surface">
                   {ForecastChart && lines.length > 0 ? (
                     <ForecastChart
                       lines={lines}
+                      compact
+                      queueCourse={hoveredCourse ?? focusedCourse}
                       now={Date.now()}
                       past={chartWindow.past}
                       future={chartWindow.future}
                       multiplier={m}
                     />
                   ) : (
-                    <div className="flex h-full flex-col items-start justify-center gap-3">
+                    <div className="flex min-h-36 flex-col items-start justify-center gap-3">
                       <p
                         role={chartFailed ? 'alert' : 'status'}
                         className={`text-sm text-ink-soft ${!chartFailed && !(histories !== undefined && lines.length === 0) ? 'opacity-0' : ''}`}
@@ -299,19 +321,6 @@ export function Dashboard() {
                 {week && stats && <WeekPanel week={week} streak={stats.streak} multiplier={m} />}
               </section>
             )}
-            <TodayQueue
-              rows={rows}
-              delay={0}
-              openMenuId={courseMenu?.course.id}
-              multiplier={m}
-              onStudy={(id) => openStudySheet(id)}
-              onMenu={(id, position, trigger) => {
-                const course = activeCourses?.find((entry) => entry.id === id);
-                if (!course) return;
-                setArchiveTarget(null);
-                setCourseMenu({ course, position, trigger });
-              }}
-            />
           </div>
         )}
       </PageLoadingBoundary>

@@ -374,10 +374,6 @@
   --flow-control-radius: 20px;
 }
 .flow-surface,
-.today-forecast {
-  border-radius: var(--flow-surface-radius);
-}
-.today-course-row,
 .study-target-tiles > label {
   border-radius: var(--flow-control-radius);
 }
@@ -400,15 +396,6 @@
   border-radius: inherit;
   pointer-events: none;
 }
-.today-forecast-chart {
-  flex: 1;
-  min-width: 0;
-}
-@media (min-width: 640px) {
-  .today-forecast {
-    min-height: clamp(340px, calc(100dvh - 220px), 496px);
-  }
-}
 .study-target-tiles {
   grid-template-columns: repeat(auto-fit, minmax(min(100%, 10rem), 1fr));
 }
@@ -417,8 +404,6 @@
     --flow-surface-radius: 36px;
     --flow-control-radius: 28px;
   }
-  .today-forecast,
-  .today-course-row,
   .flow-surface,
   [data-expanding-action],
   .study-target-tiles > label,

@@ -11,3 +11,75 @@
     margin-left: auto;
   }
 }
+
+.today-content {
+  container: today / inline-size;
+}
+
+.today-details {
+  grid-template-columns: minmax(0, 1fr);
+}
+
+.today-course-row {
+  border-bottom: 1px solid color-mix(in srgb, hsl(var(--line)) 58%, transparent);
+}
+
+.today-course-row:last-child {
+  border-bottom-color: transparent;
+}
+
+.today-course-row[data-lead] {
+  border-bottom-color: transparent;
+  background: color-mix(in srgb, hsl(var(--accent)) 6%, hsl(var(--surface)));
+}
+
+@container today (min-width: 42rem) {
+  .today-queue {
+    max-height: clamp(182px, calc(100dvh - 425px), 359px);
+    overflow-y: auto;
+    scrollbar-width: thin;
+    scrollbar-color: hsl(var(--line-strong)) transparent;
+    scroll-padding-block: 6px;
+  }
+
+  .today-course-row {
+    display: grid;
+    grid-template-columns: 10px minmax(0, 1fr) 8rem 6rem 6.375rem 2.75rem;
+    flex: 0 0 auto;
+    min-height: 59px;
+    padding-inline: 18px 8px;
+  }
+
+  .today-course-row[data-lead] {
+    min-height: 64px;
+  }
+
+  .today-course-due {
+    grid-column: 3;
+  }
+
+  .today-course-time {
+    grid-column: 4;
+  }
+
+  .today-course-state {
+    grid-column: 3 / 5;
+  }
+
+  .today-course-state:has(svg) {
+    grid-column: 5;
+  }
+
+  .today-course-row > [data-study-trigger] {
+    grid-column: 5;
+    min-height: 36px;
+  }
+
+  .today-course-row > [data-course-menu-trigger] {
+    grid-column: 6;
+  }
+
+  .today-details:has(.today-week) {
+    grid-template-columns: minmax(0, 1.93fr) minmax(0, 1fr);
+  }
+}

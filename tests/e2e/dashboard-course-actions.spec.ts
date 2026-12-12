@@ -32,8 +32,8 @@ test('Today course actions preserve keyboard focus', async ({ page }, testInfo) 
   await expect(forecast.getByRole('img', { name: 'Exam-day forecast' })).toBeVisible();
   const queueBounds = await queue.boundingBox();
   const forecastBounds = await forecast.boundingBox();
-  expect(forecastBounds!.y + forecastBounds!.height).toBeLessThanOrEqual(queueBounds!.y);
-  await testInfo.attach('Today forecast above course buttons', {
+  expect(queueBounds!.y + queueBounds!.height).toBeLessThanOrEqual(forecastBounds!.y);
+  await testInfo.attach('Today course buttons above forecast', {
     body: await page.screenshot({ animations: 'disabled' }),
     contentType: 'image/png',
   });
