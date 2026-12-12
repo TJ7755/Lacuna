@@ -3,7 +3,13 @@ import { beforeEach, describe, expect, it } from 'vitest';
 import type { Card, CourseRecord, Grade } from '@lacuna/core/db/types';
 import { db } from './schema';
 import { createCourse } from './courseRepository';
-import { createLesson, markLessonComplete, upsertLessonCardExposure } from './lessonRepository';
+import {
+  createLesson,
+  linkCardToLesson,
+  markLessonComplete,
+  upsertLessonCardExposure,
+} from './lessonRepository';
+import { reviewHistoryEntryIdForEvent } from '@lacuna/core/db/reviewHistory';
 import {
   createCourseCard,
   createLessonBasicReversedPair,
@@ -457,5 +463,227 @@ describe('mergeCourses progress preservation', () => {
       reps: reviewedCopy.reps,
       stability: reviewedCopy.stability,
     });
+  });
+
+  it('does not duplicate reviews when merging A into B and then B back into A', async () => {
+    const courseA = await createCourse('Course A');
+    const courseB = await createCourse('Course B');
+    const lessonA = await createLesson(courseA.id, 'Cells');
+    const cardA = await createLessonCard(
+      courseA.id,
+      lessonA.id,
+      'front_back',
+      'Osmosis',
+      'Movement of water',
+    );
+    const t1 = 1_700_000_000_000;
+    await reviewCard(courseA, cardA, { eventId: 'orig-1', grade: 3, now: t1 });
+
+    // Merge A -> B
+    const abInput = { courseIds: [courseA.id], files: [] };
+    const abPreview = await previewCourseMerge(courseB.id, abInput);
+    await mergeCourses(courseB.id, abInput, abPreview.fingerprint, { cards: {}, notes: {} });
+
+    // Merge B -> A: A already has the original review, so nothing should be duplicated.
+    const baInput = { courseIds: [courseB.id], files: [] };
+    const baPreview = await previewCourseMerge(courseA.id, baInput);
+    expect(baPreview).toMatchObject({ cardItems: [], newLessons: [], progressUpdates: 0 });
+    await mergeCourses(courseA.id, baInput, baPreview.fingerprint, { cards: {}, notes: {} });
+
+    expect(await db.reviewHistory.where('cardId').equals(cardA.id).count()).toBe(1);
+    expect((await db.reviewActivity.get(cardA.id))?.timestamps).toEqual([t1]);
+  });
+
+  it('does not overwrite an unrelated card review row when a generated merge eventId collides', async () => {
+    const destination = await createCourse('Destination');
+    const source = await createCourse('Source');
+    const other = await createCourse('Other');
+    const destCard = await createCourseCard(destination.id, 'front_back', 'Q', 'A');
+    const srcCard = await createCourseCard(source.id, 'front_back', 'Q', 'A');
+    const unrelatedCard = await createCourseCard(other.id, 'front_back', 'Other Q', 'Other A');
+
+    const t1 = 1_700_000_000_000;
+    const collidingEventId = `merge:${destCard.id}:plain`;
+    await reviewCard(other, unrelatedCard, { eventId: collidingEventId, grade: 3, now: t1 });
+    await reviewCard(source, srcCard, { eventId: 'plain', grade: 4, now: t1 + DAY_MS });
+
+    const input = { courseIds: [source.id], files: [] };
+    const preview = await previewCourseMerge(destination.id, input);
+    await mergeCourses(destination.id, input, preview.fingerprint, { cards: {}, notes: {} });
+
+    expect(await db.reviewHistory.where('cardId').equals(unrelatedCard.id).count()).toBe(1);
+    expect(
+      (await db.reviewHistory.get(reviewHistoryEntryIdForEvent(collidingEventId)))?.cardId,
+    ).toBe(unrelatedCard.id);
+    expect(await db.reviewHistory.where('cardId').equals(destCard.id).count()).toBe(1);
+  });
+
+  it('retains newer opaque memory when merging both a logged duplicate and an opaque duplicate', async () => {
+    const destination = await createCourse('Destination');
+    const loggedSource = await createCourse('Logged');
+    const opaqueSource = await createCourse('Opaque');
+    const loggedCard = await createCourseCard(loggedSource.id, 'front_back', 'Q', 'A');
+    const opaqueCard = await createCourseCard(opaqueSource.id, 'front_back', 'Q', 'A');
+
+    const t1 = 1_700_000_000_000;
+    const t2 = t1 + 5 * DAY_MS;
+    await reviewCard(loggedSource, loggedCard, { eventId: 'logged-1', grade: 3, now: t1 });
+    await db.cards.update(opaqueCard.id, {
+      reps: 8,
+      lapses: 1,
+      state: 2,
+      stability: 25,
+      stabilityFast: 25,
+      difficulty: 5,
+      lastReviewed: t2,
+      due: t2 + 25 * DAY_MS,
+      scheduledDays: 25,
+    });
+
+    const input = { courseIds: [loggedSource.id, opaqueSource.id], files: [] };
+    const preview = await previewCourseMerge(destination.id, input);
+    await mergeCourses(destination.id, input, preview.fingerprint, { cards: {}, notes: {} });
+
+    const [destCard] = await db.cards.where('courseId').equals(destination.id).toArray();
+    expect(destCard).toMatchObject({
+      reps: 8,
+      stability: 25,
+      lastReviewed: t2,
+      due: t2 + 25 * DAY_MS,
+    });
+  });
+
+  it('interleaves a source reset before its later review when merging into an opaque destination card', async () => {
+    const destination = await createCourse('Destination');
+    const source = await createCourse('Source');
+    const destCard = await createCourseCard(destination.id, 'front_back', 'Q', 'A');
+    const srcCard = await createCourseCard(source.id, 'front_back', 'Q', 'A');
+
+    const t0 = 1_700_000_000_000;
+    const tReset = t0 + DAY_MS;
+    const tReview = tReset + DAY_MS;
+    await db.cards.update(destCard.id, {
+      reps: 8,
+      state: 2,
+      stability: 12,
+      stabilityFast: 12,
+      difficulty: 5,
+      lastReviewed: t0,
+      due: t0 + 12 * DAY_MS,
+      scheduledDays: 12,
+    });
+    await db.cards.update(srcCard.id, {
+      scheduleEdits: [{ at: tReset, kind: 'reset' }],
+    });
+    await reviewCard(source, (await db.cards.get(srcCard.id))!, {
+      eventId: 'post-reset',
+      grade: 3,
+      now: tReview,
+    });
+
+    const input = { courseIds: [source.id], files: [] };
+    const preview = await previewCourseMerge(destination.id, input);
+    await mergeCourses(destination.id, input, preview.fingerprint, { cards: {}, notes: {} });
+
+    const updated = (await db.cards.get(destCard.id))!;
+    expect(updated.lastReviewed).toBe(tReview);
+    expect(updated.state).not.toBe(0);
+    expect(updated.due).not.toBeNull();
+    expect(await db.reviewHistory.where('cardId').equals(destCard.id).count()).toBe(1);
+  });
+
+  it('keeps distinct progress for two source occlusions that reuse the same region id', async () => {
+    const destination = await createCourse('Destination');
+    const source1 = await createCourse('Source 1');
+    const source2 = await createCourse('Source 2');
+    const image = await storeImageBlob(
+      new Blob(['diagram'], { type: 'image/png' }),
+      'image/png',
+      400,
+      300,
+    );
+    const occ1 = await createOcclusion(source1.id, null, 'Diagram A', image.hash, [
+      {
+        id: 'r1',
+        role: 'label',
+        shape: 'rectangle',
+        x: 0.1,
+        y: 0.1,
+        w: 0.2,
+        h: 0.1,
+        answerText: 'Nucleus',
+      },
+    ]);
+    const occ2 = await createOcclusion(source2.id, null, 'Diagram B', image.hash, [
+      {
+        id: 'r1',
+        role: 'label',
+        shape: 'rectangle',
+        x: 0.5,
+        y: 0.5,
+        w: 0.2,
+        h: 0.1,
+        answerText: 'Ribosome',
+      },
+    ]);
+    const [card1] = await cardsForOcclusion(occ1);
+    const [card2] = await cardsForOcclusion(occ2);
+    const t1 = 1_700_000_000_000;
+    const t2 = t1 + 4 * DAY_MS;
+    await reviewCard(source1, card1, { eventId: 'occ-a', grade: 3, now: t1 });
+    await reviewCard(source2, card2, { eventId: 'occ-b', grade: 4, now: t2 });
+
+    const input = { courseIds: [source1.id, source2.id], files: [] };
+    const preview = await previewCourseMerge(destination.id, input);
+    await mergeCourses(destination.id, input, preview.fingerprint, {
+      cards: {},
+      notes: {},
+      images: {},
+    });
+
+    const destOcclusions = await db.occlusions.where('courseId').equals(destination.id).toArray();
+    const destA = destOcclusions.find((entry) => entry.name === 'Diagram A')!;
+    const destB = destOcclusions.find((entry) => entry.name === 'Diagram B')!;
+    const [destCardA] = await cardsForOcclusion(destA);
+    const [destCardB] = await cardsForOcclusion(destB);
+    expect(destCardA.lastReviewed).toBe(t1);
+    expect(destCardB.lastReviewed).toBe(t2);
+  });
+
+  it('copies linked-lesson exposures for bank cards linked to matching lessons', async () => {
+    const destination = await createCourse('Destination');
+    const source = await createCourse('Source');
+    const destLesson = await createLesson(destination.id, 'Cells');
+    const sourceLesson = await createLesson(source.id, 'Cells');
+    const destCard = await createCourseCard(destination.id, 'front_back', 'Osmosis', 'Water');
+    const srcCard = await createCourseCard(source.id, 'front_back', 'Osmosis', 'Water');
+    await linkCardToLesson(destLesson.id, destCard.id);
+    await linkCardToLesson(sourceLesson.id, srcCard.id);
+    const t1 = 1_700_000_000_000;
+    await upsertLessonCardExposure(sourceLesson.id, srcCard.id, t1);
+
+    const input = { courseIds: [source.id], files: [] };
+    const preview = await previewCourseMerge(destination.id, input);
+    expect(preview.progressUpdates).toBe(1);
+    await mergeCourses(destination.id, input, preview.fingerprint, { cards: {}, notes: {} });
+
+    expect(await db.lessonCardExposures.get([destLesson.id, destCard.id])).toMatchObject({
+      taughtAt: t1,
+    });
+    expect((await previewCourseMerge(destination.id, input)).progressUpdates).toBe(0);
+  });
+
+  it('rejects a stale preview when a source lesson is completed during review', async () => {
+    const destination = await createCourse('Destination');
+    const source = await createCourse('Source');
+    const sourceLesson = await createLesson(source.id, 'Summary');
+
+    const input = { courseIds: [source.id], files: [] };
+    const preview = await previewCourseMerge(destination.id, input);
+    await markLessonComplete(sourceLesson.id, 1_700_000_000_000);
+
+    await expect(
+      mergeCourses(destination.id, input, preview.fingerprint, { cards: {}, notes: {} }),
+    ).rejects.toThrow('changed during review');
   });
 });

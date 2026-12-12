@@ -487,9 +487,11 @@ async function readPlan(courseId: string, input: CourseMergeInput) {
   for (const card of storedCards) {
     if (card.occlusionRegionId) destCardByRegionId.set(card.occlusionRegionId, card);
   }
-  const sourceCardByRegionId = new Map<string, Card>();
+  const sourceCardByRegionKey = new Map<string, Card>();
   for (const card of sourceCards.values()) {
-    if (card.occlusionRegionId) sourceCardByRegionId.set(card.occlusionRegionId, card);
+    if (card.courseId && card.occlusionRegionId) {
+      sourceCardByRegionKey.set(`${card.courseId}:${card.occlusionRegionId}`, card);
+    }
   }
   const localImagesById = new Map(localImages.map((image) => [image.id, image]));
   for (const [destOcclusionId, srcOcclusionIds] of duplicateOcclusionSources) {
@@ -499,8 +501,12 @@ async function readPlan(courseId: string, input: CourseMergeInput) {
       const destCard = destCardByRegionId.get(destRegion.id);
       if (!destCard) continue;
       const srcCardIds = srcOcclusionIds.flatMap((srcOccId) => {
-        const srcRegion = sourceOcclusions.get(srcOccId)?.regions[index];
-        const srcCard = srcRegion ? sourceCardByRegionId.get(srcRegion.id) : undefined;
+        const srcOcclusion = sourceOcclusions.get(srcOccId);
+        const srcRegion = srcOcclusion?.regions[index];
+        const srcCard =
+          srcOcclusion && srcRegion
+            ? sourceCardByRegionKey.get(`${srcOcclusion.courseId}:${srcRegion.id}`)
+            : undefined;
         return srcCard ? [srcCard.id] : [];
       });
       if (srcCardIds.length === 0) continue;
@@ -518,11 +524,28 @@ async function readPlan(courseId: string, input: CourseMergeInput) {
     [...storedLessons.map((lesson) => lesson.id), ...allSourceLessonIds],
   );
 
+  const existingDestLessonBySourceLesson = new Map<string, string>();
+  for (const lesson of allLessons) {
+    if (!lesson.existing) continue;
+    for (const srcLessonId of lesson.sourceLessonIds) {
+      existingDestLessonBySourceLesson.set(srcLessonId, lesson.existing.id);
+    }
+  }
+
   let progressUpdates = 0;
   for (const [destCardId, srcCardIds] of duplicateCardSources) {
     const destCard = storedCardsById.get(destCardId);
     if (!destCard) continue;
-    if (computeMergedCardProgress(destCard, srcCardIds, progressContext, 0, false).changed) {
+    if (
+      computeMergedCardProgress(
+        destCard,
+        srcCardIds,
+        progressContext,
+        0,
+        false,
+        existingDestLessonBySourceLesson,
+      ).changed
+    ) {
       progressUpdates++;
     }
   }
@@ -542,6 +565,14 @@ async function readPlan(courseId: string, input: CourseMergeInput) {
       card.updatedAt,
       progressContext.reviewsByCard.get(card.id)?.length ?? 0,
     ]);
+  const sourceCompletionStamp = [...new Set(allSourceLessonIds)].sort().flatMap((lessonId) => {
+    const completion = progressContext.completionsByLesson.get(lessonId);
+    return completion ? [[lessonId, completion.completedAt, completion.updatedAt]] : [];
+  });
+  const sourceExposureStamp = [...progressContext.exposuresByKey.entries()]
+    .filter(([, exposure]) => sourceCards.has(exposure.cardId))
+    .sort(([left], [right]) => left.localeCompare(right))
+    .map(([key, exposure]) => [key, exposure.taughtAt, exposure.updatedAt]);
   const fingerprint = JSON.stringify([
     destination.updatedAt,
     storedLessons.map(({ id, answerMode, requireCorrectSpelling }) => [
@@ -557,6 +588,8 @@ async function readPlan(courseId: string, input: CourseMergeInput) {
     excluded,
     progressUpdates,
     sourceProgressStamp,
+    sourceCompletionStamp,
+    sourceExposureStamp,
   ]);
   return {
     destination,
@@ -572,7 +605,7 @@ async function readPlan(courseId: string, input: CourseMergeInput) {
     fingerprint,
     duplicateCardSources,
     sourceOcclusions,
-    sourceCardByRegionId,
+    sourceCardByRegionKey,
     progressContext,
   };
 }
@@ -930,8 +963,12 @@ export async function mergeCourses(
         const destCard = createdByRegion.get(destRegion.id);
         if (!destCard) continue;
         const sourceCardIds = image.sourceOcclusionIds.flatMap((srcOccId) => {
-          const srcRegion = plan.sourceOcclusions.get(srcOccId)?.regions[index];
-          const srcCard = srcRegion ? plan.sourceCardByRegionId.get(srcRegion.id) : undefined;
+          const srcOcclusion = plan.sourceOcclusions.get(srcOccId);
+          const srcRegion = srcOcclusion?.regions[index];
+          const srcCard =
+            srcOcclusion && srcRegion
+              ? plan.sourceCardByRegionKey.get(`${srcOcclusion.courseId}:${srcRegion.id}`)
+              : undefined;
           return srcCard ? [srcCard.id] : [];
         });
         if (sourceCardIds.length > 0) {
@@ -939,7 +976,20 @@ export async function mergeCourses(
         }
       }
     }
-    await applyMergedCardProgress(tx, progressTargets, plan.progressContext, now);
+    const destLessonBySourceLesson = new Map<string, string>();
+    for (const lesson of plan.allLessons) {
+      const destLessonId = lessonIds.get(lesson.key)!;
+      for (const srcLessonId of lesson.sourceLessonIds) {
+        destLessonBySourceLesson.set(srcLessonId, destLessonId);
+      }
+    }
+    await applyMergedCardProgress(
+      tx,
+      progressTargets,
+      plan.progressContext,
+      now,
+      destLessonBySourceLesson,
+    );
     await applyMergedLessonCompletions(
       tx,
       plan.allLessons.map((lesson) => ({
