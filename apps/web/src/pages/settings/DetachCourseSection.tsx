@@ -10,12 +10,15 @@ export interface DetachCourseSectionProps {
   courseId: string;
   autoAcceptUpdates: boolean;
   reviewOnly?: boolean;
+  /** Omit the outer card wrapper when rendered inside a disclosure section. */
+  embedded?: boolean;
 }
 
 export function DetachCourseSection({
   courseId,
   autoAcceptUpdates,
   reviewOnly,
+  embedded = false,
 }: DetachCourseSectionProps) {
   const { notify } = useToast();
   const [confirming, setConfirming] = useState(false);
@@ -42,10 +45,14 @@ export function DetachCourseSection({
     }
   }
 
-  return (
-    <SettingsCard>
+  const content = (
+    <>
       <div className="flex flex-wrap items-center justify-between gap-4">
-        <h2 className="min-w-0 flex-[1_1_20rem] font-semibold text-ink">Shared course</h2>
+        {embedded ? (
+          <h3 className="min-w-0 flex-[1_1_20rem] text-sm font-medium text-ink">Shared course</h3>
+        ) : (
+          <h2 className="min-w-0 flex-[1_1_20rem] font-semibold text-ink">Shared course</h2>
+        )}
         {confirming ? (
           <ConfirmInline
             message="Detach this course? Updates will pause until you link it again."
@@ -75,6 +82,8 @@ export function DetachCourseSection({
           />
         </div>
       )}
-    </SettingsCard>
+    </>
   );
+
+  return embedded ? <div>{content}</div> : <SettingsCard>{content}</SettingsCard>;
 }

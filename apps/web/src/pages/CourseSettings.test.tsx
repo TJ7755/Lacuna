@@ -286,10 +286,15 @@ describe('CourseSettings', () => {
     expect(mockUpdateCourse).toHaveBeenCalledWith('course-1', { learnFirst: false });
   });
 
-  it('offers detaching only on a locked shared copy', () => {
+  it('offers detaching only on a locked shared copy inside Course source', () => {
     const { unmount } = renderPage();
+    const unlinkedTrigger = screen.getByRole('button', { name: /^Course source/ });
+    expect(unlinkedTrigger).toHaveTextContent('Not linked');
+    openSettings('Course source');
     expect(screen.queryByRole('heading', { name: 'Shared course' })).not.toBeInTheDocument();
+    expect(screen.getByRole('button', { name: 'Link course' })).toBeInTheDocument();
     unmount();
+
     mockCourse = {
       ...course,
       distributedCopy: {
@@ -300,7 +305,46 @@ describe('CourseSettings', () => {
       },
     };
     renderPage();
+    const sharedTrigger = screen.getByRole('button', { name: /^Course source/ });
+    expect(sharedTrigger).toHaveTextContent('Shared · Manual updates');
+    openSettings('Course source');
     expect(screen.getByRole('heading', { name: 'Shared course' })).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: 'Detach course' })).toBeInTheDocument();
+  });
+
+  it('places Merge courses inside Course details and collapses Class insights into a disclosure', () => {
+    const { unmount } = renderPage();
+    expect(screen.queryByRole('button', { name: /^Class insights/ })).not.toBeInTheDocument();
+    expect(screen.queryByRole('link', { name: 'Open merge editor' })).not.toBeInTheDocument();
+    openSettings('Course details');
+    expect(screen.getByRole('link', { name: 'Open merge editor' })).toHaveAttribute(
+      'data-href',
+      '/course/course-1/merge',
+    );
+    unmount();
+
+    mockCourse = {
+      ...course,
+      distributedCopy: {
+        lineageId: 'lineage-1',
+        revision: 1,
+        locked: true,
+        autoAcceptUpdates: true,
+      },
+    };
+    renderPage();
+    expect(screen.getByRole('button', { name: /^Course source/ })).toHaveTextContent(
+      'Shared · Auto-updates on',
+    );
+    openSettings('Course details');
+    expect(screen.queryByRole('link', { name: 'Open merge editor' })).not.toBeInTheDocument();
+    const insightsTrigger = screen.getByRole('button', { name: /^Class insights/ });
+    expect(insightsTrigger).toHaveAttribute('aria-expanded', 'false');
+    expect(insightsTrigger).toHaveTextContent('Not connected');
+    openSettings('Class insights');
+    expect(
+      screen.getByRole('switch', { name: 'Share insights with your teacher' }),
+    ).toBeInTheDocument();
   });
 
   it('edits the final date through the shared assessment editor', () => {

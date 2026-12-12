@@ -373,11 +373,13 @@ async function followsPublisherUpdates(browser: Browser, linkedClass: boolean) {
   await expect(student.getByText('Mitosis stages', { exact: true }).first()).toBeVisible();
 
   await student.goto(`/#/course/${studentCourseId}/settings`);
+  await student.getByRole('button', { name: /^Course source/ }).click();
   const automaticUpdates = student.getByRole('switch', { name: 'Apply updates automatically' });
   await expect(automaticUpdates).toBeChecked();
   await automaticUpdates.click();
   await expect(automaticUpdates).not.toBeChecked();
   await student.reload();
+  await student.getByRole('button', { name: /^Course source/ }).click();
   await expect(automaticUpdates).not.toBeChecked();
 
   // After opting out, an author edit queues for review.

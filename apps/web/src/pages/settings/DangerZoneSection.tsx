@@ -23,6 +23,8 @@ export interface DangerZoneSectionProps {
   onRestore: (snapshot: unknown) => Promise<void>;
   /** Called after deletion completes, typically to navigate away. */
   onDeleted: () => void;
+  /** Omit the outer card wrapper when combined inside a shared lifecycle card. */
+  embedded?: boolean;
 }
 
 /**
@@ -37,6 +39,7 @@ export function DangerZoneSection({
   onDelete,
   onRestore,
   onDeleted,
+  embedded = false,
 }: DangerZoneSectionProps) {
   const { notify } = useToast();
   const [confirming, setConfirming] = useState(false);
@@ -72,8 +75,8 @@ export function DangerZoneSection({
     }
   }
 
-  return (
-    <SettingsCard>
+  const content = (
+    <>
       <div className="mb-1 font-semibold text-negative">Danger zone</div>
       <p className="mb-4 text-sm text-ink-soft">{description}</p>
       <ConfirmInlineSwap
@@ -87,6 +90,8 @@ export function DangerZoneSection({
           Delete {entityLabel}
         </Button>
       </ConfirmInlineSwap>
-    </SettingsCard>
+    </>
   );
+
+  return embedded ? <div>{content}</div> : <SettingsCard>{content}</SettingsCard>;
 }
