@@ -2,7 +2,7 @@ import 'fake-indexeddb/auto';
 import type { ReactNode } from 'react';
 import { act, render, renderHook, waitFor } from '@testing-library/react';
 import { beforeEach, expect, it, vi } from 'vitest';
-import { createCourse, createCourseCard } from '../db/repository';
+import { createCourse, createCourseCard, createLesson, linkCardToLesson } from '../db/repository';
 import { db } from '../db/schema';
 import {
   ShellCourseDataProvider,
@@ -334,4 +334,47 @@ it('assigns colours from all active courses and updates membership without using
       ['c', 'hsl(var(--series-2))'],
     ]),
   );
+});
+
+it('recomputes Today summaries when explicit lesson links place cards under a checkpoint', async () => {
+  const day = 86_400_000;
+  const now = Date.parse('2027-06-01T09:00:00Z');
+  const clock = vi.spyOn(Date, 'now').mockReturnValue(now);
+  try {
+    const course = await createCourse('Chemistry', { examDate: now + 90 * day });
+    const covered = await createLesson(course.id, 'Bonding');
+    const later = await createLesson(course.id, 'Polymers');
+    await createCourseAssessment(course.id, 'Midterm', now + 10 * day, {
+      afterLessonId: covered.id,
+    });
+    const card = await createCourseCard(course.id, 'front_back', 'Covalent bond', 'Shared pair');
+    await db.cards.update(card.id, {
+      primaryLessonId: later.id,
+      state: 2,
+      reps: 3,
+      stability: 30,
+      stabilityFast: 30,
+      difficulty: 5,
+      lastReviewed: now - day,
+      due: now + 29 * day,
+    });
+    await linkCardToLesson(covered.id, card.id);
+
+    const { result } = renderHook(
+      () => ({ sidebar: useSidebarData(), dashboard: useCourseDashboardData() }),
+      {
+        wrapper: ({ children }: { children: ReactNode }) => (
+          <ShellCourseDataProvider includeDashboard>{children}</ShellCourseDataProvider>
+        ),
+      },
+    );
+    await waitFor(() => expect(result.current.dashboard?.summaries[course.id]).toBeDefined());
+    const sidebarSummary = result.current.sidebar!.summaries[course.id];
+    const dashboardSummary = result.current.dashboard!.summaries[course.id];
+    // The linked card's earlier checkpoint horizon yields higher recall than the 90-day final.
+    expect(dashboardSummary.mastery!).toBeGreaterThan(sidebarSummary.mastery! + 0.05);
+    expect(dashboardSummary.examPracticeEligible).toBe(0);
+  } finally {
+    clock.mockRestore();
+  }
 });

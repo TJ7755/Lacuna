@@ -190,10 +190,8 @@ export function ShellCourseDataProvider({
         const now = Date.now();
         const reviewStats = studyReviewStats(cards, now, activity);
         const sidebar = sidebarAt(now, reviewStats);
-        const linkedLessonExamDates =
-          links.length > lessonLinks.length &&
-          lessons.some((lesson) => lesson.examDate !== undefined);
-        const dashboardSummaries = linkedLessonExamDates
+        const hasExtraCoverageLinks = links.length !== lessonLinks.length;
+        const dashboardSummaries = hasExtraCoverageLinks
           ? computeCourseSummaries(
               courses,
               lessons,
