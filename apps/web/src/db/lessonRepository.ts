@@ -308,4 +308,4 @@ export {
   deleteLessons,
   deleteLessonsWithSnapshot,
 } from './lessonDeletion';
-export type { LessonSnapshot, LessonsSnapshot } from './lessonDeletion';
+export type { LessonSnapshot } from './lessonDeletion';
