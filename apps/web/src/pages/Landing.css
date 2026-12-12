@@ -1,10 +1,10 @@
 .landing-page {
   --cinema: #131910;
-  --ink: #102e3c;
+  --landing-ink: #102e3c;
   --ivory: #f6f8f4;
   --amber: #ffbc79;
   --stone: #bdd0d6;
-  --paper: #faf9f3;
+  --landing-paper: #faf9f3;
   --section-space: clamp(72px, 8vw, 126px);
   --landing-gutter: max(7vw, calc((100vw - 1200px) / 2));
   background: var(--cinema);
@@ -18,14 +18,14 @@
 }
 
 .landing-page main {
-  background: var(--paper);
-  color: var(--ink);
+  background: var(--landing-paper);
+  color: var(--landing-ink);
 }
 .motion-opening h1 {
   font-family: Georgia, 'Times New Roman', serif;
   letter-spacing: -0.045em;
 }
-.landing-page h2 {
+.landing-page h2:not(.qs-part-bar h2) {
   font-family: Georgia, 'Times New Roman', serif;
   letter-spacing: -0.045em;
   font-size: clamp(38px, 4.6vw, 68px);
@@ -69,6 +69,11 @@
   height: 24px;
   flex: none;
 }
+@media (hover: hover) {
+  .landing-faq summary:hover svg {
+    color: #35677a;
+  }
+}
 .landing-faq details[open] summary svg {
   transform: rotate(45deg);
 }
@@ -80,7 +85,7 @@
 .landing-ending {
   text-align: center;
   color: var(--ivory);
-  background: var(--ink) url('/landing/dusk.webp') center bottom / cover;
+  background: var(--landing-ink) url('/landing/dusk.webp') center bottom / cover;
   padding: clamp(68px, 7vw, 124px) 24px max(260px, 22vw);
 }
 .landing-ending h2 {
@@ -169,11 +174,11 @@
   min-height: 44px;
 }
 .landing-page .landing-skip:focus-visible {
-  background: var(--ink);
+  background: var(--landing-ink);
   padding: 12px;
 }
 .landing-page main :focus-visible {
-  outline-color: var(--ink);
+  outline-color: var(--landing-ink);
 }
 .landing-page .motion-opening-pause:focus-visible,
 .landing-page .landing-ending :focus-visible,

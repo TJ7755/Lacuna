@@ -1,9 +1,35 @@
-import { useState } from 'react';
+import { lazy, Suspense, useCallback, useEffect, useRef, useState } from 'react';
 import './LandingFeatures.css';
 
+const LandingPractice = lazy(() => import('./LandingPractice'));
+
 export function LandingFeatures() {
-  const [exam, setExam] = useState(false);
-  const [revealed, setRevealed] = useState(false);
+  const stage = useRef<HTMLDivElement>(null);
+  const [nearViewport, setNearViewport] = useState(false);
+  const entry = useRef<HTMLButtonElement>(null);
+  const [ready, setReady] = useState(false);
+  const onReady = useCallback(() => {
+    if (document.activeElement === entry.current) {
+      stage.current
+        ?.querySelector<HTMLButtonElement>('[role="radio"][aria-checked="true"]')
+        ?.focus({ preventScroll: true });
+    }
+    setReady(true);
+  }, []);
+  useEffect(() => {
+    const target = stage.current;
+    if (!target) return;
+    const observer = new IntersectionObserver(
+      ([entry]) => {
+        if (!entry.isIntersecting) return;
+        observer.disconnect();
+        setNearViewport(true);
+      },
+      { rootMargin: '600px' },
+    );
+    observer.observe(target);
+    return () => observer.disconnect();
+  }, []);
   return (
     <section className="landing-feature" aria-labelledby="practice-title">
       <div className="landing-feature-copy">
@@ -15,49 +41,23 @@ export function LandingFeatures() {
       </div>
       <div className="landing-practice">
         <div className="landing-feature-visual" aria-hidden="true" />
-        <div className="landing-example">
-          <div className="landing-modes" role="group" aria-label="Practice example">
-            <button aria-pressed={!exam} onClick={() => setExam(false)}>
-              Flashcard
+        <div className="landing-practice-content" ref={stage}>
+          {!ready && (
+            <button
+              ref={entry}
+              type="button"
+              className="landing-open-practice"
+              onFocus={() => setNearViewport(true)}
+              onClick={() => setNearViewport(true)}
+            >
+              Try practice
             </button>
-            <button aria-pressed={exam} onClick={() => setExam(true)}>
-              Exam question
-            </button>
-          </div>
-          <div className="landing-prompt" aria-live="polite">
-            {exam ? (
-              <>
-                <h3>Describe osmosis.</h3>
-                <blockquote>
-                  “Water molecules move through a partially permeable membrane.”
-                </blockquote>
-                <div className="landing-mark">
-                  <strong>2 / 3 marks</strong>
-                  <p>
-                    For the last mark, give the direction of movement, from a dilute solution to a
-                    more concentrated one.
-                  </p>
-                </div>
-              </>
-            ) : (
-              <>
-                <h3>What is osmosis?</h3>
-                {revealed && (
-                  <p>
-                    The net movement of water molecules from a dilute solution to a more
-                    concentrated solution through a partially permeable membrane.
-                  </p>
-                )}
-                <button
-                  className="landing-reveal"
-                  aria-expanded={revealed}
-                  onClick={() => setRevealed(!revealed)}
-                >
-                  {revealed ? 'Hide answer' : 'Reveal answer'}
-                </button>
-              </>
-            )}
-          </div>
+          )}
+          {nearViewport && (
+            <Suspense fallback={null}>
+              <LandingPractice onReady={onReady} />
+            </Suspense>
+          )}
         </div>
       </div>
     </section>

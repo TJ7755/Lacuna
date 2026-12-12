@@ -6,7 +6,7 @@
   padding: max(128px, 17svh) 24px max(260px, 38svh);
   text-align: center;
   background: #dce9e6 url('/landing/lake.webp') center bottom / 100% 100% no-repeat;
-  color: var(--ink);
+  color: var(--landing-ink);
 }
 .motion-opening h1 {
   font-size: clamp(56px, min(6.55vw, 10.5svh), 108px);
@@ -36,7 +36,7 @@
   font-weight: 550;
 }
 .motion-opening .landing-cta {
-  background: var(--ink);
+  background: var(--landing-ink);
   color: white;
   padding-inline: 30px;
   border-radius: 40px;
@@ -70,7 +70,7 @@
   cursor: pointer;
 }
 .motion-header {
-  color: var(--ink);
+  color: var(--landing-ink);
 }
 .motion-header-actions {
   gap: 32px;
@@ -87,7 +87,7 @@
 }
 .motion-header a:focus-visible,
 .motion-opening-actions a:focus-visible {
-  outline-color: var(--ink);
+  outline-color: var(--landing-ink);
 }
 @media (max-aspect-ratio: 4/3) {
   .motion-opening {

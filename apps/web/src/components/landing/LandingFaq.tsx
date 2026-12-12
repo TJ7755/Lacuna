@@ -18,7 +18,7 @@ export function LandingFaq() {
       <div>
         {questions.map(([question, answer]) => (
           <details key={question}>
-            <summary>
+            <summary data-press="none">
               {question}
               <svg aria-hidden="true" focusable="false" viewBox="0 0 20 20" fill="none">
                 <path d="M4 10h12M10 4v12" stroke="currentColor" strokeWidth="1.5" />

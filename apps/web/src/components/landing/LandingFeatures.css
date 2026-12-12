@@ -14,6 +14,22 @@
   justify-items: center;
   padding: clamp(44px, 6vw, 88px) 20px;
 }
+.landing-practice-content {
+  display: grid;
+  width: 100%;
+  justify-items: center;
+  grid-template-rows: auto 1fr;
+  gap: 24px;
+  min-height: 492px;
+}
+.landing-open-practice {
+  grid-row: 1 / -1;
+  align-self: center;
+  border-radius: 9999px;
+  padding: 12px 22px;
+  color: white;
+  background: var(--landing-ink);
+}
 .landing-feature-visual {
   position: absolute;
   inset: 0;
@@ -21,77 +37,46 @@
   background: #8cbcc8 url('/landing/pond.webp') center / cover;
   border-radius: 24px;
 }
-.landing-example {
-  background: #fffef9;
-  padding: 28px clamp(20px, 3vw, 48px);
-  width: min(100%, 480px);
-  border-radius: 16px;
-  box-shadow: 0 18px 46px #092e4036;
-  display: flex;
-  flex-direction: column;
-  align-items: center;
-  min-height: 364px;
+/* Let both examples contribute to the same track without exposing inactive controls. */
+.landing-examples {
+  display: grid;
+  width: min(100%, 580px);
+  color: hsl(var(--ink));
+  font-family: var(--font-body);
+  text-align: left;
 }
-.landing-modes {
-  display: flex;
-  padding: 4px;
-  border-radius: 32px;
+.landing-examples > div {
+  grid-area: 1 / 1;
+  transition-property: visibility;
+  align-self: center;
+  min-width: 0;
+}
+.landing-examples > [inert] {
+  visibility: hidden;
+}
+.landing-flashcard .study-controls {
+  color: hsl(var(--ink));
+}
+.landing-examples .qs-preview-answer {
+  max-height: 180px;
+  resize: none;
+}
+.landing-practice .landing-modes {
   background: #e5edef;
 }
-.landing-modes button,
-.landing-reveal {
-  padding: 10px 18px;
-  color: var(--ink);
-  font-size: 15px;
-  font-weight: 550;
-  background: transparent;
-  border: none;
-  border-radius: 28px;
-  cursor: pointer;
+
+.landing-modes button {
+  color: var(--landing-ink);
 }
-.landing-modes button[aria-pressed='true'] {
+
+.landing-modes button[aria-checked='true'] {
   color: white;
-  background: var(--ink);
 }
-.landing-modes button:hover,
-.landing-reveal:hover {
-  text-decoration: underline;
-  text-underline-offset: 4px;
+
+.landing-modes button > [aria-hidden='true'] {
+  background: var(--landing-ink);
 }
-.landing-prompt {
-  display: flex;
-  flex: 1;
-  flex-direction: column;
-  align-items: center;
-  justify-content: center;
-  gap: 18px;
-  padding-top: 22px;
-}
-.landing-prompt h3 {
-  font:
-    400 clamp(26px, 3vw, 36px)/1.12 Georgia,
-    serif;
-  letter-spacing: -0.04em;
-}
-.landing-prompt p,
-.landing-prompt blockquote {
-  font-size: 16px;
-  line-height: 1.45;
-  margin: 0;
-}
-.landing-mark {
-  border-top: 1px solid #d6e1e3;
-  padding-top: 14px;
-}
-.landing-mark strong {
-  display: block;
-  margin-bottom: 6px;
-  color: #925018;
-}
-.landing-reveal {
-  border: 1px solid #9badb4;
-  min-height: 44px;
-}
+
 @media (max-width: 700px) {
   .landing-feature {
     padding-inline: 0;
@@ -107,12 +92,37 @@
   .landing-practice {
     padding: 64px 6vw;
   }
-  .landing-modes button {
-    font-size: 14px;
-    padding: 10px 12px;
-  }
-  .landing-example {
-    padding-inline: 14px;
-    min-height: 414px;
-  }
+}
+
+/* The normal danger hover assumes an opaque parent behind the tinted button. */
+.landing-flashcard .study-controls button.bg-surface-raised:hover {
+  background-color: color-mix(in srgb, hsl(var(--negative)) 12%, hsl(var(--surface-raised)));
+}
+
+.landing-examples .qs-paper {
+  display: grid;
+}
+
+.landing-examples :is(.qs-answer-field, .qs-preview-scheme) {
+  grid-area: 3 / 1;
+  margin-top: 16px;
+}
+
+.landing-examples .qs-preview-answer {
+  display: block;
+  margin: 0;
+}
+
+.landing-examples .qs-preview-scheme {
+  border: 0;
+  padding: 0;
+}
+
+.landing-examples .qs-paper:has(button[aria-expanded='true']) .qs-answer-field {
+  visibility: hidden;
+}
+
+.landing-examples .qs-paper > button {
+  grid-area: 4 / 1;
+  justify-self: start;
 }

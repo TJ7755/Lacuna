@@ -20,7 +20,13 @@ const setting = createLocalSetting<MotionSpeed>({
   parse: (raw) => (raw === 'slow' || raw === 'fast' ? raw : 'normal'),
 });
 
-const readMotionSpeed = setting.read;
+function readMotionSpeed(): MotionSpeed {
+  try {
+    return setting.read();
+  } catch {
+    return 'normal';
+  }
+}
 const writeMotionSpeed = setting.write;
 
 export function speedMultiplier(speed?: MotionSpeed): number {
