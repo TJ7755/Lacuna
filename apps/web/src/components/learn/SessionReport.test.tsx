@@ -8,32 +8,6 @@ vi.mock('../../state/motionSpeed', () => ({
   speedMultiplier: () => 1,
 }));
 
-vi.mock('../analytics/useChartColours', () => ({
-  useChartColours: () => ({
-    accent: 'hsl(220 90% 56%)',
-    ink: 'hsl(220 20% 10%)',
-    inkSoft: 'hsl(220 10% 50%)',
-    inkFaint: 'hsl(220 10% 70%)',
-    line: 'hsl(220 10% 90%)',
-    positive: 'hsl(150 60% 45%)',
-    surface: 'hsl(220 20% 98%)',
-  }),
-}));
-
-vi.mock('recharts', () => ({
-  BarChart: ({ children }: { children: React.ReactNode }) => (
-    <div data-testid="bar-chart">{children}</div>
-  ),
-  Bar: () => null,
-  Cell: () => null,
-  XAxis: () => null,
-  YAxis: () => null,
-  Tooltip: () => null,
-  ResponsiveContainer: ({ children }: { children: React.ReactNode }) => (
-    <div data-testid="responsive-container">{children}</div>
-  ),
-}));
-
 const mockSummary: SessionSummary = {
   events: [
     { grade: 3, correct: true, responseTimeSec: 2.5, distracted: false },
@@ -50,13 +24,12 @@ const mockSummary: SessionSummary = {
 };
 
 describe('SessionReport', () => {
-  it('loads the grading chart alongside the report before details open', async () => {
+  it('shows exact rating counts including unused grades without hovering', () => {
     render(<SessionReport summary={mockSummary} onReturn={vi.fn()} />);
-    expect(screen.getByRole('button', { name: /Session details/ })).toHaveAttribute(
-      'aria-expanded',
-      'false',
-    );
-    expect(await screen.findByTestId('bar-chart')).toBeInTheDocument();
+    fireEvent.click(screen.getByRole('button', { name: 'Session details' }));
+    for (const [grade, count] of Object.entries({ Again: 1, Hard: 0, Good: 1, Easy: 1 })) {
+      expect(screen.getByText(grade).nextElementSibling).toHaveTextContent(String(count));
+    }
   });
 
   it('reports progress changes in percentage points with a named progress bar', () => {

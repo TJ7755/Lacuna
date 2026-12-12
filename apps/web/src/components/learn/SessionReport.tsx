@@ -1,4 +1,4 @@
-import { lazy, Suspense, useId, useMemo, useState, type CSSProperties } from 'react';
+import { useId, useMemo, useState, type CSSProperties } from 'react';
 import { Button } from '../ui/Button';
 import { ProgressBar } from '../ui/ProgressBar';
 import { Burst, CountUp } from '../ui/Celebration';
@@ -8,7 +8,7 @@ import { STUDY_COLUMN } from './studyHeaderLayout';
 import type { SessionSummary } from './types';
 import './SessionReport.css';
 
-const GradeChart = lazy(() => import('./GradeChart'));
+const GRADE_LABELS: Record<number, string> = { 1: 'Again', 2: 'Hard', 3: 'Good', 4: 'Easy' };
 
 export function SessionReport({
   summary,
@@ -45,6 +45,16 @@ export function SessionReport({
     return events.reduce((s, e) => s + e.responseTimeSec, 0) / events.length;
   }, [events]);
 
+  const gradeData = useMemo(() => {
+    const counts: Record<number, number> = { 1: 0, 2: 0, 3: 0, 4: 0 };
+    for (const e of events) counts[e.grade]++;
+    return [1, 2, 3, 4].map((g) => ({
+      grade: GRADE_LABELS[g],
+      count: counts[g],
+      g,
+    }));
+  }, [events]);
+
   const { masteryBefore, masteryAfter } = summary;
   const delta =
     masteryBefore === null || masteryAfter === null
@@ -57,18 +67,55 @@ export function SessionReport({
       style={{ '--session-motion': m } as CSSProperties}
       aria-label="Session report"
     >
-      <h1 className="relative">
-        {total > 0 && (summary.reachedGoal || accuracy >= 80) && (
-          <Burst trigger="session" multiplier={m} count={26} spread={150} />
+      <div className="session-report-heading">
+        <h1 className="relative">
+          {total > 0 && (summary.reachedGoal || accuracy >= 80) && (
+            <Burst trigger="session" multiplier={m} count={26} spread={150} />
+          )}
+          {summary.reachedGoal
+            ? 'Goal reached.'
+            : summary.timeLimitReached
+              ? 'Time’s up'
+              : summary.limitReached
+                ? 'You’ve hit your daily limit'
+                : 'Nice work'}
+        </h1>
+        {summary.reachedGoal && (
+          <svg aria-hidden="true" viewBox="0 0 140 104" className="session-report-cards">
+            <g stroke="hsl(var(--paper))" strokeWidth="3">
+              <rect
+                x="12"
+                y="21"
+                width="74"
+                height="60"
+                rx="10"
+                transform="rotate(-19 49 51)"
+                fill="hsl(var(--ink-soft))"
+              />
+              <rect
+                x="32"
+                y="14"
+                width="74"
+                height="64"
+                rx="10"
+                transform="rotate(-4 69 46)"
+                fill="hsl(var(--positive))"
+              />
+              <g transform="rotate(13 88 56)">
+                <rect x="50" y="23" width="78" height="66" rx="10" fill="hsl(var(--accent))" />
+                <path
+                  d="m74 56 10 10 20-22"
+                  fill="none"
+                  stroke="hsl(var(--accent-fg))"
+                  strokeWidth="5"
+                  strokeLinecap="round"
+                  strokeLinejoin="round"
+                />
+              </g>
+            </g>
+          </svg>
         )}
-        {summary.reachedGoal
-          ? 'Goal reached.'
-          : summary.timeLimitReached
-            ? 'Time’s up'
-            : summary.limitReached
-              ? 'You’ve hit your daily limit'
-              : 'Nice work'}
-      </h1>
+      </div>
       {summary.limitReached && (
         <p className="session-report-notice">You can continue studying or come back tomorrow.</p>
       )}
@@ -90,17 +137,13 @@ export function SessionReport({
         <div>
           <dt>Accuracy</dt>
           <dd>
-            <CountUp value={accuracy} multiplier={m} />
-            <span>%</span>
+            <CountUp value={accuracy} multiplier={m} suffix="%" />
           </dd>
         </div>
-      </dl>
-
-      {(masteryBefore !== null || masteryAfter !== null) && (
-        <div className="session-report-progress">
-          <div className="session-report-progress-label">
-            <span>{summary.objectiveLabel}</span>
-            <span className="tabular-nums">
+        {(masteryBefore !== null || masteryAfter !== null) && (
+          <div className="session-report-progress">
+            <dt>{summary.objectiveLabel}</dt>
+            <dd>
               {masteryBefore === null ? '—' : `${Math.round(masteryBefore * 100)}%`} →{' '}
               <strong>
                 {masteryAfter === null ? (
@@ -115,17 +158,17 @@ export function SessionReport({
                   />
                 )}
               </strong>
-            </span>
+            </dd>
           </div>
-          {masteryAfter !== null && (
-            <ProgressBar
-              value={masteryAfter}
-              height={3}
-              label={summary.objectiveLabel}
-              variant={summary.reachedGoal ? 'positive' : 'accent'}
-            />
-          )}
-        </div>
+        )}
+      </dl>
+      {masteryAfter !== null && (
+        <ProgressBar
+          value={masteryAfter}
+          height={6}
+          label={summary.objectiveLabel}
+          variant={summary.reachedGoal ? 'positive' : 'accent'}
+        />
       )}
 
       <div className="session-report-details">
@@ -137,9 +180,16 @@ export function SessionReport({
           onClick={() => setDetailsOpen((value) => !value)}
         >
           Session details{' '}
-          <span className="session-report-plus" aria-hidden="true">
-            +
-          </span>
+          <svg width="18" height="18" viewBox="0 0 18 18" aria-hidden="true">
+            <path
+              d="m4 7 5 5 5-5"
+              fill="none"
+              stroke="currentColor"
+              strokeWidth="1.6"
+              strokeLinecap="round"
+              strokeLinejoin="round"
+            />
+          </svg>
         </button>
         <AnimatedDisclosure open={detailsOpen} retainContent id={detailsId}>
           <div className="session-report-detail-content">
@@ -162,22 +212,27 @@ export function SessionReport({
                 </div>
               )}
             </dl>
-            {/* Keep the first-pass report focused on correct and remaining cards. */}
-            {!summary.simpleMode && (
-              <div className="mt-6">
-                <h2 className="mb-4 font-display text-xl">How you rated</h2>
-                <div className="h-48">
-                  <Suspense fallback={null}>
-                    <GradeChart events={events} />
-                  </Suspense>
-                </div>
-              </div>
+            {!summary.simpleMode && total > 0 && (
+              <section className="session-report-ratings">
+                <h2>How you rated</h2>
+                <dl>
+                  {gradeData.map(({ grade, count, g }) => (
+                    <div key={g}>
+                      <dt>{grade}</dt>
+                      <dd>
+                        <span aria-hidden="true" style={{ width: `${(count / total) * 100}%` }} />
+                        {count}
+                      </dd>
+                    </div>
+                  ))}
+                </dl>
+              </section>
             )}
 
             {distractions > 0 && (
               <p className="session-report-distractions">
                 You left the page during {distractions} of {total}{' '}
-                {total === 1 ? 'answer' : 'answers'}. Your grades were unaffected; the timing may be
+                {total === 1 ? 'answer' : 'answers'}. Your grades were unaffected. The timing may be
                 less representative.
               </p>
             )}
