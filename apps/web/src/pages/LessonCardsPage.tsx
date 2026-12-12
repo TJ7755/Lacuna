@@ -1,4 +1,5 @@
 import { useEffect, useRef, type ComponentProps, type ReactNode } from 'react';
+import { AnimatePresence } from 'motion/react';
 import {
   useLocation,
   useNavigate,
@@ -17,8 +18,8 @@ import { LessonCardsSection } from '../components/cards/LessonCardsSection';
 import { COURSE_PAGE_FRAME, COURSE_PAGE_TITLE } from '../components/course/coursePageLayout';
 import { MissingRecord } from '../components/course/MissingRecord';
 import { AppLink } from '../components/ui/AppLink';
+import { Button } from '../components/ui/Button';
 import { ChevronLeftIcon, PlusIcon } from '../components/ui/icons';
-import { CreateButton } from '../components/ui/CreateButton';
 import { PageLoading } from '../components/ui/PageLoadingBoundary';
 import './lessonCards.css';
 
@@ -35,6 +36,7 @@ export function LessonCardsPage() {
   const documentRef = useRef<HTMLDivElement>(null);
   const selected = params.get('card');
   const focusedOnArrival = useRef(false);
+  const skipEntrance = useRef(navigation === 'POP');
   const returnTo = useReturn({
     path: `/course/${courseId}/lesson/${lessonId}`,
     label: 'Back to lesson',
@@ -61,14 +63,14 @@ export function LessonCardsPage() {
     e: editable
       ? () => {
           const row = document.activeElement?.closest('[data-lesson-card]');
-          row
-            ?.querySelector<HTMLButtonElement>(
-              'header button[aria-expanded], header button[data-card-edit]',
-            )
-            ?.click();
+          row?.querySelector<HTMLButtonElement>('button[data-card-edit]')?.click();
         }
       : undefined,
   });
+
+  useEffect(() => {
+    if (ordered.length > 0) skipEntrance.current = true;
+  }, [ordered.length]);
 
   useEffect(() => {
     if (
@@ -106,27 +108,32 @@ export function LessonCardsPage() {
     );
 
   const renderDocument = (selection?: ComponentProps<typeof LessonCardDocument>['selection']) => (
-    <div ref={documentRef} className="flex flex-col gap-4" data-page-part="">
-      {ordered.map((card, index) => (
-        <LessonCardDocument
-          key={card.id}
-          card={card}
-          course={course}
-          lessonId={lessonId!}
-          position={index + 1}
-          count={ordered.length}
-          editable={editable}
-          sequences={sequences}
-          occlusions={occlusions}
-          selection={selection}
-        />
-      ))}
+    <div ref={documentRef} className="flex flex-col gap-3" data-page-part="">
+      <AnimatePresence>
+        {ordered.map((card, index) => (
+          <LessonCardDocument
+            key={card.id}
+            card={card}
+            course={course}
+            lessonId={lessonId!}
+            position={index + 1}
+            count={ordered.length}
+            staggerIndex={index}
+            skipAnimation={skipEntrance.current}
+            editable={editable}
+            sequences={sequences}
+            occlusions={occlusions}
+            selection={selection}
+          />
+        ))}
+      </AnimatePresence>
       {ordered.length === 0 && <p className="text-ink-soft">No cards yet.</p>}
     </div>
   );
 
   const newCardButton = editable ? (
-    <CreateButton
+    <Button
+      variant="primary"
       onClick={() =>
         void navigate(`/course/${courseId}/lesson/${lessonId}/cards/new`, {
           state: originFrom(location, 'Lesson cards'),
@@ -135,17 +142,12 @@ export function LessonCardsPage() {
     >
       <PlusIcon width={18} height={18} />
       New card
-    </CreateButton>
+    </Button>
   ) : null;
 
   const renderPageHeader = (actions?: ReactNode) => (
     <header className="mb-6 flex flex-wrap items-center justify-between gap-4" data-page-part="">
-      <div>
-        <h1 className={COURSE_PAGE_TITLE}>{lesson.name}</h1>
-        <p className="mt-2 text-sm text-ink-soft">
-          {lessonCards.length} {lessonCards.length === 1 ? 'card' : 'cards'}
-        </p>
-      </div>
+      <h1 className={COURSE_PAGE_TITLE}>{lesson.name}</h1>
       {actions && <div className="flex flex-wrap items-center gap-2.5">{actions}</div>}
     </header>
   );
