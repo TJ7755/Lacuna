@@ -363,6 +363,8 @@ export function MarkdownEditor({
             id={labelId}
             ref={setTextareaRef}
             autoFocus={autoFocus}
+            // The outer frame marks focus; a typing glow on the inner textarea flashes over the toolbar divider.
+            data-no-typing-feedback=""
             value={value}
             onChange={(e) => {
               currentValueRef.current = e.target.value;
