@@ -133,6 +133,7 @@ export class SessionRuntime {
   };
   private carriedUndo: {
     receipt: AnswerSnapshot;
+    cards: Card[];
     ctx: SessionContext | null;
     schedulingUnits: Map<string, StudyUnit>;
     schedulingConfig: SessionSchedulingConfig | null;
@@ -151,6 +152,7 @@ export class SessionRuntime {
 
   private captureCarriedUndo = (receipt: AnswerSnapshot) => ({
     receipt,
+    cards: this.cards,
     ctx: this.ctx,
     schedulingUnits: this.schedulingUnits,
     schedulingConfig: this.schedulingConfig,
@@ -1219,6 +1221,12 @@ export class SessionRuntime {
       if (this.carriedUndo && restored === this.carriedUndo.receipt) {
         const carried = this.carriedUndo;
         this.carriedUndo = null;
+        this.machineState = {
+          ...this.machineState,
+          cards: carried.cards.map((card) =>
+            card.id === restored.undo.cardBefore.id ? restored.undo.cardBefore : card,
+          ),
+        };
         this.ctx = carried.ctx;
         this.schedulingUnits = carried.schedulingUnits;
         this.schedulingConfig = carried.schedulingConfig;

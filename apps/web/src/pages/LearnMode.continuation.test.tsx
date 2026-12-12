@@ -284,7 +284,18 @@ describe('embedded report continuation', () => {
     );
     await waitFor(async () => expect(await db.reviewHistory.count()).toBe(0));
 
-    // Re-answering the restored card advances cleanly into Catch-up again.
+    // Answering the restored card incorrectly keeps it in the restored pool for retry.
+    fireEvent.click(await screen.findByText(/^show answer$/i, { selector: 'button' }));
+    fireEvent.click(await screen.findByRole('button', { name: 'No' }));
+    await waitFor(async () => expect(await db.reviewHistory.count()).toBe(1));
+    await waitFor(() =>
+      expect(document.querySelector('[data-study-card-id]')).toHaveAttribute(
+        'data-study-card-id',
+        dueCard.id,
+      ),
+    );
+
+    // Answering the retried card correctly advances cleanly into Catch-up again.
     await answerManually();
     await waitFor(() =>
       expect(document.querySelector('[data-study-card-id]')).toHaveAttribute(
@@ -292,6 +303,6 @@ describe('embedded report continuation', () => {
         catchUpCard.id,
       ),
     );
-    expect(await db.reviewHistory.count()).toBe(1);
+    expect(await db.reviewHistory.count()).toBe(2);
   });
 });
