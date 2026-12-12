@@ -11,6 +11,33 @@ import { reset, waitForSessionHistory } from './portability.testFixtures';
 describe('backup history', () => {
   beforeEach(reset);
 
+  it('recovers a missing session unit from its review when the old deck is gone', async () => {
+    const deck = await createCourse('Biology');
+    const card = await createCard(deck.id, 'front_back', 'Q', 'A');
+    await recordReview({
+      card,
+      deck,
+      eventId: 'linked-review',
+      sessionId: 'linked-session',
+      sessionKind: 'deck',
+      grade: 3,
+      responseTimeSec: 2,
+      distracted: false,
+      correct: true,
+    });
+    await waitForSessionHistory('linked-review');
+    const backup = await exportDatabase();
+    const session = backup.sessionHistory[0];
+    expect(card.schedulingUnitId).toBeTruthy();
+    delete session.schedulingUnitId;
+    delete session.courseId;
+    session.deckId = 'retired-deck';
+    delete backup.reviewHistory![0].schedulingUnitId;
+
+    await importBackup(backup, 'replace');
+    expect((await db.sessionHistory.toArray())[0].schedulingUnitId).toBe(card.schedulingUnitId);
+  });
+
   it('round-trips complete review provenance through export and import', async () => {
     const deck = await createCourse('Biology');
     const card = await createCard(deck.id, 'front_back', 'Q1', 'A1');
