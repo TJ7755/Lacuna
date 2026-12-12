@@ -10,7 +10,9 @@ import {
 import {
   deleteQuestionSetDraft,
   loadQuestionSetDraft,
+  questionSetDraftKey,
   QuestionSetDraftConflictError,
+  type QuestionSetDraft,
 } from './questionSetDraftMaintenance';
 import {
   validateQuestionSet,
@@ -265,12 +267,23 @@ export async function deleteQuestionSet(id: string, now = Date.now()): Promise<v
   if (deleted) scheduleAssetGc();
 }
 
-async function requireUnreferencedQuestionSet(courseId: string, setId: string): Promise<void> {
-  const nodes = (await db.practiceNodes.where('courseId').equals(courseId).toArray()).filter(
-    (node) =>
-      node.type === 'question-set' &&
-      parseQuestionSetPracticeNode(node).questionSetIds.includes(setId),
-  );
+export interface AuthoredQuestionSetRemovalTarget {
+  setId: string;
+  expectedContentRevisionId: string | null;
+  expectedDraftRevisionId: string | null;
+}
+
+export interface QuestionSetsSnapshot {
+  courseId: string;
+  records: QuestionSetRecord[];
+  drafts: QuestionSetDraft[];
+}
+
+function checkUnreferencedQuestionSet(
+  practiceNodes: readonly { id: string; name: string; questionSetIds: string[] }[],
+  setId: string,
+): void {
+  const nodes = practiceNodes.filter((node) => node.questionSetIds.includes(setId));
   if (nodes.length) {
     throw new Error(
       `Question Set ${setId} is used by path activities: ${nodes.map((node) => `${node.name} (${node.id})`).join(', ')}. Remove it from these activities before deleting it.`,
@@ -278,17 +291,36 @@ async function requireUnreferencedQuestionSet(courseId: string, setId: string): 
   }
 }
 
-/** Remove exactly the authored revisions shown to the user, including a local draft. */
-export async function removeAuthoredQuestionSet(
+async function requireUnreferencedQuestionSet(courseId: string, setId: string): Promise<void> {
+  const nodes = (await db.practiceNodes.where('courseId').equals(courseId).toArray())
+    .filter((node) => node.type === 'question-set')
+    .map((node) => ({
+      id: node.id,
+      name: node.name,
+      questionSetIds: parseQuestionSetPracticeNode(node).questionSetIds,
+    }));
+  checkUnreferencedQuestionSet(nodes, setId);
+}
+
+/**
+ * Atomically remove one or more authored question sets (and any local drafts), returning a
+ * snapshot that {@link restoreQuestionSets} can restore for Undo.
+ */
+export async function removeAuthoredQuestionSetsWithSnapshot(
   courseId: string,
-  setId: string,
-  options: {
-    expectedContentRevisionId: string | null;
-    expectedDraftRevisionId: string | null;
-    now?: number;
-  },
-): Promise<void> {
-  const removed = await db.transaction(
+  targets: readonly AuthoredQuestionSetRemovalTarget[],
+  options?: { now?: number },
+): Promise<QuestionSetsSnapshot | null> {
+  const uniqueTargets: AuthoredQuestionSetRemovalTarget[] = [];
+  const seen = new Set<string>();
+  for (const target of targets) {
+    if (seen.has(target.setId)) continue;
+    seen.add(target.setId);
+    uniqueTargets.push(target);
+  }
+  if (uniqueTargets.length === 0) return null;
+
+  const snapshot = await db.transaction(
     'rw',
     [
       db.courses,
@@ -303,34 +335,129 @@ export async function removeAuthoredQuestionSet(
       if (!course || course.archived || !canEditLessons(course)) {
         throw new Error('This Course is read-only.');
       }
-      const record = await db.questionSets.get(setId);
-      if (record && record.courseId !== courseId) throw new Error('Question Set Course mismatch.');
-      if ((record?.contentRevisionId ?? null) !== options.expectedContentRevisionId) {
-        throw new QuestionSetRevisionConflictError();
-      }
-      const draft = await loadQuestionSetDraft(courseId, setId);
-      if ((draft?.draftRevisionId ?? null) !== options.expectedDraftRevisionId) {
-        throw new QuestionSetDraftConflictError();
-      }
-      if (draft) {
-        await deleteQuestionSetDraft(courseId, setId, {
-          expectedDraftRevisionId: draft.draftRevisionId,
+      const practiceNodes = (await db.practiceNodes.where('courseId').equals(courseId).toArray())
+        .filter((node) => node.type === 'question-set')
+        .map((node) => ({
+          id: node.id,
+          name: node.name,
+          questionSetIds: parseQuestionSetPracticeNode(node).questionSetIds,
+        }));
+
+      const validated: Array<{
+        setId: string;
+        record: QuestionSetRecord | null;
+        draft: QuestionSetDraft | null;
+      }> = [];
+
+      for (const target of uniqueTargets) {
+        const record = await db.questionSets.get(target.setId);
+        if (record && record.courseId !== courseId) {
+          throw new Error('Question Set Course mismatch.');
+        }
+        if ((record?.contentRevisionId ?? null) !== target.expectedContentRevisionId) {
+          throw new QuestionSetRevisionConflictError();
+        }
+        const draft = await loadQuestionSetDraft(courseId, target.setId);
+        if ((draft?.draftRevisionId ?? null) !== target.expectedDraftRevisionId) {
+          throw new QuestionSetDraftConflictError();
+        }
+        if (record) {
+          checkUnreferencedQuestionSet(practiceNodes, target.setId);
+        }
+        validated.push({
+          setId: target.setId,
+          record: record ? structuredClone(parseQuestionSetRecord(record)) : null,
+          draft: draft ? structuredClone(draft) : null,
         });
       }
-      if (record) {
-        await requireUnreferencedQuestionSet(courseId, setId);
-        await db.questionSets.delete(setId);
-        await recordTombstone(
-          tx,
-          'questionSets',
-          setId,
-          Math.max(options.now ?? Date.now(), record.updatedAt + 1),
-        );
+
+      const now = options?.now ?? Date.now();
+      const removedRecords: QuestionSetRecord[] = [];
+      const removedDrafts: QuestionSetDraft[] = [];
+
+      for (const item of validated) {
+        if (item.draft) {
+          await deleteQuestionSetDraft(courseId, item.setId, {
+            expectedDraftRevisionId: item.draft.draftRevisionId,
+          });
+          removedDrafts.push(item.draft);
+        }
+        if (item.record) {
+          await db.questionSets.delete(item.setId);
+          await recordTombstone(
+            tx,
+            'questionSets',
+            item.setId,
+            Math.max(now, item.record.updatedAt + 1),
+          );
+          removedRecords.push(item.record);
+        }
       }
-      return Boolean(record || draft);
+
+      if (removedRecords.length === 0 && removedDrafts.length === 0) return null;
+      return { courseId, records: removedRecords, drafts: removedDrafts };
     },
   );
-  if (removed) scheduleAssetGc();
+  if (snapshot) scheduleAssetGc();
+  return snapshot;
+}
+
+/** Restore a snapshot captured immediately before {@link removeAuthoredQuestionSetsWithSnapshot}. */
+export async function restoreQuestionSets(
+  snapshot: QuestionSetsSnapshot,
+  now = Date.now(),
+): Promise<void> {
+  if (snapshot.records.length === 0 && snapshot.drafts.length === 0) return;
+  await db.transaction(
+    'rw',
+    [db.courses, db.questionSets, db.appState, db.tombstones],
+    async (tx) => {
+      const course = await db.courses.get(snapshot.courseId);
+      if (!course || course.archived || !canEditLessons(course)) {
+        throw new Error('This Course is read-only.');
+      }
+      for (const record of snapshot.records) {
+        const tombstone = await db.tombstones.get(['questionSets', record.id]);
+        const restoredAt = Math.max(now, record.updatedAt + 1, (tombstone?.deletedAt ?? -1) + 1);
+        await db.questionSets.put(
+          parseQuestionSetRecord({
+            ...structuredClone(record),
+            updatedAt: restoredAt,
+          }),
+        );
+        await clearTombstone(tx, 'questionSets', record.id);
+      }
+      for (const draft of snapshot.drafts) {
+        await db.appState.put({
+          key: questionSetDraftKey(snapshot.courseId, draft.content.id),
+          value: structuredClone(draft),
+        });
+      }
+    },
+  );
+}
+
+/** Remove exactly the authored revisions shown to the user, including a local draft. */
+export async function removeAuthoredQuestionSet(
+  courseId: string,
+  setId: string,
+  options: {
+    expectedContentRevisionId: string | null;
+    expectedDraftRevisionId: string | null;
+    now?: number;
+  },
+): Promise<void> {
+  await removeAuthoredQuestionSetsWithSnapshot(
+    courseId,
+    [
+      {
+        setId,
+        expectedContentRevisionId: options.expectedContentRevisionId,
+        expectedDraftRevisionId: options.expectedDraftRevisionId,
+      },
+    ],
+    { now: options.now },
+  );
 }
 
 async function removeReferenceFromQuestionSets(
