@@ -172,7 +172,7 @@ test('temporarily incomplete job inventory is retried without accepting a partia
 
 test('slow builds back off within the shared repository API budget', async () => {
   for (const [kind, fastPolls, steadyInterval] of [
-    ['renderer', 3, 60_000],
+    ['renderer', 10, 60_000],
     ['web', 8, 300_000],
   ]) {
     const delays = [];

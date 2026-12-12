@@ -31,6 +31,7 @@ test('normal switch edge click retains its target through hover and selection', 
   await enterFreshLacuna(page);
   await page.getByRole('link', { name: 'Settings', exact: true }).click();
   const toggle = page.getByRole('switch', { name: 'Auto-start breaks' });
+  await toggle.scrollIntoViewIfNeeded();
   await settle(toggle);
   const point = await toggle.evaluate((element) => {
     const rect = element.getBoundingClientRect();

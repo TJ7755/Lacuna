@@ -1,0 +1,17 @@
+name: Lacuna CodeQL configuration
+
+# Exclude test files and documentation from extraction so CodeQL scans 100% of
+# shipped production code and operational scripts without spending ~45% of its
+# budget on test fixtures and assertions.
+paths-ignore:
+  - 'tests/**'
+  - '**/*.test.ts'
+  - '**/*.test.tsx'
+  - '**/*.test.js'
+  - '**/*.test.mjs'
+  - '**/*.test.cjs'
+  - '**/*.spec.ts'
+  - '**/*.spec.tsx'
+  - '**/testHarness.ts'
+  - '**/*.testHarness.ts'
+  - 'docs/**'
