@@ -2,7 +2,6 @@ import { useRef, type KeyboardEvent, type ReactNode } from 'react';
 import { cn } from '../../components/ui/cn';
 import { PALETTES, type PaletteId } from '../../state/themePalettes';
 import { useTheme, type Theme } from '../../state/ThemeContext';
-import './appearance.css';
 
 export function AppearanceChoices<T extends string>({
   label,
