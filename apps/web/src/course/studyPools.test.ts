@@ -210,6 +210,23 @@ describe('lesson pools', () => {
     ).toEqual([]);
   });
 
+  it('retains unexposed cards still queued in an in-progress Simple learn session', () => {
+    const retrying = makeCard('retrying', 'l1', { lastReviewed: NOW - 1000, state: 1, reps: 1 });
+    const earlier = makeCard('earlier', 'l1', { lastReviewed: NOW - 5000, state: 2, reps: 1 });
+    expect(lessonStudyPool('l1', [retrying, earlier], [], [], new Set(['retrying']))).toEqual([
+      retrying,
+    ]);
+    expect(
+      lessonStudyPool(
+        'l1',
+        [retrying, earlier],
+        [],
+        [exposure('l1', 'retrying')],
+        new Set(['retrying']),
+      ),
+    ).toEqual([]);
+  });
+
   it('admits lesson members directly while respecting the new-card cap', () => {
     const cards = [
       makeCard('first', 'l1', { createdAt: 1 }),

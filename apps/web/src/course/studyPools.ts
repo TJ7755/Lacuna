@@ -37,6 +37,7 @@ export function lessonStudyPool(
   cards: Card[],
   links: LessonCardLink[],
   exposures: LessonCardExposure[],
+  inProgressCardIds?: ReadonlySet<string>,
 ): Card[] {
   const exposedIds = new Set(
     exposures
@@ -44,7 +45,9 @@ export function lessonStudyPool(
       .map((exposure) => exposure.cardId),
   );
   return lessonCardMembership(lessonId, cards, links).filter(
-    (card) => card.lastReviewed === null && !exposedIds.has(card.id),
+    (card) =>
+      !exposedIds.has(card.id) &&
+      (card.lastReviewed === null || Boolean(inProgressCardIds?.has(card.id))),
   );
 }
 

@@ -202,6 +202,18 @@ export function loadSimpleSession(
   return snapshot;
 }
 
+/** Card ids still queued in a saved Simple learn session, without mutating storage. */
+export function savedSimpleSessionQueueIds(scope: SimpleSessionScope): ReadonlySet<string> {
+  try {
+    const raw = storedString(simpleSessionStorageKey(scope)).read();
+    if (raw === null) return new Set();
+    const stored = parseStored(JSON.parse(raw));
+    return new Set(stored?.queueCardIds ?? []);
+  } catch {
+    return new Set();
+  }
+}
+
 export function clearSimpleSession(scope: SimpleSessionScope): void {
   try {
     storedString(simpleSessionStorageKey(scope)).remove();
