@@ -1,6 +1,6 @@
 import { assertLessonPrerequisites } from '@lacuna/core/db/lessonPrerequisites';
 import { jsonValuesEqual } from '@lacuna/core/db/lineageDiff';
-import type { Card, Lesson, Note, NumericAnswerSpec } from '@lacuna/core/db/types';
+import type { Card, Lesson, Note, NumericAnswerSpec, Occlusion } from '@lacuna/core/db/types';
 import { db, makeId } from './schema';
 import { buildCourseSharePayload } from './shareCoursePayload';
 import type { ShareCard, ShareLesson, SharePayloadV6 } from './sharePayload';
@@ -23,6 +23,13 @@ import {
   unpackMergeImage,
   type MergeImage,
 } from './courseMergeImages';
+import {
+  applyMergedCardProgress,
+  applyMergedLessonCompletions,
+  computeMergedCardProgress,
+  computeMissingLessonCompletion,
+  loadMergeProgressContext,
+} from './courseMergeProgress';
 
 type CardContent = Pick<
   Card,
@@ -34,6 +41,7 @@ type Candidate<T> = {
   content: T;
   source: string;
   pair?: { key: string; primary: boolean };
+  sourceCardIds?: string[];
 };
 type AnswerDefaults = Pick<Card, 'answerMode' | 'requireCorrectSpelling'>;
 type MergeItem<T> = {
@@ -48,6 +56,7 @@ type LessonPlan = {
   existing?: Lesson;
   incoming?: ShareLesson;
   prerequisites: string[];
+  sourceLessonIds: string[];
 };
 export type CourseMergeInput = { courseIds: string[]; files: CourseFile[] };
 export type CourseMergeDecision = {
@@ -153,17 +162,33 @@ function addCandidate<T extends Content>(
   key: string,
   candidate: Candidate<T>,
   sameContent: (left: T, right: T) => boolean = jsonValuesEqual,
+  onDuplicateExisting?: (existingId: string, candidate: Candidate<T>) => void,
 ) {
   const scoped = scopedKey(lessonKey, key);
   const matches = existing.get(scoped) ?? [];
-  if (matches.some((match) => sameContent(match.content, candidate.content))) return false;
+  const matchedExisting = matches.find((match) => sameContent(match.content, candidate.content));
+  if (matchedExisting) {
+    onDuplicateExisting?.(matchedExisting.id, candidate);
+    return false;
+  }
   const group = groups.get(scoped) ?? {
     key: scoped,
     lessonKey,
     existing: matches.length === 1 ? matches[0] : undefined,
     incoming: [],
   };
-  if (group.incoming.some((entry) => sameContent(entry.content, candidate.content))) return false;
+  const matchedIncoming = group.incoming.find((entry) =>
+    sameContent(entry.content, candidate.content),
+  );
+  if (matchedIncoming) {
+    if (candidate.sourceCardIds?.length) {
+      matchedIncoming.sourceCardIds = [
+        ...(matchedIncoming.sourceCardIds ?? []),
+        ...candidate.sourceCardIds,
+      ];
+    }
+    return false;
+  }
   group.incoming.push(candidate);
   groups.set(scoped, group);
   return true;
@@ -195,7 +220,22 @@ async function readPlan(courseId: string, input: CourseMergeInput) {
   const storedLessons = await db.lessons.where('courseId').equals(courseId).sortBy('orderIndex');
   const storedCards = await db.cards.where('courseId').equals(courseId).toArray();
   const sourceCards = new Map(
-    (await db.cards.where('courseId').anyOf(sourceIds).toArray()).map((card) => [card.id, card]),
+    (sourceIds.length > 0 ? await db.cards.where('courseId').anyOf(sourceIds).toArray() : []).map(
+      (card) => [card.id, card],
+    ),
+  );
+  const sourceLessonsByCourse = new Map<string, Lesson[]>();
+  for (const id of sourceIds) {
+    sourceLessonsByCourse.set(
+      id,
+      await db.lessons.where('courseId').equals(id).sortBy('orderIndex'),
+    );
+  }
+  const sourceOcclusions = new Map<string, Occlusion>(
+    (sourceIds.length > 0
+      ? await db.occlusions.where('courseId').anyOf(sourceIds).toArray()
+      : []
+    ).map((occlusion) => [occlusion.id, occlusion]),
   );
   const storedNotes = await db.notes
     .where('lessonId')
@@ -222,10 +262,11 @@ async function readPlan(courseId: string, input: CourseMergeInput) {
   const lessons = new Map<string, LessonPlan>();
   const lessonsByTitle = new Map<string, LessonPlan[]>();
   for (const existing of storedLessons) {
-    const lesson = {
+    const lesson: LessonPlan = {
       key: existing.id,
       existing,
       prerequisites: [],
+      sourceLessonIds: [],
       evidence: lessonEvidence(
         existing.description,
         storedNotes.filter((note) => note.lessonId === existing.id).map((note) => note.name),
@@ -247,12 +288,21 @@ async function readPlan(courseId: string, input: CourseMergeInput) {
   const cards = new Map<string, MergeItem<CardContent>>();
   const images = new Map<
     string,
-    { key: string; lessonKey: string | null; content: MergeImage; source: string }
+    {
+      key: string;
+      lessonKey: string | null;
+      content: MergeImage;
+      source: string;
+      sourceOcclusionIds: string[];
+    }
   >();
+  const duplicateCardSources = new Map<string, string[]>();
+  const duplicateOcclusionSources = new Map<string, string[]>();
   const localImages = await db.occlusions.where('courseId').equals(courseId).toArray();
-  const imageKeys = new Set(
-    localImages.map((image) => scopedKey(image.primaryLessonId, mergeImageKey(image))),
+  const localImagesByKey = new Map(
+    localImages.map((image) => [scopedKey(image.primaryLessonId, mergeImageKey(image)), image]),
   );
+  const imageKeys = new Set(localImagesByKey.keys());
   let duplicates = 0;
   let excluded = 0;
   const payloads: SharePayloadV6[] = [
@@ -291,12 +341,17 @@ async function readPlan(courseId: string, input: CourseMergeInput) {
         matches.length === 1 && titleCounts.get(title) === 1
           ? matches[0]
           : matches.find((lesson) => lesson.evidence === evidence);
-      const target = matched ?? {
+      const target: LessonPlan = matched ?? {
         key: `incoming:${sourceIndex}:${lessonIndex}`,
         incoming,
         prerequisites: [],
+        sourceLessonIds: [],
         evidence,
       };
+      const liveLesson = sourceIds[sourceIndex]
+        ? sourceLessonsByCourse.get(sourceIds[sourceIndex])?.[lessonIndex]
+        : undefined;
+      if (liveLesson) target.sourceLessonIds.push(liveLesson.id);
       usedTargets.add(target.key);
       lessons.set(target.key, target);
       if (incoming.i) sourceLessons.set(incoming.i, target.key);
@@ -350,8 +405,14 @@ async function readPlan(courseId: string, input: CourseMergeInput) {
               existingCards,
               lessonKey,
               cardKey(content),
-              { content, source, pair: livePair },
+              { content, source, pair: livePair, sourceCardIds: live ? [live.id] : undefined },
               same,
+              (existingId, candidate) => {
+                if (!candidate.sourceCardIds?.length) return;
+                const list = duplicateCardSources.get(existingId) ?? [];
+                list.push(...candidate.sourceCardIds);
+                duplicateCardSources.set(existingId, list);
+              },
             )
           )
             duplicates++;
@@ -378,15 +439,34 @@ async function readPlan(courseId: string, input: CourseMergeInput) {
       const lessonKey = image.pl === undefined ? null : (targets[image.pl]?.key ?? null);
       const content = unpackMergeImage(image);
       const key = scopedKey(lessonKey, mergeImageKey(content));
+      const liveOcclusion =
+        sourceIds[sourceIndex] && image.id ? sourceOcclusions.get(image.id) : undefined;
       if (imageKeys.has(key)) {
         duplicates++;
+        if (liveOcclusion) {
+          const existingImage = localImagesByKey.get(key);
+          if (existingImage) {
+            const list = duplicateOcclusionSources.get(existingImage.id) ?? [];
+            list.push(liveOcclusion.id);
+            duplicateOcclusionSources.set(existingImage.id, list);
+          } else {
+            images.get(key)?.sourceOcclusionIds.push(liveOcclusion.id);
+          }
+        }
       } else {
         imageKeys.add(key);
-        images.set(key, { key, lessonKey, content, source });
+        images.set(key, {
+          key,
+          lessonKey,
+          content,
+          source,
+          sourceOcclusionIds: liveOcclusion ? [liveOcclusion.id] : [],
+        });
       }
     }
   }
-  const newLessons = [...lessons.values()].filter((lesson) => lesson.incoming);
+  const allLessons = [...lessons.values()];
+  const newLessons = allLessons.filter((lesson) => lesson.incoming);
   const noteItems = [...notes.values()];
   const storedCardsById = new Map(storedCards.map((card) => [card.id, card]));
   const cardItems = [...cards.values()].map((item) => {
@@ -402,6 +482,97 @@ async function readPlan(courseId: string, input: CourseMergeInput) {
     return { ...item, paired: Boolean(reverse), reverse };
   });
   const imageItems = [...images.values()];
+
+  const destCardByRegionId = new Map<string, Card>();
+  for (const card of storedCards) {
+    if (card.occlusionRegionId) destCardByRegionId.set(card.occlusionRegionId, card);
+  }
+  const sourceCardByRegionKey = new Map<string, Card>();
+  for (const card of sourceCards.values()) {
+    if (card.courseId && card.occlusionRegionId) {
+      sourceCardByRegionKey.set(`${card.courseId}:${card.occlusionRegionId}`, card);
+    }
+  }
+  const localImagesById = new Map(localImages.map((image) => [image.id, image]));
+  for (const [destOcclusionId, srcOcclusionIds] of duplicateOcclusionSources) {
+    const destOcclusion = localImagesById.get(destOcclusionId);
+    if (!destOcclusion) continue;
+    for (const [index, destRegion] of destOcclusion.regions.entries()) {
+      const destCard = destCardByRegionId.get(destRegion.id);
+      if (!destCard) continue;
+      const srcCardIds = srcOcclusionIds.flatMap((srcOccId) => {
+        const srcOcclusion = sourceOcclusions.get(srcOccId);
+        const srcRegion = srcOcclusion?.regions[index];
+        const srcCard =
+          srcOcclusion && srcRegion
+            ? sourceCardByRegionKey.get(`${srcOcclusion.courseId}:${srcRegion.id}`)
+            : undefined;
+        return srcCard ? [srcCard.id] : [];
+      });
+      if (srcCardIds.length === 0) continue;
+      const list = duplicateCardSources.get(destCard.id) ?? [];
+      list.push(...srcCardIds);
+      duplicateCardSources.set(destCard.id, list);
+    }
+  }
+
+  const allSourceLessonIds = [...sourceLessonsByCourse.values()].flat().map((lesson) => lesson.id);
+  const progressContext = await loadMergeProgressContext(
+    destination,
+    storedCards,
+    [...sourceCards.values()],
+    [...storedLessons.map((lesson) => lesson.id), ...allSourceLessonIds],
+  );
+
+  const existingDestLessonBySourceLesson = new Map<string, string>();
+  for (const lesson of allLessons) {
+    if (!lesson.existing) continue;
+    for (const srcLessonId of lesson.sourceLessonIds) {
+      existingDestLessonBySourceLesson.set(srcLessonId, lesson.existing.id);
+    }
+  }
+
+  let progressUpdates = 0;
+  for (const [destCardId, srcCardIds] of duplicateCardSources) {
+    const destCard = storedCardsById.get(destCardId);
+    if (!destCard) continue;
+    if (
+      computeMergedCardProgress(
+        destCard,
+        srcCardIds,
+        progressContext,
+        0,
+        false,
+        existingDestLessonBySourceLesson,
+      ).changed
+    ) {
+      progressUpdates++;
+    }
+  }
+  for (const lesson of allLessons) {
+    if (!lesson.existing || lesson.sourceLessonIds.length === 0) continue;
+    if (
+      computeMissingLessonCompletion(lesson.existing.id, lesson.sourceLessonIds, progressContext, 0)
+    ) {
+      progressUpdates++;
+    }
+  }
+
+  const sourceProgressStamp = [...sourceCards.values()]
+    .sort((a, b) => a.id.localeCompare(b.id))
+    .map((card) => [
+      card.id,
+      card.updatedAt,
+      progressContext.reviewsByCard.get(card.id)?.length ?? 0,
+    ]);
+  const sourceCompletionStamp = [...new Set(allSourceLessonIds)].sort().flatMap((lessonId) => {
+    const completion = progressContext.completionsByLesson.get(lessonId);
+    return completion ? [[lessonId, completion.completedAt, completion.updatedAt]] : [];
+  });
+  const sourceExposureStamp = [...progressContext.exposuresByKey.entries()]
+    .filter(([, exposure]) => sourceCards.has(exposure.cardId))
+    .sort(([left], [right]) => left.localeCompare(right))
+    .map(([key, exposure]) => [key, exposure.taughtAt, exposure.updatedAt]);
   const fingerprint = JSON.stringify([
     destination.updatedAt,
     storedLessons.map(({ id, answerMode, requireCorrectSpelling }) => [
@@ -415,22 +586,57 @@ async function readPlan(courseId: string, input: CourseMergeInput) {
     imageItems,
     duplicates,
     excluded,
+    progressUpdates,
+    sourceProgressStamp,
+    sourceCompletionStamp,
+    sourceExposureStamp,
   ]);
   return {
     destination,
     storedLessons,
+    allLessons,
     newLessons,
     noteItems,
     cardItems,
     imageItems,
     duplicates,
     excluded,
+    progressUpdates,
     fingerprint,
+    duplicateCardSources,
+    sourceOcclusions,
+    sourceCardByRegionKey,
+    progressContext,
   };
 }
 
 export async function previewCourseMerge(courseId: string, input: CourseMergeInput) {
-  return db.transaction('r', db.tables, () => readPlan(courseId, input));
+  return db.transaction('r', db.tables, async () => {
+    const {
+      destination,
+      storedLessons,
+      newLessons,
+      noteItems,
+      cardItems,
+      imageItems,
+      duplicates,
+      excluded,
+      progressUpdates,
+      fingerprint,
+    } = await readPlan(courseId, input);
+    return {
+      destination,
+      storedLessons,
+      newLessons,
+      noteItems,
+      cardItems,
+      imageItems,
+      duplicates,
+      excluded,
+      progressUpdates,
+      fingerprint,
+    };
+  });
 }
 
 function choose<T extends Content>(item: MergeItem<T>, decision?: CourseMergeDecision) {
@@ -458,12 +664,22 @@ function choose<T extends Content>(item: MergeItem<T>, decision?: CourseMergeDec
           }
         : { ...selected, name: edited.title, content: edited.body }
       : selected;
+  const primarySourceCardIds = primary >= 0 ? (item.incoming[primary]?.sourceCardIds ?? []) : [];
   return {
     replacement: item.existing && (primary >= 0 || edited) ? result : undefined,
+    replacementSourceCardIds: item.existing && primary >= 0 ? primarySourceCardIds : [],
     primaryAddition: item.existing ? undefined : result,
+    primarySourceCardIds: item.existing ? [] : primarySourceCardIds,
     pair: item.existing || edited ? undefined : item.incoming[primary]?.pair,
     copies: [...new Set(decision?.copies ?? [])].flatMap((index) =>
-      (index !== primary || edited) && item.incoming[index] ? [item.incoming[index].content] : [],
+      (index !== primary || edited) && item.incoming[index]
+        ? [
+            {
+              content: item.incoming[index].content,
+              sourceCardIds: item.incoming[index].sourceCardIds ?? [],
+            },
+          ]
+        : [],
     ),
   };
 }
@@ -516,7 +732,7 @@ export async function mergeCourses(
   },
 ) {
   const storeAssets = await prepareCourseFileAssets(input.files);
-  return db.transaction('rw', db.tables, async () => {
+  return db.transaction('rw', db.tables, async (tx) => {
     const plan = await readPlan(courseId, input);
     if (plan.fingerprint !== fingerprint)
       throw new Error('A course changed during review. Review the merge again.');
@@ -532,7 +748,11 @@ export async function mergeCourses(
       (image) => decisions.images?.[image.key]?.primary !== -1,
     );
     const contentChoices = [...noteChoices, ...cardChoices].flatMap(
-      ({ replacement, primaryAddition, copies }) => [replacement, primaryAddition, ...copies],
+      ({ replacement, primaryAddition, copies }) => [
+        replacement,
+        primaryAddition,
+        ...copies.map((copy) => copy.content),
+      ],
     );
     await storeAssets(
       new Set([
@@ -569,25 +789,48 @@ export async function mergeCourses(
     assertLessonPrerequisites([...plan.storedLessons, ...newLessons]);
     await db.lessons.bulkAdd(newLessons);
     await syncCourseSchedulingUnits(courseId);
+    plan.progressContext.schedulingUnits = await db.schedulingUnits
+      .where('courseId')
+      .equals(courseId)
+      .toArray();
     const lessonsByKey = new Map([
       ...plan.storedLessons.map((lesson) => [lesson.id, lesson] as const),
       ...plan.newLessons.map(({ key }, index) => [key, newLessons[index]] as const),
     ]);
     for (const { item, replacement, primaryAddition, copies } of noteChoices) {
       if (replacement && item.existing) await updateNote(item.existing.id, replacement);
-      for (const entry of primaryAddition ? [primaryAddition, ...copies] : copies) {
+      const additions = primaryAddition
+        ? [primaryAddition, ...copies.map((copy) => copy.content)]
+        : copies.map((copy) => copy.content);
+      for (const entry of additions) {
         await createNote(lessonIds.get(item.lessonKey!)!, entry.name, entry.content);
       }
     }
+    const progressTargets: { destCard: Card; sourceCardIds: string[]; isNew: boolean }[] = [];
+    for (const [destCardId, sourceCardIds] of plan.duplicateCardSources) {
+      const destCard = plan.progressContext.cardsById.get(destCardId);
+      if (destCard) progressTargets.push({ destCard, sourceCardIds, isNew: false });
+    }
     const updatedPartners = new Set<string>();
-    for (const { item, replacement } of cardChoices) {
-      if (replacement && item.existing)
+    for (const { item, replacement, replacementSourceCardIds } of cardChoices) {
+      if (replacement && item.existing) {
         await replaceMergeCard(
           item.existing.id,
           replacement,
           updatedPartners,
           lessonsByKey.get(item.lessonKey ?? '') ?? {},
         );
+        if (replacementSourceCardIds.length > 0) {
+          const updated = await db.cards.get(item.existing.id);
+          if (updated) {
+            progressTargets.push({
+              destCard: updated,
+              sourceCardIds: replacementSourceCardIds,
+              isNew: false,
+            });
+          }
+        }
+      }
     }
     const partners = await db.cards.bulkGet([...updatedPartners]);
     const partnerContent = indexLocal(
@@ -604,19 +847,40 @@ export async function mergeCourses(
       ),
       cardKey,
     );
-    const additionsByItem = cardChoices.map(({ item, primaryAddition, copies, pair }) => {
-      const defaults = lessonsByKey.get(item.lessonKey ?? '') ?? {};
-      // Suppress only the matching primary. An explicitly requested copy is still separate.
-      const primary =
-        primaryAddition &&
-        !partnerContent
-          .get(scopedKey(item.lessonKey, cardKey(primaryAddition)))
-          ?.some((partner) => sameCardContent(partner.content, primaryAddition, defaults))
-          ? primaryAddition
+    const additionsByItem = cardChoices.map(
+      ({ item, primaryAddition, primarySourceCardIds, copies, pair }) => {
+        const defaults = lessonsByKey.get(item.lessonKey ?? '') ?? {};
+        // Suppress only the matching primary. An explicitly requested copy is still separate.
+        const matchingPartner = primaryAddition
+          ? partnerContent
+              .get(scopedKey(item.lessonKey, cardKey(primaryAddition)))
+              ?.find((partner) => sameCardContent(partner.content, primaryAddition, defaults))
           : undefined;
-      return { item, primary, copies, pair };
-    });
-    const pairSides = new Map<string, { front?: CardContent; back?: CardContent }>();
+        const primary =
+          primaryAddition && !matchingPartner
+            ? { content: primaryAddition, sourceCardIds: primarySourceCardIds }
+            : undefined;
+        return { item, primary, matchingPartner, primarySourceCardIds, copies, pair };
+      },
+    );
+    for (const { matchingPartner, primarySourceCardIds } of additionsByItem) {
+      if (!matchingPartner || primarySourceCardIds.length === 0) continue;
+      const partnerCard = await db.cards.get(matchingPartner.id);
+      if (partnerCard) {
+        progressTargets.push({
+          destCard: partnerCard,
+          sourceCardIds: primarySourceCardIds,
+          isNew: false,
+        });
+      }
+    }
+    const pairSides = new Map<
+      string,
+      {
+        front?: { content: CardContent; sourceCardIds: string[] };
+        back?: { content: CardContent; sourceCardIds: string[] };
+      }
+    >();
     for (const { pair, primary } of additionsByItem) {
       if (!pair || !primary) continue;
       const sides = pairSides.get(pair.key) ?? {};
@@ -637,26 +901,104 @@ export async function mergeCourses(
       const scope = { courseId, primaryLessonId: lessonId };
       if (linked && pair?.primary) {
         const { front, back } = linked;
-        const { reverse } = await createBasicReversedPair(
+        const { card, reverse } = await createBasicReversedPair(
           deckId,
-          front.front,
-          front.back,
-          front.tags,
+          front.content.front,
+          front.content.back,
+          front.content.tags,
           {
             ...scope,
-            answerMode: front.answerMode,
-            requireCorrectSpelling: front.requireCorrectSpelling,
+            answerMode: front.content.answerMode,
+            requireCorrectSpelling: front.content.requireCorrectSpelling,
           },
         );
-        await updateCard(reverse.id, back);
+        await updateCard(reverse.id, back.content);
+        if (front.sourceCardIds.length > 0) {
+          const createdFront = await db.cards.get(card.id);
+          if (createdFront) {
+            progressTargets.push({
+              destCard: createdFront,
+              sourceCardIds: front.sourceCardIds,
+              isNew: true,
+            });
+          }
+        }
+        if (back.sourceCardIds.length > 0) {
+          const createdReverse = await db.cards.get(reverse.id);
+          if (createdReverse) {
+            progressTargets.push({
+              destCard: createdReverse,
+              sourceCardIds: back.sourceCardIds,
+              isNew: true,
+            });
+          }
+        }
       }
       if (!additions.length) continue;
-      await createCards(deckId, additions, scope);
+      const created = await createCards(
+        deckId,
+        additions.map((entry) => entry.content),
+        scope,
+      );
+      for (const [index, destCard] of created.entries()) {
+        const sourceCardIds = additions[index].sourceCardIds;
+        if (sourceCardIds.length > 0) {
+          progressTargets.push({ destCard, sourceCardIds, isNew: true });
+        }
+      }
     }
     for (const image of imageChoices) {
       const lessonId = image.lessonKey ? lessonIds.get(image.lessonKey)! : null;
-      await copyMergeImage(courseId, lessonId, image.content);
+      const createdOcclusion = await copyMergeImage(courseId, lessonId, image.content);
+      if (image.sourceOcclusionIds.length === 0) continue;
+      const regionIds = createdOcclusion.regions.map((region) => region.id);
+      const createdCards =
+        regionIds.length > 0
+          ? await db.cards.where('occlusionRegionId').anyOf(regionIds).toArray()
+          : [];
+      const createdByRegion = new Map(
+        createdCards.map((card) => [card.occlusionRegionId!, card] as const),
+      );
+      for (const [index, destRegion] of createdOcclusion.regions.entries()) {
+        const destCard = createdByRegion.get(destRegion.id);
+        if (!destCard) continue;
+        const sourceCardIds = image.sourceOcclusionIds.flatMap((srcOccId) => {
+          const srcOcclusion = plan.sourceOcclusions.get(srcOccId);
+          const srcRegion = srcOcclusion?.regions[index];
+          const srcCard =
+            srcOcclusion && srcRegion
+              ? plan.sourceCardByRegionKey.get(`${srcOcclusion.courseId}:${srcRegion.id}`)
+              : undefined;
+          return srcCard ? [srcCard.id] : [];
+        });
+        if (sourceCardIds.length > 0) {
+          progressTargets.push({ destCard, sourceCardIds, isNew: true });
+        }
+      }
     }
+    const destLessonBySourceLesson = new Map<string, string>();
+    for (const lesson of plan.allLessons) {
+      const destLessonId = lessonIds.get(lesson.key)!;
+      for (const srcLessonId of lesson.sourceLessonIds) {
+        destLessonBySourceLesson.set(srcLessonId, destLessonId);
+      }
+    }
+    await applyMergedCardProgress(
+      tx,
+      progressTargets,
+      plan.progressContext,
+      now,
+      destLessonBySourceLesson,
+    );
+    await applyMergedLessonCompletions(
+      tx,
+      plan.allLessons.map((lesson) => ({
+        destLessonId: lessonIds.get(lesson.key)!,
+        sourceLessonIds: lesson.sourceLessonIds,
+      })),
+      plan.progressContext,
+      now,
+    );
     await db.courses.update(courseId, stampUpdatedAt({}));
   });
 }

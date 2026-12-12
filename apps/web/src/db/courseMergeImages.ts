@@ -52,5 +52,5 @@ export async function copyMergeImage(courseId: string, lessonId: string | null, 
     id: newIds.get(region.id)!,
     pairedRegionId: region.pairedRegionId ? newIds.get(region.pairedRegionId) : undefined,
   }));
-  await createOcclusion(courseId, lessonId, image.name, image.assetHash, regions);
+  return createOcclusion(courseId, lessonId, image.name, image.assetHash, regions);
 }
