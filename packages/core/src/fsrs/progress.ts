@@ -2,6 +2,7 @@
 // These read exam-day retrievability from the forward-simulation layer so they
 // always agree with the scheduler (see src/fsrs/objective.ts).
 
+import type { FSRS7ModelCore } from 'ts-fsrs/models/fsrs-7';
 import { rAtExam } from '@lacuna/core/fsrs/forwardSim';
 import { modelOf } from '@lacuna/core/fsrs/fsrs';
 import { cardSchedulingHorizon } from '@lacuna/core/fsrs/horizon';
@@ -15,13 +16,9 @@ export function predictedRetrievabilityAtHorizon(
   deck: SchedulerConfig,
   now: number = Date.now(),
   examDateContext?: ExamDateContext,
+  model: FSRS7ModelCore = modelOf(deck.fsrsParameters),
 ): number | null {
-  return rAtExam(
-    card,
-    cardSchedulingHorizon(card, deck, examDateContext, now),
-    now,
-    modelOf(deck.fsrsParameters),
-  );
+  return rAtExam(card, cardSchedulingHorizon(card, deck, examDateContext, now), now, model);
 }
 
 /** Fraction (0..1) of cards predicted to be at or above the mastery threshold on exam day. */
@@ -32,11 +29,14 @@ export function masteryFraction(
   examDateContext?: ExamDateContext,
 ): number | null {
   if (cards.length === 0) return 1;
-  const predictions = cards.map((card) =>
-    predictedRetrievabilityAtHorizon(card, deck, now, examDateContext),
-  );
-  if (predictions.some((value) => value === null)) return null;
-  return predictions.filter((value) => value !== null && value >= MASTERY_R).length / cards.length;
+  const model = modelOf(deck.fsrsParameters);
+  let secured = 0;
+  for (const card of cards) {
+    const value = predictedRetrievabilityAtHorizon(card, deck, now, examDateContext, model);
+    if (value === null) return null;
+    if (value >= MASTERY_R) secured += 1;
+  }
+  return secured / cards.length;
 }
 
 /** Average predicted exam-day retrievability across a deck (0..1). */
@@ -47,10 +47,12 @@ export function averagePredictedRetrievability(
   examDateContext?: ExamDateContext,
 ): number | null {
   if (cards.length === 0) return 1;
-  const predictions = cards.map((card) =>
-    predictedRetrievabilityAtHorizon(card, deck, now, examDateContext),
-  );
-  if (predictions.some((value) => value === null)) return null;
-  const total = predictions.reduce<number>((sum, value) => sum + (value ?? 0), 0);
+  const model = modelOf(deck.fsrsParameters);
+  let total = 0;
+  for (const card of cards) {
+    const value = predictedRetrievabilityAtHorizon(card, deck, now, examDateContext, model);
+    if (value === null) return null;
+    total += value;
+  }
   return total / cards.length;
 }

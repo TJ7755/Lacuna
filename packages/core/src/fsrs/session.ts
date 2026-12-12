@@ -339,10 +339,27 @@ export function selectNext(
     );
   }
 
+  if (singleUnit && !singleUnit.oc.examDateContext) {
+    return selectNextCard(pool, singleUnit.oc, cooldowns, now, tieBreak);
+  }
+
   // Upcoming assessments precede maintenance and later papers. Recall scores
   // order work within the same deadline; cooldowns still space repeated answers.
+  const ready = pool.filter((card) => (cooldowns.get(card.id) ?? 0) <= 0);
+  const candidates =
+    ready.length > 0
+      ? ready
+      : (() => {
+          let soonestCooldown = Infinity;
+          for (const card of pool) {
+            const cd = cooldowns.get(card.id) ?? 0;
+            if (cd < soonestCooldown) soonestCooldown = cd;
+          }
+          return pool.filter((card) => (cooldowns.get(card.id) ?? 0) === soonestCooldown);
+        })();
   const deadlines = new Map<string, number>();
-  for (const card of pool) {
+  let earliest = Infinity;
+  for (const card of candidates) {
     const units = singleUnit ? [singleUnit] : indexedUnitsForCard(card, index!);
     const deadline = (unit: SessionDeckContext) => {
       const date = unit.oc.examDateContext
@@ -354,21 +371,10 @@ export function selectNext(
       units.length === 1
         ? units[0]
         : resolveScoringUnit(card, units, (candidate) => -deadline(candidate));
-    deadlines.set(card.id, deadline(unit));
+    const cardDeadline = deadline(unit);
+    deadlines.set(card.id, cardDeadline);
+    if (cardDeadline < earliest) earliest = cardDeadline;
   }
-  const ready = pool.filter((card) => (cooldowns.get(card.id) ?? 0) <= 0);
-  const soonestCooldown = pool.reduce(
-    (soonest, card) => Math.min(soonest, cooldowns.get(card.id) ?? 0),
-    Infinity,
-  );
-  const candidates =
-    ready.length > 0
-      ? ready
-      : pool.filter((card) => (cooldowns.get(card.id) ?? 0) === soonestCooldown);
-  const earliest = candidates.reduce(
-    (date, card) => Math.min(date, deadlines.get(card.id)!),
-    Infinity,
-  );
   pool = candidates.filter((card) => deadlines.get(card.id) === earliest);
 
   if (ctx.decks.size === 1) {
@@ -419,24 +425,38 @@ export function selectNext(
     priority.set(card.id, perUnitPriority.get(unitKey(dc.scope))?.get(card.id) ?? 0);
   }
 
-  const scored = pool
-    .slice()
-    .sort((a, b) => (priority.get(b.id) ?? 0) - (priority.get(a.id) ?? 0) || tieBreak(a, b));
+  let bestEligible: Card | null = null;
+  let bestEligiblePriority = -Infinity;
+  let bestCooldownCard: Card = pool[0];
+  let bestCooldown = Infinity;
+  let bestCooldownPriority = -Infinity;
 
-  const eligible = scored.find((c) => (cooldowns.get(c.id) ?? 0) <= 0);
-  if (eligible) return eligible;
-
-  // All on cooldown: serve the soonest-eligible (scored is already priority-ordered).
-  let best = scored[0];
-  let bestCd = cooldowns.get(best.id) ?? 0;
-  for (const c of scored) {
-    const cd = cooldowns.get(c.id) ?? 0;
-    if (cd < bestCd) {
-      best = c;
-      bestCd = cd;
+  for (const card of pool) {
+    const p = priority.get(card.id) ?? 0;
+    const cd = cooldowns.get(card.id) ?? 0;
+    if (cd <= 0) {
+      if (
+        bestEligible === null ||
+        p > bestEligiblePriority ||
+        (p === bestEligiblePriority && tieBreak(card, bestEligible) < 0)
+      ) {
+        bestEligible = card;
+        bestEligiblePriority = p;
+      }
+    } else if (bestEligible === null) {
+      if (
+        cd < bestCooldown ||
+        (cd === bestCooldown &&
+          (p > bestCooldownPriority ||
+            (p === bestCooldownPriority && tieBreak(card, bestCooldownCard) < 0)))
+      ) {
+        bestCooldownCard = card;
+        bestCooldown = cd;
+        bestCooldownPriority = p;
+      }
     }
   }
-  return best;
+  return bestEligible ?? bestCooldownCard;
 }
 
 /** Finish when captured work is cleared, or the remaining exam objective is met. */

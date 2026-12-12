@@ -300,4 +300,47 @@ describe('review-history read adapter', () => {
     expect(entries.map((entry) => entry.timestamp)).toEqual([100, 200, 200]);
     expect(new Set(entries.map((entry) => entry.id)).size).toBe(3);
   });
+
+  it('uses batched scans for large card sets without losing cross-course history or empty-table fast paths', async () => {
+    const course = await createCourse('Large course');
+    const cards = Array.from({ length: 270 }, (_, index) => ({
+      id: `large-card-${index}`,
+      conceptId: `concept-${index}`,
+      deckId: course.id,
+      schedulingUnitId: course.id,
+      courseId: course.id,
+      type: 'front_back' as const,
+      front: `Q${index}`,
+      back: 'A',
+      stability: 5,
+      stabilityFast: 4,
+      difficulty: 5,
+      lastReviewed: 100,
+      reps: 1,
+      lapses: 0,
+      state: 2 as const,
+      due: 200,
+      scheduledDays: 1,
+      learningSteps: 0,
+      history: [],
+      createdAt: 1,
+      updatedAt: 1,
+      suspended: false,
+      buriedUntil: null,
+    }));
+
+    expect(await listReviewHistoryForCards(cards)).toEqual([]);
+
+    await db.reviewHistory.bulkAdd([
+      { ...review(300, 'e-2'), id: 'r-2', cardId: cards[260].id, courseId: 'moved-from' },
+      { ...review(100, 'e-1'), id: 'r-1', cardId: cards[1].id, courseId: course.id },
+      { ...review(200, 'e-other'), id: 'r-other', cardId: 'unrelated-card', courseId: course.id },
+    ]);
+
+    const entries = await listReviewHistoryForCards(cards);
+    expect(entries.map((entry) => [entry.cardId, entry.timestamp])).toEqual([
+      [cards[1].id, 100],
+      [cards[260].id, 300],
+    ]);
+  });
 });

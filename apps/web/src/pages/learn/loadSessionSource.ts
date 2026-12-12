@@ -215,7 +215,7 @@ export async function loadSessionSource(
       examPractice,
       catchUpPractice,
     };
-    const source = await loadCourseSessionSource(courseId, standaloneSimple);
+    const source = await loadCourseSessionSource(courseId, standaloneSimple, plannedRevision);
     const { allCards, courseLinks, courseExposures } = source;
     const selection = resolveCourseSessionSelection(course, source, poolRequest);
     const { practiceNode, selectedAssessment } = selection;

@@ -13,7 +13,11 @@ import {
   studyWorkloadForecast,
   type StudyStats,
 } from '@lacuna/core/fsrs/stats';
-import { computeCourseSummaries, type CourseSummary } from './courseSummaries';
+import {
+  computeCourseSummaries,
+  withCourseSummaryCompletions,
+  type CourseSummary,
+} from './courseSummaries';
 import { dashboardForecasts } from './dashboardForecasts';
 import type { CourseForecast } from '@lacuna/core/fsrs/courseForecast';
 import { courseColours } from '../course/colour';
@@ -186,6 +190,23 @@ export function ShellCourseDataProvider({
         const now = Date.now();
         const reviewStats = studyReviewStats(cards, now, activity);
         const sidebar = sidebarAt(now, reviewStats);
+        const hasExtraCoverageLinks = links.length !== lessonLinks.length;
+        const dashboardSummaries = hasExtraCoverageLinks
+          ? computeCourseSummaries(
+              courses,
+              lessons,
+              cards,
+              assessments,
+              now,
+              { links, exposures, completions },
+              activity,
+              concepts,
+            )
+          : withCourseSummaryCompletions(sidebar.summaries, courses, lessons, cards, {
+              links,
+              exposures,
+              completions,
+            });
         return {
           sidebar,
           dashboard: {
@@ -193,20 +214,7 @@ export function ShellCourseDataProvider({
             lessons,
             allCards: cards,
             reviewActivity: activity,
-            summaries: computeCourseSummaries(
-              courses,
-              lessons,
-              cards,
-              assessments,
-              now,
-              {
-                links,
-                exposures,
-                completions,
-              },
-              activity,
-              concepts,
-            ),
+            summaries: dashboardSummaries,
             forecasts: sidebar.forecasts,
             // Dashboard response-time calibration is course-based; navigation keeps
             // scheduling-unit pacing. Sharing the records must not conflate the two.

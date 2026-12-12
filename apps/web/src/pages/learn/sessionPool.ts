@@ -25,12 +25,11 @@ import type { SessionUnit } from '@lacuna/core/fsrs/session';
 
 /** Global study keeps scheduling-unit ownership while honouring each Course's papers. */
 export async function loadGlobalSessionSource() {
-  const [schedulingUnits, rawCards, assessments] = await Promise.all([
+  const [schedulingUnits, cards, assessments] = await Promise.all([
     db.schedulingUnits.toArray(),
     db.cards.toArray(),
     db.courseAssessments.toArray(),
   ]);
-  const cards = await hydrateCardsWithHistory(rawCards);
   const paperCourseIds = [
     ...new Set(
       assessments
@@ -95,7 +94,11 @@ export interface CoursePoolRequest {
 }
 
 /** Load curricular evidence once; optional passes deliberately skip practice reads. */
-export async function loadCourseSessionSource(courseId: string, standaloneSimple: boolean) {
+export async function loadCourseSessionSource(
+  courseId: string,
+  standaloneSimple: boolean,
+  includeHistory = false,
+) {
   const [rawAllCards, courseLessons, examDates, manualNodes, concepts] = await Promise.all([
     db.cards.where('courseId').equals(courseId).toArray(),
     db.lessons.where('courseId').equals(courseId).sortBy('orderIndex'),
@@ -103,7 +106,7 @@ export async function loadCourseSessionSource(courseId: string, standaloneSimple
     standaloneSimple ? [] : db.practiceNodes.where('courseId').equals(courseId).toArray(),
     db.concepts.where('courseId').equals(courseId).toArray(),
   ]);
-  const allCards = await hydrateCardsWithHistory(rawAllCards);
+  const allCards = includeHistory ? await hydrateCardsWithHistory(rawAllCards) : rawAllCards;
   const courseLessonIds = courseLessons.map((lesson) => lesson.id);
   const [courseLinks, courseExposures] = await Promise.all([
     (!standaloneSimple ||
@@ -256,14 +259,13 @@ export function prepareCourseSessionPool(
 }
 
 export async function loadLessonSessionSource(courseId: string, lessonId: string) {
-  const [courseLessons, examDates, rawAllCourseCards, lessonExposures, concepts] =
-    await Promise.all([
-      db.lessons.where('courseId').equals(courseId).toArray(),
-      listCourseAssessments(courseId),
-      db.cards.where('courseId').equals(courseId).toArray(),
-      db.lessonCardExposures.where('lessonId').equals(lessonId).toArray(),
-      db.concepts.where('courseId').equals(courseId).toArray(),
-    ]);
+  const [courseLessons, examDates, allCourseCards, lessonExposures, concepts] = await Promise.all([
+    db.lessons.where('courseId').equals(courseId).toArray(),
+    listCourseAssessments(courseId),
+    db.cards.where('courseId').equals(courseId).toArray(),
+    db.lessonCardExposures.where('lessonId').equals(lessonId).toArray(),
+    db.concepts.where('courseId').equals(courseId).toArray(),
+  ]);
   const courseLinks = courseLessons.length
     ? await db.lessonCards
         .where('lessonId')
@@ -271,7 +273,6 @@ export async function loadLessonSessionSource(courseId: string, lessonId: string
         .toArray()
     : [];
   const links = courseLinks.filter((link) => link.lessonId === lessonId);
-  const allCourseCards = await hydrateCardsWithHistory(rawAllCourseCards);
   const linkedCardIds = new Set(links.map((link) => link.cardId));
   const membership = lessonCardMembership(lessonId, allCourseCards, links);
   return {
