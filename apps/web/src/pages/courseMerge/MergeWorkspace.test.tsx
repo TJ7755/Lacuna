@@ -289,3 +289,61 @@ it('supports range selection, bulk skip and Cmd/Ctrl+A to add all remaining item
     cards: Object.fromEntries(preview.cardItems.map((item) => [item.key, { primary: 0 }])),
   });
 });
+
+it('preserves pending result edits when bulk-adding selected items', async () => {
+  await db.delete();
+  await db.open();
+  const destination = await createCourse('Biology');
+  const source = await createCourse('Biology 4BI1');
+  await createCourseCard(source.id, 'front_back', 'Optic nerve', 'Original answer');
+  await createCourseCard(source.id, 'front_back', 'Retina', 'Retina answer');
+  const preview = await previewCourseMerge(destination.id, { courseIds: [source.id], files: [] });
+  const onApply = vi.fn();
+  render(
+    <LazyMotion features={domAnimation}>
+      <MergeWorkspace
+        preview={preview}
+        files={[]}
+        busy={false}
+        onEdit={() => {}}
+        onApply={onApply}
+      />
+    </LazyMotion>,
+  );
+
+  const workspace = screen.getByRole('region', { name: 'Merge review' });
+  const rows = within(workspace);
+  const editedTitle = rows
+    .getByRole('button', { current: true })
+    .getAttribute('aria-label')!
+    .split(',')[0];
+  fireEvent.click(rows.getByRole('button', { name: 'Edit result' }));
+  fireEvent.change(rows.getByRole('textbox', { name: 'Back' }), {
+    target: { value: 'Edited answer' },
+  });
+
+  fireEvent.click(rows.getByRole('button', { name: 'Select' }));
+  const bar = within(screen.getByRole('toolbar', { name: 'Selected merge items' }));
+  fireEvent.click(bar.getByRole('button', { name: 'Select all' }));
+  fireEvent.click(bar.getByRole('button', { name: 'Add' }));
+  fireEvent.click(rows.getByRole('button', { name: 'Merge' }));
+
+  const editedItem = preview.cardItems.find(
+    (item) => item.incoming[0].content.front === editedTitle,
+  )!;
+  const otherItem = preview.cardItems.find(
+    (item) => item.incoming[0].content.front !== editedTitle,
+  )!;
+  expect(onApply).toHaveBeenCalledWith({
+    notes: {},
+    images: {},
+    cards: {
+      [editedItem.key]: {
+        primary: 0,
+        copies: [],
+        edited: { title: editedTitle, body: 'Edited answer' },
+      },
+      [otherItem.key]: { primary: 0 },
+    },
+  });
+});

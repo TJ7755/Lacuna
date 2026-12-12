@@ -252,9 +252,19 @@ export function MergeWorkspace({
     () => filtered.filter((item) => selectedIds.has(item.id)),
     [filtered, selectedIds],
   );
+  const bulkAddDecision = useCallback(
+    (item: ReviewItem): CourseMergeDecision => {
+      const existing = decisions[item.kind][item.key];
+      return existing?.edited ? existing : { primary: 0 };
+    },
+    [decisions],
+  );
   const selectedAddable = useMemo(
-    () => selectedItems.filter((item) => !isConflict(item) && !itemEditError(item, { primary: 0 })),
-    [selectedItems],
+    () =>
+      selectedItems.filter(
+        (item) => !isConflict(item) && !itemEditError(item, bulkAddDecision(item)),
+      ),
+    [selectedItems, bulkAddDecision],
   );
 
   const exitSelect = useCallback((restoreFocus = false) => {
@@ -460,7 +470,9 @@ export function MergeWorkspace({
 
   function applyBulkDecision(targets: ReviewItem[], category: 'included' | 'skipped') {
     if (busy || !targets.length) return;
-    const value: CourseMergeDecision = { primary: category === 'included' ? 0 : -1 };
+    const entries = targets.map(
+      (item) => [item, category === 'included' ? bulkAddDecision(item) : { primary: -1 }] as const,
+    );
     onEdit();
     setDecisions((previous) => {
       const next: MergeDecisions = {
@@ -468,12 +480,12 @@ export function MergeWorkspace({
         cards: { ...previous.cards },
         images: { ...previous.images },
       };
-      for (const item of targets) next[item.kind][item.key] = value;
+      for (const [item, value] of entries) next[item.kind][item.key] = value;
       return next;
     });
     setConfirmed((previous) => {
       const next = { ...previous };
-      for (const item of targets) next[item.id] = value;
+      for (const [item, value] of entries) next[item.id] = value;
       return next;
     });
     setReviewed((previous) => {
