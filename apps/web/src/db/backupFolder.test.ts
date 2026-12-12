@@ -73,7 +73,7 @@ describe('backup folder mirror', () => {
         create: true,
       },
     );
-    expect(write).toHaveBeenCalledWith(JSON.stringify(payload, null, 2));
+    expect(write).toHaveBeenCalledWith(JSON.stringify(payload));
     expect(close).toHaveBeenCalled();
   });
 

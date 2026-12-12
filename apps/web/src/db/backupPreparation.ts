@@ -185,16 +185,18 @@ export async function prepareBackup(backup: BackupFile, mode: ImportMode) {
     cards,
   );
   const storedCards = projectCardsForStorage(cards);
-  const hydratedReviewHistory = reviewHistory.map((entry) => ({
-    ...entry,
-    schedulingUnitId:
-      entry.schedulingUnitId ?? storageProjection.schedulingUnitByCardId.get(entry.cardId),
-  }));
-  const reviewUnitByEventId = new Map(
-    hydratedReviewHistory
-      .filter((entry) => entry.eventId && entry.schedulingUnitId)
-      .map((entry) => [entry.eventId!, entry.schedulingUnitId!]),
+  const reviewUnitByEventId = new Map<string, string>();
+  const needsEventLookup = backup.sessionHistory.some(
+    (entry) => !entry.schedulingUnitId && entry.eventId,
   );
+  const hydratedReviewHistory = reviewHistory.map((entry) => {
+    const schedulingUnitId =
+      entry.schedulingUnitId ?? storageProjection.schedulingUnitByCardId.get(entry.cardId);
+    if (needsEventLookup && entry.eventId && schedulingUnitId) {
+      reviewUnitByEventId.set(entry.eventId, schedulingUnitId);
+    }
+    return entry.schedulingUnitId === schedulingUnitId ? entry : { ...entry, schedulingUnitId };
+  });
   const sessionHistory = backup.sessionHistory.map((entry) => ({
     ...entry,
     schedulingUnitId:

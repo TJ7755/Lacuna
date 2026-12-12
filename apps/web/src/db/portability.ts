@@ -15,7 +15,7 @@ export const MAX_BACKUP_FILE_BYTES = 200 * 1024 * 1024;
 /** Trigger a browser download of the backup as a timestamped JSON file. */
 export async function downloadBackup(): Promise<void> {
   const data = await exportDatabase();
-  const blob = new Blob([JSON.stringify(data, null, 2)], {
+  const blob = new Blob([JSON.stringify(data)], {
     type: 'application/json',
   });
   const url = URL.createObjectURL(blob);

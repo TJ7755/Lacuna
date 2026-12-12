@@ -343,6 +343,16 @@ function* rankCardsInScope(
   }
   const ranked: { result: ScopedCardSearchResult; score: number; front: string }[] = [];
 
+  // A course, lesson or tag can occur on thousands of cards in one search.
+  const labels = new Map<string, string>();
+  function normaliseLabel(label: string): string {
+    const cached = labels.get(label);
+    if (cached !== undefined) return cached;
+    const value = normalise(label);
+    labels.set(label, value);
+    return value;
+  }
+
   let scanned = 0;
   for (const card of cards) {
     if (cooperative && ++scanned % 8 === 0 && performance.now() >= sliceEnd) {
@@ -361,7 +371,7 @@ function* rankCardsInScope(
 
     // Inline tag operators (AND between multiple tag: tokens).
     if (parsed?.tags.length) {
-      const cardTags = (card.tags ?? []).map(normalise);
+      const cardTags = (card.tags ?? []).map(normaliseLabel);
       if (!parsed.tags.every((t) => cardTags.includes(t))) continue;
     }
 
@@ -369,7 +379,7 @@ function* rankCardsInScope(
     if (parsed?.decks.length) {
       const searchableContexts = [course.name, lesson?.name]
         .filter((name): name is string => Boolean(name))
-        .map(normalise);
+        .map(normaliseLabel);
       if (!parsed.decks.some((d) => searchableContexts.some((name) => name.includes(d)))) continue;
     }
 
@@ -392,9 +402,9 @@ function* rankCardsInScope(
           ? occlusionTextByRegion.get(card.occlusionRegionId)
           : undefined;
         const idx = indexOutsideContent(q, content.normalisedText, [
-          normalise(course.name),
-          normalise(lesson?.name ?? ''),
-          ...(card.tags ?? []).map(normalise),
+          normaliseLabel(course.name),
+          normaliseLabel(lesson?.name ?? ''),
+          ...(card.tags ?? []).map(normaliseLabel),
           ...(generated?.courseId === course.id ? [generated.text] : []),
         ]);
         if (idx === -1) continue;
