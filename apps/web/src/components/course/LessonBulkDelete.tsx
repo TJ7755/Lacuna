@@ -13,9 +13,8 @@ import { useFocusTrap } from '../../hooks/useFocusTrap';
 import { countOf } from '../../utils/plural';
 import { BulkBarButton, CardBulkBar } from '../cards/CardBulkBar';
 import { Button } from '../ui/Button';
-import { cn } from '../ui/cn';
 import { DialogHeader, DialogPanel } from '../ui/DialogPanel';
-import { CheckIcon } from '../ui/icons';
+import { SelectionMark } from './CourseCardParts';
 import { useToast } from '../ui/Toast';
 import { lessonDeletionConsequence } from './LessonActionsMenu';
 
@@ -232,14 +231,7 @@ export function LessonBulkBar({
   return (
     <CardBulkBar open={open} label="Selected lessons">
       <BulkBarButton onClick={onToggleAll} aria-pressed={allSelected} className="px-3">
-        <span
-          className={cn(
-            'grid h-5 w-5 place-items-center rounded-full border transition-colors',
-            allSelected ? 'border-paper bg-paper text-ink' : 'border-paper/40',
-          )}
-        >
-          {allSelected && <CheckIcon width={12} height={12} />}
-        </span>
+        <SelectionMark selected={allSelected} />
         {allSelected ? 'Deselect all' : 'Select all'}
       </BulkBarButton>
       <span className="px-2 text-sm font-semibold tabular-nums">{selectedCount} selected</span>

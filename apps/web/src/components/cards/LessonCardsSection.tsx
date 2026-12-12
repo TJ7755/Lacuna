@@ -1,4 +1,4 @@
-import { useState, type ComponentProps } from 'react';
+import { useState, type ComponentProps, type ReactNode } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { LessonAnswerModeControl } from './AnswerModeControl';
 import { CardList } from './CardList';
@@ -18,6 +18,7 @@ export function LessonCardsSection({
   lessonCards,
   lessonSchedulingConfig,
   linkedCardIds,
+  renderHeader,
   renderCards,
 }: {
   courseId: string;
@@ -26,6 +27,11 @@ export function LessonCardsSection({
   lessonCards: Card[];
   lessonSchedulingConfig: SchedulerConfig;
   linkedCardIds: ReadonlySet<string>;
+  renderHeader?: (controls: {
+    selectButton: ReactNode;
+    selectMode: boolean;
+    settingsControl: ReactNode;
+  }) => ReactNode;
   renderCards: NonNullable<ComponentProps<typeof CardList>['renderCards']>;
 }) {
   const { notify } = useToast();
@@ -53,6 +59,22 @@ export function LessonCardsSection({
     }
   }
 
+  const settingsControl = (
+    <ExpandingCreateControl
+      label="Lesson settings"
+      closedWidth={140}
+      expandedWidth={400}
+      showIcon={false}
+      align={renderHeader ? 'end' : 'start'}
+      open={settingsOpen}
+      onOpenChange={setSettingsOpen}
+    >
+      <div className="p-5">
+        <LessonAnswerModeControl courseId={courseId} lessonId={lessonId} />
+      </div>
+    </ExpandingCreateControl>
+  );
+
   return (
     <CardList
       courseId={courseId}
@@ -63,20 +85,15 @@ export function LessonCardsSection({
         primaryLessonId: lessonId,
         importTargetName: lessonName,
       })}
-      heading={
-        <ExpandingCreateControl
-          label="Lesson settings"
-          closedWidth={160}
-          expandedWidth={400}
-          showIcon={false}
-          align="start"
-          open={settingsOpen}
-          onOpenChange={setSettingsOpen}
-        >
-          <div className="p-5">
-            <LessonAnswerModeControl courseId={courseId} lessonId={lessonId} />
-          </div>
-        </ExpandingCreateControl>
+      heading={renderHeader ? undefined : settingsControl}
+      onSelectModeChange={(active) => {
+        if (active) setSettingsOpen(false);
+      }}
+      renderHeader={
+        renderHeader
+          ? ({ selectButton, selectMode }) =>
+              renderHeader({ selectButton, selectMode, settingsControl })
+          : undefined
       }
       beforeCards={
         pendingUnlink && (

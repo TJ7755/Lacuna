@@ -5,7 +5,7 @@ import { AnimatePresence, m as motion } from 'motion/react';
 import { Button } from '../ui/Button';
 import { SelectedCardsAnswerMode } from './AnswerModeControl';
 import { Select } from '../ui/Select';
-import { CheckIcon } from '../ui/icons';
+import { SelectionMark } from '../course/CourseCardParts';
 import { cn } from '../ui/cn';
 import { useMotionSpeed, speedMultiplier } from '../../state/motionSpeed';
 import { useExamClock } from '../../state/useExamClock';
@@ -33,6 +33,10 @@ interface CardListBaseProps {
   hideHeader?: boolean;
   /** Replaces the default heading, sharing its row with the list's actions. */
   heading?: ReactNode;
+  /** Replaces the entire header bar when the host page owns the title and actions row. */
+  renderHeader?: (controls: { selectButton: ReactNode; selectMode: boolean }) => ReactNode;
+  /** Called when bulk selection mode turns on or off. */
+  onSelectModeChange?: (selectMode: boolean) => void;
   /** Keeps the heading row in view below the course bar while its cards scroll past. */
   stickyHeader?: boolean;
   /** Lesson controls between the heading and the card rows. */
@@ -60,6 +64,8 @@ export function CardList({
   onEditCard,
   hideHeader = false,
   heading,
+  renderHeader,
+  onSelectModeChange,
   stickyHeader = false,
   beforeCards,
   compactMetadata = false,
@@ -125,49 +131,58 @@ export function CardList({
   } = useCardListActions({ cards, linkedCardIds, assignableLessons, courseId });
   useCardSectionActivity(selectMode || expandedCardId !== null);
 
+  const selectControl =
+    selectableCards.length > 0 ? (
+      <Button
+        ref={selectButton}
+        variant={selectMode ? 'primary' : 'ghost'}
+        size="sm"
+        onClick={() => {
+          if (selectMode) {
+            exitSelect();
+            onSelectModeChange?.(false);
+          } else {
+            setSelectMode(true);
+            setExpandedCardId(null);
+            onSelectModeChange?.(true);
+          }
+        }}
+      >
+        {selectMode ? 'Done' : 'Select'}
+      </Button>
+    ) : null;
+
   return (
     <div>
-      <div
-        className={cn(
-          'mb-2 flex flex-wrap items-center gap-2',
-          hideHeader && !heading && 'justify-end',
-          // Sits under the 64px course bar, on the panel's own surface so rows pass beneath.
-          // Phones keep it in the flow: there it wraps to two rows beneath the app bar.
-          stickyHeader &&
-            'sm:sticky sm:top-16 sm:z-[15] sm:-mx-4 sm:bg-surface/95 sm:px-4 sm:py-1 sm:backdrop-blur-md md:-mx-5 md:px-5',
-        )}
-      >
-        {heading ??
-          (!hideHeader && (
-            <h2 className="font-display text-2xl">
-              Cards <span className="text-ink-faint">({cards.length})</span>
-            </h2>
-          ))}
+      {renderHeader ? (
+        renderHeader({ selectButton: selectControl, selectMode })
+      ) : (
         <div
           className={cn(
-            'flex items-center gap-2',
-            (!hideHeader || heading !== undefined) && 'ml-auto',
+            'mb-2 flex flex-wrap items-center gap-2',
+            hideHeader && !heading && 'justify-end',
+            // Sits under the 64px course bar, on the panel's own surface so rows pass beneath.
+            // Phones keep it in the flow: there it wraps to two rows beneath the app bar.
+            stickyHeader &&
+              'sm:sticky sm:top-16 sm:z-[15] sm:-mx-4 sm:bg-surface/95 sm:px-4 sm:py-1 sm:backdrop-blur-md md:-mx-5 md:px-5',
           )}
         >
-          {selectableCards.length > 0 && (
-            <Button
-              ref={selectButton}
-              variant={selectMode ? 'primary' : 'ghost'}
-              size="sm"
-              onClick={() => {
-                if (selectMode) {
-                  exitSelect();
-                } else {
-                  setSelectMode(true);
-                  setExpandedCardId(null);
-                }
-              }}
-            >
-              {selectMode ? 'Done' : 'Select'}
-            </Button>
-          )}
+          {heading ??
+            (!hideHeader && (
+              <h2 className="font-display text-2xl">
+                Cards <span className="text-ink-faint">({cards.length})</span>
+              </h2>
+            ))}
+          <div
+            className={cn(
+              'flex items-center gap-2',
+              (!hideHeader || heading !== undefined) && 'ml-auto',
+            )}
+          >
+            {selectControl}
+          </div>
         </div>
-      </div>
+      )}
 
       {beforeCards}
 
@@ -325,14 +340,7 @@ export function CardList({
         }
       >
         <BulkBarButton onClick={toggleAll} aria-pressed={allSelected} className="px-3">
-          <span
-            className={cn(
-              'grid h-5 w-5 place-items-center rounded-full border transition-colors',
-              allSelected ? 'border-paper bg-paper text-ink' : 'border-paper/40',
-            )}
-          >
-            {allSelected && <CheckIcon width={12} height={12} />}
-          </span>
+          <SelectionMark selected={allSelected} />
           {allSelected ? 'Deselect all' : 'Select all'}
         </BulkBarButton>
         <span className="px-2 text-sm font-semibold tabular-nums">{selected.size} selected</span>
