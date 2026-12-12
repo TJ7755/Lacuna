@@ -1,4 +1,5 @@
 import {
+  useCallback,
   useDeferredValue,
   useEffect,
   useLayoutEffect,
@@ -8,10 +9,11 @@ import {
   type KeyboardEvent,
 } from 'react';
 import { m as motion } from 'motion/react';
+import { BulkBarButton, CardBulkBar } from '../../components/cards/CardBulkBar';
 import { AnimatedDisclosure } from '../../components/ui/AnimatedDisclosure';
 import { Button } from '../../components/ui/Button';
 import { MergeChangeList, MERGE_REVIEW_GRID } from '../../components/import/MergeChangeList';
-import { ChevronDownIcon } from '../../components/ui/icons';
+import { CheckIcon, ChevronDownIcon } from '../../components/ui/icons';
 import { MeasuredHeight } from '../../components/ui/MeasuredHeight';
 import { MOTION_DURATION, motionTransition } from '../../components/ui/motion';
 import { SegmentedPills } from '../../components/ui/SegmentedPills';
@@ -107,6 +109,12 @@ function reviewItems(preview: Preview): ReviewItem[] {
 
 function isConflict(item: ReviewItem) {
   return Boolean(item.current) || item.incoming.length > 1;
+}
+
+function isEditableTarget(target: EventTarget | null): boolean {
+  if (!(target instanceof HTMLElement)) return false;
+  const tag = target.tagName;
+  return tag === 'INPUT' || tag === 'TEXTAREA' || tag === 'SELECT' || target.isContentEditable;
 }
 
 function useFileMedia(
@@ -227,12 +235,124 @@ export function MergeWorkspace({
     departure?: StepDeparture;
   }>({ direction: 0 });
   const [lastDecision, setLastDecision] = useState<{ category: ReviewQueue; title: string }>();
+  const [selectMode, setSelectMode] = useState(false);
+  const [selectedIds, setSelectedIds] = useState<Set<string>>(() => new Set());
+  const anchorIdRef = useRef<string | null>(null);
+  const selectButtonRef = useRef<HTMLButtonElement>(null);
   const activeRow = useRef<HTMLButtonElement>(null);
   const focusNextRow = useRef(false);
   const workspace = useRef<HTMLElement>(null);
   const hasChanges = Boolean(
     preview.newLessons.length || counts.included || preview.progressUpdates,
   );
+  const filteredIds = useMemo(() => filtered.map((item) => item.id), [filtered]);
+  const filteredIdSet = useMemo(() => new Set(filteredIds), [filteredIds]);
+  const allSelected = filteredIds.length > 0 && filteredIds.every((id) => selectedIds.has(id));
+  const selectedItems = useMemo(
+    () => filtered.filter((item) => selectedIds.has(item.id)),
+    [filtered, selectedIds],
+  );
+  const bulkAddDecision = useCallback(
+    (item: ReviewItem): CourseMergeDecision => {
+      const existing = decisions[item.kind][item.key];
+      return existing?.edited ? existing : { primary: 0 };
+    },
+    [decisions],
+  );
+  const selectedAddable = useMemo(
+    () =>
+      selectedItems.filter(
+        (item) => !isConflict(item) && !itemEditError(item, bulkAddDecision(item)),
+      ),
+    [selectedItems, bulkAddDecision],
+  );
+
+  const exitSelect = useCallback((restoreFocus = false) => {
+    setSelectMode(false);
+    setSelectedIds(new Set());
+    anchorIdRef.current = null;
+    if (restoreFocus) {
+      requestAnimationFrame(() => selectButtonRef.current?.focus({ preventScroll: true }));
+    }
+  }, []);
+
+  const enterSelect = useCallback(() => {
+    setSelectMode(true);
+    setSelectedIds(new Set());
+    anchorIdRef.current = null;
+  }, []);
+
+  useEffect(() => {
+    if (queuedItems.length === 0 && selectMode) exitSelect(false);
+  }, [queuedItems.length, selectMode, exitSelect]);
+
+  useEffect(() => {
+    setSelectedIds((previous) => {
+      if (previous.size === 0) return previous;
+      let changed = false;
+      const next = new Set<string>();
+      for (const id of previous) {
+        if (filteredIdSet.has(id)) next.add(id);
+        else changed = true;
+      }
+      return changed ? next : previous;
+    });
+  }, [filteredIdSet]);
+
+  useEffect(() => {
+    if (!selectMode) return;
+    function onKeyDown(event: globalThis.KeyboardEvent) {
+      if (event.key === 'Escape') {
+        event.preventDefault();
+        exitSelect(true);
+        return;
+      }
+      if (isEditableTarget(event.target)) return;
+      if ((event.metaKey || event.ctrlKey) && event.key.toLowerCase() === 'a') {
+        event.preventDefault();
+        setSelectedIds(new Set(filteredIds));
+      }
+    }
+    window.addEventListener('keydown', onKeyDown);
+    return () => window.removeEventListener('keydown', onKeyDown);
+  }, [selectMode, exitSelect, filteredIds]);
+
+  const toggleSelected = useCallback(
+    (id: string, shiftKey = false) => {
+      const anchorId = anchorIdRef.current;
+      anchorIdRef.current = id;
+      setSelectedIds((previous) => {
+        const next = new Set(previous);
+        if (shiftKey && anchorId && anchorId !== id) {
+          const anchorIndex = filteredIds.indexOf(anchorId);
+          const targetIndex = filteredIds.indexOf(id);
+          if (anchorIndex !== -1 && targetIndex !== -1) {
+            const [start, end] =
+              anchorIndex < targetIndex ? [anchorIndex, targetIndex] : [targetIndex, anchorIndex];
+            const shouldSelect = !previous.has(id);
+            for (let i = start; i <= end; i += 1) {
+              if (shouldSelect) next.add(filteredIds[i]);
+              else next.delete(filteredIds[i]);
+            }
+            return next;
+          }
+        }
+        if (next.has(id)) next.delete(id);
+        else next.add(id);
+        return next;
+      });
+    },
+    [filteredIds],
+  );
+
+  const toggleAllSelected = useCallback(() => {
+    setSelectedIds((previous) => {
+      if (filteredIds.length > 0 && filteredIds.every((id) => previous.has(id))) {
+        return new Set();
+      }
+      return new Set(filteredIds);
+    });
+  }, [filteredIds]);
   const pinnedIndices = useMemo(() => [currentIndex], [currentIndex]);
   const list = useVirtualList({
     enabled: queuedItems.length > 0,
@@ -287,7 +407,7 @@ export function MergeWorkspace({
     const queueOrNavigation = target.closest('[aria-label="Review queue"],[data-merge-navigation]');
     if (otherButton && !queueOrNavigation) return;
     const skip = key === 's' || key === 'arrowleft';
-    if (skip || key === 'enter' || key === 'arrowright') {
+    if (!selectMode && (skip || key === 'enter' || key === 'arrowright')) {
       if (otherButton && (key === 'enter' || key === 's')) return;
       event.preventDefault();
       event.stopPropagation();
@@ -346,6 +466,64 @@ export function MergeWorkspace({
       }
       workspace.current?.focus({ preventScroll: true });
     }
+  }
+
+  function applyBulkDecision(targets: ReviewItem[], category: 'included' | 'skipped') {
+    if (busy || !targets.length) return;
+    const entries = targets.map(
+      (item) => [item, category === 'included' ? bulkAddDecision(item) : { primary: -1 }] as const,
+    );
+    onEdit();
+    setDecisions((previous) => {
+      const next: MergeDecisions = {
+        notes: { ...previous.notes },
+        cards: { ...previous.cards },
+        images: { ...previous.images },
+      };
+      for (const [item, value] of entries) next[item.kind][item.key] = value;
+      return next;
+    });
+    setConfirmed((previous) => {
+      const next = { ...previous };
+      for (const [item, value] of entries) next[item.id] = value;
+      return next;
+    });
+    setReviewed((previous) => {
+      const next = { ...previous };
+      for (const item of targets) next[item.id] = category;
+      return next;
+    });
+    setLastDecision({
+      category,
+      title:
+        targets.length === 1
+          ? targets[0].current?.title || targets[0].incoming[0].content.title
+          : `${targets.length} items`,
+    });
+    setSelectedIds(new Set());
+    anchorIdRef.current = null;
+    if (category === queue) return;
+    const movedIds = new Set(targets.map((item) => item.id));
+    const remaining = filtered.filter((item) => !movedIds.has(item.id));
+    const nextItem = current && !movedIds.has(current.id) ? current : remaining[0];
+    const departure: StepDeparture | undefined =
+      current && movedIds.has(current.id)
+        ? { from: stepKey, side: category === 'included' ? 'right' : 'left' }
+        : undefined;
+    setTransition({ direction: 0, departure });
+    setActiveId(nextItem?.id);
+    if (!nextItem) {
+      if (queue !== 'pending' && queuedItems.length === targets.length) {
+        exitSelect(false);
+        setQueue('pending');
+        setQuery('');
+      }
+      workspace.current?.focus({ preventScroll: true });
+      return;
+    }
+    if (nextItem.id === current?.id) activeRow.current?.focus({ preventScroll: true });
+    else focusNextRow.current = true;
+    list.scrollToIndex(remaining.indexOf(nextItem));
   }
 
   function applyReviewed() {
@@ -410,6 +588,7 @@ export function MergeWorkspace({
             value={queue}
             onChange={(value) => {
               if (value === queue) return;
+              if (selectMode) exitSelect(false);
               setTransition({ direction: 0 });
               setActiveId(undefined);
               setQuery('');
@@ -448,6 +627,18 @@ export function MergeWorkspace({
                 </AnimatedDisclosure>
               </div>
             </div>
+          )}
+          {queuedItems.length > 0 && (
+            <Button
+              ref={selectButtonRef}
+              type="button"
+              variant={selectMode ? 'secondary' : 'ghost'}
+              size="sm"
+              disabled={busy}
+              onClick={() => (selectMode ? exitSelect(false) : enterSelect())}
+            >
+              {selectMode ? 'Done' : 'Select'}
+            </Button>
           )}
           <Button
             variant="primary"
@@ -490,6 +681,11 @@ export function MergeWorkspace({
               setQuery(value);
             }}
             onSelect={selectIndex}
+            selection={{
+              active: selectMode,
+              selected: selectedIds,
+              onToggle: toggleSelected,
+            }}
           />
         )}
         <div className={cn('min-w-0 space-y-4', items.length > 0 && 'lg:col-start-2')}>
@@ -563,6 +759,41 @@ export function MergeWorkspace({
             ))}
         </div>
       </div>
+      <CardBulkBar open={selectMode} label="Selected merge items">
+        <BulkBarButton
+          disabled={filteredIds.length === 0}
+          onClick={toggleAllSelected}
+          aria-pressed={allSelected}
+          className="px-3"
+        >
+          <span
+            className={cn(
+              'grid h-5 w-5 place-items-center rounded-full border transition-colors',
+              allSelected ? 'border-paper bg-paper text-ink' : 'border-paper/40',
+            )}
+          >
+            {allSelected && <CheckIcon width={12} height={12} />}
+          </span>
+          {allSelected ? 'Deselect all' : 'Select all'}
+        </BulkBarButton>
+        <span className="px-2 text-sm font-semibold tabular-nums">{selectedIds.size} selected</span>
+        {queue !== 'skipped' && (
+          <BulkBarButton
+            disabled={selectedIds.size === 0 || busy}
+            onClick={() => applyBulkDecision(selectedItems, 'skipped')}
+          >
+            Skip
+          </BulkBarButton>
+        )}
+        {queue !== 'included' && (
+          <BulkBarButton
+            disabled={selectedAddable.length === 0 || busy}
+            onClick={() => applyBulkDecision(selectedAddable, 'included')}
+          >
+            Add
+          </BulkBarButton>
+        )}
+      </CardBulkBar>
     </section>
   );
 }
