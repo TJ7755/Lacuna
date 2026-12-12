@@ -12,7 +12,12 @@ import type { CourseOverviewProps } from './courseOverviewTypes';
 import { renderCoursePathRows } from './CoursePathRows';
 import { Button } from '../ui/Button';
 import { focusAfterLessonDeletion } from './LessonActionsMenu';
-import { DeleteLessonsDialog, LessonBulkBar, useLessonSelection } from './LessonBulkDelete';
+import {
+  DeleteLessonsDialog,
+  LessonBulkBar,
+  usePathItemSelection,
+  type SelectablePathItem,
+} from './LessonBulkDelete';
 
 const CARD = 'rounded-3xl bg-surface card-surface';
 
@@ -46,7 +51,25 @@ export function CourseOverview(props: CourseOverviewProps) {
     () => nodes.flatMap((node) => (node.nodeType === 'lesson' ? [node.lesson] : [])),
     [nodes],
   );
-  const selection = useLessonSelection({ lessons, enabled: authoring && !archived });
+  const selectableItems = useMemo<SelectablePathItem[]>(
+    () =>
+      nodes.flatMap((node): SelectablePathItem[] => {
+        if (node.nodeType === 'lesson') {
+          return [{ kind: 'lesson', id: node.lesson.id, lesson: node.lesson }];
+        }
+        if (node.nodeType === 'practice-question-set') {
+          return [
+            { kind: 'practice-question-set', id: node.practiceNode.id, node: node.practiceNode },
+          ];
+        }
+        return [];
+      }),
+    [nodes],
+  );
+  const selection = usePathItemSelection({
+    items: selectableItems,
+    enabled: authoring && !archived,
+  });
 
   return (
     <div className="flex flex-wrap items-start gap-6">
@@ -63,7 +86,7 @@ export function CourseOverview(props: CourseOverviewProps) {
             </h2>
             {(authoring || localOrder) && (
               <div className="flex items-center gap-2">
-                {authoring && !archived && lessons.length > 0 && (
+                {authoring && !archived && selectableItems.length > 0 && (
                   <Button
                     ref={selection.selectButtonRef}
                     variant={selection.selectMode ? 'primary' : 'ghost'}
@@ -167,22 +190,24 @@ export function CourseOverview(props: CourseOverviewProps) {
           onToggleAll={selection.toggleAll}
           onDelete={() => selection.setConfirmOpen(true)}
         />
-        {selection.confirmOpen && selection.selectedLessons.length > 0 && (
-          <DeleteLessonsDialog
-            lessons={selection.selectedLessons}
-            onClose={() => selection.setConfirmOpen(false)}
-            onDeleted={(deletedIds) => {
-              const deletedSet = new Set(deletedIds);
-              const remainingSelectors = lessons
-                .filter((lesson) => !deletedSet.has(lesson.id))
-                .map((lesson) => `[data-path-lesson="${lesson.id}"] > button`);
-              selection.exitSelect(false);
-              focusAfterLessonDeletion(
-                remainingSelectors.concat('#course-path-heading', 'main h1'),
-              );
-            }}
-          />
-        )}
+        {selection.confirmOpen &&
+          (selection.selectedLessons.length > 0 || selection.selectedPracticeNodes.length > 0) && (
+            <DeleteLessonsDialog
+              lessons={selection.selectedLessons}
+              practiceNodes={selection.selectedPracticeNodes}
+              onClose={() => selection.setConfirmOpen(false)}
+              onDeleted={(deletedIds) => {
+                const deletedSet = new Set(deletedIds);
+                const remainingSelectors = lessons
+                  .filter((lesson) => !deletedSet.has(lesson.id))
+                  .map((lesson) => `[data-path-lesson="${lesson.id}"] > button`);
+                selection.exitSelect(false);
+                focusAfterLessonDeletion(
+                  remainingSelectors.concat('#course-path-heading', 'main h1'),
+                );
+              }}
+            />
+          )}
         {props.summary?.(CARD)}
       </div>
       {props.assessments.length > 0 && (

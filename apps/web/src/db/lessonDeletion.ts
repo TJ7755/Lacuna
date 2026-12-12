@@ -2,6 +2,7 @@ import { assertLessonPrerequisites } from '@lacuna/core/db/lessonPrerequisites';
 import { resolveAssessmentCoverage } from '@lacuna/core/course/assessmentCoverage';
 import { lessonOrder } from '@lacuna/core/course/lessonOrder';
 import type { QuestionSetRecord } from '@lacuna/core/questions/questionSetCodec';
+import { canEditLessons } from '../course/lessonViewMode';
 import { scheduleAssetGc } from './assets';
 import {
   ensureCourseBankBackingDeck,
@@ -33,6 +34,7 @@ import type {
   Note,
   NoteAnnotation,
   Occlusion,
+  PracticeMilestone,
   QuestionSetPracticeNode,
   SchedulingPerformance,
   SchedulingUnitRecord,
@@ -59,6 +61,7 @@ export interface LessonSnapshot {
   schedulingPerformance?: SchedulingPerformance;
   questionSets: QuestionSetRecord[];
   questionSetPracticeNodes: QuestionSetPracticeNode[];
+  practiceMilestones?: PracticeMilestone[];
 }
 
 /** Everything {@link deleteLessons} removes or rewrites, captured for atomic undo. */
@@ -80,6 +83,7 @@ export interface LessonsSnapshot {
   schedulingPerformance: SchedulingPerformance[];
   questionSets: QuestionSetRecord[];
   questionSetPracticeNodes: QuestionSetPracticeNode[];
+  practiceMilestones?: PracticeMilestone[];
 }
 
 function uniqueBy<T, K>(items: readonly T[], key: (item: T) => K): T[] {
@@ -227,7 +231,9 @@ export async function restoreLessons(
   snapshot: LessonsSnapshot,
   options?: { advanceWriteStamps?: boolean },
 ): Promise<void> {
-  if (snapshot.lessons.length === 0) return;
+  if (snapshot.lessons.length === 0 && (snapshot.questionSetPracticeNodes?.length ?? 0) === 0) {
+    return;
+  }
   const advanceWriteStamps = options?.advanceWriteStamps ?? true;
   try {
     const cardsToRestore = projectCardsForStorage(snapshot.cards);
@@ -264,6 +270,7 @@ export async function restoreLessons(
         db.schedulingPerformance,
         db.questionSets,
         db.practiceNodes,
+        db.practiceMilestones,
         db.tombstones,
       ],
       async (tx) => {
@@ -285,6 +292,10 @@ export async function restoreLessons(
               'practiceNodes',
               node.id,
             ]),
+            ...(snapshot.practiceMilestones ?? []).map((milestone): [string, string] => [
+              'practiceMilestones',
+              milestone.nodeKey,
+            ]),
             ...snapshot.schedulingUnits.map((unit): [string, string] => [
               'schedulingUnits',
               unit.id,
@@ -304,10 +315,12 @@ export async function restoreLessons(
         const stamp = <T extends { updatedAt?: number }>(row: T): T =>
           advanceWriteStamps ? bumpUpdatedAt(row, writeStamp) : row;
 
-        await replaceReviewHistoryForCards(
-          cardsToRestore.map((card) => card.id),
-          reviewHistoryToRestore,
-        );
+        if (cardsToRestore.length > 0) {
+          await replaceReviewHistoryForCards(
+            cardsToRestore.map((card) => card.id),
+            reviewHistoryToRestore,
+          );
+        }
         for (const lesson of snapshot.lessons) {
           const matchingSets = (snapshot.questionSets ?? []).filter((qs) =>
             qs.lessonIds.includes(lesson.id),
@@ -328,6 +341,7 @@ export async function restoreLessons(
           db.occlusions.bulkPut((snapshot.occlusions ?? []).map(stamp)),
           db.sessionHistory.bulkPut(snapshot.sessionHistory),
           db.practiceNodes.bulkPut((snapshot.questionSetPracticeNodes ?? []).map(stamp)),
+          db.practiceMilestones.bulkPut((snapshot.practiceMilestones ?? []).map(stamp)),
           db.schedulingUnits.bulkPut(snapshot.schedulingUnits.map(stamp)),
           db.schedulingPerformance.bulkPut(snapshot.schedulingPerformance.map(stamp)),
         ]);
@@ -388,6 +402,11 @@ export async function restoreLessons(
           tx,
           'practiceNodes',
           (snapshot.questionSetPracticeNodes ?? []).map((node) => node.id),
+        );
+        await clearTombstones(
+          tx,
+          'practiceMilestones',
+          (snapshot.practiceMilestones ?? []).map((milestone) => milestone.nodeKey),
         );
         await clearTombstones(
           tx,
@@ -483,13 +502,29 @@ export async function restoreLesson(snapshot: LessonSnapshot): Promise<void> {
  */
 export async function deleteLessonsWithSnapshot(
   ids: readonly string[],
+  options?: { practiceNodeIds?: readonly string[] },
 ): Promise<LessonsSnapshot | null> {
   const uniqueIds = [...new Set(ids)];
-  if (uniqueIds.length === 0) return null;
-  const initialLessons = (await db.lessons.bulkGet(uniqueIds)).filter(
-    (lesson): lesson is Lesson => lesson !== undefined,
-  );
-  if (initialLessons.length === 0) return null;
+  const uniquePracticeNodeIds = [...new Set(options?.practiceNodeIds ?? [])];
+  if (uniqueIds.length === 0 && uniquePracticeNodeIds.length === 0) return null;
+  const [initialLessons, initialPracticeNodesRaw] = await Promise.all([
+    uniqueIds.length > 0
+      ? db.lessons
+          .bulkGet(uniqueIds)
+          .then((rows) => rows.filter((lesson): lesson is Lesson => lesson !== undefined))
+      : [],
+    uniquePracticeNodeIds.length > 0
+      ? db.practiceNodes
+          .bulkGet(uniquePracticeNodeIds)
+          .then((rows) =>
+            rows.filter(
+              (node): node is QuestionSetPracticeNode =>
+                node !== undefined && node.type === 'question-set',
+            ),
+          )
+      : [],
+  ]);
+  if (initialLessons.length === 0 && initialPracticeNodesRaw.length === 0) return null;
 
   const initialCourseIds = [...new Set(initialLessons.map((lesson) => lesson.courseId))];
   const bankDeckIdByCourse = new Map<string, string | null>();
@@ -508,9 +543,8 @@ export async function deleteLessonsWithSnapshot(
   }
 
   const { removeQuestionSetLessonReference } = await import('../questions/questionSetRepository');
-  let capturedSnapshot: LessonsSnapshot | null = null;
 
-  await db.transaction(
+  const capturedSnapshot: LessonsSnapshot | null = await db.transaction(
     'rw',
     [
       db.courses,
@@ -524,6 +558,7 @@ export async function deleteLessonsWithSnapshot(
       db.cards,
       db.questionSets,
       db.practiceNodes,
+      db.practiceMilestones,
       db.sequences,
       db.occlusions,
       db.sessionHistory,
@@ -535,10 +570,34 @@ export async function deleteLessonsWithSnapshot(
       db.tombstones,
     ],
     async (tx) => {
-      const lessons = (await db.lessons.bulkGet(uniqueIds)).filter(
-        (lesson): lesson is Lesson => lesson !== undefined,
-      );
-      if (lessons.length === 0) return;
+      const [lessons, explicitPracticeNodes] = await Promise.all([
+        uniqueIds.length > 0
+          ? db.lessons
+              .bulkGet(uniqueIds)
+              .then((rows) => rows.filter((lesson): lesson is Lesson => lesson !== undefined))
+          : [],
+        uniquePracticeNodeIds.length > 0
+          ? db.practiceNodes
+              .bulkGet(uniquePracticeNodeIds)
+              .then((rows) =>
+                rows.filter(
+                  (node): node is QuestionSetPracticeNode =>
+                    node !== undefined && node.type === 'question-set',
+                ),
+              )
+          : [],
+      ]);
+      if (lessons.length === 0 && explicitPracticeNodes.length === 0) return null;
+
+      const explicitPracticeCourseIds = [
+        ...new Set(explicitPracticeNodes.map((node) => node.courseId)),
+      ];
+      for (const courseId of explicitPracticeCourseIds) {
+        const course = await db.courses.get(courseId);
+        if (!course || course.archived || !canEditLessons(course)) {
+          throw new Error('This Course is read-only.');
+        }
+      }
 
       const existingIds = lessons.map((lesson) => lesson.id);
       const existingIdSet = new Set(existingIds);
@@ -558,61 +617,83 @@ export async function deleteLessonsWithSnapshot(
         questionSetsRaw,
         practiceNodes,
         allCourseLessons,
-      ] = await Promise.all([
-        db.notes.where('lessonId').anyOf(existingIds).toArray(),
-        db.lessonCards.where('lessonId').anyOf(existingIds).toArray(),
-        db.lessonCardExposures.where('lessonId').anyOf(existingIds).toArray(),
-        db.lessonCompletions
-          .bulkGet(existingIds)
-          .then((rows) => rows.filter((row): row is LessonCompletion => row !== undefined)),
-        db.cards.where('primaryLessonId').anyOf(existingIds).toArray(),
-        db.sequences.where('primaryLessonId').anyOf(existingIds).toArray(),
-        db.occlusions.where('primaryLessonId').anyOf(existingIds).toArray(),
-        db.schedulingUnits
-          .bulkGet(existingIds)
-          .then((rows) => rows.filter((row): row is SchedulingUnitRecord => row !== undefined)),
-        db.schedulingPerformance
-          .bulkGet(existingIds)
-          .then((rows) => rows.filter((row): row is SchedulingPerformance => row !== undefined)),
-        db.questionSets.where('lessonIds').anyOf(existingIds).toArray(),
-        db.practiceNodes.where('courseId').anyOf(courseIds).toArray(),
-        db.lessons.where('courseId').anyOf(courseIds).toArray(),
-      ]);
+      ] =
+        existingIds.length > 0
+          ? await Promise.all([
+              db.notes.where('lessonId').anyOf(existingIds).toArray(),
+              db.lessonCards.where('lessonId').anyOf(existingIds).toArray(),
+              db.lessonCardExposures.where('lessonId').anyOf(existingIds).toArray(),
+              db.lessonCompletions
+                .bulkGet(existingIds)
+                .then((rows) => rows.filter((row): row is LessonCompletion => row !== undefined)),
+              db.cards.where('primaryLessonId').anyOf(existingIds).toArray(),
+              db.sequences.where('primaryLessonId').anyOf(existingIds).toArray(),
+              db.occlusions.where('primaryLessonId').anyOf(existingIds).toArray(),
+              db.schedulingUnits
+                .bulkGet(existingIds)
+                .then((rows) =>
+                  rows.filter((row): row is SchedulingUnitRecord => row !== undefined),
+                ),
+              db.schedulingPerformance
+                .bulkGet(existingIds)
+                .then((rows) =>
+                  rows.filter((row): row is SchedulingPerformance => row !== undefined),
+                ),
+              db.questionSets.where('lessonIds').anyOf(existingIds).toArray(),
+              db.practiceNodes.where('courseId').anyOf(courseIds).toArray(),
+              db.lessons.where('courseId').anyOf(courseIds).toArray(),
+            ])
+          : [[], [], [], [], [], [], [], [], [], [], [], []];
 
       const noteIds = notes.map((note) => note.id);
       const [noteAnnotations, courseSessionHistory, unitSessionHistory, reviewHistory] =
-        await Promise.all([
-          noteIds.length > 0 ? db.noteAnnotations.where('noteId').anyOf(noteIds).toArray() : [],
-          db.sessionHistory.where('courseId').anyOf(courseIds).toArray(),
-          db.sessionHistory.where('schedulingUnitId').anyOf(existingIds).toArray(),
-          movedCards.length > 0
-            ? db.reviewHistory
-                .where('cardId')
-                .anyOf(movedCards.map((card) => card.id))
-                .toArray()
-            : [],
-        ]);
+        existingIds.length > 0
+          ? await Promise.all([
+              noteIds.length > 0 ? db.noteAnnotations.where('noteId').anyOf(noteIds).toArray() : [],
+              db.sessionHistory.where('courseId').anyOf(courseIds).toArray(),
+              db.sessionHistory.where('schedulingUnitId').anyOf(existingIds).toArray(),
+              movedCards.length > 0
+                ? db.reviewHistory
+                    .where('cardId')
+                    .anyOf(movedCards.map((card) => card.id))
+                    .toArray()
+                : [],
+            ])
+          : [[], [], [], []];
 
       const dependentLessons = allCourseLessons.filter(
         (candidate) =>
           !existingIdSet.has(candidate.id) &&
           candidate.prerequisiteLessonIds?.some((prereqId) => existingIdSet.has(prereqId)),
       );
-      const removedPracticeNodes = practiceNodes.filter(
+      const anchoredPracticeNodes = practiceNodes.filter(
         (node): node is QuestionSetPracticeNode =>
           node.type === 'question-set' &&
           typeof node.afterLessonId === 'string' &&
           existingIdSet.has(node.afterLessonId),
       );
+      const removedPracticeNodes = uniqueBy(
+        [...anchoredPracticeNodes, ...explicitPracticeNodes],
+        (node) => node.id,
+      );
+      const removedPracticeIds = removedPracticeNodes.map((node) => node.id);
+      const removedPracticeMilestones =
+        removedPracticeIds.length > 0
+          ? (await db.practiceMilestones.bulkGet(removedPracticeIds)).filter(
+              (milestone): milestone is PracticeMilestone => milestone !== undefined,
+            )
+          : [];
 
       if (noteIds.length > 0) {
         await db.noteAnnotations.where('noteId').anyOf(noteIds).delete();
       }
-      await db.notes.where('lessonId').anyOf(existingIds).delete();
-      await db.lessonCards.where('lessonId').anyOf(existingIds).delete();
-      await db.lessonCardExposures.where('lessonId').anyOf(existingIds).delete();
-      await db.lessonCompletions.bulkDelete(existingIds);
-      await db.sessionHistory.where('schedulingUnitId').anyOf(existingIds).delete();
+      if (existingIds.length > 0) {
+        await db.notes.where('lessonId').anyOf(existingIds).delete();
+        await db.lessonCards.where('lessonId').anyOf(existingIds).delete();
+        await db.lessonCardExposures.where('lessonId').anyOf(existingIds).delete();
+        await db.lessonCompletions.bulkDelete(existingIds);
+        await db.sessionHistory.where('schedulingUnitId').anyOf(existingIds).delete();
+      }
 
       for (const courseId of courseIds) {
         const deletedIds = lessons
@@ -661,12 +742,6 @@ export async function deleteLessonsWithSnapshot(
           await removeQuestionSetLessonReference(courseId, id, now);
         }
 
-        for (const node of removedPracticeNodes) {
-          if (node.courseId !== courseId) continue;
-          await db.practiceNodes.delete(node.id);
-          await recordTombstone(tx, 'practiceNodes', node.id, Math.max(now, node.updatedAt + 1));
-        }
-
         for (const dependent of dependentLessons) {
           if (dependent.courseId !== courseId || !dependent.prerequisiteLessonIds) continue;
           await db.lessons.update(
@@ -683,110 +758,124 @@ export async function deleteLessonsWithSnapshot(
         }
       }
 
-      await db.lessons.bulkDelete(existingIds);
-      await recordTombstones(tx, 'lessons', existingIds);
-      await recordTombstones(tx, 'notes', noteIds);
-      await recordTombstones(
-        tx,
-        'lessonCards',
-        lessonCards.map((link) => link.id),
-      );
-      await recordTombstones(
-        tx,
-        'lessonCardExposures',
-        exposures.map((exposure) => lessonCardExposureId(exposure.lessonId, exposure.cardId)),
-      );
-      await recordTombstones(
-        tx,
-        'lessonCompletions',
-        completions.map((completion) => completion.lessonId),
-      );
-      await recordTombstones(
-        tx,
-        'schedulingUnits',
-        schedulingUnits.map((unit) => unit.id),
-      );
-      await recordTombstones(
-        tx,
-        'schedulingPerformance',
-        schedulingPerformances.map((perf) => perf.schedulingUnitId),
-      );
-
-      const courseLinks = await db.lessonCards.toArray();
-      const modifiedAssessmentsBefore: CourseAssessment[] = [];
-      for (const courseId of courseIds) {
-        const deletedSet = new Set(
-          lessons.filter((lesson) => lesson.courseId === courseId).map((lesson) => lesson.id),
-        );
-        const orderedLessons = allCourseLessons
-          .filter((lesson) => lesson.courseId === courseId)
-          .sort(lessonOrder);
-        const precedingByDeletedId = new Map<string, string | null>();
-        let lastSurvivingId: string | null = null;
-        for (const candidate of orderedLessons) {
-          if (deletedSet.has(candidate.id)) {
-            precedingByDeletedId.set(candidate.id, lastSurvivingId);
-          } else {
-            lastSurvivingId = candidate.id;
-          }
-        }
-
-        const [remainingLessons, courseCards, assessments, course, concepts] = await Promise.all([
-          db.lessons.where('courseId').equals(courseId).toArray(),
-          db.cards.where('courseId').equals(courseId).toArray(),
-          db.courseAssessments.where('courseId').equals(courseId).toArray(),
-          db.courses.get(courseId),
-          db.concepts.where('courseId').equals(courseId).toArray(),
-        ]);
-        for (const assessment of assessments) {
-          const lostPlacement =
-            assessment.afterLessonId !== null && deletedSet.has(assessment.afterLessonId);
-          const lostCustomLesson =
-            assessment.coverageMode === 'custom' &&
-            assessment.lessonIds.some((lessonId) => deletedSet.has(lessonId));
-          let updated: CourseAssessment = {
-            ...assessment,
-            ...(lostPlacement
-              ? { afterLessonId: precedingByDeletedId.get(assessment.afterLessonId!) ?? null }
-              : {}),
-            ...(lostCustomLesson
-              ? {
-                  lessonIds: assessment.lessonIds.filter((lessonId) => !deletedSet.has(lessonId)),
-                }
-              : {}),
-            ...(lostPlacement || lostCustomLesson ? { needsAuthorConfirmation: true } : {}),
-          } as CourseAssessment;
-          const withoutExclusions = { ...updated, excludedCardIds: [] } as CourseAssessment;
-          const coveredCardIds = new Set(
-            resolveAssessmentCoverage(
-              withoutExclusions,
-              remainingLessons,
-              courseCards,
-              courseLinks,
-              undefined,
-              { course, concepts },
-            ).cards.map((card) => card.id),
-          );
-          const excludedCardIds = updated.excludedCardIds.filter((cardId) =>
-            coveredCardIds.has(cardId),
-          );
-          const exclusionsChanged = excludedCardIds.length !== updated.excludedCardIds.length;
-          if (exclusionsChanged) {
-            updated = {
-              ...updated,
-              excludedCardIds,
-              needsAuthorConfirmation: true,
-            } as CourseAssessment;
-          }
-          if (lostPlacement || lostCustomLesson || exclusionsChanged) {
-            modifiedAssessmentsBefore.push(assessment);
-            await db.courseAssessments.put(stampUpdatedAt(updated, now));
-          }
-        }
-        await syncCourseSchedulingUnits(courseId);
+      for (const node of removedPracticeNodes) {
+        await db.practiceNodes.delete(node.id);
+        await recordTombstone(tx, 'practiceNodes', node.id, Math.max(now, node.updatedAt + 1));
+      }
+      if (removedPracticeMilestones.length > 0) {
+        const milestoneKeys = removedPracticeMilestones.map((milestone) => milestone.nodeKey);
+        await db.practiceMilestones.bulkDelete(milestoneKeys);
+        await recordTombstones(tx, 'practiceMilestones', milestoneKeys);
       }
 
-      capturedSnapshot = {
+      if (existingIds.length > 0) {
+        await db.lessons.bulkDelete(existingIds);
+        await recordTombstones(tx, 'lessons', existingIds);
+        await recordTombstones(tx, 'notes', noteIds);
+        await recordTombstones(
+          tx,
+          'lessonCards',
+          lessonCards.map((link) => link.id),
+        );
+        await recordTombstones(
+          tx,
+          'lessonCardExposures',
+          exposures.map((exposure) => lessonCardExposureId(exposure.lessonId, exposure.cardId)),
+        );
+        await recordTombstones(
+          tx,
+          'lessonCompletions',
+          completions.map((completion) => completion.lessonId),
+        );
+        await recordTombstones(
+          tx,
+          'schedulingUnits',
+          schedulingUnits.map((unit) => unit.id),
+        );
+        await recordTombstones(
+          tx,
+          'schedulingPerformance',
+          schedulingPerformances.map((perf) => perf.schedulingUnitId),
+        );
+      }
+
+      const modifiedAssessmentsBefore: CourseAssessment[] = [];
+      if (courseIds.length > 0) {
+        const courseLinks = await db.lessonCards.toArray();
+        for (const courseId of courseIds) {
+          const deletedSet = new Set(
+            lessons.filter((lesson) => lesson.courseId === courseId).map((lesson) => lesson.id),
+          );
+          const orderedLessons = allCourseLessons
+            .filter((lesson) => lesson.courseId === courseId)
+            .sort(lessonOrder);
+          const precedingByDeletedId = new Map<string, string | null>();
+          let lastSurvivingId: string | null = null;
+          for (const candidate of orderedLessons) {
+            if (deletedSet.has(candidate.id)) {
+              precedingByDeletedId.set(candidate.id, lastSurvivingId);
+            } else {
+              lastSurvivingId = candidate.id;
+            }
+          }
+
+          const [remainingLessons, courseCards, assessments, course, concepts] = await Promise.all([
+            db.lessons.where('courseId').equals(courseId).toArray(),
+            db.cards.where('courseId').equals(courseId).toArray(),
+            db.courseAssessments.where('courseId').equals(courseId).toArray(),
+            db.courses.get(courseId),
+            db.concepts.where('courseId').equals(courseId).toArray(),
+          ]);
+          for (const assessment of assessments) {
+            const lostPlacement =
+              assessment.afterLessonId !== null && deletedSet.has(assessment.afterLessonId);
+            const lostCustomLesson =
+              assessment.coverageMode === 'custom' &&
+              assessment.lessonIds.some((lessonId) => deletedSet.has(lessonId));
+            let updated: CourseAssessment = {
+              ...assessment,
+              ...(lostPlacement
+                ? { afterLessonId: precedingByDeletedId.get(assessment.afterLessonId!) ?? null }
+                : {}),
+              ...(lostCustomLesson
+                ? {
+                    lessonIds: assessment.lessonIds.filter((lessonId) => !deletedSet.has(lessonId)),
+                  }
+                : {}),
+              ...(lostPlacement || lostCustomLesson ? { needsAuthorConfirmation: true } : {}),
+            } as CourseAssessment;
+            const withoutExclusions = { ...updated, excludedCardIds: [] } as CourseAssessment;
+            const coveredCardIds = new Set(
+              resolveAssessmentCoverage(
+                withoutExclusions,
+                remainingLessons,
+                courseCards,
+                courseLinks,
+                undefined,
+                { course, concepts },
+              ).cards.map((card) => card.id),
+            );
+            const excludedCardIds = updated.excludedCardIds.filter((cardId) =>
+              coveredCardIds.has(cardId),
+            );
+            const exclusionsChanged = excludedCardIds.length !== updated.excludedCardIds.length;
+            if (exclusionsChanged) {
+              updated = {
+                ...updated,
+                excludedCardIds,
+                needsAuthorConfirmation: true,
+              } as CourseAssessment;
+            }
+            if (lostPlacement || lostCustomLesson || exclusionsChanged) {
+              modifiedAssessmentsBefore.push(assessment);
+              await db.courseAssessments.put(stampUpdatedAt(updated, now));
+            }
+          }
+          await syncCourseSchedulingUnits(courseId);
+        }
+      }
+
+      return {
         lessons,
         dependentLessons,
         notes,
@@ -807,10 +896,13 @@ export async function deleteLessonsWithSnapshot(
         schedulingPerformance: schedulingPerformances,
         questionSets: uniqueBy(questionSetsRaw, (set) => set.id),
         questionSetPracticeNodes: removedPracticeNodes,
+        practiceMilestones: removedPracticeMilestones,
       };
     },
   );
-  scheduleAssetGc();
+  if (capturedSnapshot && capturedSnapshot.lessons.length > 0) {
+    scheduleAssetGc();
+  }
   return capturedSnapshot;
 }
 

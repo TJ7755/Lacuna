@@ -4,6 +4,8 @@ import { MemoryRouter } from 'react-router-dom';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { createCourse } from '../../db/courseRepository';
 import { createLesson, createLessonCard, createNote } from '../../db/repository';
+import { createQuestionSet } from '../../questions/questionSetRepository';
+import { createQuestionSetPracticeNode } from '../../db/practiceNodeRepository';
 import { db } from '../../db/schema';
 import type { PathNode } from '../../course/path';
 import { ToastProvider } from '../ui/Toast';
@@ -219,5 +221,121 @@ describe('bulk lesson selection and deletion', () => {
     // Selecting the remaining lesson does not immediately re-open the confirmation dialog.
     fireEvent.click(screen.getByRole('button', { name: 'Select lesson: Dynamics' }));
     expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
+  });
+
+  it('selects and deletes practice question rows alongside lessons and restores them on Undo', async () => {
+    const course = await createCourse('Biology 4BI1');
+    const l1 = await createLesson(course.id, 'Life processes');
+    const l2 = await createLesson(course.id, 'Animal cell structures');
+    const set1 = await createQuestionSet({
+      id: 'set-life',
+      courseId: course.id,
+      title: 'Life processes: mini paper',
+      lessonIds: [],
+      assessmentIds: [],
+      questions: [
+        {
+          id: 'q1',
+          prompt: 'Explain respiration.',
+          parts: [],
+          answer: {
+            maxMarks: 1,
+            response: { kind: 'written' },
+            prerequisiteConceptIds: [],
+            allocations: [
+              {
+                id: 'a1',
+                criterion: 'Explains respiration.',
+                maxMarks: 1,
+                dimension: 'knowledge',
+                targetConceptIds: [],
+              },
+            ],
+          },
+        },
+      ],
+    });
+    const set2 = await createQuestionSet({
+      id: 'set-cells',
+      courseId: course.id,
+      title: 'Animal cell structures: mini paper',
+      lessonIds: [],
+      assessmentIds: [],
+      questions: [
+        {
+          id: 'q2',
+          prompt: 'Describe a nucleus.',
+          parts: [],
+          answer: {
+            maxMarks: 1,
+            response: { kind: 'written' },
+            prerequisiteConceptIds: [],
+            allocations: [
+              {
+                id: 'a2',
+                criterion: 'Describes a nucleus.',
+                maxMarks: 1,
+                dimension: 'knowledge',
+                targetConceptIds: [],
+              },
+            ],
+          },
+        },
+      ],
+    });
+    const p1 = await createQuestionSetPracticeNode(course.id, set1.id, l1.id);
+    const p2 = await createQuestionSetPracticeNode(course.id, set2.id, l2.id);
+
+    const nodes: PathNode[] = [
+      { id: l1.id, nodeType: 'lesson', lesson: l1, status: 'available' },
+      {
+        id: p1.id,
+        nodeType: 'practice-question-set',
+        practiceNode: p1,
+        questionSetIds: [set1.id],
+        nodeKey: p1.id,
+        afterLessonId: l1.id,
+      },
+      { id: l2.id, nodeType: 'lesson', lesson: l2, status: 'available' },
+      {
+        id: p2.id,
+        nodeType: 'practice-question-set',
+        practiceNode: p2,
+        questionSetIds: [set2.id],
+        nodeKey: p2.id,
+        afterLessonId: l2.id,
+      },
+    ];
+
+    render(renderOverview(nodes));
+    fireEvent.click(screen.getByRole('button', { name: 'Select' }));
+    const toolbar = screen.getByRole('toolbar', { name: 'Selected lessons' });
+
+    // Select both practice question rows directly (wait for live query titles to load).
+    const p1Row = await screen.findByRole('button', {
+      name: 'Select practice questions: Life processes: mini paper',
+    });
+    const p2Row = await screen.findByRole('button', {
+      name: 'Select practice questions: Animal cell structures: mini paper',
+    });
+    fireEvent.click(p1Row);
+    fireEvent.click(p2Row);
+    expect(toolbar).toHaveTextContent('2 selected');
+    expect(p1Row).toHaveAttribute('aria-pressed', 'true');
+    expect(p2Row).toHaveAttribute('aria-pressed', 'true');
+
+    // Confirm removal of both practice activities without removing their lessons.
+    fireEvent.click(within(toolbar).getByRole('button', { name: 'Delete' }));
+    const dialog = screen.getByRole('dialog', { name: 'Delete 2 practice activities?' });
+    expect(dialog).toHaveTextContent('Their question sets and attempts will remain.');
+    fireEvent.click(within(dialog).getByRole('button', { name: 'Delete 2 practice activities' }));
+
+    await waitFor(async () => expect(await db.practiceNodes.count()).toBe(0));
+    expect(await db.lessons.count()).toBe(2);
+    expect(await db.questionSets.count()).toBe(2);
+
+    // Undo restores both practice question activities.
+    fireEvent.click(await screen.findByRole('button', { name: 'Undo' }));
+    await waitFor(async () => expect(await db.practiceNodes.count()).toBe(2));
   });
 });

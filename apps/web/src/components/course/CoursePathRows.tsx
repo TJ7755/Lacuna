@@ -136,13 +136,14 @@ export function renderCoursePathRows(
     if (node.nodeType === 'practice-question-set') {
       const reorder =
         !selecting && (authoring || localOrder) ? props.reorderFor(node.id) : undefined;
+      const isSelected = selecting && selection.selected.has(node.practiceNode.id);
       return (
         <motion.li
           key={node.id}
           data-path-source={node.id}
           {...arrive}
           animate={{
-            opacity: selecting ? 0.45 : 1,
+            opacity: 1,
             y: reorder?.offset?.y ?? 0,
             scale: reorder?.lifted ? 1.02 : 1,
           }}
@@ -154,17 +155,22 @@ export function renderCoursePathRows(
             layout: scaledSpring(m, 420, 36),
           }}
           style={{ zIndex: reorder?.lifted ? 30 : undefined }}
-          className={cn(
-            'relative flex flex-col has-[[aria-expanded=true]]:z-20',
-            selecting && 'pointer-events-none',
-          )}
+          className="relative flex flex-col has-[[aria-expanded=true]]:z-20"
         >
           <QuestionSetCourseRow
             node={node}
             index={index}
             lessons={lessons}
             authoring={!selecting && authoring && !archived}
-            disabled={selecting}
+            selection={
+              selecting
+                ? {
+                    selectMode: true,
+                    selected: isSelected,
+                    onToggle: (shiftKey) => selection.onToggle(node.practiceNode.id, shiftKey),
+                  }
+                : undefined
+            }
             reorder={reorder}
           />
           <PathDropMarker reorder={reorder} m={m} />
