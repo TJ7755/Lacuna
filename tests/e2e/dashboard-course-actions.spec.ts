@@ -77,7 +77,7 @@ test('Sidebar ordering targets fit enlarged text', async ({ page }) => {
   await enterWithWelcomeCourse(page);
   await page.goto('/#/settings');
   await expect(page.getByRole('heading', { name: 'Settings', exact: true })).toBeVisible();
-  await page.getByRole('button', { name: /^Appearance & access/ }).click();
+  await page.getByRole('link', { name: 'Layout' }).click();
   await page.evaluate(() => {
     document.documentElement.style.fontSize = '200%';
   });

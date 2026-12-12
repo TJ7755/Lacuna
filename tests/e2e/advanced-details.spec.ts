@@ -72,7 +72,7 @@ test('settings disclosure hover bounds leave equal space around the label and ch
   await enterFreshLacuna(page);
   await page.goto('/#/settings#settings-study');
   await page.getByRole('switch', { name: 'Show advanced details' }).click();
-  await page.getByRole('button', { name: /^Course defaults(?: |$)/ }).click();
+  await page.getByRole('link', { name: /^Course defaults(?: |$)/ }).click();
 
   for (const name of ['Advanced practice timing', 'Advanced scheduling']) {
     const trigger = page.getByRole('button', { name: new RegExp(`^${name}`) });

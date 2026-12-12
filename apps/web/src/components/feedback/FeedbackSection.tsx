@@ -2,11 +2,16 @@ import { WebLink } from '../ui/WebLink';
 import { useId, useState } from 'react';
 import { Button } from '../ui/Button';
 
+export function feedbackFormId() {
+  const id = (import.meta.env.VITE_TALLY_FEEDBACK_FORM_ID ?? 'zEEkv1').trim();
+  return /^[a-zA-Z0-9]+$/.test(id) ? id : null;
+}
+
 export function FeedbackSection() {
   const [open, setOpen] = useState(false);
   const panelId = useId();
-  const formId = (import.meta.env.VITE_TALLY_FEEDBACK_FORM_ID ?? 'zEEkv1').trim();
-  if (!formId || !/^[a-zA-Z0-9]+$/.test(formId)) return null;
+  const formId = feedbackFormId();
+  if (!formId) return null;
 
   return (
     <section aria-label="Feedback" className="mt-7 border-t border-line py-6">

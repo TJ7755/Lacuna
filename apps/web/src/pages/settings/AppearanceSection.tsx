@@ -3,7 +3,7 @@ import { cn } from '../../components/ui/cn';
 import { ACCENTS, useAccent } from '../../state/AccentContext';
 import { FONT_SCALE_STEPS, useFontScale } from '../../state/FontScaleContext';
 import { useMotionSpeed } from '../../state/motionSpeed';
-import { AppearanceChoices, ThemeChoices } from './ThemeChoices';
+import { AppearanceChoices, ColourSchemeChoices } from './ThemeChoices';
 import { MotionSpeedControl } from './MotionSpeedControl';
 import { SettingsSectionHeading } from './SettingsSectionHeading';
 import { SegmentedPills, SETTINGS_HEADING_ROW_CLASS, SettingRow, SettingsCard } from './SettingsUi';
@@ -31,7 +31,7 @@ export function AppearanceSection() {
         </SettingsSectionHeading>
       </div>
 
-      <ThemeChoices />
+      <ColourSchemeChoices />
 
       <SettingRow label="Accent colour" className="[&>div:first-child]:basis-28">
         <AppearanceChoices

@@ -28,6 +28,8 @@ test('Settings and Help embed feedback only after a deliberate action', async ({
       await expect(open).toHaveCount(0);
       continue;
     }
+    if (destination === 'Settings')
+      await page.getByRole('link', { name: 'Feedback', exact: true }).click();
     await expect(open).toBeVisible();
     await expect(page.locator('iframe[title="Send feedback"]')).toHaveCount(0);
     const countBefore = requests.length;
