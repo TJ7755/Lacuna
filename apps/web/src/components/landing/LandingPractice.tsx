@@ -7,7 +7,7 @@ import { SegmentedPills } from '../ui/SegmentedPills';
 import { stepSwapTiming } from '../ui/StepSwap';
 import { QuestionSetPreview } from '../question-sets/QuestionSetPreview';
 import { osmosisCard, osmosisPaper } from './practiceExample';
-import '../question-sets/question-set-paper.css';
+import '../question-sets/question-sets.css';
 
 const modes = [
   { value: 'flashcard', label: 'Flashcard' },
