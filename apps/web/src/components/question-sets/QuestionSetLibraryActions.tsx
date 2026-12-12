@@ -1,4 +1,4 @@
-import { useRef, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
 import { useNavigate } from 'react-router-dom';
 import { dialogKeyDown } from '../../hooks/dialogKeys';
@@ -115,6 +115,11 @@ function RemoveQuestionSetDialog({
   onConfirm: () => void;
 }) {
   const trapRef = useFocusTrap(true, { autoFocusSelector: '[data-cancel]' });
+  useEffect(() => {
+    if (!busy && error) {
+      trapRef.current?.querySelector<HTMLButtonElement>('[data-cancel]')?.focus();
+    }
+  }, [busy, error, trapRef]);
   return (
     <DialogPanel
       label={`Remove ${title}?`}

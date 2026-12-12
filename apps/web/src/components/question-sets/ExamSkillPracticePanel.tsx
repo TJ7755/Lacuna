@@ -30,7 +30,7 @@ function skillSummary(skill: ExamSkillPracticeItem): string {
   }
   if (skill.estimatedRecall !== null && skill.estimatedRecall !== undefined) {
     parts.push(
-      `${Math.round(skill.estimatedRecall * 100)}% recall${skill.examDate ? ' at exam' : ''}`,
+      `${Math.round(skill.estimatedRecall * 100)}% estimated recall${skill.examDate ? ' at exam' : ''}`,
     );
   }
   return parts.join(' · ');
@@ -166,27 +166,33 @@ export function ExamSkillPracticePanel({
         <p className="mt-3 text-sm text-ink-soft">No tagged exam skills yet.</p>
       )}
       <ul className="-mx-3 mt-3 list-none p-0 empty:hidden">
-        {available.slice(0, 6).map((skill) => (
-          <li key={skill.techniqueId}>
-            <button
-              type="button"
-              aria-label={`Practise ${skill.name}`}
-              disabled={disabled || busy}
-              onClick={() => void start(skill.techniqueId)}
-              className="group flex w-full items-center gap-4 rounded-2xl px-3 py-3 text-left text-ink transition-colors hover:bg-ink/[0.03] disabled:cursor-default disabled:opacity-50"
-            >
-              <span className="flex min-w-0 flex-1 flex-col gap-0.5">
-                <span className="break-words font-bold">{skill.name}</span>
-                <span className="text-sm text-ink-faint">{skillSummary(skill)}</span>
-              </span>
-              <ChevronRightIcon
-                width={16}
-                height={16}
-                className="shrink-0 text-ink-faint transition-transform duration-200 group-hover:translate-x-0.5"
-              />
-            </button>
-          </li>
-        ))}
+        {available.slice(0, 6).map((skill) => {
+          const summaryId = `exam-skill-summary-${skill.techniqueId}`;
+          return (
+            <li key={skill.techniqueId}>
+              <button
+                type="button"
+                aria-label={`Practise ${skill.name}`}
+                aria-describedby={summaryId}
+                disabled={disabled || busy}
+                onClick={() => void start(skill.techniqueId)}
+                className="group flex w-full items-center gap-4 rounded-2xl px-3 py-3 text-left text-ink transition-colors hover:bg-ink/[0.03] disabled:cursor-default disabled:opacity-50"
+              >
+                <span className="flex min-w-0 flex-1 flex-col gap-0.5">
+                  <span className="break-words font-bold">{skill.name}</span>
+                  <span id={summaryId} className="text-sm text-ink-faint">
+                    {skillSummary(skill)}
+                  </span>
+                </span>
+                <ChevronRightIcon
+                  width={16}
+                  height={16}
+                  className="shrink-0 text-ink-faint transition-transform duration-200 group-hover:translate-x-0.5"
+                />
+              </button>
+            </li>
+          );
+        })}
       </ul>
       {available.length > 6 && (
         <div className="mt-4 flex flex-wrap items-end gap-3 border-t border-line pt-4">

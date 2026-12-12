@@ -79,6 +79,7 @@ describe('QuestionSetLibraryActions', () => {
 
     expect(await screen.findByRole('alert')).toHaveTextContent('The set changed in another tab.');
     expect(screen.getByText('Remove this set? Saved attempts will remain.')).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: 'Cancel' })).toHaveFocus();
     fireEvent.click(screen.getByRole('button', { name: 'Remove set' }));
 
     await waitFor(() => expect(onRemoved).toHaveBeenCalledTimes(1));

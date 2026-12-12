@@ -71,6 +71,9 @@ it('renders authored exam skills and starts their actual saved questions with ex
   expect(screen.getByRole('heading', { name: 'Exam-skill practice' })).toBeVisible();
   expect(screen.queryByText('ADH release')).not.toBeInTheDocument();
   expect(screen.queryByText(/skills due/)).not.toBeInTheDocument();
+  expect(
+    screen.getByRole('button', { name: 'Practise Interpret a graph' }),
+  ).toHaveAccessibleDescription('1 unseen');
   fireEvent.click(screen.getByRole('button', { name: 'Practise Interpret a graph' }));
   await screen.findByText('Answer selected question');
   const [saved] = await db.questionSetAttempts.toArray();
@@ -78,6 +81,9 @@ it('renders authored exam skills and starts their actual saved questions with ex
   expect(saved.conceptPractice).toBeUndefined();
   mounted.unmount();
   mounted = view();
+  expect(
+    screen.getByRole('button', { name: 'Practise Interpret a graph' }),
+  ).toHaveAccessibleDescription('1 unseen');
   fireEvent.click(screen.getByRole('button', { name: 'Practise Interpret a graph' }));
   await screen.findByText('No unseen questions left.');
   expect(await db.questionSetAttempts.count()).toBe(1);
