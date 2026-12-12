@@ -28,11 +28,6 @@
   justify-content: space-between;
   gap: 20px;
 }
-.qs-kicker {
-  font-size: 13px;
-  color: hsl(var(--ink-soft));
-  margin-bottom: 8px;
-}
 .qs-search {
   display: block;
   font-size: 12px;

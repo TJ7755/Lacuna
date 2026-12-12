@@ -41,6 +41,7 @@ test('native practice examples keep their dimensions when answers are shown', as
   await page.emulateMedia({ reducedMotion: 'reduce' });
   await page.goto('/');
   const practice = page.locator('.landing-practice');
+  await practice.scrollIntoViewIfNeeded();
   const card = practice.locator('.study-card-surface.relative');
   const paper = practice.locator('.qs-paper');
   const size = (locator: typeof practice) =>
@@ -104,6 +105,31 @@ test('practice works when browser storage is blocked', async ({ page }) => {
   });
   await page.goto('/');
   const practice = page.locator('.landing-practice');
+  await practice.scrollIntoViewIfNeeded();
   await practice.getByRole('radio', { name: 'Flashcard' }).press('ArrowRight');
   await expect(practice.getByRole('textbox', { name: 'Your answer' })).toBeVisible();
+});
+
+test('keyboard focus transfers from the deferred practice entry to its first mode', async ({
+  page,
+}) => {
+  let release: () => void;
+  const ready = new Promise<void>((resolve) => {
+    release = resolve;
+  });
+  await page.route(/\/LandingPractice-.*\.js$/, async (route) => {
+    await ready;
+    await route.continue();
+  });
+  await page.goto('/');
+  try {
+    const entry = page.getByRole('button', { name: 'Try practice' });
+    const loading = page.waitForRequest(/\/LandingPractice-.*\.js$/);
+    await entry.focus();
+    await loading;
+    await expect(entry).toBeFocused();
+  } finally {
+    release!();
+  }
+  await expect(page.getByRole('radio', { name: 'Flashcard' })).toBeFocused();
 });
