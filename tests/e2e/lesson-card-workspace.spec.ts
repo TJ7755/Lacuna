@@ -253,3 +253,48 @@ test('occlusion cards preserve masks, enlargement focus and their owning editor'
   await page.getByRole('link', { name: 'Back to Lesson cards', exact: true }).click();
   await expect(page).toHaveURL(`${lessonUrl}/cards`);
 });
+
+test('editor deletion skips Tab and Undo restores the saved card', async ({ page }) => {
+  const { courseId, lessonId } = await seedStudyCards(page, 'History', [
+    ['Where was the treaty signed?', 'Versailles'],
+    ['When was it signed?', '1919'],
+  ]);
+  const path = `/#/course/${courseId}/lesson/${lessonId}/cards`;
+  await page.goto(path);
+  const row = page.getByRole('article').filter({ hasText: 'Where was the treaty signed?' });
+  const edit = row.getByRole('button', { name: 'Edit', exact: true });
+  await edit.click();
+  const front = page.getByRole('textbox', { name: 'Front', exact: true });
+  const back = page.getByRole('textbox', { name: 'Back', exact: true });
+  await front.press('Tab');
+  await expect(back).toBeFocused();
+  await back.press('Shift+Tab');
+  await expect(front).toBeFocused();
+  await back.fill('Unfinished edit');
+  await back.press('Tab');
+  await expect(page.getByRole('button', { name: 'Save changes' })).toBeFocused();
+  await page.keyboard.press('Shift+Tab');
+  await expect(page.getByRole('button', { name: 'Cancel', exact: true })).toBeFocused();
+
+  const remove = page.getByRole('button', { name: 'Delete card', exact: true });
+  await expect(remove).toHaveAttribute('tabindex', '-1');
+  const exit = page.getByRole('link', { name: 'Back to lesson cards' });
+  await exit.focus();
+  await exit.dispatchEvent('keydown', { key: 'ArrowRight', altKey: true });
+  await expect(exit).toBeFocused();
+  await exit.press('ArrowRight');
+  await expect(remove).toBeFocused();
+  await remove.dispatchEvent('keydown', { key: 'ArrowLeft', altKey: true });
+  await expect(remove).toBeFocused();
+  await remove.press('ArrowLeft');
+  await expect(exit).toBeFocused();
+  await exit.press('ArrowRight');
+  await page.keyboard.press('Enter');
+  await expect(page).toHaveURL(path);
+  await expect(row).toHaveCount(0);
+  await expect(page.getByRole('article')).toHaveCount(1);
+  await page.getByRole('button', { name: 'Undo', exact: true }).click();
+  await edit.click();
+  await expect(back).toHaveValue('Versailles');
+  await expect(page.getByRole('button', { name: 'Restore draft' })).toHaveCount(0);
+});

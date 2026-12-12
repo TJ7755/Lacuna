@@ -27,6 +27,7 @@ interface ToastOptions {
   duration?: number;
   /** Invoked on action activation or expiry. */
   onDismiss?: () => void;
+  whileVisible?: () => () => void;
   /** Replaces an existing toast with the same key instead of leaving stale actions stacked. */
   replaceKey?: string;
   /** Keep the action available when newer notifications would crowd it out. */
@@ -47,6 +48,7 @@ interface ToastItem {
   actionLabel?: string;
   onAction?: () => void;
   onDismiss?: () => void;
+  whileVisible?: () => () => void;
   replaceKey?: string;
   keepVisible?: boolean;
   duration: number;
@@ -83,6 +85,7 @@ export function ToastProvider({ children }: { children: ReactNode }) {
             actionLabel: options?.actionLabel,
             onAction: options?.onAction,
             onDismiss: options?.onDismiss,
+            whileVisible: options?.whileVisible,
             replaceKey: options?.replaceKey,
             keepVisible: options?.keepVisible,
             duration,
@@ -145,6 +148,9 @@ function ToastBar({
   useEffect(() => {
     onDismissRef.current = onDismiss;
   }, [onDismiss]);
+
+  // Unlike onDismiss, effect cleanup also runs when a newer toast evicts this one.
+  useEffect(() => toast.whileVisible?.(), [toast]);
 
   const { onDismiss: onDismissProp, duration: toastDuration } = toast;
 

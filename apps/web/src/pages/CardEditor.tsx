@@ -23,7 +23,7 @@ import { CardSources } from '../components/cards/CardSources';
 import type { PreviewSide } from '../components/cards/CardPreview';
 import { riseIn } from '../components/course/riseIn';
 import { checkDuplicate } from '../db/cardRepository';
-import { ChevronLeftIcon } from '../components/ui/icons';
+import { ChevronLeftIcon, TrashIcon } from '../components/ui/icons';
 import { cn } from '../components/ui/cn';
 import { useMotionSpeed, speedMultiplier } from '../state/motionSpeed';
 import { useIsTouchMode } from '../state/inputMode';
@@ -96,6 +96,8 @@ export function CardEditor() {
   const { type, front, back } = draft.values;
   const { loaded, draftPrompt, applyDraft, discardDraft, leaveForm } = draft;
   const { handleSave, showSaved } = save;
+  const backLink = useRef<HTMLAnchorElement>(null);
+  const deleteButton = useRef<HTMLButtonElement>(null);
   const leaveGuard = useRef<NavigationGuardHandle>(null);
   const requestLeave = () => leaveGuard.current?.requestLeave();
   const [previewSide, setPreviewSide] = useState<PreviewSide>('front');
@@ -233,9 +235,25 @@ export function CardEditor() {
         onExplicitLeave={returnTo.goBack}
       />
       <div className="flex flex-col gap-6">
-        <motion.header {...riseIn(0, m)} className="flex flex-col gap-2">
+        <motion.header
+          {...riseIn(0, m)}
+          className="flex flex-col gap-2"
+          onKeyDown={(event) => {
+            if (event.altKey || event.ctrlKey || event.metaKey || event.shiftKey) return;
+            const remove = deleteButton.current;
+            if (!remove || remove.disabled) return;
+            if (event.key === 'ArrowRight' && event.target === backLink.current) {
+              event.preventDefault();
+              remove.focus();
+            } else if (event.key === 'ArrowLeft' && event.target === remove) {
+              event.preventDefault();
+              backLink.current?.focus();
+            }
+          }}
+        >
           <Link
             {...returnTo.linkProps}
+            ref={backLink}
             onClick={(event) => {
               if (
                 event.button !== 0 ||
@@ -253,9 +271,25 @@ export function CardEditor() {
             <ChevronLeftIcon width={14} height={14} />
             {backLabel ?? 'Back'}
           </Link>
-          <h1 className="font-display text-4xl font-semibold leading-[1.02] tracking-tight md:text-[44px]">
-            {editing ? 'Edit card' : 'New card'}
-          </h1>
+          <div className="flex items-center justify-between gap-4">
+            <h1 className="font-display text-4xl font-semibold leading-[1.02] tracking-tight md:text-[44px]">
+              {editing ? 'Edit card' : 'New card'}
+            </h1>
+            {save.handleDelete && (
+              <Button
+                ref={deleteButton}
+                variant="ghost"
+                tabIndex={-1}
+                aria-keyshortcuts="ArrowRight"
+                className="hover:bg-negative/10 hover:text-negative"
+                disabled={save.saving || save.mediaBusy || draftPrompt}
+                onClick={save.handleDelete}
+              >
+                <TrashIcon width={16} height={16} />
+                Delete card
+              </Button>
+            )}
+          </div>
           {/* Announces a save to assistive technology; the sighted cue is the tick on the preview. */}
           <span role="status" className="sr-only">
             {showSaved ? 'Saved' : ''}

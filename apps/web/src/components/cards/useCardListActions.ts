@@ -1,3 +1,4 @@
+import { useDeleteCard } from './useDeleteCard';
 import { useCallback, useMemo, useRef, useState } from 'react';
 import { useToast } from '../ui/Toast';
 import {
@@ -277,25 +278,7 @@ export function useCardListActions({
     [notify],
   );
 
-  // One-click delete from a card's hover actions, with the same snapshot/undo flow
-  // as the bulk selection delete.
-  const handleDeleteOne = useCallback(
-    async (id: string) => {
-      try {
-        const snapshot = await snapshotCards([id]);
-        await deleteCards([id]);
-        notify('Card deleted.', 'neutral', {
-          actionLabel: 'Undo',
-          onAction: () => {
-            void restoreCards(snapshot);
-          },
-        });
-      } catch {
-        notify('Could not delete the card.', 'negative');
-      }
-    },
-    [notify],
-  );
+  const handleDeleteOne = useDeleteCard();
 
   return {
     selectMode,
