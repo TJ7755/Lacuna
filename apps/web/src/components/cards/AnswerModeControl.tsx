@@ -114,11 +114,12 @@ export function SelectedCardsAnswerMode({
     }
   }
   return (
-    <Select
+    <select
       aria-label="Selected cards answer mode"
       value={value}
       disabled={saving || eligible.length === 0}
       onChange={(event) => void change(event.target.value)}
+      className="lacuna-select min-h-11 rounded-full bg-ink/[0.07] pl-4 text-sm font-semibold text-ink outline-none transition-colors hover:bg-ink/[0.12] focus-visible:ring-2 focus-visible:ring-accent-ink disabled:cursor-not-allowed disabled:opacity-40"
     >
       <option value="" disabled>
         Answer by…
@@ -126,6 +127,6 @@ export function SelectedCardsAnswerMode({
       <option value="inherit">Lesson default</option>
       <option value="reveal">Reveal only</option>
       <option value="type">Suggest typing</option>
-    </Select>
+    </select>
   );
 }

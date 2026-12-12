@@ -132,7 +132,15 @@ for (const reducedMotion of ['no-preference', 'reduce'] as const) {
     });
 
     await page.getByRole('button', { name: 'Select', exact: true }).click();
-    await first.getByRole('checkbox').check();
+    const selectFirst = first.getByRole('button', { name: /^Select card:/ });
+    await selectFirst.click();
+    await expect(selectFirst).toHaveAttribute('aria-pressed', 'true');
+    await settle(page.getByRole('toolbar', { name: 'Selected cards' }));
+    await page.screenshot({ path: testInfo.outputPath('lesson-cards-select.png') });
+    await testInfo.attach('Lesson cards select mode', {
+      path: testInfo.outputPath('lesson-cards-select.png'),
+      contentType: 'image/png',
+    });
     await page
       .getByRole('toolbar', { name: 'Selected cards' })
       .getByRole('button', { name: 'Suspend', exact: true })

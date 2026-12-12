@@ -1,4 +1,4 @@
-import { useEffect, useRef, type ComponentProps } from 'react';
+import { useEffect, useRef, type ComponentProps, type ReactNode } from 'react';
 import {
   useLocation,
   useNavigate,
@@ -17,8 +17,8 @@ import { LessonCardsSection } from '../components/cards/LessonCardsSection';
 import { COURSE_PAGE_FRAME, COURSE_PAGE_TITLE } from '../components/course/coursePageLayout';
 import { MissingRecord } from '../components/course/MissingRecord';
 import { AppLink } from '../components/ui/AppLink';
-import { ChevronLeftIcon } from '../components/ui/icons';
-import { Button } from '../components/ui/Button';
+import { ChevronLeftIcon, PlusIcon } from '../components/ui/icons';
+import { CreateButton } from '../components/ui/CreateButton';
 import { PageLoading } from '../components/ui/PageLoadingBoundary';
 import './lessonCards.css';
 
@@ -125,35 +125,40 @@ export function LessonCardsPage() {
     </div>
   );
 
+  const newCardButton = editable ? (
+    <CreateButton
+      onClick={() =>
+        void navigate(`/course/${courseId}/lesson/${lessonId}/cards/new`, {
+          state: originFrom(location, 'Lesson cards'),
+        })
+      }
+    >
+      <PlusIcon width={18} height={18} />
+      New card
+    </CreateButton>
+  ) : null;
+
+  const renderPageHeader = (actions?: ReactNode) => (
+    <header className="mb-6 flex flex-wrap items-center justify-between gap-4" data-page-part="">
+      <div>
+        <h1 className={COURSE_PAGE_TITLE}>{lesson.name}</h1>
+        <p className="mt-2 text-sm text-ink-soft">
+          {lessonCards.length} {lessonCards.length === 1 ? 'card' : 'cards'}
+        </p>
+      </div>
+      {actions && <div className="flex flex-wrap items-center gap-2.5">{actions}</div>}
+    </header>
+  );
+
   return (
-    <div className={`${COURSE_PAGE_FRAME} py-6`}>
+    <div className={`${COURSE_PAGE_FRAME} pb-24 pt-6`}>
       <AppLink
         {...returnTo.linkProps}
-        className="mb-4 inline-flex min-h-11 items-center gap-1.5 rounded-md text-sm text-ink-soft hover:text-ink focus-visible:ring-2 focus-visible:ring-accent-ink"
+        className="mb-3 inline-flex min-h-11 items-center gap-1.5 rounded-md text-sm text-ink-soft hover:text-ink focus-visible:ring-2 focus-visible:ring-accent-ink"
       >
         <ChevronLeftIcon width={14} height={14} />
         {returnTo.label}
       </AppLink>
-      <header className="mb-4 flex flex-wrap items-center justify-between gap-4" data-page-part="">
-        <div>
-          <h1 className={COURSE_PAGE_TITLE}>{lesson.name}</h1>
-          <p className="mt-2 text-sm text-ink-soft">
-            {lessonCards.length} {lessonCards.length === 1 ? 'card' : 'cards'}
-          </p>
-        </div>
-        {editable && (
-          <Button
-            variant="secondary"
-            onClick={() =>
-              void navigate(`/course/${courseId}/lesson/${lessonId}/cards/new`, {
-                state: originFrom(location, 'Lesson cards'),
-              })
-            }
-          >
-            New card
-          </Button>
-        )}
-      </header>
       {editable && lessonCards.length > 0 && lessonDeck ? (
         <LessonCardsSection
           courseId={course.id}
@@ -162,10 +167,22 @@ export function LessonCardsPage() {
           lessonCards={ordered}
           lessonSchedulingConfig={lessonDeck}
           linkedCardIds={new Set(links.map((link) => link.cardId))}
+          renderHeader={({ selectButton, selectMode, settingsControl }) =>
+            renderPageHeader(
+              <>
+                {selectButton}
+                {!selectMode && settingsControl}
+                {!selectMode && newCardButton}
+              </>,
+            )
+          }
           renderCards={renderDocument}
         />
       ) : (
-        renderDocument()
+        <>
+          {renderPageHeader(newCardButton)}
+          {renderDocument()}
+        </>
       )}
     </div>
   );

@@ -13,7 +13,8 @@ import { BulkBarButton, CardBulkBar } from '../../components/cards/CardBulkBar';
 import { AnimatedDisclosure } from '../../components/ui/AnimatedDisclosure';
 import { Button } from '../../components/ui/Button';
 import { MergeChangeList, MERGE_REVIEW_GRID } from '../../components/import/MergeChangeList';
-import { CheckIcon, ChevronDownIcon } from '../../components/ui/icons';
+import { ChevronDownIcon } from '../../components/ui/icons';
+import { SelectionMark } from '../../components/course/CourseCardParts';
 import { MeasuredHeight } from '../../components/ui/MeasuredHeight';
 import { MOTION_DURATION, motionTransition } from '../../components/ui/motion';
 import { SegmentedPills } from '../../components/ui/SegmentedPills';
@@ -766,14 +767,7 @@ export function MergeWorkspace({
           aria-pressed={allSelected}
           className="px-3"
         >
-          <span
-            className={cn(
-              'grid h-5 w-5 place-items-center rounded-full border transition-colors',
-              allSelected ? 'border-paper bg-paper text-ink' : 'border-paper/40',
-            )}
-          >
-            {allSelected && <CheckIcon width={12} height={12} />}
-          </span>
+          <SelectionMark selected={allSelected} />
           {allSelected ? 'Deselect all' : 'Select all'}
         </BulkBarButton>
         <span className="px-2 text-sm font-semibold tabular-nums">{selectedIds.size} selected</span>

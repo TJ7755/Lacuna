@@ -7,6 +7,8 @@ import { occlusionForRegionId } from '../../db/occlusionGeneration';
 import { originFrom } from '../../utils/editorOrigin';
 import { ExpandingSheet } from '../ui/ExpandingSheet';
 import { Button } from '../ui/Button';
+import { cn } from '../ui/cn';
+import { SelectionMark } from '../course/CourseCardParts';
 import { CardContent } from './CardContent';
 import { cardScheduleLabel } from './lessonCardRow';
 import { ScheduleChip } from './ScheduleChip';
@@ -50,6 +52,10 @@ export function LessonCardDocument({
     : undefined;
   const generated = Boolean(card.occlusionRegionId || card.sequenceItemId);
   const linked = selection?.linkedCardIds?.has(card.id);
+  const selecting = selection?.selectMode === true;
+  const selectable = selecting && !generated && !linked;
+  const isSelected = selectable && selection.selected.has(card.id);
+  const nonSelectable = selecting && !selectable;
   const ownerPath = occlusion
     ? `occlusion/${occlusion.id}`
     : sequence
@@ -62,27 +68,34 @@ export function LessonCardDocument({
       data-lesson-card={card.id}
       aria-label={`Card ${position} of ${count}`}
       tabIndex={-1}
-      className="lesson-card-document relative rounded-3xl bg-surface p-5 card-surface outline-none focus-visible:ring-2 focus-visible:ring-accent-ink"
+      className={cn(
+        'lesson-card-document relative rounded-3xl p-5 card-surface outline-none transition-colors focus-visible:ring-2 focus-visible:ring-accent-ink',
+        isSelected
+          ? 'bg-accent-soft'
+          : selectable
+            ? 'bg-surface hover:bg-ink/[0.03]'
+            : 'bg-surface',
+        nonSelectable && 'opacity-45',
+      )}
     >
+      {selectable && (
+        <button
+          type="button"
+          aria-label={`Select card: ${plainFront(card)}`}
+          aria-pressed={isSelected}
+          onClick={() => selection.onToggle(card.id)}
+          className="absolute inset-0 z-10 cursor-pointer rounded-3xl focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent-ink"
+        />
+      )}
       <header className="mb-3 flex min-h-11 items-center justify-between gap-3">
         <div className="flex items-center gap-3 text-sm text-ink-soft">
-          {selection?.selectMode && !generated && !linked && (
-            <label className="grid min-h-11 min-w-11 place-items-center">
-              <input
-                type="checkbox"
-                aria-label={`Select card: ${plainFront(card)}`}
-                checked={selection.selected.has(card.id)}
-                onChange={() => selection.onToggle(card.id)}
-                className="size-5 accent-accent"
-              />
-            </label>
-          )}
+          {selectable && <SelectionMark selected={isSelected} />}
           <span>
             {position} of {count}
           </span>
           <ScheduleChip schedule={cardScheduleLabel(card, Date.now())} />
         </div>
-        {editable && !selection?.selectMode && (!generated || ownerPath) && (
+        {editable && !selecting && (!generated || ownerPath) && (
           <Button
             data-card-edit
             variant="ghost"
@@ -101,7 +114,7 @@ export function LessonCardDocument({
             {occlusion ? 'Edit diagram' : sequence ? 'Edit sequence' : 'Edit'}
           </Button>
         )}
-        {editable && linked && selection?.onUnlinkCard && (
+        {editable && linked && !selecting && selection?.onUnlinkCard && (
           <Button variant="ghost" size="sm" onClick={() => selection.onUnlinkCard?.(card)}>
             Remove from lesson
           </Button>
