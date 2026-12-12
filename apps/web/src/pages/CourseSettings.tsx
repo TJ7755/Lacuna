@@ -44,7 +44,7 @@ import { useCourseSettingsForm } from './settings/useCourseSettingsForm';
 import { formatDate } from '../utils/datetime';
 import { CourseSettingsArchive } from './settings/CourseSettingsArchive';
 import { CourseSettingsDisclosure } from './settings/CourseSettingsDisclosure';
-import { CourseInsightsSection } from './settings/CourseInsightsSection';
+import { CourseInsightsSection, useCourseInsightsSummary } from './settings/CourseInsightsSection';
 import { CourseSpecificationSection } from './settings/CourseSpecificationSection';
 import {
   CourseTechniquesSection,
@@ -60,6 +60,7 @@ export function CourseSettings() {
   const course = useCourse(courseId);
   const cards = useCourseCards(courseId);
   const reviewHistory = useCourseReviewHistory(courseId);
+  const insightsSummary = useCourseInsightsSummary(courseId ?? '');
   const {
     name,
     setName,
@@ -216,6 +217,17 @@ export function CourseSettings() {
                   />
                 </label>
               </div>
+              {!course.archived && course.distributedCopy?.locked !== true && (
+                <div className="flex flex-wrap items-center justify-between gap-4 border-t border-line pt-5">
+                  <h3 className="text-sm font-medium text-ink">Merge courses</h3>
+                  <AppLink
+                    to={`/course/${course.id}/merge`}
+                    className={buttonClassName('secondary')}
+                  >
+                    Open merge editor
+                  </AppLink>
+                </div>
+              )}
             </div>
           </CourseSettingsDisclosure>
           <CourseSettingsDisclosure
@@ -344,47 +356,61 @@ export function CourseSettings() {
               />
             </CourseSettingsDisclosure>
           )}
-        </div>
-        <div className="mt-8">
-          {course.distributedCopy?.locked === true && (
-            <DetachCourseSection
-              courseId={course.id}
-              autoAcceptUpdates={course.distributedCopy.autoAcceptUpdates === true}
-              reviewOnly={course.distributedCopy.reviewContentUpdates === true}
-            />
-          )}
-          {!course.archived && !course.distributedCopy && (
-            <LinkCourseSection
-              key={`link-${course.id}`}
-              course={course}
-              onReview={() => navigate(`/course/${course.id}/updates`)}
-            />
-          )}
-          {!course.archived && course.distributedCopy?.locked !== true && (
-            <SettingsCard>
-              <div className="flex flex-wrap items-center justify-between gap-4">
-                <h2 className="font-semibold text-ink">Merge courses</h2>
-                <AppLink to={`/course/${course.id}/merge`} className={buttonClassName('secondary')}>
-                  Open merge editor
-                </AppLink>
-              </div>
-            </SettingsCard>
+          {(course.distributedCopy?.locked === true ||
+            (!course.archived && !course.distributedCopy)) && (
+            <CourseSettingsDisclosure
+              title="Course source"
+              summary={
+                course.distributedCopy?.locked === true
+                  ? course.distributedCopy.reviewContentUpdates !== true &&
+                    course.distributedCopy.autoAcceptUpdates === true
+                    ? 'Shared · Auto-updates on'
+                    : 'Shared · Manual updates'
+                  : course.detachedSource
+                    ? 'Detached'
+                    : 'Not linked'
+              }
+            >
+              {course.distributedCopy?.locked === true ? (
+                <DetachCourseSection
+                  embedded
+                  courseId={course.id}
+                  autoAcceptUpdates={course.distributedCopy.autoAcceptUpdates === true}
+                  reviewOnly={course.distributedCopy.reviewContentUpdates === true}
+                />
+              ) : (
+                <LinkCourseSection
+                  embedded
+                  key={`link-${course.id}`}
+                  course={course}
+                  onReview={() => navigate(`/course/${course.id}/updates`)}
+                />
+              )}
+            </CourseSettingsDisclosure>
           )}
           {!course.archived && course.distributedCopy !== undefined && (
-            <CourseInsightsSection courseId={course.id} />
+            <CourseSettingsDisclosure title="Class insights" summary={insightsSummary}>
+              <CourseInsightsSection embedded courseId={course.id} />
+            </CourseSettingsDisclosure>
           )}
-          {!course.archived && <CourseSettingsArchive course={course} />}
-
+        </div>
+        <div className="mt-8">
           <div id="course-settings-danger" className="scroll-mt-24">
-            <DangerZoneSection
-              entityLabel="course"
-              entityName={course.name}
-              description="Deleting this course removes all of its lessons, notes and card assignments."
-              snapshot={() => snapshotCourse(course.id)}
-              onDelete={() => deleteCourse(course.id)}
-              onRestore={(snap) => restoreCourse(snap as CourseSnapshot)}
-              onDeleted={() => navigate('/')}
-            />
+            <SettingsCard>
+              {!course.archived && <CourseSettingsArchive embedded course={course} />}
+              <div className={!course.archived ? 'mt-5 border-t border-line pt-5' : undefined}>
+                <DangerZoneSection
+                  embedded
+                  entityLabel="course"
+                  entityName={course.name}
+                  description="Deleting this course removes all of its lessons, notes and card assignments."
+                  snapshot={() => snapshotCourse(course.id)}
+                  onDelete={() => deleteCourse(course.id)}
+                  onRestore={(snap) => restoreCourse(snap as CourseSnapshot)}
+                  onDeleted={() => navigate('/')}
+                />
+              </div>
+            </SettingsCard>
           </div>
         </div>
       </SettingsArrivalProvider>

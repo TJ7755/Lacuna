@@ -64,6 +64,7 @@ test('reconnects the original publication and keeps the settings cards still dur
   await expect(page).toHaveURL(/#\/course\/[^/]+$/);
   const courseUrl = page.url();
   await page.goto(`${courseUrl}/settings`);
+  await page.getByRole('button', { name: /^Course source/ }).click();
   await page.getByRole('button', { name: 'Detach course' }).click();
   await page.getByRole('button', { name: 'Detach', exact: true }).click();
   const linkButton = page.getByRole('button', { name: 'Link course', exact: true });
@@ -79,26 +80,27 @@ test('reconnects the original publication and keeps the settings cards still dur
     { original: shareId, latest: latestShareId },
   );
   await page.reload();
+  await page.getByRole('button', { name: /^Course source/ }).click();
   await linkButton.click();
   const input = page.getByRole('textbox', { name: 'Share link or class code' });
   await expect(input).toHaveValue(latestShareId);
 
   await page.getByRole('button', { name: 'Course library' }).click();
   await page.getByRole('searchbox', { name: 'Search the course library' }).fill('4BI1');
-  const mergeHeading = page.getByRole('heading', { name: 'Merge courses' });
-  const mergePosition = () =>
-    mergeHeading.evaluate((heading) => heading.getBoundingClientRect().top + window.scrollY);
-  const baseline = await mergePosition();
+  const archiveHeading = page.getByRole('heading', { name: 'Archive course' });
+  const archivePosition = () =>
+    archiveHeading.evaluate((heading) => heading.getBoundingClientRect().top + window.scrollY);
+  const baseline = await archivePosition();
   await page.getByRole('button', { name: /Biology .*\(4BI1\)/ }).click();
   try {
     await expect(page.getByText('Checking course source', { exact: true })).toBeAttached();
-    expect(await mergePosition()).toBeCloseTo(baseline, 0);
+    expect(await archivePosition()).toBeCloseTo(baseline, 0);
     await page.screenshot({ path: info.outputPath('relink-checking.png') });
   } finally {
     releaseOtherSource();
   }
   await expect(page.getByText(`Use the original share link for ${courseName}.`)).toBeVisible();
-  expect(await mergePosition()).toBeCloseTo(baseline, 0);
+  expect(await archivePosition()).toBeCloseTo(baseline, 0);
   await page.screenshot({ path: info.outputPath('relink-wrong-source.png') });
 
   await page.getByRole('button', { name: 'Back', exact: true }).click();

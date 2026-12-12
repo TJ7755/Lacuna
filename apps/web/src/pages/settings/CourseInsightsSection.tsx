@@ -22,12 +22,22 @@ import {
 import { InlineSettingsDisclosure } from './InlineSettingsDisclosure';
 import { SettingsCard } from './SettingsUi';
 
+export function useCourseInsightsSummary(courseId: string): string {
+  const [enrolment] = createEnrolmentSetting(courseId).use();
+  const [optedIn] = createInsightsOptInSetting(courseId).use();
+  if (!enrolment) return 'Not connected';
+  return optedIn && enrolment.consentedAt !== null ? 'Sharing on' : 'Sharing off';
+}
+
 export function CourseInsightsSection({
   courseId,
   onDisconnected,
+  embedded = false,
 }: {
   courseId: string;
   onDisconnected?: () => void;
+  /** Omit the outer card wrapper and section heading when rendered inside a disclosure. */
+  embedded?: boolean;
 }) {
   const [enrolment] = createEnrolmentSetting(courseId).use();
   const [optedIn] = createInsightsOptInSetting(courseId).use();
@@ -96,10 +106,10 @@ export function CourseInsightsSection({
     }
   }
 
-  return (
-    <SettingsCard>
-      <h2 className="font-semibold text-ink">Class insights</h2>
-      <p className="mt-1 text-sm text-ink-soft">
+  const content = (
+    <>
+      {!embedded && <h2 className="font-semibold text-ink">Class insights</h2>}
+      <p className={`${embedded ? '' : 'mt-1 '}text-sm text-ink-soft`}>
         {enrolment
           ? 'Send your teacher an encrypted summary of your latest progress.'
           : 'Join with your teacher’s Gaps class code to connect this course. Ordinary share links do not enable reporting.'}
@@ -247,6 +257,8 @@ export function CourseInsightsSection({
           </ConfirmInlineSwap>
         </div>
       )}
-    </SettingsCard>
+    </>
   );
+
+  return embedded ? <div>{content}</div> : <SettingsCard>{content}</SettingsCard>;
 }

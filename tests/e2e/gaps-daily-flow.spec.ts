@@ -530,6 +530,7 @@ test('relays a consenting pupil’s study evidence into the separate teacher wor
 
     // The same control also works from course settings without leaving that page.
     await pupil.goto(`/#/course/${importedId}/settings`);
+    await pupil.getByRole('button', { name: /^Class insights/ }).click();
     await disconnect.click();
     await pupil.getByRole('button', { name: 'Disconnect', exact: true }).click();
     await expect(
