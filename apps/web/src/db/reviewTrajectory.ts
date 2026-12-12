@@ -1,4 +1,5 @@
 import { addDays } from '@lacuna/core/fsrs/heatmap';
+import { modelOf } from '@lacuna/core/fsrs/fsrs';
 import { predictedRetrievabilityAtHorizon } from '@lacuna/core/fsrs/progress';
 import { startOfDay } from '@lacuna/core/utils/datetime';
 import { reviewHistoryEntryIdForEvent } from '@lacuna/core/db/reviewHistory';
@@ -123,15 +124,24 @@ export async function sampleReviewTrajectory(
       ? await db.cards.where('courseId').equals(args.deck.id).toArray()
       : await db.cards.where('schedulingUnitId').equals(args.deck.id).toArray();
   const unavailable = new Set<string>();
+  const model = modelOf(args.deck.fsrsParameters);
   let total = 0;
   let batchStartedAt = performance.now();
   for (let index = 0; index < cards.length; index += 1) {
-    const recall = predictedRetrievabilityAtHorizon(cards[index], args.deck, args.timestamp);
+    const recall = predictedRetrievabilityAtHorizon(
+      cards[index],
+      args.deck,
+      args.timestamp,
+      undefined,
+      model,
+    );
     if (recall === null) unavailable.add(cards[index].id);
     else total += recall;
-    const batchFull = (index + 1) % TRAJECTORY_BATCH_SIZE === 0;
-    const budgetSpent = performance.now() - batchStartedAt >= TRAJECTORY_BATCH_BUDGET_MS;
-    if (index + 1 < cards.length && (batchFull || budgetSpent)) {
+    if (
+      index + 1 < cards.length &&
+      (index + 1) % TRAJECTORY_BATCH_SIZE === 0 &&
+      performance.now() - batchStartedAt >= TRAJECTORY_BATCH_BUDGET_MS
+    ) {
       await yieldToEventLoop();
       batchStartedAt = performance.now();
     }

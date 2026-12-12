@@ -1,7 +1,6 @@
 import { courseLessonOrderPreference, resolveLessonOrder } from '@lacuna/core/course/lessonOrder';
 import { db } from '../../db/schema';
 import { getCourse, listCourseAssessments } from '../../db/read';
-import { hydrateCardsWithHistory } from '../../db/reviewHistoryRead';
 import { performanceForCourseBackingDecks } from '../../db/backingDecks';
 import { ratchetLessonUnlock } from '../../db/lessonRepository';
 import { nextLessonUnlockCondition } from '../../course/unlock';
@@ -43,7 +42,7 @@ export async function ratchetSessionUnlocks(
   const now = Date.now();
   const lessonIds = coreLessons.map((lesson) => lesson.id);
   const [
-    rawCourseCards,
+    courseCards,
     links,
     exposures,
     completions,
@@ -61,7 +60,6 @@ export async function ratchetSessionUnlocks(
     db.practiceMilestones.where('courseId').equals(cId).toArray(),
     db.concepts.where('courseId').equals(cId).toArray(),
   ]);
-  const courseCards = await hydrateCardsWithHistory(rawCourseCards);
   const performance = await performanceForCourseBackingDecks(cId, courseCards);
   const lessonCardsById = new Map(
     lessons.map((lesson) => [lesson.id, lessonCardMembership(lesson.id, courseCards, links)]),

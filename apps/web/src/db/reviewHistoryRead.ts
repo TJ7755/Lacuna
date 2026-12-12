@@ -77,6 +77,24 @@ function mergeReviewHistoryForRead(
   return resolveReviewHistoryCollisions([...canonical, ...projections]);
 }
 
+async function readAllCanonicalReviewHistory(): Promise<ReviewHistoryEntry[]> {
+  // Terminating the forecast worker cannot cancel a getAll already running in
+  // IndexedDB. Bound that work so Quick search can read the library promptly.
+  const batchSize = 2_000;
+  const rows: ReviewHistoryEntry[] = [];
+  let batch = await db.reviewHistory.limit(batchSize).toArray();
+  while (batch.length === batchSize) {
+    rows.push(...batch);
+    batch = await db.reviewHistory
+      .where(':id')
+      .above(batch[batchSize - 1].id)
+      .limit(batchSize)
+      .toArray();
+  }
+  rows.push(...batch);
+  return rows;
+}
+
 /**
  * Read review events for a card set. When `reviewHistory` is omitted, the adapter
  * retains legacy-only projection rows for compatibility. When it is supplied,
@@ -94,6 +112,14 @@ export async function listReviewHistoryForCards(
     );
   }
   const canonical = await db.transaction('r', db.reviewHistory, async () => {
+    if (cardIds.size > 256) {
+      const total = await db.reviewHistory.count();
+      if (total === 0) return [];
+      if (total <= cardIds.size * 8) {
+        const all = await readAllCanonicalReviewHistory();
+        return all.filter((entry) => cardIds.has(entry.cardId));
+      }
+    }
     // anyOf uses an IndexedDB cursor callback for every event. Exact-key getAll
     // reads share one transaction and preserve that cursor's index/key order.
     const histories = await Promise.all(
@@ -106,23 +132,7 @@ export async function listReviewHistoryForCards(
 
 /** Read all review events through the canonical adapter, with legacy compatibility fallback. */
 export async function listAllReviewHistory(loadedCards?: Card[]): Promise<ReviewHistoryEntry[]> {
-  // Terminating the forecast worker cannot cancel a getAll already running in
-  // IndexedDB. Bound that work so Quick search can read the library promptly.
-  const canonical = await db.transaction('r', db.reviewHistory, async () => {
-    const batchSize = 2_000;
-    const rows: ReviewHistoryEntry[] = [];
-    let batch = await db.reviewHistory.limit(batchSize).toArray();
-    while (batch.length === batchSize) {
-      rows.push(...batch);
-      batch = await db.reviewHistory
-        .where(':id')
-        .above(batch[batchSize - 1].id)
-        .limit(batchSize)
-        .toArray();
-    }
-    rows.push(...batch);
-    return rows;
-  });
+  const canonical = await db.transaction('r', db.reviewHistory, readAllCanonicalReviewHistory);
   return sortReviewHistory(
     mergeReviewHistoryForRead(canonical, loadedCards ?? (await db.cards.toArray())),
   );

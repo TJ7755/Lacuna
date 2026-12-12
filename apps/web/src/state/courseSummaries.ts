@@ -139,3 +139,49 @@ export function computeCourseSummaries(
 
   return summaries;
 }
+
+/**
+ * Overlay completed-lesson counts onto existing summaries without recomputing FSRS
+ * mastery, due pools or daily review counts when the underlying card set is unchanged.
+ */
+export function withCourseSummaryCompletions(
+  baseSummaries: Record<string, CourseSummary>,
+  courses: Course[],
+  lessons: Lesson[],
+  cards: Card[],
+  progress: CourseSummaryProgress,
+): Record<string, CourseSummary> {
+  const cardsByCourse: Record<string, Card[]> = {};
+  for (const card of cards) {
+    if (card.courseId) (cardsByCourse[card.courseId] ??= []).push(card);
+  }
+  const lessonsByCourse: Record<string, Lesson[]> = {};
+  for (const lesson of lessons) {
+    (lessonsByCourse[lesson.courseId] ??= []).push(lesson);
+  }
+  const exposuresByLesson = new Map<string, LessonCardExposure[]>();
+  for (const exposure of progress.exposures) {
+    const rows = exposuresByLesson.get(exposure.lessonId);
+    if (rows) rows.push(exposure);
+    else exposuresByLesson.set(exposure.lessonId, [exposure]);
+  }
+  const completedLessonIds = new Set(progress.completions.map((row) => row.lessonId));
+
+  const summaries: Record<string, CourseSummary> = {};
+  for (const course of courses) {
+    const base = baseSummaries[course.id];
+    if (!base) continue;
+    const courseCards = cardsByCourse[course.id] ?? [];
+    const coreLessons = (lessonsByCourse[course.id] ?? []).filter((lesson) => !lesson.isExtension);
+    const lessonCards = lessonCardMembershipByLesson(coreLessons, courseCards, progress.links);
+    const completedLessonCount = coreLessons.filter(({ id }) => {
+      const members = lessonCards.get(id) ?? [];
+      return members.length
+        ? lessonTaught(id, members, exposuresByLesson.get(id) ?? [], [])
+        : completedLessonIds.has(id);
+    }).length;
+    summaries[course.id] =
+      completedLessonCount === base.completedLessonCount ? base : { ...base, completedLessonCount };
+  }
+  return summaries;
+}

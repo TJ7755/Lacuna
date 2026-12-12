@@ -1,12 +1,7 @@
 // Forward simulation changes predicted recall, never exam allocation policy.
-import { Rating } from 'ts-fsrs';
-import type { FSRS7ModelCore } from 'ts-fsrs/models/fsrs-7';
-import {
-  toTsCard,
-  memoryState,
-  type FsrsEngine,
-  type SchedulingMemory,
-} from '@lacuna/core/fsrs/fsrs';
+import { Rating, State, type Grade as TsGrade } from 'ts-fsrs';
+import type { FSRS7ModelCore, FSRS7State } from 'ts-fsrs/models/fsrs-7';
+import { memoryState, type FsrsEngine, type SchedulingMemory } from '@lacuna/core/fsrs/fsrs';
 import { MS_PER_DAY } from '@lacuna/core/fsrs/params';
 import type { SchedulerConfig, Grade } from '@lacuna/core/db/types';
 
@@ -50,8 +45,19 @@ export function rAtExamIfReviewedNow(
   now: number,
   ctx: SimContext,
 ): number {
-  const item = ctx.fsrs.review({ card: toTsCard(card, now), now: new Date(now), grade });
-  return ctx.model.forgettingCurve(item.card, Math.max(examDate - now, 0) / MS_PER_DAY);
+  const fresh = card.state === State.New;
+  const opaque = !fresh && (card.stabilityFast === null || card.stabilityFast === undefined);
+  const prev: FSRS7State =
+    fresh || opaque ? { stability: 0, stabilityFast: 0, difficulty: 0 } : memoryState(card);
+  const elapsedDays = fresh ? 0 : Math.max(now - (card.lastReviewed ?? now), 0) / MS_PER_DAY;
+  const retrievability = ctx.model.forgettingCurve(prev, elapsedDays);
+  const next = ctx.model.step({
+    memoryState: prev,
+    rating: grade as TsGrade,
+    elapsedDays,
+    retrievability,
+  });
+  return ctx.model.forgettingCurve(next, Math.max(examDate - now, 0) / MS_PER_DAY);
 }
 
 export function deltaR(

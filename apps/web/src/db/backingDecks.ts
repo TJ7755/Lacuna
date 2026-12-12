@@ -76,6 +76,14 @@ export async function performanceForCards(cards: Card[]): Promise<UserPerformanc
   const ids = [
     ...new Set(cards.map((card) => card.schedulingUnitId).filter((id): id is string => !!id)),
   ];
+  if (ids.length === 0) return [];
+  if (ids.length > 32) {
+    const idSet = new Set(ids);
+    const all = await db.schedulingPerformance.toArray();
+    return all
+      .filter((row) => idSet.has(row.schedulingUnitId))
+      .map((row) => asLegacyPerformance(row.schedulingUnitId, row, row.courseId));
+  }
   const rows = await db.schedulingPerformance.bulkGet(ids);
   return rows.flatMap((row, index) =>
     row ? [asLegacyPerformance(ids[index], row, row.courseId)] : [],

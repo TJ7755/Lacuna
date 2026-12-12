@@ -6,9 +6,9 @@ import {
   deltaR,
   simContext,
 } from '@lacuna/core/fsrs/forwardSim';
-import { makeEngine, modelOf } from '@lacuna/core/fsrs/fsrs';
+import { applyReview, makeEngine, modelOf } from '@lacuna/core/fsrs/fsrs';
 import { defaultFsrsParameters, MS_PER_DAY } from '@lacuna/core/fsrs/params';
-import type { Card, LegacyDeckRecord } from '@lacuna/core/db/types';
+import type { Card, Grade, LegacyDeckRecord } from '@lacuna/core/db/types';
 
 const NOW = Date.UTC(2026, 6, 1, 12);
 
@@ -113,5 +113,63 @@ describe('deltaR', () => {
       0.99999,
       12,
     );
+  });
+
+  it('matches full applyReview memory transitions across card states and grades without mutating engine fuzz', () => {
+    const deck = makeDeck({ examDate: NOW + 30 * MS_PER_DAY });
+    const ctx = simContext(deck, makeEngine(deck.fsrsParameters));
+    const variants: Card[] = [
+      makeCard({
+        state: 0,
+        stability: null,
+        stabilityFast: null,
+        difficulty: null,
+        lastReviewed: null,
+      }),
+      makeCard({
+        state: 1,
+        stability: 2.3,
+        stabilityFast: 1.8,
+        difficulty: 5.2,
+        lastReviewed: NOW - 600_000,
+        reps: 1,
+      }),
+      makeCard({
+        state: 2,
+        stability: 10,
+        stabilityFast: 8.5,
+        difficulty: 5,
+        lastReviewed: NOW - 2 * MS_PER_DAY,
+        reps: 2,
+      }),
+      makeCard({
+        state: 3,
+        stability: 1.5,
+        stabilityFast: 1.1,
+        difficulty: 7.4,
+        lastReviewed: NOW - 300_000,
+        reps: 4,
+        lapses: 1,
+      }),
+      makeCard({
+        state: 2,
+        stability: 10,
+        stabilityFast: null,
+        difficulty: 5,
+        lastReviewed: NOW - 2 * MS_PER_DAY,
+        reps: 2,
+      }),
+    ];
+
+    for (const card of variants) {
+      for (const grade of [1, 2, 3, 4] as Grade[]) {
+        const expected = forgettingCurve(
+          Math.max(deck.examDate - NOW, 0) / MS_PER_DAY,
+          applyReview(makeEngine(deck.fsrsParameters), card, grade, NOW).memory,
+          ctx.model,
+        );
+        expect(rAtExamIfReviewedNow(card, grade, deck.examDate, NOW, ctx)).toBe(expected);
+      }
+    }
   });
 });

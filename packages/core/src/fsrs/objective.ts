@@ -130,15 +130,16 @@ export function isObjectiveComplete(
 ): boolean {
   if (cards.length === 0) return true;
   if (oc.objective === 'securedTopics') {
-    return (masteryFraction(cards, oc.deck, now, oc.examDateContext) ?? 0) >= 1;
+    for (const card of cards) {
+      const horizon = cardSchedulingHorizon(card, oc.deck, oc.examDateContext, now);
+      const r = rAtExam(card, horizon, now, oc.ctx.model);
+      if (r === null || r < MASTERY_R) return false;
+    }
+    return true;
   }
-  const bestGain = cards.reduce(
-    (best, card) =>
-      Math.max(
-        best,
-        deltaR(card, cardSchedulingHorizon(card, oc.deck, oc.examDateContext, now), now, oc.ctx),
-      ),
-    0,
-  );
-  return bestGain < EXPECTED_MARKS_EPSILON;
+  for (const card of cards) {
+    const horizon = cardSchedulingHorizon(card, oc.deck, oc.examDateContext, now);
+    if (deltaR(card, horizon, now, oc.ctx) >= EXPECTED_MARKS_EPSILON) return false;
+  }
+  return true;
 }

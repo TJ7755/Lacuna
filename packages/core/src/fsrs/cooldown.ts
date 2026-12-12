@@ -2,7 +2,7 @@
 // is not immediately re-shown, preventing repetitive spamming of failed cards.
 // Cooldowns live in memory for the duration of a Learn session only.
 
-import { sortByObjective, type ObjectiveContext } from '@lacuna/core/fsrs/objective';
+import { scoreCard, type ObjectiveContext } from '@lacuna/core/fsrs/objective';
 import type { Card } from '@lacuna/core/db/types';
 
 /** Default maximum cooldown, scaled down for very small decks (size - 1, floored at 0). */
@@ -38,29 +38,40 @@ export function selectNextCard(
   tieBreak?: (a: Card, b: Card) => number,
 ): Card | null {
   if (cards.length === 0) return null;
-  const scored = sortByObjective(cards, oc, now, tieBreak);
 
-  const eligible = scored.find(({ card }) => (cooldowns.get(card.id) ?? 0) <= 0);
-  if (eligible) return eligible.card;
+  const beats = (card: Card, score: number, bestCard: Card | null, bestScore: number): boolean => {
+    if (bestCard === null) return true;
+    if (score !== bestScore) return score > bestScore;
+    return tieBreak !== undefined && tieBreak(card, bestCard) < 0;
+  };
 
-  // All cards are on cooldown: serve the soonest-eligible, breaking ties by score.
-  // All cards are on cooldown: serve the one closest to becoming eligible.
-  // Skip cards that have no cooldown entry — they should have been caught by the
-  // eligible check above and reaching here with a missing entry indicates a
-  // state inconsistency. Cards with a real cooldown entry > 0 are the valid candidates.
-  let best: (typeof scored)[0] | null = null;
+  let bestEligible: Card | null = null;
+  let bestEligibleScore = -Infinity;
+
+  // Fallback when every card is on cooldown: lowest remaining cooldown, then highest score.
+  let bestCooldownCard: Card | null = null;
   let bestCooldown = Infinity;
-  for (const entry of scored) {
-    const cd = cooldowns.get(entry.card.id);
-    if (cd === undefined) continue;
-    if (cd < bestCooldown || (cd === bestCooldown && best !== null && entry.score > best.score)) {
-      best = entry;
-      bestCooldown = cd;
+  let bestCooldownScore = -Infinity;
+
+  for (const card of cards) {
+    const cd = cooldowns.get(card.id) ?? 0;
+    if (cd <= 0) {
+      const score = scoreCard(card, oc, now);
+      if (beats(card, score, bestEligible, bestEligibleScore)) {
+        bestEligible = card;
+        bestEligibleScore = score;
+      }
+    } else if (bestEligible === null && cd <= bestCooldown) {
+      const score = scoreCard(card, oc, now);
+      if (cd < bestCooldown || beats(card, score, bestCooldownCard, bestCooldownScore)) {
+        bestCooldownCard = card;
+        bestCooldown = cd;
+        bestCooldownScore = score;
+      }
     }
   }
-  // Fallback: if every scored card somehow lacks a cooldown entry (should not happen),
-  // serve the highest-scored card so the session never stalls.
-  return (best ?? scored[0]).card;
+
+  return bestEligible ?? bestCooldownCard ?? cards[0];
 }
 
 /**
