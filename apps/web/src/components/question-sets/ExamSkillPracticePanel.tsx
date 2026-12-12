@@ -9,19 +9,31 @@ import { undoConceptPracticeAttempt } from '../../questions/conceptPractice';
 import type { TechniqueId } from '@lacuna/core/questions/techniqueTags';
 import type { QuestionBankMetadata } from '@lacuna/core/questions/bankMetadata';
 import type { QuestionSetAttemptRecord } from '@lacuna/core/questions/questionSetAttempts';
+import { CourseCardHeading } from '../course/CourseCardParts';
 import { Button } from '../ui/Button';
 import { Field } from '../ui/Field';
+import { ArrowRightIcon, ChevronRightIcon } from '../ui/icons';
+import { SectionCard } from '../ui/SectionCard';
 import { Select } from '../ui/Select';
 
 function skillSummary(skill: ExamSkillPracticeItem): string {
-  const status =
-    skill.readiness === 'unassessed' ? 'Not yet assessed' : skill.due ? 'Due now' : 'Scheduled';
-  const availability = `${skill.unseenCount} of ${skill.availableCount} unseen`;
-  const recall =
-    skill.estimatedRecall === null || skill.estimatedRecall === undefined
-      ? ''
-      : `, ${Math.round(skill.estimatedRecall * 100)}% estimated recall${skill.examDate ? ' at exam' : ' now'}`;
-  return `${status}, ${availability}${recall}`;
+  const parts: string[] = [];
+  if (skill.readiness !== 'unassessed') {
+    parts.push(skill.due ? 'Due now' : 'Scheduled');
+  }
+  if (skill.unseenCount === 0) {
+    parts.push(`All ${skill.availableCount} seen`);
+  } else if (skill.unseenCount === skill.availableCount) {
+    parts.push(`${skill.unseenCount} unseen`);
+  } else {
+    parts.push(`${skill.unseenCount} of ${skill.availableCount} unseen`);
+  }
+  if (skill.estimatedRecall !== null && skill.estimatedRecall !== undefined) {
+    parts.push(
+      `${Math.round(skill.estimatedRecall * 100)}% estimated recall${skill.examDate ? ' at exam' : ''}`,
+    );
+  }
+  return parts.join(' · ');
 }
 
 export function ExamSkillPracticePanel({
@@ -90,36 +102,42 @@ export function ExamSkillPracticePanel({
     }
   };
   return (
-    <section
+    <SectionCard
       aria-label="Exam-skill practice"
       aria-busy={busy}
-      className="mb-6 min-w-0 rounded-xl border border-line p-5"
+      className="mb-6 min-w-0 px-5 pb-4 pt-6 md:px-7 md:pt-7"
     >
-      <div className="flex flex-wrap items-center justify-between gap-3">
-        <h2 className="text-lg font-medium">Exam-skill practice</h2>
-        <div className="flex flex-wrap gap-2">
-          <Button
-            variant="primary"
-            disabled={disabled || busy || !available.length}
-            onClick={() => void start()}
-          >
-            Practise exam skills
-          </Button>
-        </div>
-      </div>
+      <CourseCardHeading id="exam-skill-practice-heading" title="Exam-skill practice">
+        <Button
+          variant="primary"
+          aria-label="Practise exam skills"
+          disabled={disabled || busy || !available.length}
+          onClick={() => void start()}
+        >
+          Practise
+          <ArrowRightIcon />
+        </Button>
+      </CourseCardHeading>
       {blueprints.length > 0 && (
         <details className="mt-3 text-sm">
-          <summary>Practice boundaries</summary>
-          <p className="my-2 text-ink-soft">
+          <summary className="cursor-pointer select-none text-ink-soft hover:text-ink">
+            Filters
+          </summary>
+          <p className="my-2.5 text-ink-soft">
             Practice balances authored question types, difficulty and contexts. It does not apply
             official exam weightings.
           </p>
-          <div className="flex flex-wrap gap-3">
+          <div className="grid gap-3 pt-1 sm:grid-cols-3">
             {(['type', 'difficulty', 'context'] as const).map((key) => (
-              <label key={key} className="min-w-0">
-                {key === 'type' ? 'Question type' : key === 'difficulty' ? 'Difficulty' : 'Context'}
-                <select
-                  className="ml-2 max-w-full rounded border border-line bg-surface p-2"
+              <Field
+                key={key}
+                label={
+                  key === 'type' ? 'Question type' : key === 'difficulty' ? 'Difficulty' : 'Context'
+                }
+                className="min-w-0"
+              >
+                <Select
+                  className="mt-1.5 block w-full min-w-0 max-w-full"
                   value={blueprint[key] ?? ''}
                   disabled={disabled || busy}
                   onChange={(event) => {
@@ -138,8 +156,8 @@ export function ExamSkillPracticePanel({
                       {value}
                     </option>
                   ))}
-                </select>
-              </label>
+                </Select>
+              </Field>
             ))}
           </div>
         </details>
@@ -147,25 +165,37 @@ export function ExamSkillPracticePanel({
       {!available.length && (
         <p className="mt-3 text-sm text-ink-soft">No tagged exam skills yet.</p>
       )}
-      <ul className="mt-3 space-y-2 empty:hidden">
-        {available.slice(0, 6).map((skill) => (
-          <li key={skill.techniqueId} className="flex flex-wrap items-center justify-between gap-2">
-            <span className="min-w-0 flex-1 basis-48">
-              {skill.name} <span className="text-sm text-ink-soft">({skillSummary(skill)})</span>
-            </span>
-            <Button
-              size="sm"
-              aria-label={`Practise ${skill.name}`}
-              disabled={disabled || busy}
-              onClick={() => void start(skill.techniqueId)}
-            >
-              Practise
-            </Button>
-          </li>
-        ))}
+      <ul className="-mx-3 mt-3 list-none p-0 empty:hidden">
+        {available.slice(0, 6).map((skill) => {
+          const summaryId = `exam-skill-summary-${skill.techniqueId}`;
+          return (
+            <li key={skill.techniqueId}>
+              <button
+                type="button"
+                aria-label={`Practise ${skill.name}`}
+                aria-describedby={summaryId}
+                disabled={disabled || busy}
+                onClick={() => void start(skill.techniqueId)}
+                className="group flex w-full items-center gap-4 rounded-2xl px-3 py-3 text-left text-ink transition-colors hover:bg-ink/[0.03] disabled:cursor-default disabled:opacity-50"
+              >
+                <span className="flex min-w-0 flex-1 flex-col gap-0.5">
+                  <span className="break-words font-bold">{skill.name}</span>
+                  <span id={summaryId} className="text-sm text-ink-faint">
+                    {skillSummary(skill)}
+                  </span>
+                </span>
+                <ChevronRightIcon
+                  width={16}
+                  height={16}
+                  className="shrink-0 text-ink-faint transition-transform duration-200 group-hover:translate-x-0.5"
+                />
+              </button>
+            </li>
+          );
+        })}
       </ul>
       {available.length > 6 && (
-        <div className="mt-3 flex flex-wrap items-end gap-2">
+        <div className="mt-4 flex flex-wrap items-end gap-3 border-t border-line pt-4">
           <Field label="All skills" className="min-w-0 max-w-full flex-1 basis-64">
             <Select
               className="mt-2 block w-full min-w-0 max-w-full"
@@ -173,7 +203,7 @@ export function ExamSkillPracticePanel({
               onChange={(event) => setSelectedSkill(event.target.value as TechniqueId | '')}
               disabled={disabled || busy}
             >
-              <option value="">Choose a skill</option>
+              <option value="">Choose one</option>
               {available.map((skill) => (
                 <option key={skill.techniqueId} value={skill.techniqueId}>
                   {skill.name} ({skillSummary(skill)})
@@ -182,10 +212,12 @@ export function ExamSkillPracticePanel({
             </Select>
           </Field>
           <Button
+            variant="secondary"
+            aria-label="Practise selected skill"
             disabled={disabled || busy || !selectedSkill}
             onClick={() => void start(selectedSkill || undefined)}
           >
-            Practise selected skill
+            Practise
           </Button>
         </div>
       )}
@@ -198,9 +230,11 @@ export function ExamSkillPracticePanel({
         </p>
       )}
       {fallback && (
-        <div role="status" className="mt-4">
-          <p>No unseen questions left.</p>
+        <div role="status" className="mt-4 flex flex-wrap items-center justify-between gap-3">
+          <p className="text-sm text-ink-soft">No unseen questions left.</p>
           <Button
+            variant="secondary"
+            size="sm"
             disabled={disabled || busy}
             onClick={() => void start(fallback.techniqueId, true)}
           >
@@ -208,37 +242,47 @@ export function ExamSkillPracticePanel({
           </Button>
         </div>
       )}
-      {unfinished && (
-        <Button
-          className="mt-3 mr-2"
-          disabled={disabled || busy}
-          onClick={() =>
-            void navigate(
-              `/course/${courseId}/question-sets/${unfinished.questionSetId}/attempts/${unfinished.id}`,
-              {
-                state: {
-                  questionSetReturnTo: `/course/${courseId}/questions`,
-                  questionSetReturnLabel: 'Back to Questions',
-                },
-              },
-            )
-          }
-        >
-          {unfinished.conceptPractice
-            ? 'Resume Concept application practice'
-            : 'Resume question practice'}
-        </Button>
-      )}
-      {recent && (
-        <Button className="mt-3" size="sm" disabled={disabled || busy} onClick={() => void undo()}>
-          Undo latest Concept application practice
-        </Button>
+      {(unfinished || recent) && (
+        <div className="mt-4 flex flex-wrap items-center gap-2">
+          {unfinished && (
+            <Button
+              variant="secondary"
+              size="sm"
+              disabled={disabled || busy}
+              onClick={() =>
+                void navigate(
+                  `/course/${courseId}/question-sets/${unfinished.questionSetId}/attempts/${unfinished.id}`,
+                  {
+                    state: {
+                      questionSetReturnTo: `/course/${courseId}/questions`,
+                      questionSetReturnLabel: 'Back to Questions',
+                    },
+                  },
+                )
+              }
+            >
+              {unfinished.conceptPractice
+                ? 'Resume Concept application practice'
+                : 'Resume question practice'}
+            </Button>
+          )}
+          {recent && (
+            <Button
+              variant="ghost"
+              size="sm"
+              disabled={disabled || busy}
+              onClick={() => void undo()}
+            >
+              Undo latest Concept application practice
+            </Button>
+          )}
+        </div>
       )}
       {error && (
         <p role="alert" className="qs-error">
           {error}
         </p>
       )}
-    </section>
+    </SectionCard>
   );
 }

@@ -59,7 +59,12 @@ export function QuestionBankControls({
   return (
     <section aria-label="Question banks" className="ml-auto min-w-0 max-w-full" aria-busy={busy}>
       <div className="flex min-h-12 flex-wrap items-center gap-2">
-        <Button variant="ghost" disabled={disabled || busy} onClick={() => input.current?.click()}>
+        <Button
+          variant="ghost"
+          size="sm"
+          disabled={disabled || busy}
+          onClick={() => input.current?.click()}
+        >
           <UploadIcon width={16} height={16} />
           Import question bank
         </Button>
@@ -79,6 +84,7 @@ export function QuestionBankControls({
           <Button
             key={id}
             variant="ghost"
+            size="sm"
             disabled={disabled || busy}
             onClick={() => void exportBank(id)}
           >

@@ -12,7 +12,8 @@ import {
 } from '../../questions/questionSetPathProgress';
 import { speedMultiplier, useMotionSpeed } from '../../state/motionSpeed';
 import { MOTION_EASING } from '../ui/motion';
-import { CheckIcon, ChevronRightIcon, HelpIcon } from '../ui/icons';
+import { ChevronRightIcon } from '../ui/icons';
+import { QuestionSetBadge, SelectionMark } from './CourseCardParts';
 import { QuestionSetPathEditor } from './QuestionSetPathEditor';
 import { useQuestionSetPathData } from './useQuestionSetPathData';
 
@@ -116,23 +117,8 @@ export function QuestionSetCourseRow({
               'group flex w-full items-center gap-[18px] rounded-2xl px-3 py-3.5 text-left text-ink transition-colors disabled:cursor-default',
             )}
           >
-            {selecting && (
-              <span
-                aria-hidden="true"
-                className={cn(
-                  'grid h-5 w-5 shrink-0 place-items-center rounded-full border transition-colors',
-                  isSelected ? 'border-accent bg-accent text-accent-fg' : 'border-line-strong',
-                )}
-              >
-                {isSelected && <CheckIcon width={12} height={12} />}
-              </span>
-            )}
-            <span
-              aria-hidden="true"
-              className="grid h-9 w-9 shrink-0 place-items-center rounded-full border-2 border-ink bg-surface text-ink"
-            >
-              <HelpIcon width={16} height={16} />
-            </span>
+            {selecting && <SelectionMark selected={isSelected} />}
+            <QuestionSetBadge />
             <span className="flex min-w-0 flex-1 flex-col gap-1.5">
               <span className="flex flex-wrap items-baseline justify-between gap-x-3 gap-y-0.5">
                 <span className="line-clamp-2 min-w-[8rem] flex-[1_1_8rem] break-words font-bold">

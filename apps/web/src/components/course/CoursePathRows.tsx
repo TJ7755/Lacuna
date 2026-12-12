@@ -7,6 +7,7 @@ import { cn } from '../ui/cn';
 import { CardsIcon, CheckIcon, ChevronRightIcon, FlagIcon } from '../ui/icons';
 import { PathNodeActionsMenu } from './PathNodeActionsMenu';
 import { QuestionSetCourseRow } from './QuestionSetCourseRow';
+import { SelectionMark } from './CourseCardParts';
 import type { LessonReorderInteraction } from './useLessonPathReorder';
 import {
   focusAfterLessonDeletion,
@@ -286,17 +287,7 @@ export function renderCoursePathRows(
             reorder?.lifted ? 'bg-surface path-editor-shadow' : 'border border-transparent',
           )}
         >
-          {selecting && lesson && (
-            <span
-              aria-hidden="true"
-              className={cn(
-                'grid h-5 w-5 shrink-0 place-items-center rounded-full border transition-colors',
-                isSelected ? 'border-accent bg-accent text-accent-fg' : 'border-line-strong',
-              )}
-            >
-              {isSelected && <CheckIcon width={12} height={12} />}
-            </span>
-          )}
+          {selecting && lesson && <SelectionMark selected={isSelected} />}
           <span
             aria-hidden="true"
             className={cn(

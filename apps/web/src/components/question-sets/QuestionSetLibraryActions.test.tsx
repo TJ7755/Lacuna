@@ -38,7 +38,7 @@ describe('QuestionSetLibraryActions', () => {
     renderActions();
     expect(screen.queryByRole('dialog')).toBeNull();
     fireEvent.click(screen.getByRole('button', { name: 'Options for Cell structure' }));
-    fireEvent.click(screen.getByRole('button', { name: 'Remove set' }));
+    fireEvent.click(screen.getByRole('menuitem', { name: 'Remove set' }));
 
     expect(screen.getByText('Remove this set? Saved attempts will remain.')).toBeInTheDocument();
     fireEvent.click(screen.getByRole('button', { name: 'Cancel' }));
@@ -52,7 +52,7 @@ describe('QuestionSetLibraryActions', () => {
     mocks.remove.mockReturnValueOnce(new Promise<void>((resolve) => (finish = resolve)));
     const { onRemoved } = renderActions();
     fireEvent.click(screen.getByRole('button', { name: 'Options for Cell structure' }));
-    fireEvent.click(screen.getByRole('button', { name: 'Remove set' }));
+    fireEvent.click(screen.getByRole('menuitem', { name: 'Remove set' }));
     const confirm = screen.getByRole('button', { name: 'Remove set' });
     fireEvent.click(confirm);
 
@@ -74,11 +74,12 @@ describe('QuestionSetLibraryActions', () => {
     mocks.remove.mockResolvedValueOnce(undefined);
     const { onRemoved } = renderActions();
     fireEvent.click(screen.getByRole('button', { name: 'Options for Cell structure' }));
-    fireEvent.click(screen.getByRole('button', { name: 'Remove set' }));
+    fireEvent.click(screen.getByRole('menuitem', { name: 'Remove set' }));
     fireEvent.click(screen.getByRole('button', { name: 'Remove set' }));
 
     expect(await screen.findByRole('alert')).toHaveTextContent('The set changed in another tab.');
     expect(screen.getByText('Remove this set? Saved attempts will remain.')).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: 'Cancel' })).toHaveFocus();
     fireEvent.click(screen.getByRole('button', { name: 'Remove set' }));
 
     await waitFor(() => expect(onRemoved).toHaveBeenCalledTimes(1));

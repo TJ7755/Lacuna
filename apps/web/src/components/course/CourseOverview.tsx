@@ -11,6 +11,8 @@ import type { MenuHandle } from '../ui/Menu';
 import type { CourseOverviewProps } from './courseOverviewTypes';
 import { renderCoursePathRows } from './CoursePathRows';
 import { Button } from '../ui/Button';
+import { SECTION_CARD_SURFACE_CLASS } from '../ui/SectionCard';
+import { CourseCardHeading } from './CourseCardParts';
 import { focusAfterLessonDeletion } from './LessonActionsMenu';
 import {
   DeleteLessonsDialog,
@@ -19,7 +21,7 @@ import {
   type SelectablePathItem,
 } from './LessonBulkDelete';
 
-const CARD = 'rounded-3xl bg-surface card-surface';
+const CARD = SECTION_CARD_SURFACE_CLASS;
 
 /**
  * The course as a list of lessons in order, with checkpoints and practice stops where
@@ -80,12 +82,9 @@ export function CourseOverview(props: CourseOverviewProps) {
           data-page-part=""
           aria-labelledby="course-path-heading"
         >
-          <div className="mb-2 flex items-center justify-between gap-3">
-            <h2 id="course-path-heading" className="font-display text-[22px]">
-              Lessons
-            </h2>
+          <CourseCardHeading id="course-path-heading" title="Lessons" className="mb-2">
             {(authoring || localOrder) && (
-              <div className="flex items-center gap-2">
+              <>
                 {authoring && !archived && selectableItems.length > 0 && (
                   <Button
                     ref={selection.selectButtonRef}
@@ -120,9 +119,9 @@ export function CourseOverview(props: CourseOverviewProps) {
                     />
                   </div>
                 )}
-              </div>
+              </>
             )}
-          </div>
+          </CourseCardHeading>
           {authoring && !creationAtEmpty && (
             <AnimatedDisclosure open={addingLesson} innerClassName="pb-3">
               <AddLessonControl
@@ -219,16 +218,13 @@ export function CourseOverview(props: CourseOverviewProps) {
             aria-labelledby="course-assessments-heading"
           >
             {/* Matches the Lessons card beside it, so the two headings share a line. */}
-            <div className="flex flex-wrap items-center justify-between gap-2">
-              <h2 id="course-assessments-heading" className="font-display text-[22px]">
-                Assessments
-              </h2>
+            <CourseCardHeading id="course-assessments-heading" title="Assessments">
               {!archived && props.lessonCount > 0 && props.onAddTest && (
                 <Button variant="ghost" size="sm" onClick={props.onAddTest}>
                   Add test
                 </Button>
               )}
-            </div>
+            </CourseCardHeading>
             {props.assessments.map((assessment) => {
               const editable =
                 authoring || (localOrder && props.learnerCheckpointIds?.includes(assessment.id));

@@ -7,7 +7,7 @@ import { cn } from '../ui/cn';
  */
 export function QuestionSetScore({ progress }: { progress: QuestionSetProgress }) {
   if (progress.latest === undefined) {
-    return <span className="text-sm text-ink-faint">No score yet</span>;
+    return <span className="sr-only">No score yet</span>;
   }
   const label =
     progress.history.length > 1

@@ -6,7 +6,8 @@ import { AnimatePresence, m as motion } from 'motion/react';
 import { RelatedQuestionSets } from '../question-sets/RelatedQuestionSets';
 import { Button } from '../ui/Button';
 import { PageLoadingBoundary } from '../ui/PageLoadingBoundary';
-import { CheckIcon, CloseIcon, EditIcon, FlagIcon, TagIcon, TrashIcon } from '../ui/icons';
+import { CloseIcon, EditIcon, FlagIcon, TagIcon, TrashIcon } from '../ui/icons';
+import { SelectionMark } from '../course/CourseCardParts';
 import { cn } from '../ui/cn';
 import { scaledSpring } from '../ui/motion';
 import { speedMultiplier, useMotionSpeed } from '../../state/motionSpeed';
@@ -230,16 +231,7 @@ export const CardRow = React.memo(function CardRow({
             compactMetadata ? 'items-start' : 'items-center',
           )}
         >
-          {selectMode && !generated && !linked && (
-            <span
-              className={cn(
-                'grid h-5 w-5 shrink-0 place-items-center rounded-full border transition-colors',
-                selected ? 'border-accent bg-accent text-accent-fg' : 'border-line-strong',
-              )}
-            >
-              {selected && <CheckIcon width={12} height={12} />}
-            </span>
-          )}
+          {selectMode && !generated && !linked && <SelectionMark selected={selected} />}
 
           {occlusion && isOcclusionGenerated && (
             <OcclusionThumbnail card={card} occlusion={occlusion} />

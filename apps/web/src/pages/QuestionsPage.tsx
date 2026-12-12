@@ -3,7 +3,13 @@ import { questionGeneratorRegistry } from '../questions/generators';
 import { newQuestionState } from './questionDraft';
 import { IndividualQuestionHistory } from '../components/question-sets/IndividualQuestionHistory';
 import { PageLoading } from '../components/ui/PageLoadingBoundary';
-import { SearchIcon, CheckIcon } from '../components/ui/icons';
+import { SearchIcon } from '../components/ui/icons';
+import {
+  CourseCardHeading,
+  QuestionSetBadge,
+  SelectionMark,
+} from '../components/course/CourseCardParts';
+import { SectionCard } from '../components/ui/SectionCard';
 import { StudyDrawing } from '../components/ui/StudyDrawing';
 import { ExamSkillPracticePanel } from '../components/question-sets/ExamSkillPracticePanel';
 import { QuestionBankControls } from '../components/question-sets/QuestionBankControls';
@@ -225,79 +231,60 @@ export function QuestionsPage() {
             Questions
           </h1>
         </div>
-        {!course.archived && canEditLessons(course) && (
+        {!course.archived && canEditLessons(course) && !selection.selectMode && (
           <div className="ml-auto flex items-center gap-2">
-            {author && rows.length > 0 && (
-              <Button
-                ref={selection.selectButtonRef}
-                variant={selection.selectMode ? 'primary' : 'ghost'}
-                size="sm"
-                onClick={() => {
-                  if (selection.selectMode) {
-                    selection.exitSelect(false);
-                  } else {
-                    setCreateOpen(false);
-                    selection.enterSelect();
-                  }
+            <ExpandingCreateControl
+              label="New question set"
+              closedWidth={192}
+              open={createOpen}
+              onOpenChange={(open) => {
+                if (creating) return;
+                if (open && !author) {
+                  void updateCourse(course.id, { lessonViewMode: 'edit' })
+                    .then(() => setCreateOpen(true))
+                    .catch((cause) => setError(String(cause)));
+                } else setCreateOpen(open);
+              }}
+            >
+              <form
+                aria-label="New question set"
+                className="flex flex-col gap-5 p-6"
+                onSubmit={(event) => {
+                  event.preventDefault();
+                  void create();
                 }}
               >
-                {selection.selectMode ? 'Done' : 'Select'}
-              </Button>
-            )}
-            {!selection.selectMode && (
-              <ExpandingCreateControl
-                label="New question set"
-                closedWidth={192}
-                open={createOpen}
-                onOpenChange={(open) => {
-                  if (creating) return;
-                  if (open && !author) {
-                    void updateCourse(course.id, { lessonViewMode: 'edit' })
-                      .then(() => setCreateOpen(true))
-                      .catch((cause) => setError(String(cause)));
-                  } else setCreateOpen(open);
-                }}
-              >
-                <form
-                  aria-label="New question set"
-                  className="flex flex-col gap-5 p-6"
-                  onSubmit={(event) => {
-                    event.preventDefault();
-                    void create();
-                  }}
-                >
-                  <Field label="Name">
-                    <Input
-                      autoFocus
-                      value={name}
-                      onChange={(event) => setName(event.target.value)}
-                      placeholder="e.g. Cell biology practice"
-                      disabled={creating}
-                    />
-                  </Field>
-                  <Field label="Question form">
-                    <select
-                      className={inputClassName}
-                      value={generated ? 'generated' : 'fixed'}
-                      disabled={creating}
-                      onChange={(event) => setGenerated(event.target.value === 'generated')}
-                    >
-                      <option value="fixed">Fixed questions</option>
-                      <option value="generated">Generated family</option>
-                    </select>
-                  </Field>
-                  <Button
-                    type="submit"
-                    variant="primary"
-                    className="self-end"
-                    aria-busy={creating}
-                    disabled={creating || !name.trim()}
+                <Field label="Name">
+                  <Input
+                    autoFocus
+                    value={name}
+                    onChange={(event) => setName(event.target.value)}
+                    placeholder="e.g. Cell biology practice"
+                    disabled={creating}
+                  />
+                </Field>
+                <Field label="Question form">
+                  <select
+                    className={inputClassName}
+                    value={generated ? 'generated' : 'fixed'}
+                    disabled={creating}
+                    onChange={(event) => setGenerated(event.target.value === 'generated')}
                   >
-                    Create
-                  </Button>
-                </form>
-              </ExpandingCreateControl>
-            )}
+                    <option value="fixed">Fixed questions</option>
+                    <option value="generated">Generated family</option>
+                  </select>
+                </Field>
+                <Button
+                  type="submit"
+                  variant="primary"
+                  className="self-end"
+                  aria-busy={creating}
+                  disabled={creating || !name.trim()}
+                >
+                  Create
+                </Button>
+              </form>
+            </ExpandingCreateControl>
           </div>
         )}
       </header>
@@ -329,7 +316,7 @@ export function QuestionsPage() {
           {error || data.error}
         </p>
       )}
-      <div className="mb-6 flex flex-wrap items-start gap-3">
+      <div className="mb-6 flex flex-wrap items-center gap-3">
         {(data.sets.length > 0 || (author && data.drafts.length > 0)) && (
           <label className="relative min-w-0 flex-1 basis-64 md:max-w-sm">
             <span className="sr-only">Search sets</span>
@@ -355,10 +342,43 @@ export function QuestionsPage() {
           />
         )}
       </div>
-      <section className="qs-set-list" aria-label="Question sets">
+      <SectionCard
+        aria-labelledby="question-sets-heading"
+        className="min-w-0 px-5 pb-3 pt-6 md:px-7 md:pt-7"
+      >
+        <CourseCardHeading id="question-sets-heading" title="Question sets" className="mb-2">
+          {!course.archived && author && rows.length > 0 && (
+            <Button
+              ref={selection.selectButtonRef}
+              variant={selection.selectMode ? 'primary' : 'ghost'}
+              size="sm"
+              onClick={() => {
+                if (selection.selectMode) {
+                  selection.exitSelect(false);
+                } else {
+                  setCreateOpen(false);
+                  selection.enterSelect();
+                }
+              }}
+            >
+              {selection.selectMode ? 'Done' : 'Select'}
+            </Button>
+          )}
+        </CourseCardHeading>
         {rows.map(({ content, draft, location: matchLocation, excerpt }) => {
           const isSelected = selection.selectMode && selection.selected.has(content.id);
           const title = content.title || 'Untitled set';
+          const summary = (
+            <>
+              {countOf(content.questions.length, 'question')},{' '}
+              {countOf(questionSetMarks(content), 'mark')}
+              {draft
+                ? ' (draft)'
+                : progress.get(content.id)?.lastTriedAt !== undefined
+                  ? `, last tried ${formatRelativeTime(progress.get(content.id)!.lastTriedAt!)}`
+                  : ''}
+            </>
+          );
           return (
             <div className="qs-library-row" key={content.id}>
               {selection.selectMode ? (
@@ -368,32 +388,17 @@ export function QuestionsPage() {
                   aria-pressed={isSelected}
                   onClick={(event) => selection.toggle(content.id, event.shiftKey)}
                   className={cn(
-                    'qs-set-row qs-library-select-row',
+                    'qs-library-select-row',
                     isSelected ? 'bg-accent-soft' : 'hover:bg-ink/[0.03]',
                   )}
                 >
-                  <span
-                    aria-hidden="true"
-                    className={cn(
-                      'grid h-5 w-5 shrink-0 place-items-center rounded-full border transition-colors',
-                      isSelected ? 'border-accent bg-accent text-accent-fg' : 'border-line-strong',
-                    )}
-                  >
-                    {isSelected && <CheckIcon width={12} height={12} />}
-                  </span>
+                  <SelectionMark selected={isSelected} />
+                  <QuestionSetBadge />
                   <div className="min-w-0 flex-1">
-                    <h2 className="font-display font-semibold tracking-tight">{title}</h2>
-                    <p>
-                      {countOf(content.questions.length, 'question')},{' '}
-                      {countOf(questionSetMarks(content), 'mark')}
-                      {draft
-                        ? ' (draft)'
-                        : progress.get(content.id)?.lastTriedAt !== undefined
-                          ? `, last tried ${formatRelativeTime(progress.get(content.id)!.lastTriedAt!)}`
-                          : ''}
-                    </p>
+                    <h3 className="text-base font-bold text-ink">{title}</h3>
+                    <p className="mt-0.5 text-sm text-ink-faint">{summary}</p>
                     {search.trim() && (
-                      <p>
+                      <p className="mt-0.5 text-sm text-ink-soft">
                         {matchLocation}: {excerpt}
                       </p>
                     )}
@@ -404,7 +409,7 @@ export function QuestionsPage() {
                 </button>
               ) : (
                 <>
-                  <div className="qs-set-row qs-scored-row">
+                  <div className="qs-scored-row">
                     <Link
                       className="qs-scored-title"
                       state={origin}
@@ -414,77 +419,76 @@ export function QuestionsPage() {
                           : `/course/${course.id}/question-sets/${content.id}${author ? '/edit' : ''}`
                       }
                     >
-                      <h2 className="font-display font-semibold tracking-tight">{title}</h2>
-                      <p>
-                        {countOf(content.questions.length, 'question')},{' '}
-                        {countOf(questionSetMarks(content), 'mark')}
-                        {draft
-                          ? ' (draft)'
-                          : progress.get(content.id)?.lastTriedAt !== undefined
-                            ? `, last tried ${formatRelativeTime(progress.get(content.id)!.lastTriedAt!)}`
-                            : ''}
-                      </p>
-                      {search.trim() && (
-                        <p>
-                          {matchLocation}: {excerpt}
-                        </p>
-                      )}
+                      <QuestionSetBadge />
+                      <div className="min-w-0 flex-1">
+                        <h3 className="text-base font-bold text-ink">{title}</h3>
+                        <p className="mt-0.5 text-sm text-ink-faint">{summary}</p>
+                        {search.trim() && (
+                          <p className="mt-0.5 text-sm text-ink-soft">
+                            {matchLocation}: {excerpt}
+                          </p>
+                        )}
+                      </div>
                     </Link>
                     {!draft && (
                       <QuestionSetScore progress={progress.get(content.id) ?? NO_PROGRESS} />
                     )}
-                    {author ? (
-                      !draft && <span className="qs-scored-hint">Edit</span>
-                    ) : progress.get(content.id)?.open ? (
-                      <Button
-                        variant="secondary"
-                        onClick={() =>
-                          void navigate(
-                            `/course/${course.id}/question-sets/${content.id}/attempts/${progress.get(content.id)!.open!.id}`,
-                            { state: origin },
-                          )
-                        }
-                      >
-                        Continue
-                      </Button>
-                    ) : (
-                      <Button
-                        variant="secondary"
-                        aria-busy={startingSetId === content.id}
-                        disabled={
-                          course.archived ||
-                          startingSetId !== null ||
-                          data.legacy.some(
-                            (source) => source.id === content.legacyQuestionId && source.suspended,
-                          )
-                        }
-                        onClick={() => void attempt(content.id)}
-                      >
-                        Attempt
-                      </Button>
-                    )}
+                    {!author &&
+                      (progress.get(content.id)?.open ? (
+                        <Button
+                          variant="ghost"
+                          size="sm"
+                          onClick={() =>
+                            void navigate(
+                              `/course/${course.id}/question-sets/${content.id}/attempts/${progress.get(content.id)!.open!.id}`,
+                              { state: origin },
+                            )
+                          }
+                        >
+                          Continue
+                        </Button>
+                      ) : (
+                        <Button
+                          variant="ghost"
+                          size="sm"
+                          aria-busy={startingSetId === content.id}
+                          disabled={
+                            course.archived ||
+                            startingSetId !== null ||
+                            data.legacy.some(
+                              (source) =>
+                                source.id === content.legacyQuestionId && source.suspended,
+                            )
+                          }
+                          onClick={() => void attempt(content.id)}
+                        >
+                          Attempt
+                        </Button>
+                      ))}
                   </div>
                   {author && (
-                    <QuestionSetLibraryActions
-                      courseId={course.id}
-                      setId={content.id}
-                      title={title}
-                      contentRevisionId={
-                        data.sets.find((set) => set.id === content.id)?.contentRevisionId ?? null
-                      }
-                      draftRevisionId={
-                        data.drafts.find((row) => row.content.id === content.id)?.draftRevisionId ??
-                        null
-                      }
-                      onRemoved={() =>
-                        requestAnimationFrame(() => {
-                          (
-                            root.current?.querySelector<HTMLElement>('input[type="search"]') ??
-                            root.current?.querySelector<HTMLElement>('h1')
-                          )?.focus();
-                        })
-                      }
-                    />
+                    <div className="qs-library-actions">
+                      <QuestionSetLibraryActions
+                        courseId={course.id}
+                        setId={content.id}
+                        title={title}
+                        contentRevisionId={
+                          data.sets.find((set) => set.id === content.id)?.contentRevisionId ?? null
+                        }
+                        draftRevisionId={
+                          data.drafts.find((row) => row.content.id === content.id)
+                            ?.draftRevisionId ?? null
+                        }
+                        onRemoved={() =>
+                          requestAnimationFrame(() => {
+                            (
+                              root.current?.querySelector<HTMLElement>('input[type="search"]') ??
+                              root.current?.querySelector<HTMLElement>('h1')
+                            )?.focus();
+                          })
+                        }
+                      />
+                    </div>
                   )}
                 </>
               )}
@@ -513,7 +517,7 @@ export function QuestionsPage() {
             )}
           </div>
         )}
-      </section>
+      </SectionCard>
       <QuestionSetBulkBar
         open={selection.selectMode}
         selectedCount={selection.selected.size}
