@@ -3,7 +3,7 @@ import { questionGeneratorRegistry } from '../questions/generators';
 import { newQuestionState } from './questionDraft';
 import { IndividualQuestionHistory } from '../components/question-sets/IndividualQuestionHistory';
 import { PageLoading } from '../components/ui/PageLoadingBoundary';
-import { SearchIcon } from '../components/ui/icons';
+import { SearchIcon, CheckIcon } from '../components/ui/icons';
 import { StudyDrawing } from '../components/ui/StudyDrawing';
 import { ExamSkillPracticePanel } from '../components/question-sets/ExamSkillPracticePanel';
 import { QuestionBankControls } from '../components/question-sets/QuestionBankControls';
@@ -15,8 +15,15 @@ import {
 } from '../components/course/coursePageLayout';
 import { RemovedQuestionSetAttempts } from '../components/question-sets/RemovedQuestionSetAttempts';
 import { QuestionSetLibraryActions } from '../components/question-sets/QuestionSetLibraryActions';
+import {
+  DeleteQuestionSetsDialog,
+  QuestionSetBulkBar,
+  useQuestionSetSelection,
+  type SelectableQuestionSetItem,
+} from '../components/question-sets/QuestionSetBulkDelete';
 import { useQuestionSetScroll } from '../components/question-sets/useQuestionSetScroll';
-import { useState } from 'react';
+import { useMemo, useState } from 'react';
+import { cn } from '../components/ui/cn';
 import { ExpandingCreateControl } from '../components/ui/ExpandingCreateControl';
 import { Field, Input, inputClassName } from '../components/ui/Field';
 import { useLocation, useNavigate, useParams, useSearchParams } from 'react-router-dom';
@@ -112,11 +119,47 @@ export function QuestionsPage() {
     !!course && !!data,
     `question-set-library:${courseId}`,
   );
+  const author = Boolean(course && resolveLessonViewMode(course) === 'edit' && !course.archived);
+  const rows = useMemo(() => {
+    if (!data) return [];
+    const draftIds = new Set(data.drafts.map((d) => d.content.id));
+    const visibleRows = [
+      ...data.drafts.filter(() => author).map((d) => ({ content: d.content, draft: true })),
+      ...data.sets
+        .filter((s) => !author || !draftIds.has(s.id))
+        .map((content) => ({ content, draft: false })),
+    ];
+    const drafts = new Set(visibleRows.filter((row) => row.draft).map((row) => row.content.id));
+    return searchQuestionSets(
+      visibleRows.map((row) => row.content),
+      search,
+      data,
+      { includeMarkScheme: author },
+    ).map((hit) => ({ ...hit, draft: drafts.has(hit.content.id) }));
+  }, [data, author, search]);
+
+  const selectableItems = useMemo<SelectableQuestionSetItem[]>(() => {
+    if (!data) return [];
+    const setRevisions = new Map(data.sets.map((set) => [set.id, set.contentRevisionId]));
+    const draftRevisions = new Map(
+      data.drafts.map((draft) => [draft.content.id, draft.draftRevisionId]),
+    );
+    return rows.map(({ content }) => ({
+      id: content.id,
+      title: content.title || 'Untitled set',
+      contentRevisionId: setRevisions.get(content.id) ?? null,
+      draftRevisionId: draftRevisions.get(content.id) ?? null,
+    }));
+  }, [data, rows]);
+
+  const selection = useQuestionSetSelection({
+    items: selectableItems,
+    enabled: author,
+  });
+
   if (course === undefined || data === undefined) return <PageLoading />;
   if (!course || !data) return <p className="p-8 text-ink-soft">This course could not be found.</p>;
-  const author = resolveLessonViewMode(course) === 'edit' && !course.archived;
   const showBankControls = !course.archived && (author || course.distributedCopy?.locked === true);
-  const draftIds = new Set(data.drafts.map((d) => d.content.id));
   const progress = new Map<string, QuestionSetProgress>();
   for (const [setId, attempts] of data.attemptsBySet) {
     try {
@@ -125,19 +168,6 @@ export function QuestionsPage() {
       // A receipt that no longer validates cannot be scored; the set stays unscored.
     }
   }
-  const visibleRows = [
-    ...data.drafts.filter(() => author).map((d) => ({ content: d.content, draft: true })),
-    ...data.sets
-      .filter((s) => !author || !draftIds.has(s.id))
-      .map((content) => ({ content, draft: false })),
-  ];
-  const drafts = new Set(visibleRows.filter((row) => row.draft).map((row) => row.content.id));
-  const rows = searchQuestionSets(
-    visibleRows.map((row) => row.content),
-    search,
-    data,
-    { includeMarkScheme: author },
-  ).map((hit) => ({ ...hit, draft: drafts.has(hit.content.id) }));
   const create = async () => {
     if (creating || !name.trim()) return;
     setCreating(true);
@@ -196,59 +226,79 @@ export function QuestionsPage() {
           </h1>
         </div>
         {!course.archived && canEditLessons(course) && (
-          <ExpandingCreateControl
-            label="New question set"
-            className="ml-auto"
-            closedWidth={192}
-            open={createOpen}
-            onOpenChange={(open) => {
-              if (creating) return;
-              if (open && !author) {
-                void updateCourse(course.id, { lessonViewMode: 'edit' })
-                  .then(() => setCreateOpen(true))
-                  .catch((cause) => setError(String(cause)));
-              } else setCreateOpen(open);
-            }}
-          >
-            <form
-              aria-label="New question set"
-              className="flex flex-col gap-5 p-6"
-              onSubmit={(event) => {
-                event.preventDefault();
-                void create();
-              }}
-            >
-              <Field label="Name">
-                <Input
-                  autoFocus
-                  value={name}
-                  onChange={(event) => setName(event.target.value)}
-                  placeholder="e.g. Cell biology practice"
-                  disabled={creating}
-                />
-              </Field>
-              <Field label="Question form">
-                <select
-                  className={inputClassName}
-                  value={generated ? 'generated' : 'fixed'}
-                  disabled={creating}
-                  onChange={(event) => setGenerated(event.target.value === 'generated')}
-                >
-                  <option value="fixed">Fixed questions</option>
-                  <option value="generated">Generated family</option>
-                </select>
-              </Field>
+          <div className="ml-auto flex items-center gap-2">
+            {author && rows.length > 0 && (
               <Button
-                type="submit"
-                variant="primary"
-                className="self-end"
-                aria-busy={creating}
-                disabled={creating || !name.trim()}
+                ref={selection.selectButtonRef}
+                variant={selection.selectMode ? 'primary' : 'ghost'}
+                size="sm"
+                onClick={() => {
+                  if (selection.selectMode) {
+                    selection.exitSelect(false);
+                  } else {
+                    setCreateOpen(false);
+                    selection.enterSelect();
+                  }
+                }}
               >
-                Create
+                {selection.selectMode ? 'Done' : 'Select'}
               </Button>
-            </form>
-          </ExpandingCreateControl>
+            )}
+            {!selection.selectMode && (
+              <ExpandingCreateControl
+                label="New question set"
+                closedWidth={192}
+                open={createOpen}
+                onOpenChange={(open) => {
+                  if (creating) return;
+                  if (open && !author) {
+                    void updateCourse(course.id, { lessonViewMode: 'edit' })
+                      .then(() => setCreateOpen(true))
+                      .catch((cause) => setError(String(cause)));
+                  } else setCreateOpen(open);
+                }}
+              >
+                <form
+                  aria-label="New question set"
+                  className="flex flex-col gap-5 p-6"
+                  onSubmit={(event) => {
+                    event.preventDefault();
+                    void create();
+                  }}
+                >
+                  <Field label="Name">
+                    <Input
+                      autoFocus
+                      value={name}
+                      onChange={(event) => setName(event.target.value)}
+                      placeholder="e.g. Cell biology practice"
+                      disabled={creating}
+                    />
+                  </Field>
+                  <Field label="Question form">
+                    <select
+                      className={inputClassName}
+                      value={generated ? 'generated' : 'fixed'}
+                      disabled={creating}
+                      onChange={(event) => setGenerated(event.target.value === 'generated')}
+                    >
+                      <option value="fixed">Fixed questions</option>
+                      <option value="generated">Generated family</option>
+                    </select>
+                  </Field>
+                  <Button
+                    type="submit"
+                    variant="primary"
+                    className="self-end"
+                    aria-busy={creating}
+                    disabled={creating || !name.trim()}
+                  >
+                    Create
+                  </Button>
+                </form>
+              </ExpandingCreateControl>
+            )}
+          </div>
         )}
       </header>
       <ExamSkillPracticePanel
@@ -306,91 +356,141 @@ export function QuestionsPage() {
         )}
       </div>
       <section className="qs-set-list" aria-label="Question sets">
-        {rows.map(({ content, draft, location: matchLocation, excerpt }) => (
-          <div className="qs-library-row" key={content.id}>
-            <div className="qs-set-row qs-scored-row">
-              <Link
-                className="qs-scored-title"
-                state={origin}
-                to={
-                  author && content.legacyQuestionId
-                    ? `/course/${course.id}/questions/${content.legacyQuestionId}/edit`
-                    : `/course/${course.id}/question-sets/${content.id}${author ? '/edit' : ''}`
-                }
-              >
-                <h2 className="font-display font-semibold tracking-tight">
-                  {content.title || 'Untitled set'}
-                </h2>
-                <p>
-                  {countOf(content.questions.length, 'question')},{' '}
-                  {countOf(questionSetMarks(content), 'mark')}
-                  {draft
-                    ? ' (draft)'
-                    : progress.get(content.id)?.lastTriedAt !== undefined
-                      ? `, last tried ${formatRelativeTime(progress.get(content.id)!.lastTriedAt!)}`
-                      : ''}
-                </p>
-                {search.trim() && (
-                  <p>
-                    {matchLocation}: {excerpt}
-                  </p>
-                )}
-              </Link>
-              {!draft && <QuestionSetScore progress={progress.get(content.id) ?? NO_PROGRESS} />}
-              {author ? (
-                !draft && <span className="qs-scored-hint">Edit</span>
-              ) : progress.get(content.id)?.open ? (
-                <Button
-                  variant="secondary"
-                  onClick={() =>
-                    void navigate(
-                      `/course/${course.id}/question-sets/${content.id}/attempts/${progress.get(content.id)!.open!.id}`,
-                      { state: origin },
-                    )
-                  }
+        {rows.map(({ content, draft, location: matchLocation, excerpt }) => {
+          const isSelected = selection.selectMode && selection.selected.has(content.id);
+          const title = content.title || 'Untitled set';
+          return (
+            <div className="qs-library-row" key={content.id}>
+              {selection.selectMode ? (
+                <button
+                  type="button"
+                  aria-label={`Select question set: ${title}`}
+                  aria-pressed={isSelected}
+                  onClick={(event) => selection.toggle(content.id, event.shiftKey)}
+                  className={cn(
+                    'qs-set-row qs-library-select-row',
+                    isSelected ? 'bg-accent-soft' : 'hover:bg-ink/[0.03]',
+                  )}
                 >
-                  Continue
-                </Button>
+                  <span
+                    aria-hidden="true"
+                    className={cn(
+                      'grid h-5 w-5 shrink-0 place-items-center rounded-full border transition-colors',
+                      isSelected ? 'border-accent bg-accent text-accent-fg' : 'border-line-strong',
+                    )}
+                  >
+                    {isSelected && <CheckIcon width={12} height={12} />}
+                  </span>
+                  <div className="min-w-0 flex-1">
+                    <h2 className="font-display font-semibold tracking-tight">{title}</h2>
+                    <p>
+                      {countOf(content.questions.length, 'question')},{' '}
+                      {countOf(questionSetMarks(content), 'mark')}
+                      {draft
+                        ? ' (draft)'
+                        : progress.get(content.id)?.lastTriedAt !== undefined
+                          ? `, last tried ${formatRelativeTime(progress.get(content.id)!.lastTriedAt!)}`
+                          : ''}
+                    </p>
+                    {search.trim() && (
+                      <p>
+                        {matchLocation}: {excerpt}
+                      </p>
+                    )}
+                  </div>
+                  {!draft && (
+                    <QuestionSetScore progress={progress.get(content.id) ?? NO_PROGRESS} />
+                  )}
+                </button>
               ) : (
-                <Button
-                  variant="secondary"
-                  aria-busy={startingSetId === content.id}
-                  disabled={
-                    course.archived ||
-                    startingSetId !== null ||
-                    data.legacy.some(
-                      (source) => source.id === content.legacyQuestionId && source.suspended,
-                    )
-                  }
-                  onClick={() => void attempt(content.id)}
-                >
-                  Attempt
-                </Button>
+                <>
+                  <div className="qs-set-row qs-scored-row">
+                    <Link
+                      className="qs-scored-title"
+                      state={origin}
+                      to={
+                        author && content.legacyQuestionId
+                          ? `/course/${course.id}/questions/${content.legacyQuestionId}/edit`
+                          : `/course/${course.id}/question-sets/${content.id}${author ? '/edit' : ''}`
+                      }
+                    >
+                      <h2 className="font-display font-semibold tracking-tight">{title}</h2>
+                      <p>
+                        {countOf(content.questions.length, 'question')},{' '}
+                        {countOf(questionSetMarks(content), 'mark')}
+                        {draft
+                          ? ' (draft)'
+                          : progress.get(content.id)?.lastTriedAt !== undefined
+                            ? `, last tried ${formatRelativeTime(progress.get(content.id)!.lastTriedAt!)}`
+                            : ''}
+                      </p>
+                      {search.trim() && (
+                        <p>
+                          {matchLocation}: {excerpt}
+                        </p>
+                      )}
+                    </Link>
+                    {!draft && (
+                      <QuestionSetScore progress={progress.get(content.id) ?? NO_PROGRESS} />
+                    )}
+                    {author ? (
+                      !draft && <span className="qs-scored-hint">Edit</span>
+                    ) : progress.get(content.id)?.open ? (
+                      <Button
+                        variant="secondary"
+                        onClick={() =>
+                          void navigate(
+                            `/course/${course.id}/question-sets/${content.id}/attempts/${progress.get(content.id)!.open!.id}`,
+                            { state: origin },
+                          )
+                        }
+                      >
+                        Continue
+                      </Button>
+                    ) : (
+                      <Button
+                        variant="secondary"
+                        aria-busy={startingSetId === content.id}
+                        disabled={
+                          course.archived ||
+                          startingSetId !== null ||
+                          data.legacy.some(
+                            (source) => source.id === content.legacyQuestionId && source.suspended,
+                          )
+                        }
+                        onClick={() => void attempt(content.id)}
+                      >
+                        Attempt
+                      </Button>
+                    )}
+                  </div>
+                  {author && (
+                    <QuestionSetLibraryActions
+                      courseId={course.id}
+                      setId={content.id}
+                      title={title}
+                      contentRevisionId={
+                        data.sets.find((set) => set.id === content.id)?.contentRevisionId ?? null
+                      }
+                      draftRevisionId={
+                        data.drafts.find((row) => row.content.id === content.id)?.draftRevisionId ??
+                        null
+                      }
+                      onRemoved={() =>
+                        requestAnimationFrame(() => {
+                          (
+                            root.current?.querySelector<HTMLElement>('input[type="search"]') ??
+                            root.current?.querySelector<HTMLElement>('h1')
+                          )?.focus();
+                        })
+                      }
+                    />
+                  )}
+                </>
               )}
             </div>
-            {author && (
-              <QuestionSetLibraryActions
-                courseId={course.id}
-                setId={content.id}
-                title={content.title || 'Untitled set'}
-                contentRevisionId={
-                  data.sets.find((set) => set.id === content.id)?.contentRevisionId ?? null
-                }
-                draftRevisionId={
-                  data.drafts.find((row) => row.content.id === content.id)?.draftRevisionId ?? null
-                }
-                onRemoved={() =>
-                  requestAnimationFrame(() => {
-                    (
-                      root.current?.querySelector<HTMLElement>('input[type="search"]') ??
-                      root.current?.querySelector<HTMLElement>('h1')
-                    )?.focus();
-                  })
-                }
-              />
-            )}
-          </div>
-        ))}
+          );
+        })}
         {rows.length === 0 && (
           <div className="qs-empty">
             <StudyDrawing kind={search ? 'search' : 'activity'} className="mx-auto mb-5" />
@@ -414,6 +514,29 @@ export function QuestionsPage() {
           </div>
         )}
       </section>
+      <QuestionSetBulkBar
+        open={selection.selectMode}
+        selectedCount={selection.selected.size}
+        allSelected={selection.allSelected}
+        onToggleAll={selection.toggleAll}
+        onDelete={() => selection.setConfirmOpen(true)}
+      />
+      {selection.confirmOpen && selection.selectedItems.length > 0 && (
+        <DeleteQuestionSetsDialog
+          courseId={course.id}
+          items={selection.selectedItems}
+          onClose={() => selection.setConfirmOpen(false)}
+          onDeleted={() => {
+            selection.exitSelect(false);
+            requestAnimationFrame(() => {
+              (
+                root.current?.querySelector<HTMLElement>('input[type="search"]') ??
+                root.current?.querySelector<HTMLElement>('h1')
+              )?.focus();
+            });
+          }}
+        />
+      )}
       <RemovedQuestionSetAttempts courseId={course.id} />
       <IndividualQuestionHistory courseId={course.id} />
       {data.legacy

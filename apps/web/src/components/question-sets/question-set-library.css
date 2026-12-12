@@ -74,6 +74,19 @@
   min-width: 0;
   border: 0;
 }
+.qs-library-select-row {
+  width: 100%;
+  display: flex;
+  align-items: center;
+  gap: 16px;
+  text-align: left;
+  border-radius: 16px;
+  transition: background-color 150ms ease;
+}
+.qs-library-select-row:focus-visible {
+  outline: 2px solid hsl(var(--accent) / 0.6);
+  outline-offset: -2px;
+}
 .qs-library-row h2 {
   overflow-wrap: anywhere;
 }

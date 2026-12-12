@@ -19,6 +19,8 @@ import {
   listQuestionSetsForLesson,
   listQuestionSets,
   removeAuthoredQuestionSet,
+  removeAuthoredQuestionSetsWithSnapshot,
+  restoreQuestionSets,
   updateQuestionSet,
 } from './questionSetRepository';
 import {
@@ -402,5 +404,93 @@ describe('Question-set repository', () => {
     expect(await listQuestionSetsForLesson(other.id, lesson.id)).toEqual([]);
     expect(await listQuestionSetsForAssessment(other.id, assessment.id)).toEqual([]);
     expect(await listQuestionSetsForCard(other.id, card.id)).toEqual([]);
+  });
+
+  it('removes multiple authored sets and drafts atomically and restores them cleanly', async () => {
+    const { course, lesson, assessment, concept } = await fixture();
+    const first = await createQuestionSet(
+      { ...content(course.id, lesson.id, assessment.id, concept.id), id: 'set-1', title: 'Set 1' },
+      1_000,
+    );
+    const second = await createQuestionSet(
+      { ...content(course.id, lesson.id, assessment.id, concept.id), id: 'set-2', title: 'Set 2' },
+      1_100,
+    );
+    const secondDraft = await saveQuestionSetDraft(
+      createQuestionSetDraft(second, second.contentRevisionId),
+      { expectedDraftRevisionId: null },
+    );
+    const draftOnly = await saveQuestionSetDraft(createEmptyQuestionSetDraft(course.id, 'set-3'), {
+      expectedDraftRevisionId: null,
+    });
+    const pathNode = await createQuestionSetPracticeNode(course.id, second.id, lesson.id);
+
+    // If any target is referenced by a path activity, nothing is deleted.
+    await expect(
+      removeAuthoredQuestionSetsWithSnapshot(course.id, [
+        {
+          setId: first.id,
+          expectedContentRevisionId: first.contentRevisionId,
+          expectedDraftRevisionId: null,
+        },
+        {
+          setId: second.id,
+          expectedContentRevisionId: second.contentRevisionId,
+          expectedDraftRevisionId: secondDraft.draftRevisionId,
+        },
+        {
+          setId: 'set-3',
+          expectedContentRevisionId: null,
+          expectedDraftRevisionId: draftOnly.draftRevisionId,
+        },
+      ]),
+    ).rejects.toThrow(pathNode.id);
+    expect(await getQuestionSet(first.id)).toEqual(first);
+    expect(await loadQuestionSetDraft(course.id, 'set-3')).toEqual(draftOnly);
+
+    await deleteQuestionSetPracticeNode(pathNode.id);
+    const snapshot = await removeAuthoredQuestionSetsWithSnapshot(
+      course.id,
+      [
+        {
+          setId: first.id,
+          expectedContentRevisionId: first.contentRevisionId,
+          expectedDraftRevisionId: null,
+        },
+        {
+          setId: second.id,
+          expectedContentRevisionId: second.contentRevisionId,
+          expectedDraftRevisionId: secondDraft.draftRevisionId,
+        },
+        {
+          setId: 'set-3',
+          expectedContentRevisionId: null,
+          expectedDraftRevisionId: draftOnly.draftRevisionId,
+        },
+      ],
+      { now: 5_000 },
+    );
+    expect(snapshot).not.toBeNull();
+    expect(await getQuestionSet(first.id)).toBeNull();
+    expect(await getQuestionSet(second.id)).toBeNull();
+    expect(await loadQuestionSetDraft(course.id, second.id)).toBeNull();
+    expect(await loadQuestionSetDraft(course.id, 'set-3')).toBeNull();
+    expect(await db.tombstones.get(['questionSets', first.id])).toMatchObject({ deletedAt: 5_000 });
+    expect(await db.tombstones.get(['questionSets', second.id])).toMatchObject({
+      deletedAt: 5_000,
+    });
+    expect(await db.tombstones.get(['questionSets', 'set-3'])).toBeUndefined();
+
+    await restoreQuestionSets(snapshot!, 6_000);
+    const restoredFirst = await getQuestionSet(first.id);
+    const restoredSecond = await getQuestionSet(second.id);
+    expect(restoredFirst?.title).toBe('Set 1');
+    expect(restoredFirst?.updatedAt).toBe(6_000);
+    expect(restoredSecond?.title).toBe('Set 2');
+    expect(restoredSecond?.updatedAt).toBe(6_000);
+    expect(await db.tombstones.get(['questionSets', first.id])).toBeUndefined();
+    expect(await db.tombstones.get(['questionSets', second.id])).toBeUndefined();
+    expect(await loadQuestionSetDraft(course.id, second.id)).toEqual(secondDraft);
+    expect(await loadQuestionSetDraft(course.id, 'set-3')).toEqual(draftOnly);
   });
 });
