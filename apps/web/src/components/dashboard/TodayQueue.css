@@ -21,7 +21,7 @@
 }
 
 .today-course-row {
-  border-bottom: 1px solid hsl(var(--line));
+  border-bottom: 1px solid color-mix(in srgb, hsl(var(--line)) 58%, transparent);
 }
 
 .today-course-row:last-child {
@@ -29,9 +29,8 @@
 }
 
 .today-course-row[data-lead] {
-  border-radius: 16px;
   border-bottom-color: transparent;
-  background: color-mix(in srgb, hsl(var(--accent)) 9%, hsl(var(--surface)));
+  background: color-mix(in srgb, hsl(var(--accent)) 6%, hsl(var(--surface)));
 }
 
 @container today (min-width: 42rem) {
@@ -45,7 +44,7 @@
 
   .today-course-row {
     display: grid;
-    grid-template-columns: 10px minmax(0, 1fr) 6.5rem 5rem 6.375rem 2.75rem;
+    grid-template-columns: 10px minmax(0, 1fr) 8rem 6rem 6.375rem 2.75rem;
     flex: 0 0 auto;
     min-height: 59px;
     padding-inline: 18px 8px;

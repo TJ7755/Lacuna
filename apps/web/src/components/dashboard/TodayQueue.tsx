@@ -97,7 +97,10 @@ export function TodayQueue({
   };
   const lead = leadStudyRow(rows);
   return (
-    <section aria-label="Today, most urgent first" className="today-queue flex flex-col">
+    <section
+      aria-label="Today, most urgent first"
+      className="today-queue flex flex-col overflow-clip rounded-3xl bg-surface outline outline-1 outline-line"
+    >
       {rows.map((row, index) => {
         const arrival = delay + Math.min(index, STAGGER_ROWS) * STAGGER_STEP;
         return (
@@ -130,7 +133,7 @@ export function TodayQueue({
               duration: MOTION_DURATION.local * multiplier,
               ease: MOTION_EASING.emphasised,
             }}
-            className="today-course-row group flex items-center gap-3 px-3 py-1 transition-colors hover:bg-surface"
+            className="today-course-row group flex items-center gap-3 px-3 py-1 transition-colors hover:bg-surface-raised"
           >
             <span
               aria-hidden="true"
@@ -205,7 +208,7 @@ export function TodayQueue({
                 {/* Study opens the course's session plan, as Study does on the course page. */}
                 <Button
                   data-study-trigger={row.id}
-                  variant={row === lead ? 'primary' : 'ghost'}
+                  variant={row === lead ? 'primary' : 'secondary'}
                   size="sm"
                   onClick={() => onStudy(row.id)}
                   aria-label={`Study ${row.name}`}

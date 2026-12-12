@@ -203,7 +203,7 @@ export function Dashboard() {
   const emptyToday = rows?.length === 0;
 
   return (
-    <div ref={frame} className={`${PAGE_FRAME} flex flex-col py-6 sm:py-10`}>
+    <div ref={frame} className={`${PAGE_FRAME} flex flex-col py-6 sm:py-8`}>
       <div
         className={`flex flex-wrap items-center gap-x-4 gap-y-3 text-ink-soft sm:gap-x-6 ${emptyToday ? 'order-2 mx-auto' : 'mb-5 sm:mb-6'}`}
       >
@@ -212,7 +212,7 @@ export function Dashboard() {
           tabIndex={-1}
           className={
             rows?.length
-              ? 'font-display text-3xl font-semibold tracking-tight text-ink max-md:sr-only'
+              ? 'font-display text-[42px] leading-[1.1] font-semibold tracking-tighter text-ink max-md:sr-only'
               : 'sr-only focus-visible:shadow-none'
           }
         >
@@ -225,7 +225,7 @@ export function Dashboard() {
           >
             <span className="inline-flex items-center gap-2" aria-hidden="true">
               <CardsIcon width={20} height={20} className="max-sm:hidden" />
-              <strong className="font-display text-xl font-semibold tracking-tight text-ink tabular-nums sm:text-2xl">
+              <strong className="font-semibold text-ink tabular-nums">
                 <CountUp value={totalCards} multiplier={m} />
               </strong>
               {totalCards === 1 ? 'review' : 'reviews'} due
@@ -233,7 +233,7 @@ export function Dashboard() {
             {totalCards > 0 && (
               <span className="inline-flex items-center gap-2" aria-hidden="true">
                 <ClockIcon width={20} height={20} className="max-sm:hidden" />
-                <strong className="font-display text-xl font-semibold tracking-tight text-ink tabular-nums sm:text-2xl">
+                <strong className="font-semibold text-ink tabular-nums">
                   <CountUp value={totalMinutes} multiplier={m} />
                 </strong>
                 min
@@ -291,6 +291,7 @@ export function Dashboard() {
                   {ForecastChart && lines.length > 0 ? (
                     <ForecastChart
                       lines={lines}
+                      compact
                       queueCourse={hoveredCourse ?? focusedCourse}
                       now={Date.now()}
                       past={chartWindow.past}

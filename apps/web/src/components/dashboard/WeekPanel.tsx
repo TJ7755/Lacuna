@@ -32,42 +32,38 @@ export function WeekPanel({
       aria-labelledby={titleId}
       className="today-week min-w-0 rounded-3xl bg-surface p-5 card-surface"
     >
-      <h2 id={titleId} className="font-display text-xl sm:text-2xl">
+      <h2 id={titleId} className="font-display text-xl">
         This week
       </h2>
-      <dl className="mt-5 grid grid-cols-2 gap-x-3 gap-y-5">
-        <div className="flex items-start gap-2 text-ink-soft">
-          <motion.span
-            className={streak > 0 ? 'mt-0.5 shrink-0 text-accent-ink' : 'mt-0.5 shrink-0'}
-            initial={multiplier > 0 && streak > 0 ? { scale: 0.6, rotate: -12 } : false}
-            animate={
-              multiplier > 0 && streak > 0
-                ? { scale: [0.6, 1.18, 1], rotate: [-12, 8, 0] }
-                : { scale: 1, rotate: 0 }
-            }
-            transition={{ duration: 0.7 * multiplier, delay: 0.35 * multiplier }}
-          >
-            <FlameIcon width={20} height={20} aria-hidden="true" />
-          </motion.span>
-          <div className="flex flex-col-reverse leading-tight">
-            <dt className="text-sm text-ink-faint">
-              {streak === 1 ? 'day in a row' : 'days in a row'}
-            </dt>
-            <dd className="font-display text-2xl font-semibold tracking-tight text-ink tabular-nums">
-              <CountUp value={streak} multiplier={multiplier} />
-            </dd>
-          </div>
+      <dl className="mt-5 grid grid-cols-2 gap-x-3 gap-y-4">
+        <div className="flex flex-col-reverse leading-tight text-ink-soft">
+          <dt className="text-sm text-ink-faint">
+            {streak === 1 ? 'day in a row' : 'days in a row'}
+          </dt>
+          <dd className="flex items-center gap-2 font-display text-2xl font-semibold tracking-tight text-ink tabular-nums">
+            <motion.span
+              className={streak > 0 ? 'mt-0.5 shrink-0 text-accent-ink' : 'mt-0.5 shrink-0'}
+              initial={multiplier > 0 && streak > 0 ? { scale: 0.6, rotate: -12 } : false}
+              animate={
+                multiplier > 0 && streak > 0
+                  ? { scale: [0.6, 1.18, 1], rotate: [-12, 8, 0] }
+                  : { scale: 1, rotate: 0 }
+              }
+              transition={{ duration: 0.7 * multiplier, delay: 0.35 * multiplier }}
+            >
+              <FlameIcon width={20} height={20} aria-hidden="true" />
+            </motion.span>
+            <CountUp value={streak} multiplier={multiplier} />
+          </dd>
         </div>
-        <div className="flex items-start gap-2 text-ink-soft">
-          <CardsIcon className="mt-0.5 shrink-0" width={20} height={20} aria-hidden="true" />
-          <div className="flex flex-col-reverse leading-tight">
-            <dt className="text-sm text-ink-faint">reviews in the last 7 days</dt>
-            <dd className="font-display text-2xl font-semibold tracking-tight text-ink tabular-nums">
-              <CountUp value={week.reviewed} multiplier={multiplier} />
-            </dd>
-          </div>
+        <div className="flex flex-col-reverse leading-tight text-ink-soft">
+          <dt className="text-sm text-ink-faint">reviews in 7 days</dt>
+          <dd className="flex items-center gap-2 font-display text-2xl font-semibold tracking-tight text-ink tabular-nums">
+            <CardsIcon className="mt-0.5 shrink-0" width={20} height={20} aria-hidden="true" />
+            <CountUp value={week.reviewed} multiplier={multiplier} />
+          </dd>
         </div>
-        <div className="order-first col-span-2 flex flex-col-reverse gap-2 leading-tight">
+        <div className="order-first col-span-2 flex flex-col-reverse gap-2 pb-4 leading-tight">
           <dt className="sr-only">studied this week</dt>
           <dd aria-label={studiedLabel} className="grid grid-cols-7 gap-1">
             {week.studied.map((done, index) => {
@@ -79,7 +75,7 @@ export function WeekPanel({
                     className={
                       'grid h-7 w-7 place-items-center rounded-full border ' +
                       (done
-                        ? 'border-positive/30 bg-positive/10 text-positive'
+                        ? 'border-accent bg-accent text-accent-fg'
                         : future
                           ? 'border-line'
                           : 'border-line-strong') +

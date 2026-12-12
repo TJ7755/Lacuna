@@ -153,13 +153,21 @@ for (const count of [1, 10]) {
     const weekBounds = (await week.boundingBox())!;
     expect(queueBounds.y + queueBounds.height).toBeLessThan(weekBounds.y);
     expect(forecastBounds.x + forecastBounds.width).toBeLessThan(weekBounds.x);
-    expect(weekBounds.y + weekBounds.height).toBeLessThanOrEqual(800);
+    expect(weekBounds.y + weekBounds.height).toBeLessThanOrEqual(800 - 32);
     expect(queueBounds.height).toBe(count === 1 ? 64 : 359);
     await expect(page.getByLabel(/^Today: \d+ reviews due/)).toHaveCount(count === 1 ? 0 : 1);
     const visibleSeries = forecast
       .locator('g[data-course-id]')
       .filter({ has: page.locator('text.font-display') });
     await expect(visibleSeries).toHaveCount(count === 1 ? 1 : 4);
+    const legend = forecast.getByRole('list', { name: 'Courses' });
+    const names = legend.locator('button[aria-pressed]');
+    const label = (await names.first().boundingBox())!;
+    const percentage = (await visibleSeries.first().locator('text.font-display').boundingBox())!;
+    expect(label.x + label.width).toBeLessThan(percentage.x);
+    expect(
+      Math.abs(label.y + label.height / 2 - percentage.y - percentage.height / 2),
+    ).toBeLessThan(3);
     const screenshot = `today-${count}-courses.png`;
     const path = testInfo.outputPath(screenshot);
     await page.screenshot({ path, animations: 'disabled' });
