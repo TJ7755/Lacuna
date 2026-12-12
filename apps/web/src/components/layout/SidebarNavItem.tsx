@@ -27,6 +27,7 @@ export function NavItem({
   details,
   compact,
   highlightGroup,
+  active,
 }: {
   to: string;
   icon: React.ReactNode;
@@ -35,7 +36,8 @@ export function NavItem({
   end?: boolean;
   details?: SidebarDetail[];
   compact?: boolean;
-  highlightGroup?: 'primary' | 'footer';
+  highlightGroup?: 'primary' | 'footer' | 'settings';
+  active?: boolean;
 }) {
   const [motionSpeed] = useMotionSpeed();
   const m = speedMultiplier(motionSpeed);
@@ -44,6 +46,7 @@ export function NavItem({
     <SidebarHoverCard title={label} details={details}>
       <NavLink
         to={to}
+        active={active}
         end={end}
         title={collapsed ? label : undefined}
         aria-label={label}

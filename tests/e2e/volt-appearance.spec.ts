@@ -124,20 +124,26 @@ test('adopts the old amber default once and retains a later deliberate Amber cho
 test('keyboard theme choices persist independently of mode and accent', async ({ page }) => {
   await enterFreshLacuna(page);
   await page.goto('/#/settings');
+  await page.getByRole('link', { name: 'Themes', exact: true }).click();
   const themes = page.getByRole('radiogroup', { name: 'Themes', exact: true });
   const accents = page.getByRole('radiogroup', { name: 'Accent colour' });
   await themes.getByRole('radio', { name: 'Volt', exact: true }).focus();
   await page.keyboard.press('ArrowRight');
   await expect(themes.getByRole('radio', { name: 'Graphite' })).toBeFocused();
   await expect(page.locator('html')).toHaveAttribute('data-palette', 'graphite');
+  await page.getByRole('link', { name: 'Appearance', exact: true }).click();
   await accents.getByRole('radio', { name: 'Rose', exact: true }).click();
+  await page.getByRole('link', { name: 'Themes', exact: true }).click();
   await themes.getByRole('radio', { name: 'Tidal' }).click();
+  await page.getByRole('link', { name: 'Appearance', exact: true }).click();
   await page.getByRole('radio', { name: 'Light', exact: true }).click();
   await page.reload();
+  await page.getByRole('link', { name: 'Themes', exact: true }).click();
   await expect(themes.getByRole('radio', { name: 'Tidal' })).toHaveAttribute(
     'aria-checked',
     'true',
   );
+  await page.getByRole('link', { name: 'Appearance', exact: true }).click();
   await expect(accents.getByRole('radio', { name: 'Rose', exact: true })).toHaveAttribute(
     'aria-checked',
     'true',
@@ -147,6 +153,7 @@ test('keyboard theme choices persist independently of mode and accent', async ({
   await accents.getByRole('radio', { name: 'Theme default' }).click();
   await expect(page.locator('html')).not.toHaveAttribute('data-accent');
   await expect(page.locator('html')).toHaveCSS('--accent', '186 90% 36%');
+  await page.getByRole('link', { name: 'Themes', exact: true }).click();
   await themes.getByRole('radio', { name: 'Tidal' }).focus();
   await page.keyboard.press('Home');
   await expect(page.locator('html')).toHaveAttribute('data-palette', 'volt');

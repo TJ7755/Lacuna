@@ -11,7 +11,7 @@ test('public beta requires consent, retains opt-out and offers a quota ID withou
   });
   await enterFreshLacuna(page);
   await page.goto('/#/settings');
-  await page.getByRole('button', { name: /^Integrations/ }).click();
+  await page.getByRole('link', { name: /^Integrations/ }).click();
   const toggle = page.getByRole('switch', { name: 'Mark my answers automatically' });
   await expect(toggle).not.toBeChecked();
   await expect(page.getByRole('button', { name: 'Copy quota ID' })).toHaveCount(0);
@@ -45,8 +45,10 @@ test('public beta requires consent, retains opt-out and offers a quota ID withou
   await toggle.click();
   await expect(toggle).not.toBeChecked();
   await page.reload();
-  const integrations = page.getByRole('button', { name: /^Integrations/ });
-  if ((await integrations.getAttribute('aria-expanded')) === 'false') await integrations.click();
+  await expect(page.getByRole('link', { name: 'Integrations' })).toHaveAttribute(
+    'aria-current',
+    'page',
+  );
   await expect(toggle).not.toBeChecked();
   expect(hostedRequests).toBe(0);
 });

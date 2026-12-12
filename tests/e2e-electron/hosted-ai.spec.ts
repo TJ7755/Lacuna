@@ -63,7 +63,7 @@ test('Electron obtains a hosted session and applies automatic marking', async ()
     // A fresh profile enters through onboarding; Exit leaves it for Today.
     await page.getByRole('button', { name: 'Exit', exact: true }).click();
     await page.getByRole('link', { name: 'Settings', exact: true }).first().click();
-    await page.getByRole('button', { name: /^Integrations/ }).click();
+    await page.getByRole('link', { name: /^Integrations/ }).click();
     await page.getByRole('switch', { name: 'Mark my answers automatically' }).click();
     await page.getByRole('alertdialog').getByRole('checkbox').check();
     await page.getByRole('button', { name: 'Turn on', exact: true }).click();

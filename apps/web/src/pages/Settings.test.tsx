@@ -1,7 +1,8 @@
-import { act, fireEvent, render, screen } from '@testing-library/react';
+import { act, fireEvent, render, screen, waitFor } from '@testing-library/react';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
+import { domAnimation, LazyMotion } from 'motion/react';
 import { Settings } from './Settings';
-import { SettingsDisclosure } from './settings/SettingsDisclosure';
+import { createMemoryRouter, RouterProvider } from 'react-router-dom';
 import { backupFolderName } from '../db/backupFolder';
 
 const setStartInFocusMode = vi.fn();
@@ -115,6 +116,26 @@ Object.defineProperty(HTMLElement.prototype, 'scrollIntoView', {
   value: scrollIntoView,
 });
 
+function renderSettings(hash = '') {
+  const router = createMemoryRouter([{ path: '/settings', element: <Settings /> }], {
+    initialEntries: ['/settings' + hash],
+  });
+  return {
+    ...render(
+      <LazyMotion features={domAnimation}>
+        <RouterProvider router={router} />
+      </LazyMotion>,
+    ),
+    router,
+  };
+}
+
+async function openSection(name: string) {
+  await act(async () => {
+    fireEvent.click(screen.getByRole('link', { name }));
+  });
+}
+
 describe('Settings', () => {
   beforeEach(() => {
     vi.stubGlobal('__APP_VERSION__', '0.2.8');
@@ -127,18 +148,18 @@ describe('Settings', () => {
     localStorage.clear();
   });
 
-  it('updates the default Focus Mode preference', () => {
-    render(<Settings />);
-    fireEvent.click(screen.getByRole('button', { name: /^Study behaviour/ }));
+  it('updates the default Focus Mode preference', async () => {
+    renderSettings();
+    await openSection('Study behaviour');
 
     fireEvent.click(screen.getByRole('switch', { name: 'Start Learn sessions in focus mode' }));
 
     expect(setStartInFocusMode).toHaveBeenCalledWith(true);
   });
 
-  it('persists the global answer input preference', () => {
-    const view = render(<Settings />);
-    fireEvent.click(screen.getByRole('button', { name: /^Study behaviour/ }));
+  it('persists the global answer input preference', async () => {
+    const view = renderSettings();
+    await openSection('Study behaviour');
     expect(screen.getByRole('radio', { name: 'As the course suggests' })).toHaveAttribute(
       'aria-checked',
       'true',
@@ -146,8 +167,8 @@ describe('Settings', () => {
     fireEvent.click(screen.getByRole('radio', { name: 'Typing where possible' }));
     expect(localStorage.getItem('lacuna.answerInput')).toBe('type');
     view.unmount();
-    render(<Settings />);
-    fireEvent.click(screen.getByRole('button', { name: /^Study behaviour/ }));
+    renderSettings();
+    await openSection('Study behaviour');
     expect(screen.getByRole('radio', { name: 'Typing where possible' })).toHaveAttribute(
       'aria-checked',
       'true',
@@ -158,9 +179,9 @@ describe('Settings', () => {
     expect(localStorage.getItem('lacuna.answerInput')).toBe('course');
   });
 
-  it('selects the course card progress metric', () => {
-    render(<Settings />);
-    fireEvent.click(screen.getByRole('button', { name: /^Appearance & access/ }));
+  it('selects the course card progress metric', async () => {
+    renderSettings();
+    await openSection('Layout');
 
     expect(screen.getByRole('button', { name: 'Course progress' })).toHaveAttribute(
       'aria-pressed',
@@ -172,7 +193,7 @@ describe('Settings', () => {
   });
 
   it('presents animation speed as three explicit choices', () => {
-    render(<Settings />);
+    renderSettings();
 
     const group = screen.getByRole('radiogroup', { name: 'Animation speed' });
     const choices = Array.from(group.querySelectorAll('[role="radio"]'));
@@ -187,7 +208,7 @@ describe('Settings', () => {
   });
 
   it('supports standard keyboard navigation for animation speed', () => {
-    render(<Settings />);
+    renderSettings();
 
     const fast = screen.getByRole('radio', { name: 'Fast' });
     fireEvent.keyDown(fast, { key: 'ArrowLeft' });
@@ -203,103 +224,64 @@ describe('Settings', () => {
     expect(fast).toHaveFocus();
   });
 
-  it('labels switches whose visible descriptions sit outside the control', () => {
-    render(<Settings />);
-    fireEvent.click(screen.getByRole('button', { name: /^Appearance & access/ }));
-    fireEvent.click(screen.getByRole('button', { name: /^Study behaviour/ }));
-    fireEvent.click(screen.getByRole('button', { name: /^Course defaults/ }));
-
-    expect(screen.getByRole('switch', { name: 'Show course hover details' })).toBeInTheDocument();
-    expect(screen.getByRole('radiogroup', { name: 'After the final exam' })).toBeInTheDocument();
-    expect(screen.getByRole('radio', { name: /Ask me/ })).toBeChecked();
-    expect(screen.getByRole('switch', { name: 'Compact mode' })).toBeInTheDocument();
+  it('keeps the controls accessible under their respective sections', async () => {
+    renderSettings();
+    await openSection('Layout');
+    for (const name of [
+      'Show course hover details',
+      'Compact mode',
+      'Show Dashboard',
+      'Show Search entry',
+    ]) {
+      expect(screen.getByRole('switch', { name })).toBeInTheDocument();
+    }
+    expect(
+      screen.getByRole('heading', { level: 4, name: 'Course progress metric' }),
+    ).toBeInTheDocument();
+    await openSection('Study behaviour');
+    expect(screen.queryByRole('switch', { name: 'Compact mode' })).not.toBeInTheDocument();
     expect(screen.getByRole('switch', { name: 'Manual four-point grading' })).toBeInTheDocument();
-    expect(
-      screen.getByRole('switch', { name: 'Optimise scheduling', hidden: true }),
-    ).toBeInTheDocument();
-    expect(screen.getByRole('switch', { name: 'Auto-insert practice nodes' })).toBeInTheDocument();
     expect(screen.getByRole('switch', { name: 'Auto-start breaks' })).toBeInTheDocument();
-  });
-
-  it('names primary navigation visibility switches and numeric settings fields', () => {
-    render(<Settings />);
-    fireEvent.click(screen.getByRole('button', { name: /^Appearance & access/ }));
-    fireEvent.click(screen.getByRole('button', { name: /^Course defaults/ }));
-
-    expect(screen.getByRole('switch', { name: 'Show Dashboard' })).toBeInTheDocument();
-    expect(screen.getByRole('switch', { name: 'Show Search entry' })).toBeInTheDocument();
-    expect(
-      screen.getByRole('spinbutton', {
-        name: 'Backlog before revision period',
-        hidden: true,
-      }),
-    ).toBeInTheDocument();
     expect(
       screen.getByRole('spinbutton', { name: 'Focus duration, in minutes' }),
     ).toBeInTheDocument();
+    await openSection('Course defaults');
+    expect(screen.getByRole('radiogroup', { name: 'After the final exam' })).toBeInTheDocument();
+    expect(screen.getByRole('radio', { name: /Ask me/ })).toBeChecked();
+    expect(screen.getByRole('switch', { name: 'Auto-insert practice nodes' })).toBeInTheDocument();
   });
 
-  it('organises settings into five task groups while preserving existing section anchors', () => {
-    render(<Settings />);
-
-    expect(screen.queryByText('Settings group')).not.toBeInTheDocument();
-
-    expect(screen.queryByLabelText('Jump to settings group')).not.toBeInTheDocument();
-    expect(document.querySelectorAll('section[id^="settings-group-"]')).toHaveLength(5);
-    [
-      'Appearance & access',
-      'Study behaviour',
-      'Course defaults',
-      'Your data',
-      'Integrations',
-    ].forEach((title) => {
-      expect(screen.getByRole('button', { name: new RegExp(`^${title}`) })).toHaveAttribute(
-        'aria-expanded',
-        'false',
-      );
+  it('separates the theme gallery from appearance and follows browser history', async () => {
+    const { router } = renderSettings();
+    expect(screen.getByRole('heading', { level: 2, name: 'Appearance' })).toBeVisible();
+    expect(screen.queryByRole('radiogroup', { name: 'Themes' })).toBeNull();
+    await openSection('Themes');
+    await waitFor(() => expect(screen.getByRole('radiogroup', { name: 'Themes' })).toBeVisible());
+    expect(screen.getAllByRole('link', { current: 'page' })).toEqual([
+      screen.getByRole('link', { name: 'Themes' }),
+    ]);
+    await act(async () => {
+      await router.navigate(-1);
     });
-
-    const membership = {
-      'settings-group-appearance': [
-        'settings-sidebar',
-        'settings-dashboard',
-        'settings-course-header',
-        'settings-shortcuts',
-      ],
-      'settings-group-study': ['settings-study'],
-      'settings-group-course-defaults': ['settings-course-defaults'],
-      'settings-group-data': [
-        'settings-backups',
-        'settings-data-links',
-        'settings-sync',
-        'settings-export',
-      ],
-      'settings-group-integrations': ['settings-install', 'settings-jev'],
-    };
-
-    Object.entries(membership).forEach(([groupId, childIds]) => {
-      const group = document.getElementById(groupId);
-      fireEvent.click(group!.querySelector('button')!);
-      childIds.forEach((childId) =>
-        expect(group).toContainElement(document.getElementById(childId)),
-      );
-    });
+    await waitFor(() =>
+      expect(screen.getByRole('radiogroup', { name: 'Animation speed' })).toBeVisible(),
+    );
+    expect(screen.queryByRole('radiogroup', { name: 'Themes' })).toBeNull();
   });
 
-  it('defers backup reads until Your data is opened and retains them on closing', () => {
-    render(<Settings />);
+  it('defers backup reads until Your data is opened and retains them on closing', async () => {
+    renderSettings();
     expect(backupFolderName).not.toHaveBeenCalled();
 
-    const toggle = screen.getByRole('button', { name: /^Your data/ });
-    fireEvent.click(toggle);
+    await openSection('Your data');
     expect(backupFolderName).toHaveBeenCalledTimes(1);
-    fireEvent.click(toggle);
-    fireEvent.click(toggle);
+    await openSection('Appearance');
+    await openSection('Your data');
     expect(backupFolderName).toHaveBeenCalledTimes(1);
   });
 
   it('captures an install prompt before Integrations is first opened', async () => {
-    render(<Settings />);
+    renderSettings();
     const prompt = vi.fn().mockResolvedValue(undefined);
     fireEvent(
       window,
@@ -308,7 +290,7 @@ describe('Settings', () => {
         userChoice: Promise.resolve({ outcome: 'accepted', platform: 'web' }),
       }),
     );
-    fireEvent.click(screen.getByRole('button', { name: /^Integrations/ }));
+    await openSection('Integrations');
     await act(async () => {
       fireEvent.click(screen.getByRole('button', { name: 'Install' }));
     });
@@ -318,74 +300,40 @@ describe('Settings', () => {
     ).toBeInTheDocument();
   });
 
-  it('keeps an unfinished form mounted and inaccessible while its group is closed', () => {
-    render(
-      <SettingsDisclosure id="form-group" title="Form" summary="" anchors={[]}>
-        <input aria-label="Draft" defaultValue="" />
-      </SettingsDisclosure>,
-    );
-    const toggle = screen.getByRole('button', { name: 'Form' });
-    expect(screen.queryByRole('textbox', { name: 'Draft' })).not.toBeInTheDocument();
-    fireEvent.click(toggle);
-    const draft = screen.getByRole('textbox', { name: 'Draft' });
-    fireEvent.change(draft, { target: { value: 'unfinished' } });
-    fireEvent.click(toggle);
-    expect(document.getElementById(toggle.getAttribute('aria-controls')!)).toHaveAttribute('inert');
-    expect(screen.queryByRole('textbox', { name: 'Draft' })).not.toBeInTheDocument();
-    fireEvent.click(toggle);
-    expect(screen.getByRole('textbox', { name: 'Draft' })).toBe(draft);
-    expect(draft).toHaveValue('unfinished');
+  it('retains unfinished input while hiding inactive sections', async () => {
+    renderSettings('#settings-pomodoro');
+    const draft = screen.getByRole('spinbutton', { name: 'Focus duration, in minutes' });
+    fireEvent.change(draft, { target: { value: '37' } });
+    await openSection('Appearance');
+    expect(screen.queryByRole('spinbutton')).toBeNull();
+    await openSection('Study behaviour');
+    expect(screen.getByRole('spinbutton', { name: 'Focus duration, in minutes' })).toBe(draft);
+    expect(draft).toHaveValue(37);
   });
 
-  it('renders task groups, sections and subsections at successive heading levels', () => {
-    render(<Settings />);
-    fireEvent.click(screen.getByRole('button', { name: /^Appearance & access/ }));
-    fireEvent.click(screen.getByRole('button', { name: /^Study behaviour/ }));
-    fireEvent.click(screen.getByRole('button', { name: /^Your data/ }));
-
-    expect(
-      screen.getByRole('heading', { level: 2, name: /^Appearance & access/ }),
-    ).toBeInTheDocument();
-    expect(screen.getByRole('heading', { level: 2, name: 'Appearance' })).toBeInTheDocument();
-    expect(
-      screen.getByRole('heading', { level: 3, name: 'Session behaviour' }),
-    ).toBeInTheDocument();
+  it('reveals routed child sections on initial load and subsequent navigation', async () => {
+    const { router } = renderSettings('#settings-export');
+    expect(scrollIntoView).toHaveBeenCalledWith({ block: 'start' });
+    expect(scrollIntoView.mock.instances[0]).toBe(document.getElementById('settings-export'));
+    expect(screen.getByRole('link', { name: 'Your data' })).toHaveAttribute('aria-current', 'page');
     expect(
       screen.getByRole('heading', { level: 3, name: 'Full backup and recovery' }),
-    ).toBeInTheDocument();
-    expect(
-      screen.getByRole('heading', { level: 4, name: 'Course progress metric' }),
-    ).toBeInTheDocument();
-  });
-
-  it('scrolls a routed secondary hash to the preserved child section', () => {
-    window.location.hash = '#/settings#settings-export';
-
-    render(<Settings />);
-
-    expect(scrollIntoView).toHaveBeenCalledWith({ block: 'start' });
-    const target = document.getElementById('settings-export');
-    expect(scrollIntoView.mock.instances[0]).toBe(target);
-    expect(screen.getByRole('button', { name: /^Your data/ })).toHaveAttribute(
-      'aria-expanded',
-      'true',
+    ).toBeVisible();
+    await act(async () => {
+      await router.navigate('/settings#settings-shortcuts');
+    });
+    expect(screen.getByRole('link', { name: 'Input & shortcuts' })).toHaveAttribute(
+      'aria-current',
+      'page',
+    );
+    expect(scrollIntoView.mock.instances.at(-1)).toBe(
+      document.getElementById('settings-shortcuts'),
     );
   });
 
-  it('opens a closed group for a later hash change and allows it to close again', () => {
-    render(<Settings />);
-    window.location.hash = '#/settings#settings-study';
-    fireEvent(window, new Event('hashchange'));
-    const toggle = screen.getByRole('button', { name: /^Study behaviour/ });
-    expect(toggle).toHaveAttribute('aria-expanded', 'true');
-    expect(screen.getByRole('switch', { name: 'Manual four-point grading' })).toBeInTheDocument();
-    fireEvent.click(toggle);
-    expect(toggle).toHaveAttribute('aria-expanded', 'false');
-  });
-
-  it('keeps global scheduler internals closed behind deliberate disclosures', () => {
-    render(<Settings />);
-    fireEvent.click(screen.getByRole('button', { name: /^Course defaults/ }));
+  it('keeps global scheduler internals closed behind deliberate disclosures', async () => {
+    renderSettings();
+    await openSection('Course defaults');
 
     const scheduling = screen.getByText('Advanced scheduling').closest('button');
     const practiceTiming = screen.getByText('Advanced practice timing').closest('button');

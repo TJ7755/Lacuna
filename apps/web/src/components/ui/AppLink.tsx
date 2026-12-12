@@ -75,29 +75,32 @@ export const AppLink = forwardRef<HTMLAnchorElement, LinkProps>(function AppLink
   );
 });
 
-export const AppNavLink = forwardRef<HTMLAnchorElement, NavLinkProps>(function AppNavLink(
-  { to, end = false, caseSensitive = false, className, style, children, ...props },
-  ref,
-) {
-  const resolved = useResolvedPath(to, { relative: props.relative });
-  const location = useLocation();
-  const pathname = caseSensitive ? location.pathname : location.pathname.toLowerCase();
-  const destination = caseSensitive ? resolved.pathname : resolved.pathname.toLowerCase();
-  const boundary = destination.endsWith('/') ? destination.length - 1 : destination.length;
-  const isActive =
-    pathname === destination ||
-    (!end && pathname.startsWith(destination) && pathname.charAt(boundary) === '/');
-  const status = { isActive, isPending: false, isTransitioning: false };
-  return (
-    <AppLink
-      {...props}
-      ref={ref}
-      to={to}
-      aria-current={isActive ? (props['aria-current'] ?? 'page') : undefined}
-      className={typeof className === 'function' ? className(status) : className}
-      style={typeof style === 'function' ? style(status) : style}
-    >
-      {typeof children === 'function' ? children(status) : children}
-    </AppLink>
-  );
-});
+export const AppNavLink = forwardRef<HTMLAnchorElement, NavLinkProps & { active?: boolean }>(
+  function AppNavLink(
+    { active, to, end = false, caseSensitive = false, className, style, children, ...props },
+    ref,
+  ) {
+    const resolved = useResolvedPath(to, { relative: props.relative });
+    const location = useLocation();
+    const pathname = caseSensitive ? location.pathname : location.pathname.toLowerCase();
+    const destination = caseSensitive ? resolved.pathname : resolved.pathname.toLowerCase();
+    const boundary = destination.endsWith('/') ? destination.length - 1 : destination.length;
+    const isActive =
+      active ??
+      (pathname === destination ||
+        (!end && pathname.startsWith(destination) && pathname.charAt(boundary) === '/'));
+    const status = { isActive, isPending: false, isTransitioning: false };
+    return (
+      <AppLink
+        {...props}
+        ref={ref}
+        to={to}
+        aria-current={isActive ? (props['aria-current'] ?? 'page') : undefined}
+        className={typeof className === 'function' ? className(status) : className}
+        style={typeof style === 'function' ? style(status) : style}
+      >
+        {typeof children === 'function' ? children(status) : children}
+      </AppLink>
+    );
+  },
+);

@@ -3,7 +3,7 @@ import { enterWithWelcomeCourse } from './fixtures/lacunaApp';
 
 test('input mode round trips preserve text size and persist', async ({ page }) => {
   await enterWithWelcomeCourse(page);
-  await page.goto('/#/settings');
+  await page.goto('/#/settings#settings-input');
   const input = page.getByRole('radiogroup', { name: 'Input mode', exact: true });
   await expect(input).toBeVisible();
   const font = await page.evaluate(() => getComputedStyle(document.documentElement).fontSize);
@@ -39,7 +39,7 @@ test('editor presentation follows explicit modes and Auto follows physical activ
   const actions = page.getByRole('region', { name: 'Card editor actions' });
   const positions: Record<string, string[]> = { Keyboard: [], Touch: [] };
   for (const name of ['Keyboard', 'Touch', 'Keyboard', 'Touch', 'Keyboard', 'Touch']) {
-    await page.goto('/#/settings');
+    await page.goto('/#/settings#settings-input');
     await page
       .getByRole('radiogroup', { name: 'Input mode', exact: true })
       .getByRole('radio', { name, exact: true })
@@ -58,7 +58,7 @@ test('editor presentation follows explicit modes and Auto follows physical activ
 
   // Change the preference through another tab whilst the editor consumer stays mounted.
   const preferences = await page.context().newPage();
-  await preferences.goto('/#/settings');
+  await preferences.goto('/#/settings#settings-input');
   await preferences
     .getByRole('radiogroup', { name: 'Input mode', exact: true })
     .getByRole('radio', { name: 'Auto', exact: true })

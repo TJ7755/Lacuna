@@ -1,5 +1,24 @@
 import { PAGE_FRAME, PAGE_HEADER, PAGE_TITLE } from '../components/course/coursePageLayout';
-import { useSectionDeepLink } from '../hooks/useSectionDeepLink';
+import { useEffect, useRef, useState, type ReactNode } from 'react';
+import { useLocation, useNavigate } from 'react-router-dom';
+import { m as motion } from 'motion/react';
+import { motionTransition } from '../components/ui/motion';
+import { Select } from '../components/ui/Select';
+import { useSidebarSettings } from '../state/sidebarSettings';
+import { cn } from '../components/ui/cn';
+import { NavItem } from '../components/layout/SidebarNavItem';
+import {
+  MoonIcon,
+  ImageIcon,
+  GridIcon,
+  KeyboardIcon,
+  BookIcon,
+  CardsIcon,
+  FolderIcon,
+  SettingsIcon,
+  EditIcon,
+} from '../components/ui/icons';
+import { ThemesSection } from './settings/ThemeChoices';
 import { useInstallPrompt } from '../hooks/useInstallPrompt';
 import { speedMultiplier, useMotionSpeed } from '../state/motionSpeed';
 import { AppearanceSection } from './settings/AppearanceSection';
@@ -18,9 +37,9 @@ import { CourseDefaultsSection, StudySection } from './settings/StudySection';
 import { SyncSection } from './settings/SyncSection';
 import { JevSection } from './settings/JevSection';
 import { UsageAnalyticsSection } from './settings/UsageAnalyticsSection';
-import { SettingsDisclosure } from './settings/SettingsDisclosure';
+import { SettingsHeadingLevelProvider } from './settings/SettingsSectionHeading';
 import { Rise } from '../components/analytics/Arrival';
-import { FeedbackSection } from '../components/feedback/FeedbackSection';
+import { feedbackFormId, FeedbackSection } from '../components/feedback/FeedbackSection';
 
 declare const __APP_VERSION__: string;
 
@@ -28,107 +47,212 @@ function appVersion(): string {
   return typeof __APP_VERSION__ === 'string' ? __APP_VERSION__ : '0.0.0-dev';
 }
 
-const APPEARANCE_ANCHORS = [
-  'settings-sidebar',
-  'settings-dashboard',
-  'settings-course-header',
-  'settings-shortcuts',
-];
-const STUDY_ANCHORS = ['settings-study'];
-const DEFAULTS_ANCHORS = ['settings-course-defaults'];
-const DATA_ANCHORS = [
-  'settings-backups',
-  'settings-data-links',
-  'settings-sync',
-  'settings-export',
-  'settings-usage-analytics',
-];
-const INTEGRATION_ANCHORS = ['settings-install', 'settings-jev', 'settings-mcp'];
-const COMMON_ANCHORS = new Set(['settings-appearance', 'settings-input', 'settings-pomodoro']);
+const groups = [
+  { id: 'display', label: 'Appearance', Icon: MoonIcon, anchors: ['settings-appearance'] },
+  { id: 'themes', label: 'Themes', Icon: ImageIcon, anchors: ['settings-themes'] },
+  {
+    id: 'appearance',
+    label: 'Layout',
+    Icon: GridIcon,
+    anchors: ['settings-sidebar', 'settings-dashboard', 'settings-course-header'],
+  },
+  {
+    id: 'input',
+    label: 'Input & shortcuts',
+    Icon: KeyboardIcon,
+    anchors: ['settings-input', 'settings-shortcuts'],
+  },
+  {
+    id: 'study',
+    label: 'Study behaviour',
+    Icon: BookIcon,
+    anchors: ['settings-study', 'settings-pomodoro'],
+  },
+  {
+    id: 'course-defaults',
+    label: 'Course defaults',
+    Icon: CardsIcon,
+    anchors: ['settings-course-defaults'],
+  },
+  {
+    id: 'data',
+    label: 'Your data',
+    Icon: FolderIcon,
+    anchors: [
+      'settings-backups',
+      'settings-data-links',
+      'settings-sync',
+      'settings-export',
+      'settings-usage-analytics',
+    ],
+  },
+  {
+    id: 'integrations',
+    label: 'Integrations',
+    Icon: SettingsIcon,
+    anchors: ['settings-install', 'settings-jev', 'settings-mcp'],
+  },
+  { id: 'feedback', label: 'Feedback', Icon: EditIcon, anchors: [] },
+] as const;
+
+function fragment(hash: string) {
+  try {
+    return decodeURIComponent(hash.slice(1));
+  } catch {
+    return '';
+  }
+}
 
 export function Settings() {
   const install = useInstallPrompt();
   const [motionSpeed] = useMotionSpeed();
-  const motionMultiplier = speedMultiplier(motionSpeed);
+  const [sidebar] = useSidebarSettings();
+  const { hash } = useLocation();
+  const navigate = useNavigate();
+  const frame = useRef<HTMLDivElement>(null);
+  const target = fragment(hash);
+  const available = groups.filter((group) => group.id !== 'feedback' || feedbackFormId());
+  const selected =
+    available.find(
+      (group) =>
+        target === 'settings-group-' + group.id ||
+        group.anchors.some((anchor) => anchor === target),
+    ) ?? groups[0];
 
-  useSectionDeepLink(COMMON_ANCHORS);
+  useEffect(() => {
+    const section =
+      selected.anchors.some((anchor) => anchor === target) && document.getElementById(target);
+    (section || frame.current)?.scrollIntoView({ block: 'start' });
+  }, [selected, target]);
+
+  const panels = {
+    display: <AppearanceSection />,
+    themes: <ThemesSection />,
+    appearance: (
+      <>
+        <SidebarSection />
+        <DashboardSection />
+        <CourseHeaderSection />
+      </>
+    ),
+    input: (
+      <>
+        <InputModeSection />
+        <ShortcutsSection />
+      </>
+    ),
+    study: (
+      <>
+        <StudySection />
+        <PomodoroSection />
+      </>
+    ),
+    'course-defaults': <CourseDefaultsSection />,
+    data: (
+      <>
+        <BackupsSection />
+        <DataLinksSection />
+        <SyncSection />
+        <DataPortabilitySection motionMultiplier={speedMultiplier(motionSpeed)} />
+        <UsageAnalyticsSection />
+      </>
+    ),
+    integrations: (
+      <>
+        <InstallSection install={install} />
+        <JevSection />
+        {window.electronAPI?.isElectron && <McpSection />}
+      </>
+    ),
+    feedback: <FeedbackSection />,
+  };
 
   return (
-    <div className={`${PAGE_FRAME} pb-12`}>
+    <div ref={frame} className={`${PAGE_FRAME} pb-12 @container`}>
       <Rise as="header" className={PAGE_HEADER}>
         <h1 className={PAGE_TITLE}>Settings</h1>
         <p className="text-sm tabular text-ink-faint">Version {appVersion()}</p>
       </Rise>
       <Rise
         index={1}
-        className="grid items-stretch gap-5 min-[1100px]:grid-cols-2 [&>section]:mb-0 [&>section]:min-w-0 min-[1100px]:[&>section:first-child]:col-span-full"
+        className="grid items-start gap-6 @min-[740px]:grid-cols-[210px_minmax(0,1fr)] @min-[900px]:gap-10"
       >
-        <AppearanceSection />
-        <InputModeSection />
-        <PomodoroSection />
+        <nav
+          aria-label="Settings sections"
+          className={cn(
+            'sticky top-6 hidden max-h-[calc(100dvh-3rem)] flex-col overflow-y-auto p-1 @min-[740px]:flex',
+            !sidebar.compactMode && 'gap-0.5',
+          )}
+        >
+          {available.map(({ id, Icon, label }) => (
+            <NavItem
+              key={id}
+              label={label}
+              to={'#settings-group-' + id}
+              icon={<Icon />}
+              collapsed={false}
+              compact={sidebar.compactMode}
+              active={selected.id === id}
+              highlightGroup="settings"
+            />
+          ))}
+        </nav>
+        <Select
+          aria-label="Settings section"
+          value={selected.id}
+          onChange={(event) => void navigate('#settings-group-' + event.target.value)}
+          className="w-full font-semibold @min-[740px]:hidden"
+        >
+          {available.map(({ id, label }) => (
+            <option key={id} value={id}>
+              {label}
+            </option>
+          ))}
+        </Select>
+        <div className="min-w-0 [&_section[id]]:scroll-mt-20">
+          {available.map((group) => (
+            <SettingsPanel key={group.id} active={group === selected} group={group}>
+              {panels[group.id]}
+            </SettingsPanel>
+          ))}
+        </div>
       </Rise>
-      <div className="mt-7 divide-y divide-ink/10">
-        <Rise index={2}>
-          <SettingsDisclosure
-            id="settings-group-appearance"
-            title="Appearance & access"
-            summary="Sidebar, Today, course header and shortcuts"
-            anchors={APPEARANCE_ANCHORS}
-          >
-            <SidebarSection />
-            <DashboardSection />
-            <CourseHeaderSection />
-            <ShortcutsSection />
-          </SettingsDisclosure>
-        </Rise>
-        <Rise index={3}>
-          <SettingsDisclosure
-            id="settings-group-study"
-            title="Study behaviour"
-            summary="Grading, audio, focus and advanced details"
-            anchors={STUDY_ANCHORS}
-          >
-            <StudySection />
-          </SettingsDisclosure>
-        </Rise>
-        <Rise index={4}>
-          <SettingsDisclosure
-            id="settings-group-course-defaults"
-            title="Course defaults"
-            summary="Scheduling and practice"
-            anchors={DEFAULTS_ANCHORS}
-          >
-            <CourseDefaultsSection />
-          </SettingsDisclosure>
-        </Rise>
-        <Rise index={5}>
-          <SettingsDisclosure
-            id="settings-group-data"
-            title="Your data"
-            summary="Backups, sync and recovery"
-            anchors={DATA_ANCHORS}
-          >
-            <BackupsSection />
-            <DataLinksSection />
-            <SyncSection />
-            <DataPortabilitySection motionMultiplier={motionMultiplier} />
-            <UsageAnalyticsSection />
-          </SettingsDisclosure>
-        </Rise>
-        <Rise index={6}>
-          <SettingsDisclosure
-            id="settings-group-integrations"
-            title="Integrations"
-            summary="Install, automatic marking and MCP"
-            anchors={INTEGRATION_ANCHORS}
-          >
-            <InstallSection install={install} />
-            <JevSection />
-            {window.electronAPI?.isElectron && <McpSection />}
-          </SettingsDisclosure>
-        </Rise>
-      </div>
-      <FeedbackSection />
     </div>
+  );
+}
+
+// Defer expensive reads until first visit, then keep drafts and pending operations alive.
+function SettingsPanel({
+  active,
+  group,
+  children,
+}: {
+  active: boolean;
+  group: (typeof groups)[number];
+  children: ReactNode;
+}) {
+  const [motionSpeed] = useMotionSpeed();
+  const multiplier = speedMultiplier(motionSpeed);
+  const [visited, setVisited] = useState(active);
+  if (active && !visited) setVisited(true);
+
+  return (
+    <motion.div
+      id={'settings-group-' + group.id}
+      hidden={!active}
+      initial={false}
+      animate={{ opacity: active ? 1 : 0 }}
+      transition={active ? motionTransition('feedback', multiplier) : { duration: 0 }}
+    >
+      {visited &&
+        (group.id === 'display' || group.id === 'themes' ? (
+          children
+        ) : (
+          <>
+            <h2 className="sr-only">{group.label}</h2>
+            <SettingsHeadingLevelProvider level={3}>{children}</SettingsHeadingLevelProvider>
+          </>
+        ))}
+    </motion.div>
   );
 }
