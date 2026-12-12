@@ -39,6 +39,18 @@ describe('review-history read adapter', () => {
     ]);
   });
 
+  it('reads across primary key batches without losing tied timestamps or repeating a boundary', async () => {
+    const rows = Array.from({ length: 2001 }, (_, index) => ({
+      ...review(100, String(index)),
+      id: String(index).padStart(4, '0'),
+      cardId: 'card',
+    }));
+    await db.reviewHistory.bulkAdd(rows);
+    expect((await listAllReviewHistory([])).map((row) => row.id)).toEqual(
+      rows.map((row) => row.id),
+    );
+  });
+
   it('hydrates every card in caller order despite historical ownership changes', async () => {
     const course = await createCourse('Biology', { learnFirst: false });
     const cards = await Promise.all(

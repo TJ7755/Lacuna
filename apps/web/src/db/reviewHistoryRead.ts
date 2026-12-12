@@ -77,13 +77,6 @@ function mergeReviewHistoryForRead(
   return resolveReviewHistoryCollisions([...canonical, ...projections]);
 }
 
-/** Resolve an explicitly supplied canonical result without consulting projections. */
-function resolveExplicitReviewHistory(
-  entries: readonly ReviewHistoryEntry[],
-): ReviewHistoryEntry[] {
-  return resolveReviewHistoryCollisions([...entries]);
-}
-
 /**
  * Read review events for a card set. When `reviewHistory` is omitted, the adapter
  * retains legacy-only projection rows for compatibility. When it is supplied,
@@ -94,29 +87,42 @@ export async function listReviewHistoryForCards(
   reviewHistory?: readonly ReviewHistoryEntry[],
 ): Promise<ReviewHistoryEntry[]> {
   if (cards.length === 0) return [];
-  const canonical =
-    reviewHistory ??
-    (await db.transaction('r', db.reviewHistory, async () => {
-      // anyOf uses an IndexedDB cursor callback for every event. Exact-key getAll
-      // reads share one transaction and preserve that cursor's index/key order.
-      const cardIds = [...new Set(cards.map((card) => card.id))].sort();
-      const histories = await Promise.all(
-        cardIds.map((id) => db.reviewHistory.where('cardId').equals(id).toArray()),
-      );
-      return histories.flat();
-    }));
-  const entries =
-    reviewHistory === undefined
-      ? mergeReviewHistoryForRead(canonical, cards)
-      : resolveExplicitReviewHistory(
-          canonical.filter((entry) => cards.some((card) => card.id === entry.cardId)),
-        );
-  return sortReviewHistory(entries);
+  const cardIds = new Set(cards.map((card) => card.id));
+  if (reviewHistory !== undefined) {
+    return sortReviewHistory(
+      resolveReviewHistoryCollisions(reviewHistory.filter((entry) => cardIds.has(entry.cardId))),
+    );
+  }
+  const canonical = await db.transaction('r', db.reviewHistory, async () => {
+    // anyOf uses an IndexedDB cursor callback for every event. Exact-key getAll
+    // reads share one transaction and preserve that cursor's index/key order.
+    const histories = await Promise.all(
+      [...cardIds].sort().map((id) => db.reviewHistory.where('cardId').equals(id).toArray()),
+    );
+    return histories.flat();
+  });
+  return sortReviewHistory(mergeReviewHistoryForRead(canonical, cards));
 }
 
 /** Read all review events through the canonical adapter, with legacy compatibility fallback. */
 export async function listAllReviewHistory(loadedCards?: Card[]): Promise<ReviewHistoryEntry[]> {
-  const canonical = await db.reviewHistory.toArray();
+  // Terminating the forecast worker cannot cancel a getAll already running in
+  // IndexedDB. Bound that work so Quick search can read the library promptly.
+  const canonical = await db.transaction('r', db.reviewHistory, async () => {
+    const batchSize = 2_000;
+    const rows: ReviewHistoryEntry[] = [];
+    let batch = await db.reviewHistory.limit(batchSize).toArray();
+    while (batch.length === batchSize) {
+      rows.push(...batch);
+      batch = await db.reviewHistory
+        .where(':id')
+        .above(batch[batchSize - 1].id)
+        .limit(batchSize)
+        .toArray();
+    }
+    rows.push(...batch);
+    return rows;
+  });
   return sortReviewHistory(
     mergeReviewHistoryForRead(canonical, loadedCards ?? (await db.cards.toArray())),
   );

@@ -21,6 +21,7 @@ describe('service-worker asset caching', () => {
     ['restore cleanup', 'relay'],
     ['embedded-image processing', 'markdownAssets'],
     ['Quick search', 'CommandPalette'],
+    ['offline session report', 'GradeChart'],
     ['course actions', 'CourseActions'],
     ['lesson ordering', 'lessonOrder'],
     ['welcome-course seed', 'seed'],

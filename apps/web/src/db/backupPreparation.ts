@@ -195,7 +195,7 @@ export async function prepareBackup(backup: BackupFile, mode: ImportMode) {
     if (needsEventLookup && entry.eventId && schedulingUnitId) {
       reviewUnitByEventId.set(entry.eventId, schedulingUnitId);
     }
-    return entry.schedulingUnitId != null ? entry : { ...entry, schedulingUnitId };
+    return entry.schedulingUnitId === schedulingUnitId ? entry : { ...entry, schedulingUnitId };
   });
   const sessionHistory = backup.sessionHistory.map((entry) => ({
     ...entry,
