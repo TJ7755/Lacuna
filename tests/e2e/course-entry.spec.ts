@@ -75,6 +75,7 @@ for (const width of [1440]) {
     await expect(page).toHaveURL(/#\/course\/[^/]+$/);
     const courseUrl = page.url();
     await page.goto(`${courseUrl}/settings`);
+    await page.getByRole('button', { name: /^Class insights/ }).click();
     const sharing = page.getByRole('button', { name: 'How sharing works' });
     await expect(sharing).toBeVisible();
     expect((await sharing.boundingBox())!.height).toBeGreaterThanOrEqual(44);

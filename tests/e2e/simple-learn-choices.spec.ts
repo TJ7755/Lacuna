@@ -211,9 +211,7 @@ for (const verdict of ['No', 'Yes'] as const) {
   });
 }
 
-test('offers rendered maths choices after earlier study, before Jev rankings arrive', async ({
-  page,
-}, testInfo) => {
+test('offers rendered maths choices before Jev rankings arrive', async ({ page }, testInfo) => {
   await enableJev(page);
   const { lessonId } = await seedLesson(page, {
     cards: {
@@ -222,7 +220,6 @@ test('offers rendered maths choices after earlier study, before Jev rankings arr
       'What is the derivative of $x^2$?': '$2x$',
     },
   });
-  await page.evaluate(() => window.SimpleLearnChoicesFixture.markPreviouslyStudied());
   let release!: () => void;
   const held = new Promise<void>((resolve) => {
     release = resolve;

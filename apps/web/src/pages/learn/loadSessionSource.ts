@@ -35,6 +35,7 @@ import {
   prepareCourseSessionPool,
 } from './sessionPool';
 import type { CoursePoolRequest } from './sessionPool';
+import { savedSimpleSessionQueueIds } from './simpleSessionPersistence';
 
 type SessionSchedulingConfig = SchedulerConfig & {
   dailyReviewGoal?: number;
@@ -153,7 +154,13 @@ export async function loadSessionSource(
         : membership
       : course.learnFirst === false
         ? directLessonStudyPool(lessonId, allCourseCards, links, schedulingUnit)
-        : lessonStudyPool(lessonId, allCourseCards, links, lessonExposures);
+        : lessonStudyPool(
+            lessonId,
+            allCourseCards,
+            links,
+            lessonExposures,
+            savedSimpleSessionQueueIds({ kind: 'lesson', lessonId }),
+          );
     result.lessonHasCompletionMembers = membership.length > 0;
     // A tag or search filter can hide reviewable cards without making the lesson empty.
     if (
