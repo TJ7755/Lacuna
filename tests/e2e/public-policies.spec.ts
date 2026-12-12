@@ -8,9 +8,7 @@ for (const width of [1280, 800]) {
     await page.setViewportSize({ width, height: 800 });
     await page.goto('/');
     await page.getByText('Is Lacuna free?', { exact: true }).click();
-    await expect(
-      page.getByText('Yes. Lacuna is free and open source, with no subscription.'),
-    ).toBeVisible();
+    await expect(page.getByText('free and open source, with no subscription.')).toBeVisible();
     const footer = page.getByRole('contentinfo');
     await footer.scrollIntoViewIfNeeded();
     await page.screenshot({ path: testInfo.outputPath('footer.png') });

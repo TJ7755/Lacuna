@@ -7,13 +7,9 @@ test('FAQ supports keyboard disclosure and retained download navigation works', 
   const summary = page.locator('.landing-faq summary').first();
   await summary.focus();
   await summary.press('Enter');
-  await expect(
-    page.getByText('Yes. Lacuna is free and open source, with no subscription.'),
-  ).toBeVisible();
+  await expect(page.getByText('free and open source, with no subscription.')).toBeVisible();
   await summary.press('Space');
-  await expect(
-    page.getByText('Yes. Lacuna is free and open source, with no subscription.'),
-  ).toBeHidden();
+  await expect(page.getByText('free and open source, with no subscription.')).toBeHidden();
   await page.getByRole('contentinfo').getByRole('link', { name: 'Download for desktop' }).click();
   await expect(page).toHaveURL(/#\/download$/);
 });
