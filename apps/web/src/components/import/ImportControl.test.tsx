@@ -1,4 +1,4 @@
-import { fireEvent, render, screen } from '@testing-library/react';
+import { fireEvent, render, screen, waitFor } from '@testing-library/react';
 import { LazyMotion, domAnimation } from 'motion/react';
 import { MemoryRouter, useLocation } from 'react-router-dom';
 import { expect, it, vi } from 'vitest';
@@ -47,7 +47,9 @@ it('opens linked imports and prevents closing during a write', async () => {
   fireEvent.click(await screen.findByRole('button', { name: 'Start import' }));
   expect(screen.getByRole('button', { name: 'Import' })).toBeDisabled();
   fireEvent.click(screen.getByRole('button', { name: 'Import' }));
-  expect(screen.getByRole('region', { name: 'Import sources' })).toBeVisible();
+  await waitFor(() => {
+    expect(screen.getByRole('region', { name: 'Import sources' })).toBeVisible();
+  });
 });
 
 it('clears the class-entry request when closing so ordinary Import reopens its sources', async () => {
