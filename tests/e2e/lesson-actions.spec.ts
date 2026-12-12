@@ -88,3 +88,74 @@ test('the lesson heading offers the same actions and deleting it returns to the 
   await expect(page.locator('#course-path-heading')).toBeFocused();
   await expect.poll(() => pathLessonNames(page)).toEqual([before[0], ...before.slice(2)]);
 });
+
+test('selecting multiple lessons on the course path deletes them together and can be undone', async ({
+  page,
+}) => {
+  await openWelcomeInEditMode(page);
+  const before = await pathLessonNames(page);
+  expect(before.length).toBeGreaterThanOrEqual(3);
+
+  await page.getByRole('button', { name: 'Select', exact: true }).click();
+  const toolbar = page.getByRole('toolbar', { name: 'Selected lessons' });
+  await expect(toolbar).toBeVisible();
+  await expect(toolbar.getByRole('button', { name: 'Delete' })).toBeDisabled();
+
+  await page.getByRole('button', { name: `Select lesson: ${before[0]}` }).click();
+  await page.getByRole('button', { name: `Select lesson: ${before[1]}` }).click();
+  await expect(toolbar).toContainText('2 selected');
+
+  await toolbar.getByRole('button', { name: 'Delete' }).click();
+  const dialog = page.getByRole('dialog', { name: 'Delete 2 lessons?' });
+  await expect(dialog).toBeVisible();
+  await expect(dialog).toContainText('stay in the course without a lesson');
+  await dialog.getByRole('button', { name: 'Delete 2 lessons' }).click();
+
+  await expect(toolbar).toBeHidden();
+  await expect.poll(() => pathLessonNames(page)).toEqual(before.slice(2));
+
+  await page.getByRole('button', { name: 'Undo' }).click();
+  await expect.poll(() => pathLessonNames(page)).toEqual(before);
+});
+
+test('selecting multiple lessons in course settings deletes them together and can be undone', async ({
+  page,
+}) => {
+  await openWelcomeInEditMode(page);
+  const before = await pathLessonNames(page);
+  expect(before.length).toBeGreaterThanOrEqual(3);
+
+  await page.goto(`${page.url()}/settings`);
+  await expect(page.getByRole('heading', { name: 'Course settings', exact: true })).toBeVisible();
+  await page
+    .getByRole('heading', { name: /^Lessons/ })
+    .getByRole('button')
+    .click();
+
+  await page.getByRole('button', { name: 'Select', exact: true }).click();
+  const toolbar = page.getByRole('toolbar', { name: 'Selected lessons' });
+  await expect(toolbar).toBeVisible();
+
+  await page.getByRole('button', { name: `Select lesson: ${before[0]}` }).click();
+  await page.getByRole('button', { name: `Select lesson: ${before[1]}` }).click();
+  await expect(toolbar).toContainText('2 selected');
+
+  await toolbar.getByRole('button', { name: 'Delete' }).click();
+  const dialog = page.getByRole('dialog', { name: 'Delete 2 lessons?' });
+  await dialog.getByRole('button', { name: 'Delete 2 lessons' }).click();
+
+  await expect(toolbar).toBeHidden();
+  await expect(page.getByRole('button', { name: `Delete ${before[0]}`, exact: true })).toBeHidden();
+  await expect(page.getByRole('button', { name: `Delete ${before[1]}`, exact: true })).toBeHidden();
+  await expect(
+    page.getByRole('button', { name: `Delete ${before[2]}`, exact: true }),
+  ).toBeVisible();
+
+  await page.getByRole('button', { name: 'Undo' }).click();
+  await expect(
+    page.getByRole('button', { name: `Delete ${before[0]}`, exact: true }),
+  ).toBeVisible();
+  await expect(
+    page.getByRole('button', { name: `Delete ${before[1]}`, exact: true }),
+  ).toBeVisible();
+});

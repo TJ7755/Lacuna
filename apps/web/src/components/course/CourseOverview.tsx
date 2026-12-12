@@ -1,4 +1,4 @@
-import { useLayoutEffect, useRef, useState } from 'react';
+import { useLayoutEffect, useMemo, useRef, useState } from 'react';
 import { speedMultiplier, useMotionSpeed } from '../../state/motionSpeed';
 import { cn } from '../ui/cn';
 import { AddCourseControl } from './AddCourseControl';
@@ -11,6 +11,8 @@ import type { MenuHandle } from '../ui/Menu';
 import type { CourseOverviewProps } from './courseOverviewTypes';
 import { renderCoursePathRows } from './CoursePathRows';
 import { Button } from '../ui/Button';
+import { focusAfterLessonDeletion } from './LessonActionsMenu';
+import { DeleteLessonsDialog, LessonBulkBar, useLessonSelection } from './LessonBulkDelete';
 
 const CARD = 'rounded-3xl bg-surface card-surface';
 
@@ -40,7 +42,11 @@ export function CourseOverview(props: CourseOverviewProps) {
     addRef.current?.querySelector<HTMLButtonElement>('button')?.focus();
   };
   const lessonMenus = useRef(new Map<string, MenuHandle>());
-  const lessons = nodes.flatMap((node) => (node.nodeType === 'lesson' ? [node.lesson] : []));
+  const lessons = useMemo(
+    () => nodes.flatMap((node) => (node.nodeType === 'lesson' ? [node.lesson] : [])),
+    [nodes],
+  );
+  const selection = useLessonSelection({ lessons, enabled: authoring && !archived });
 
   return (
     <div className="flex flex-wrap items-start gap-6">
@@ -56,20 +62,41 @@ export function CourseOverview(props: CourseOverviewProps) {
               Lessons
             </h2>
             {(authoring || localOrder) && (
-              <div ref={addRef}>
-                <AddCourseControl
-                  kinds={
-                    localOrder
-                      ? ['checkpoint']
-                      : props.lessonCount > 0
-                        ? undefined
-                        : ['lesson', 'practice', 'checkpoint']
-                  }
-                  onAdd={(kind) => {
-                    if (kind === 'lesson') startAddingLesson();
-                    else props.onAdd(kind);
-                  }}
-                />
+              <div className="flex items-center gap-2">
+                {authoring && !archived && lessons.length > 0 && (
+                  <Button
+                    ref={selection.selectButtonRef}
+                    variant={selection.selectMode ? 'primary' : 'ghost'}
+                    size="sm"
+                    onClick={() => {
+                      if (selection.selectMode) {
+                        selection.exitSelect(false);
+                      } else {
+                        setAddingLesson(false);
+                        selection.enterSelect();
+                      }
+                    }}
+                  >
+                    {selection.selectMode ? 'Done' : 'Select'}
+                  </Button>
+                )}
+                {!selection.selectMode && (
+                  <div ref={addRef}>
+                    <AddCourseControl
+                      kinds={
+                        localOrder
+                          ? ['checkpoint']
+                          : props.lessonCount > 0
+                            ? undefined
+                            : ['lesson', 'practice', 'checkpoint']
+                      }
+                      onAdd={(kind) => {
+                        if (kind === 'lesson') startAddingLesson();
+                        else props.onAdd(kind);
+                      }}
+                    />
+                  </div>
+                )}
               </div>
             )}
           </div>
@@ -125,10 +152,37 @@ export function CourseOverview(props: CourseOverviewProps) {
           </AnimatedDisclosure>
           {nodes.length > 0 && (
             <ol className="m-0 list-none p-0" aria-label="Course path">
-              {renderCoursePathRows(props, m, lessonMenus, lessons)}
+              {renderCoursePathRows(props, m, lessonMenus, lessons, {
+                selectMode: selection.selectMode,
+                selected: selection.selected,
+                onToggle: selection.toggle,
+              })}
             </ol>
           )}
         </section>
+        <LessonBulkBar
+          open={selection.selectMode}
+          selectedCount={selection.selected.size}
+          allSelected={selection.allSelected}
+          onToggleAll={selection.toggleAll}
+          onDelete={() => selection.setConfirmOpen(true)}
+        />
+        {selection.confirmOpen && selection.selectedLessons.length > 0 && (
+          <DeleteLessonsDialog
+            lessons={selection.selectedLessons}
+            onClose={() => selection.setConfirmOpen(false)}
+            onDeleted={(deletedIds) => {
+              const deletedSet = new Set(deletedIds);
+              const remainingSelectors = lessons
+                .filter((lesson) => !deletedSet.has(lesson.id))
+                .map((lesson) => `[data-path-lesson="${lesson.id}"] > button`);
+              selection.exitSelect(false);
+              focusAfterLessonDeletion(
+                remainingSelectors.concat('#course-path-heading', 'main h1'),
+              );
+            }}
+          />
+        )}
         {props.summary?.(CARD)}
       </div>
       {props.assessments.length > 0 && (

@@ -19,14 +19,22 @@ import type { CourseOverviewProps } from './courseOverviewTypes';
 
 const SECURE = 90;
 
+export interface CoursePathSelection {
+  selectMode: boolean;
+  selected: ReadonlySet<string>;
+  onToggle: (id: string, shiftKey: boolean) => void;
+}
+
 export function renderCoursePathRows(
   props: CourseOverviewProps,
   m: number,
   lessonMenus: RefObject<Map<string, MenuHandle>>,
   lessons: Lesson[],
+  selection?: CoursePathSelection,
 ) {
   const { nodes, authoring, archived, practiceProgress } = props;
   const localOrder = props.localOrder && !archived;
+  const selecting = selection?.selectMode === true;
   let lessonNumber = 0;
   return nodes.map((node, index) => {
     const arrive = {
@@ -41,8 +49,9 @@ export function renderCoursePathRows(
 
     if (node.nodeType === 'checkpoint') {
       const learnerCheckpoint = !!localOrder && !!props.learnerCheckpointIds?.includes(node.id);
-      const editable = authoring || learnerCheckpoint;
-      const reorder = editable || localOrder ? props.reorderFor(node.id) : undefined;
+      const editable = !selecting && (authoring || learnerCheckpoint);
+      const reorder =
+        !selecting && (editable || localOrder) ? props.reorderFor(node.id) : undefined;
       const date = node.assessment.examDate;
       return (
         <motion.li
@@ -50,7 +59,7 @@ export function renderCoursePathRows(
           data-path-source={node.id}
           {...arrive}
           animate={{
-            opacity: 1,
+            opacity: selecting ? 0.45 : 1,
             y: reorder?.offset?.y ?? 0,
             scale: reorder?.lifted ? 1.02 : 1,
           }}
@@ -62,7 +71,10 @@ export function renderCoursePathRows(
             layout: scaledSpring(m, 420, 36),
           }}
           style={{ zIndex: reorder?.lifted ? 30 : undefined }}
-          className="relative my-1.5 ml-[18px] has-[[aria-expanded=true]]:z-20"
+          className={cn(
+            'relative my-1.5 ml-[18px] has-[[aria-expanded=true]]:z-20',
+            selecting && 'pointer-events-none',
+          )}
         >
           <div
             className={cn(
@@ -88,7 +100,8 @@ export function renderCoursePathRows(
               data-path-row=""
               data-press={editable ? 'none' : undefined}
               type="button"
-              disabled={archived}
+              disabled={archived || selecting}
+              tabIndex={selecting ? -1 : undefined}
               onClick={() => props.onAssessmentOpen(node.assessment.id)}
               aria-label={`${archived ? 'Archived' : editable ? 'Edit' : 'Open'} checkpoint: ${node.assessment.name}`}
               className="flex min-h-11 min-w-0 flex-1 items-center gap-3 break-words text-left"
@@ -121,14 +134,15 @@ export function renderCoursePathRows(
     }
 
     if (node.nodeType === 'practice-question-set') {
-      const reorder = authoring || localOrder ? props.reorderFor(node.id) : undefined;
+      const reorder =
+        !selecting && (authoring || localOrder) ? props.reorderFor(node.id) : undefined;
       return (
         <motion.li
           key={node.id}
           data-path-source={node.id}
           {...arrive}
           animate={{
-            opacity: 1,
+            opacity: selecting ? 0.45 : 1,
             y: reorder?.offset?.y ?? 0,
             scale: reorder?.lifted ? 1.02 : 1,
           }}
@@ -140,13 +154,17 @@ export function renderCoursePathRows(
             layout: scaledSpring(m, 420, 36),
           }}
           style={{ zIndex: reorder?.lifted ? 30 : undefined }}
-          className="relative flex flex-col has-[[aria-expanded=true]]:z-20"
+          className={cn(
+            'relative flex flex-col has-[[aria-expanded=true]]:z-20',
+            selecting && 'pointer-events-none',
+          )}
         >
           <QuestionSetCourseRow
             node={node}
             index={index}
             lessons={lessons}
-            authoring={authoring && !archived}
+            authoring={!selecting && authoring && !archived}
+            disabled={selecting}
             reorder={reorder}
           />
           <PathDropMarker reorder={reorder} m={m} />
@@ -161,7 +179,7 @@ export function renderCoursePathRows(
     const detail = lesson ? props.detailForLesson(lesson.lesson.id) : undefined;
     const status = lesson?.status ?? (progress?.completed ? 'completed' : 'available');
     const reorder =
-      (authoring && node.nodeType !== 'practice-auto') || localOrder
+      !selecting && ((authoring && node.nodeType !== 'practice-auto') || localOrder)
         ? props.reorderFor(node.id)
         : undefined;
     if (lesson) lessonNumber += 1;
@@ -176,27 +194,36 @@ export function renderCoursePathRows(
           ? 'Secure'
           : `${countOf(detail?.cardCount ?? 0, 'card')}${detail?.dueCount ? ` (${detail.dueCount} due)` : ''}${lesson.lesson.isExtension ? ', extension' : ''}`
       : `${pct}% secured`;
-    const label = practice
-      ? `Card practice: ${name}, ${pct}% secured`
-      : locked && (authoring || localOrder)
-        ? `${name}, locked for study`
-        : name;
-    const morphsToEditor = authoring && !!practice?.practiceNode;
-    const open = () => {
+    const lessonId = lesson?.lesson.id;
+    const isSelected = selecting && !!lessonId && selection.selected.has(lessonId);
+    const label =
+      selecting && lesson
+        ? `Select lesson: ${name}`
+        : practice
+          ? `Card practice: ${name}, ${pct}% secured`
+          : locked && (authoring || localOrder)
+            ? `${name}, locked for study`
+            : name;
+    const morphsToEditor = !selecting && authoring && !!practice?.practiceNode;
+    const open = (event: React.MouseEvent<HTMLButtonElement>) => {
+      if (selecting) {
+        if (lessonId) selection?.onToggle(lessonId, event.shiftKey);
+        return;
+      }
       if (locked && !authoring && !archived) return;
       if (lesson) props.onLessonOpen(lesson.lesson.id);
       else if (practice) props.onPracticeOpen(practice);
     };
 
-    const lessonId = lesson?.lesson.id;
     const position = lessonNumber - 1;
+    const nonSelectableRow = selecting && !lesson;
     return (
       <motion.li
         key={node.id}
         data-path-source={node.id}
         {...arrive}
         animate={{
-          opacity: 1,
+          opacity: nonSelectableRow ? 0.45 : 1,
           y: reorder?.offset?.y ?? 0,
           scale: reorder?.lifted ? 1.02 : 1,
         }}
@@ -210,9 +237,12 @@ export function renderCoursePathRows(
         style={{ zIndex: reorder?.lifted ? 30 : undefined }}
         // Each animated row is its own stacking context; lift the one whose
         // menu is open above the rows after it.
-        className="relative flex flex-col has-[[aria-expanded=true]]:z-20"
+        className={cn(
+          'relative flex flex-col has-[[aria-expanded=true]]:z-20',
+          nonSelectableRow && 'pointer-events-none',
+        )}
         data-path-lesson={lessonId}
-        {...(authoring && lessonId
+        {...(!selecting && authoring && lessonId
           ? lessonContextMenu(() => lessonMenus.current.get(lessonId))
           : {})}
       >
@@ -221,11 +251,13 @@ export function renderCoursePathRows(
           data-path-row=""
           type="button"
           aria-label={label}
+          aria-pressed={selecting && lesson ? isSelected : undefined}
           aria-describedby={reorder?.enabled ? 'lesson-path-reorder-instructions' : undefined}
           aria-keyshortcuts={reorder?.enabled ? 'Alt+ArrowUp Alt+ArrowDown' : undefined}
           aria-roledescription={reorder?.enabled ? 'sortable path row' : undefined}
           title={locked && lesson ? props.lockHint(lesson.lesson.id) : undefined}
-          disabled={locked && !authoring && !archived && !localOrder}
+          disabled={nonSelectableRow || (locked && !authoring && !archived && !localOrder)}
+          tabIndex={nonSelectableRow ? -1 : undefined}
           aria-disabled={(locked && !authoring && !archived) || undefined}
           onPointerDown={reorder?.onPointerDown}
           onPointerMove={reorder?.onPointerMove}
@@ -240,13 +272,25 @@ export function renderCoursePathRows(
           whileTap={m && !reorder?.lifted && !morphsToEditor ? { scale: 0.99 } : undefined}
           className={cn(
             'group flex w-full items-center gap-[18px] rounded-2xl px-3 py-3.5 text-left text-ink transition-colors',
-            'hover:bg-ink/[0.03] disabled:cursor-default',
-            authoring && (lesson || practice) && 'pr-[60px]',
+            isSelected ? 'bg-accent-soft' : 'hover:bg-ink/[0.03]',
+            'disabled:cursor-default',
+            !selecting && authoring && (lesson || practice) && 'pr-[60px]',
             reorder?.refused && 'ring-1 ring-negative/40',
             // Reserve the lifted border so dragging cannot change the row's bounds.
             reorder?.lifted ? 'bg-surface path-editor-shadow' : 'border border-transparent',
           )}
         >
+          {selecting && lesson && (
+            <span
+              aria-hidden="true"
+              className={cn(
+                'grid h-5 w-5 shrink-0 place-items-center rounded-full border transition-colors',
+                isSelected ? 'border-accent bg-accent text-accent-fg' : 'border-line-strong',
+              )}
+            >
+              {isSelected && <CheckIcon width={12} height={12} />}
+            </span>
+          )}
           <span
             aria-hidden="true"
             className={cn(
@@ -284,15 +328,17 @@ export function renderCoursePathRows(
               </span>
             )}
           </span>
-          {!(locked && !authoring && !archived) && !(authoring && (lesson || practice)) && (
-            <ChevronRightIcon
-              width={16}
-              height={16}
-              className="shrink-0 text-ink-faint transition-transform duration-200 group-hover:translate-x-0.5"
-            />
-          )}
+          {!selecting &&
+            !(locked && !authoring && !archived) &&
+            !(authoring && (lesson || practice)) && (
+              <ChevronRightIcon
+                width={16}
+                height={16}
+                className="shrink-0 text-ink-faint transition-transform duration-200 group-hover:translate-x-0.5"
+              />
+            )}
         </PathRowButton>
-        {authoring && lesson && (
+        {!selecting && authoring && lesson && (
           <div className="absolute right-1.5 top-1/2 -translate-y-1/2">
             <LessonActionsMenu
               lesson={lesson.lesson}
@@ -321,7 +367,7 @@ export function renderCoursePathRows(
             />
           </div>
         )}
-        {authoring && !archived && practice?.practiceNode && (
+        {!selecting && authoring && !archived && practice?.practiceNode && (
           <div className="absolute right-1.5 top-1/2 -translate-y-1/2">
             <PathNodeActionsMenu
               node={practice}

@@ -12,11 +12,14 @@ import { speedMultiplier, useMotionSpeed } from '../../state/motionSpeed';
 export function CardBulkBar({
   open,
   panel,
+  label = 'Selected cards',
   children,
 }: {
   open: boolean;
   /** Chooser card shown above the bar while an action needs more input. */
   panel?: ReactNode;
+  /** Accessible toolbar label; defaults to "Selected cards". */
+  label?: string;
   children: ReactNode;
 }) {
   const [motionSpeed] = useMotionSpeed();
@@ -38,7 +41,7 @@ export function CardBulkBar({
           )}
           <div
             role="toolbar"
-            aria-label="Selected cards"
+            aria-label={label}
             className="pointer-events-auto flex max-w-full flex-wrap items-center justify-center gap-1.5 rounded-[28px] bg-ink p-2 pl-5 text-paper card-surface"
           >
             {children}

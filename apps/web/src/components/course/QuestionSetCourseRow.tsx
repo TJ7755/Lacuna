@@ -23,12 +23,14 @@ export function QuestionSetCourseRow({
   authoring,
   lessons,
   reorder,
+  disabled = false,
 }: {
   node: QuestionSetPathNode;
   index: number;
   authoring: boolean;
   lessons: Lesson[];
   reorder?: LessonReorderInteraction;
+  disabled?: boolean;
 }) {
   const entries = useQuestionSetPathData(node);
   const navigate = useNavigate();
@@ -86,8 +88,11 @@ export function QuestionSetCourseRow({
             aria-keyshortcuts={reorder?.enabled ? 'Alt+ArrowUp Alt+ArrowDown' : undefined}
             type="button"
             aria-label={`Practice questions: ${name}`}
-            disabled={unavailable && !authoring}
-            onClick={() => (authoring ? setEditing(true) : entry && !unavailable && open(entry.id))}
+            disabled={disabled || (unavailable && !authoring)}
+            tabIndex={disabled ? -1 : undefined}
+            onClick={() =>
+              !disabled && (authoring ? setEditing(true) : entry && !unavailable && open(entry.id))
+            }
             data-press={authoring ? 'none' : ''}
             whileTap={m && !reorder?.lifted && !authoring ? { scale: 0.99 } : undefined}
             className={cn(
