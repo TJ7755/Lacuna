@@ -26,6 +26,8 @@ import { hydrateCardsWithHistory } from './reviewHistoryRead';
 import { reviewHistoryEntryIdForEvent } from '@lacuna/core/db/reviewHistory';
 import { resolveAssessmentCoverage } from '@lacuna/core/course/assessmentCoverage';
 import { createOcclusion, updateOcclusion, cardsForOcclusion } from './occlusionRepository';
+import { createQuestionSet } from '../questions/questionSetRepository';
+import { createQuestionSetPracticeNode } from './practiceNodeRepository';
 import { reset } from './courseRepository.testFixtures';
 
 describe('deleteLesson', () => {
@@ -497,5 +499,99 @@ describe('deleteLessons', () => {
 
     expect((await db.lessons.get(l2.id))?.prerequisiteLessonIds).toEqual([l1.id]);
     expect((await db.lessons.get(l3.id))?.prerequisiteLessonIds).toEqual([l1.id, l2.id]);
+  });
+
+  it('deletes and restores practice question activities alone or alongside lessons', async () => {
+    const course = await createCourse('Practice bulk delete');
+    const l1 = await createLesson(course.id, 'Cells');
+    const l2 = await createLesson(course.id, 'Tissues');
+    const qs1 = await createQuestionSet({
+      id: 'qs-1',
+      courseId: course.id,
+      title: 'Cells mini paper',
+      lessonIds: [],
+      assessmentIds: [],
+      questions: [
+        {
+          id: 'q1',
+          prompt: 'Describe a cell.',
+          parts: [],
+          answer: {
+            maxMarks: 1,
+            response: { kind: 'written' },
+            prerequisiteConceptIds: [],
+            allocations: [
+              {
+                id: 'a1',
+                criterion: 'Describes a cell.',
+                maxMarks: 1,
+                dimension: 'knowledge',
+                targetConceptIds: [],
+              },
+            ],
+          },
+        },
+      ],
+    });
+    const qs2 = await createQuestionSet({
+      id: 'qs-2',
+      courseId: course.id,
+      title: 'Tissues mini paper',
+      lessonIds: [],
+      assessmentIds: [],
+      questions: [
+        {
+          id: 'q2',
+          prompt: 'Describe a tissue.',
+          parts: [],
+          answer: {
+            maxMarks: 1,
+            response: { kind: 'written' },
+            prerequisiteConceptIds: [],
+            allocations: [
+              {
+                id: 'a2',
+                criterion: 'Describes a tissue.',
+                maxMarks: 1,
+                dimension: 'knowledge',
+                targetConceptIds: [],
+              },
+            ],
+          },
+        },
+      ],
+    });
+    const p1 = await createQuestionSetPracticeNode(course.id, qs1.id, l1.id);
+    const p2 = await createQuestionSetPracticeNode(course.id, qs2.id, l2.id);
+
+    // Delete only practice question activities while keeping their lessons and question sets.
+    const practiceOnlySnapshot = (await deleteLessonsWithSnapshot([], {
+      practiceNodeIds: [p1.id, p2.id],
+    }))!;
+    expect(await db.practiceNodes.get(p1.id)).toBeUndefined();
+    expect(await db.practiceNodes.get(p2.id)).toBeUndefined();
+    expect(await db.lessons.get(l1.id)).toBeDefined();
+    expect(await db.lessons.get(l2.id)).toBeDefined();
+    expect(await db.questionSets.get(qs1.id)).toBeDefined();
+    expect(await db.tombstones.get(['practiceNodes', p1.id])).toBeDefined();
+
+    await restoreLessons(practiceOnlySnapshot);
+    expect(await db.practiceNodes.get(p1.id)).toBeDefined();
+    expect(await db.practiceNodes.get(p2.id)).toBeDefined();
+    expect(await db.tombstones.get(['practiceNodes', p1.id])).toBeUndefined();
+
+    // Delete a mix of a lesson and an unrelated practice question activity, then undo atomically.
+    const mixedSnapshot = (await deleteLessonsWithSnapshot([l1.id], {
+      practiceNodeIds: [p1.id, p2.id],
+    }))!;
+    expect(await db.lessons.get(l1.id)).toBeUndefined();
+    expect(await db.lessons.get(l2.id)).toBeDefined();
+    expect(await db.practiceNodes.get(p1.id)).toBeUndefined();
+    expect(await db.practiceNodes.get(p2.id)).toBeUndefined();
+
+    await restoreLessons(mixedSnapshot);
+    expect(await db.lessons.get(l1.id)).toBeDefined();
+    expect(await db.practiceNodes.get(p1.id)).toBeDefined();
+    expect(await db.practiceNodes.get(p2.id)).toBeDefined();
   });
 });

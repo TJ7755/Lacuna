@@ -4,7 +4,7 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
 import { useLiveQuery } from 'dexie-react-hooks';
-import type { Lesson } from '@lacuna/core/db/types';
+import type { Lesson, QuestionSetPracticeNode } from '@lacuna/core/db/types';
 import { db } from '../../db/schema';
 import { pauseAssetGc } from '../../db/assets';
 import { deleteLessonsWithSnapshot, restoreLessons } from '../../db/lessonRepository';
@@ -41,11 +41,15 @@ export function lessonsDeletionConsequence(
   return `${notes} ${cards}`;
 }
 
-export function useLessonSelection({
-  lessons,
+export type SelectablePathItem =
+  | { kind: 'lesson'; id: string; lesson: Lesson }
+  | { kind: 'practice-question-set'; id: string; node: QuestionSetPracticeNode };
+
+export function usePathItemSelection({
+  items,
   enabled,
 }: {
-  lessons: readonly Lesson[];
+  items: readonly SelectablePathItem[];
   enabled: boolean;
 }) {
   const [selectMode, setSelectMode] = useState(false);
@@ -54,8 +58,8 @@ export function useLessonSelection({
   const anchorIdRef = useRef<string | null>(null);
   const selectButtonRef = useRef<HTMLButtonElement>(null);
 
-  const lessonIds = useMemo(() => lessons.map((lesson) => lesson.id), [lessons]);
-  const lessonIdSet = useMemo(() => new Set(lessonIds), [lessonIds]);
+  const itemIds = useMemo(() => items.map((item) => item.id), [items]);
+  const itemIdSet = useMemo(() => new Set(itemIds), [itemIds]);
 
   const exitSelect = useCallback((restoreFocus = false) => {
     setSelectMode(false);
@@ -74,28 +78,28 @@ export function useLessonSelection({
     anchorIdRef.current = null;
   }, []);
 
-  // Exit selection mode if authoring turns off or all lessons disappear.
+  // Exit selection mode if authoring turns off or all selectable items disappear.
   useEffect(() => {
-    if ((!enabled || lessons.length === 0) && selectMode) {
+    if ((!enabled || items.length === 0) && selectMode) {
       exitSelect(false);
     }
-  }, [enabled, lessons.length, selectMode, exitSelect]);
+  }, [enabled, items.length, selectMode, exitSelect]);
 
-  // Prune any selected ids that no longer exist in the lesson list.
+  // Prune any selected ids that no longer exist in the list.
   useEffect(() => {
     setSelected((prev) => {
       if (prev.size === 0) return prev;
       let changed = false;
       const next = new Set<string>();
       for (const id of prev) {
-        if (lessonIdSet.has(id)) next.add(id);
+        if (itemIdSet.has(id)) next.add(id);
         else changed = true;
       }
       return changed ? next : prev;
     });
-  }, [lessonIdSet]);
+  }, [itemIdSet]);
 
-  // Close the confirmation dialog if all selected lessons disappeared (e.g. from another tab).
+  // Close the confirmation dialog if all selected items disappeared (e.g. from another tab).
   useEffect(() => {
     if (confirmOpen && selected.size === 0) {
       setConfirmOpen(false);
@@ -109,8 +113,8 @@ export function useLessonSelection({
       setSelected((prev) => {
         const next = new Set(prev);
         if (shiftKey && anchorId && anchorId !== id) {
-          const anchorIndex = lessonIds.indexOf(anchorId);
-          const currentIndex = lessonIds.indexOf(id);
+          const anchorIndex = itemIds.indexOf(anchorId);
+          const currentIndex = itemIds.indexOf(id);
           if (anchorIndex !== -1 && currentIndex !== -1) {
             const [start, end] =
               anchorIndex < currentIndex
@@ -118,8 +122,8 @@ export function useLessonSelection({
                 : [currentIndex, anchorIndex];
             const shouldSelect = !prev.has(id);
             for (let i = start; i <= end; i += 1) {
-              if (shouldSelect) next.add(lessonIds[i]);
-              else next.delete(lessonIds[i]);
+              if (shouldSelect) next.add(itemIds[i]);
+              else next.delete(itemIds[i]);
             }
             return next;
           }
@@ -129,23 +133,34 @@ export function useLessonSelection({
         return next;
       });
     },
-    [lessonIds],
+    [itemIds],
   );
 
-  const allSelected = lessons.length > 0 && lessons.every((lesson) => selected.has(lesson.id));
+  const allSelected = items.length > 0 && items.every((item) => selected.has(item.id));
 
   const toggleAll = useCallback(() => {
     setSelected((prev) => {
-      if (lessons.length > 0 && lessons.every((lesson) => prev.has(lesson.id))) {
+      if (items.length > 0 && items.every((item) => prev.has(item.id))) {
         return new Set();
       }
-      return new Set(lessons.map((lesson) => lesson.id));
+      return new Set(items.map((item) => item.id));
     });
-  }, [lessons]);
+  }, [items]);
 
   const selectedLessons = useMemo(
-    () => lessons.filter((lesson) => selected.has(lesson.id)),
-    [lessons, selected],
+    () =>
+      items.flatMap((item) =>
+        item.kind === 'lesson' && selected.has(item.id) ? [item.lesson] : [],
+      ),
+    [items, selected],
+  );
+
+  const selectedPracticeNodes = useMemo(
+    () =>
+      items.flatMap((item) =>
+        item.kind === 'practice-question-set' && selected.has(item.id) ? [item.node] : [],
+      ),
+    [items, selected],
   );
 
   useEffect(() => {
@@ -159,7 +174,7 @@ export function useLessonSelection({
       if (isEditableTarget(event.target)) return;
       if ((event.metaKey || event.ctrlKey) && event.key.toLowerCase() === 'a') {
         event.preventDefault();
-        setSelected(new Set(lessonIds));
+        setSelected(new Set(itemIds));
         return;
       }
       if ((event.key === 'Delete' || event.key === 'Backspace') && selected.size > 0) {
@@ -169,12 +184,13 @@ export function useLessonSelection({
     }
     window.addEventListener('keydown', onKeyDown);
     return () => window.removeEventListener('keydown', onKeyDown);
-  }, [selectMode, confirmOpen, exitSelect, lessonIds, selected.size]);
+  }, [selectMode, confirmOpen, exitSelect, itemIds, selected.size]);
 
   return {
     selectMode,
     selected,
     selectedLessons,
+    selectedPracticeNodes,
     allSelected,
     confirmOpen,
     setConfirmOpen,
@@ -184,6 +200,20 @@ export function useLessonSelection({
     toggle,
     toggleAll,
   };
+}
+
+export function useLessonSelection({
+  lessons,
+  enabled,
+}: {
+  lessons: readonly Lesson[];
+  enabled: boolean;
+}) {
+  const items = useMemo<SelectablePathItem[]>(
+    () => lessons.map((lesson) => ({ kind: 'lesson', id: lesson.id, lesson })),
+    [lessons],
+  );
+  return usePathItemSelection({ items, enabled });
 }
 
 export function LessonBulkBar({
@@ -220,12 +250,18 @@ export function LessonBulkBar({
   );
 }
 
+function activityCountLabel(count: number): string {
+  return count === 1 ? '1 practice activity' : `${count} practice activities`;
+}
+
 export function DeleteLessonsDialog({
   lessons,
+  practiceNodes = [],
   onClose,
   onDeleted,
 }: {
   lessons: readonly Lesson[];
+  practiceNodes?: readonly QuestionSetPracticeNode[];
   onClose: () => void;
   onDeleted: (deletedIds: string[]) => void;
 }) {
@@ -233,31 +269,61 @@ export function DeleteLessonsDialog({
   const { notify } = useToast();
   const [deleting, setDeleting] = useState(false);
   const deletingRef = useRef(false);
-  const ids = useMemo(() => lessons.map((lesson) => lesson.id), [lessons]);
-  const idsKey = ids.join('\n');
+  const lessonIds = useMemo(() => lessons.map((lesson) => lesson.id), [lessons]);
+  const practiceNodeIds = useMemo(() => practiceNodes.map((node) => node.id), [practiceNodes]);
+  const lessonIdsKey = lessonIds.join('\n');
+  const allIdsKey = `${lessonIdsKey}\n--\n${practiceNodeIds.join('\n')}`;
+  const totalSelected = lessons.length + practiceNodes.length;
 
   const counts = useLiveQuery(async () => {
-    if (ids.length === 0) return { notes: 0, cards: 0 };
+    if (lessonIds.length === 0) return { notes: 0, cards: 0 };
     const [notes, primaryCardIds, linkedCards] = await Promise.all([
-      db.notes.where('lessonId').anyOf(ids).count(),
-      db.cards.where('primaryLessonId').anyOf(ids).primaryKeys(),
-      db.lessonCards.where('lessonId').anyOf(ids).toArray(),
+      db.notes.where('lessonId').anyOf(lessonIds).count(),
+      db.cards.where('primaryLessonId').anyOf(lessonIds).primaryKeys(),
+      db.lessonCards.where('lessonId').anyOf(lessonIds).toArray(),
     ]);
     return {
       notes,
       cards: new Set([...primaryCardIds, ...linkedCards.map((link) => link.cardId)]).size,
     };
-  }, [idsKey]);
+  }, [lessonIdsKey]);
 
   const title =
-    lessons.length === 1
-      ? `Delete ${lessons[0].name}?`
-      : `Delete ${countOf(lessons.length, 'lesson')}?`;
+    lessons.length > 0 && practiceNodes.length > 0
+      ? `Delete ${countOf(totalSelected, 'item')}?`
+      : lessons.length > 0
+        ? lessons.length === 1
+          ? `Delete ${lessons[0].name}?`
+          : `Delete ${countOf(lessons.length, 'lesson')}?`
+        : practiceNodes.length === 1
+          ? `Delete ${practiceNodes[0].name}?`
+          : `Delete ${activityCountLabel(practiceNodes.length)}?`;
+
   const confirmLabel =
-    lessons.length === 1 ? 'Delete lesson' : `Delete ${countOf(lessons.length, 'lesson')}`;
+    lessons.length > 0 && practiceNodes.length > 0
+      ? `Delete ${countOf(totalSelected, 'item')}`
+      : lessons.length > 0
+        ? lessons.length === 1
+          ? 'Delete lesson'
+          : `Delete ${countOf(lessons.length, 'lesson')}`
+        : practiceNodes.length === 1
+          ? 'Delete activity'
+          : `Delete ${activityCountLabel(practiceNodes.length)}`;
+
+  const consequence = (() => {
+    if (lessons.length === 0) {
+      return practiceNodes.length === 1
+        ? 'The activity will be removed from the path. The question set and attempts will remain.'
+        : 'The activities will be removed from the path. Their question sets and attempts will remain.';
+    }
+    if (!counts) return '\u00a0';
+    const lessonText = lessonsDeletionConsequence(lessons.length, counts.notes, counts.cards);
+    if (practiceNodes.length === 0) return lessonText;
+    return `${lessonText} Selected practice activities will be removed from the path while their question sets and attempts remain.`;
+  })();
 
   async function confirm() {
-    if (deletingRef.current || ids.length === 0) return;
+    if (deletingRef.current || totalSelected === 0) return;
     deletingRef.current = true;
     setDeleting(true);
     // Keep orphaned note images alive for the full Undo toast window, with a bounded fallback
@@ -269,29 +335,36 @@ export function DeleteLessonsDialog({
       releaseRaw();
     };
     try {
-      const snapshot = await deleteLessonsWithSnapshot(ids);
-      onDeleted(ids);
+      const snapshot = await deleteLessonsWithSnapshot(lessonIds, { practiceNodeIds });
+      onDeleted([...lessonIds, ...practiceNodeIds]);
       if (!snapshot) {
         releaseAssetGc();
         return;
       }
-      const deletedCount = snapshot.lessons.length;
+      const deletedLessonsCount = snapshot.lessons.length;
+      const deletedPracticeCount = snapshot.questionSetPracticeNodes.length;
       const summary =
-        deletedCount === 1
-          ? `${snapshot.lessons[0].name} deleted.`
-          : `${countOf(deletedCount, 'lesson')} deleted.`;
+        deletedLessonsCount > 0 && practiceNodes.length > 0
+          ? `${countOf(deletedLessonsCount + practiceNodes.length, 'item')} deleted.`
+          : deletedLessonsCount > 0
+            ? deletedLessonsCount === 1
+              ? `${snapshot.lessons[0].name} deleted.`
+              : `${countOf(deletedLessonsCount, 'lesson')} deleted.`
+            : deletedPracticeCount === 1
+              ? `${snapshot.questionSetPracticeNodes[0].name} removed.`
+              : `${activityCountLabel(deletedPracticeCount)} removed.`;
       let restoring = false;
       notify(summary, 'neutral', {
         actionLabel: 'Undo',
-        replaceKey: `lessons-delete-${idsKey}`,
+        replaceKey: `lessons-delete-${allIdsKey}`,
         onAction: () => {
           restoring = true;
           restoreLessons(snapshot)
             .catch(() =>
               notify(
-                deletedCount === 1
-                  ? 'The lesson could not be restored.'
-                  : 'The lessons could not be restored.',
+                totalSelected === 1
+                  ? 'The item could not be restored.'
+                  : 'The items could not be restored.',
                 'negative',
               ),
             )
@@ -308,9 +381,9 @@ export function DeleteLessonsDialog({
       notify(
         err instanceof Error
           ? err.message
-          : lessons.length === 1
-            ? 'Could not delete the lesson.'
-            : 'Could not delete the lessons.',
+          : totalSelected === 1
+            ? 'Could not delete the selected item.'
+            : 'Could not delete the selected items.',
         'negative',
       );
     }
@@ -326,13 +399,17 @@ export function DeleteLessonsDialog({
     >
       <DialogHeader title={title} onClose={onClose} closeLabel="Close" />
       <p className="px-6 py-5 text-sm text-ink-soft" aria-live="polite">
-        {counts ? lessonsDeletionConsequence(lessons.length, counts.notes, counts.cards) : '\u00a0'}
+        {consequence}
       </p>
       <footer className="flex justify-end gap-2 border-t border-line px-6 py-4">
         <Button variant="ghost" data-cancel onClick={onClose}>
           Cancel
         </Button>
-        <Button variant="danger" onClick={() => void confirm()} disabled={deleting || !counts}>
+        <Button
+          variant="danger"
+          onClick={() => void confirm()}
+          disabled={deleting || (lessons.length > 0 && !counts)}
+        >
           {confirmLabel}
         </Button>
       </footer>
