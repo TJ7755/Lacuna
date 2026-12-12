@@ -74,4 +74,23 @@ describe('CourseHeader', () => {
     render(<CourseHeader eyebrow="Exam 1 June 2027" title="Locked course" />);
     expect(screen.queryByRole('button', { name: /rename/i })).not.toBeInTheDocument();
   });
+
+  it('top-aligns the rename control for wrapped headings and centres while editing', () => {
+    render(
+      <CourseHeader
+        title="Modern European History and International Relations"
+        onRename={vi.fn()}
+      />,
+    );
+    const heading = screen.getByRole('heading', {
+      name: 'Modern European History and International Relations',
+    });
+    expect(heading.parentElement).toHaveClass('items-start');
+    expect(heading.parentElement).not.toHaveClass('items-center');
+
+    fireEvent.click(screen.getByRole('button', { name: 'Rename course' }));
+    const input = screen.getByRole('textbox', { name: 'Course name' });
+    expect(input.parentElement).toHaveClass('items-center');
+    expect(input.parentElement).not.toHaveClass('items-start');
+  });
 });

@@ -81,7 +81,11 @@ export function LessonHeader({
   return (
     <header className={cn('flex flex-wrap items-start gap-x-6 gap-y-4', className)}>
       <div className="flex min-w-0 flex-[1_1_320px] flex-col gap-2">
-        <div className="flex min-w-0 items-center gap-1" {...contextMenu}>
+        {/* Align title actions to the first line so wrapped titles do not push them below the primary CTA. */}
+        <div
+          className={cn('flex min-w-0 gap-1', editing ? 'items-center' : 'items-start')}
+          {...contextMenu}
+        >
           {editing ? (
             <input
               ref={input}

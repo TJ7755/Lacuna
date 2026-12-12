@@ -54,4 +54,25 @@ describe('LessonHeader keyboard rename', () => {
     fireEvent.keyDown(screen.getByRole('textbox'), { key: 'Escape' });
     await waitFor(() => expect(trigger).toHaveFocus());
   });
+
+  it('top-aligns title actions for wrapped headings and centres them while editing', () => {
+    render(
+      <LessonHeader
+        title="Germany reactions to the Treaty of Versailles"
+        onRename={vi.fn()}
+        actions={(startRename) => <button onClick={startRename}>Lesson actions</button>}
+      />,
+    );
+    const heading = screen.getByRole('heading', {
+      name: 'Germany reactions to the Treaty of Versailles',
+    });
+    const titleRow = heading.parentElement;
+    expect(titleRow).toHaveClass('items-start');
+    expect(titleRow).not.toHaveClass('items-center');
+
+    fireEvent.click(screen.getByRole('button', { name: 'Lesson actions' }));
+    const input = screen.getByRole('textbox', { name: 'Lesson name' });
+    expect(input.parentElement).toHaveClass('items-center');
+    expect(input.parentElement).not.toHaveClass('items-start');
+  });
 });

@@ -90,7 +90,10 @@ export function CourseHeader({
       className={cn('relative', className)}
     >
       <div className="relative">
-        <div className="mb-2.5 flex min-w-0 items-center gap-2">
+        {/* Align the rename control to the first line when a course title wraps across lines. */}
+        <div
+          className={cn('mb-2.5 flex min-w-0 gap-2', editingTitle ? 'items-center' : 'items-start')}
+        >
           {editingTitle ? (
             <motion.input
               key="title-input"
