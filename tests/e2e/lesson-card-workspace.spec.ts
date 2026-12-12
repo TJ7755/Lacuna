@@ -278,8 +278,17 @@ test('editor deletion skips Tab and Undo restores the saved card', async ({ page
 
   const remove = page.getByRole('button', { name: 'Delete card', exact: true });
   await expect(remove).toHaveAttribute('tabindex', '-1');
-  await page.getByRole('link', { name: 'Back to lesson cards' }).press('ArrowRight');
+  const exit = page.getByRole('link', { name: 'Back to lesson cards' });
+  await exit.focus();
+  await exit.dispatchEvent('keydown', { key: 'ArrowRight', altKey: true });
+  await expect(exit).toBeFocused();
+  await exit.press('ArrowRight');
   await expect(remove).toBeFocused();
+  await remove.dispatchEvent('keydown', { key: 'ArrowLeft', altKey: true });
+  await expect(remove).toBeFocused();
+  await remove.press('ArrowLeft');
+  await expect(exit).toBeFocused();
+  await exit.press('ArrowRight');
   await page.keyboard.press('Enter');
   await expect(page).toHaveURL(path);
   await expect(row).toHaveCount(0);

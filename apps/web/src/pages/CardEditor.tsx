@@ -235,20 +235,25 @@ export function CardEditor() {
         onExplicitLeave={returnTo.goBack}
       />
       <div className="flex flex-col gap-6">
-        <motion.header {...riseIn(0, m)} className="flex flex-col gap-2">
+        <motion.header
+          {...riseIn(0, m)}
+          className="flex flex-col gap-2"
+          onKeyDown={(event) => {
+            if (event.altKey || event.ctrlKey || event.metaKey || event.shiftKey) return;
+            const remove = deleteButton.current;
+            if (!remove || remove.disabled) return;
+            if (event.key === 'ArrowRight' && event.target === backLink.current) {
+              event.preventDefault();
+              remove.focus();
+            } else if (event.key === 'ArrowLeft' && event.target === remove) {
+              event.preventDefault();
+              backLink.current?.focus();
+            }
+          }}
+        >
           <Link
             {...returnTo.linkProps}
             ref={backLink}
-            onKeyDown={(event) => {
-              if (
-                event.key === 'ArrowRight' &&
-                deleteButton.current &&
-                !deleteButton.current.disabled
-              ) {
-                event.preventDefault();
-                deleteButton.current.focus();
-              }
-            }}
             onClick={(event) => {
               if (
                 event.button !== 0 ||
@@ -279,12 +284,6 @@ export function CardEditor() {
                 className="hover:bg-negative/10 hover:text-negative"
                 disabled={save.saving || save.mediaBusy || draftPrompt}
                 onClick={save.handleDelete}
-                onKeyDown={(event) => {
-                  if (event.key === 'ArrowLeft') {
-                    event.preventDefault();
-                    backLink.current?.focus();
-                  }
-                }}
               >
                 <TrashIcon width={16} height={16} />
                 Delete card
