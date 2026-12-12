@@ -25,6 +25,7 @@ export function useLearnSession(params: UseLearnSessionParams) {
   };
   const identity = JSON.stringify([
     params.enabled ?? true,
+    params.stepSerial ?? 0,
     params.courseId,
     params.lessonId,
     params.sessionId,
@@ -47,10 +48,21 @@ export function useLearnSession(params: UseLearnSessionParams) {
     params.catchUpPractice,
     params.mode,
   ]);
-  // Identity changes replace the owner. Equal rebuilt route arrays retain the session.
+  const ownerKey =
+    params.quietCardPractice && !params.isSimpleMode && !params.lessonId && params.courseId
+      ? JSON.stringify([
+          'quiet-practice',
+          params.courseId,
+          params.sessionId,
+          params.enabled ?? true,
+        ])
+      : identity;
+  // Identity changes replace the owner, except contiguous quiet Card practice which
+  // continues in place so the card departure animation and Undo survive step boundaries.
   // eslint-disable-next-line react-hooks/exhaustive-deps
-  const runtime = useMemo(() => new SessionRuntime(options), [identity]);
+  const runtime = useMemo(() => new SessionRuntime(options), [ownerKey]);
   runtime.updateAdapters(options);
+  const startedIdentityRef = useRef<{ runtime: SessionRuntime; identity: string } | null>(null);
   const snapshot = useSyncExternalStore(
     runtime.subscribe,
     runtime.getSnapshot,
@@ -59,9 +71,21 @@ export function useLearnSession(params: UseLearnSessionParams) {
   const leaveFlow = useLeaveFlowWith(params.navigate, snapshot.exitTo);
   leave.current = () => leaveFlow();
   useEffect(() => {
+    startedIdentityRef.current = { runtime, identity };
     runtime.start();
     return runtime.dispose;
+    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [runtime]);
+  useEffect(() => {
+    if (
+      startedIdentityRef.current?.runtime === runtime &&
+      startedIdentityRef.current.identity !== identity
+    ) {
+      startedIdentityRef.current.identity = identity;
+      runtime.continuePractice(options);
+    }
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [runtime, identity]);
   useEffect(() => (params.enabled !== false ? pauseAssetGc() : undefined), [params.enabled]);
   const currentCard = snapshot.current;
   useEffect(() => runtime.preload(), [runtime, currentCard, snapshot.phase]);

@@ -751,3 +751,76 @@ it('keeps Notes available when unavailable linked cards belong to a locked lesso
     step: { kind: 'lesson', lessonId: current.id },
   });
 });
+
+it('does not route prior-knowledge lessons into Simple learn via exam priority', () => {
+  const examDate = NOW + 30 * MS_PER_DAY;
+  const c = course({
+    studyStartLessonId: 'l2',
+    unlockMode: 'semi-linear',
+    learnFirst: true,
+    examDate,
+  });
+  const l1 = lesson('l1', 0);
+  const l2 = lesson('l2', 1);
+  const oldCard = {
+    ...card('old1', 'l1'),
+    state: 2 as const,
+    reps: 1,
+    lastReviewed: NOW - MS_PER_DAY,
+    due: NOW + 7 * MS_PER_DAY,
+  };
+  const currentCard = card('cur1', 'l2');
+  const nodes: PathNode[] = [
+    { id: l1.id, nodeType: 'lesson', lesson: l1, status: 'available' },
+    { id: l2.id, nodeType: 'lesson', lesson: l2, status: 'available' },
+  ];
+  const snapshot = buildCourseStudyFlowSnapshot({
+    course: c,
+    nodes,
+    cards: [oldCard, currentCard],
+    links: [],
+    exposures: [{ lessonId: 'l2', cardId: currentCard.id, taughtAt: NOW - 1000, updatedAt: NOW }],
+    examDateContext: makeExamDateContext(c, [l1, l2], []),
+    meanReviewSeconds: 20,
+    now: NOW,
+  });
+  expect(snapshot.examPriority).toBeUndefined();
+  expect(snapshot.unavailableLessonIds?.has('l1')).toBe(true);
+  expect(planNextStudyStep(snapshot)).not.toMatchObject({
+    kind: 'step',
+    step: { kind: 'lesson', lessonId: 'l1' },
+  });
+});
+
+it('marks a Simple learn lesson unavailable when all of its cards already have review history', () => {
+  const c = course({ learnFirst: true });
+  const l1 = lesson('l1', 0);
+  const l2 = lesson('l2', 1);
+  const reviewedCard = {
+    ...card('c1', 'l1'),
+    state: 2 as const,
+    reps: 1,
+    lastReviewed: NOW - MS_PER_DAY,
+    due: NOW + 5 * MS_PER_DAY,
+  };
+  const freshCard = card('c2', 'l2');
+  const nodes: PathNode[] = [
+    { id: l1.id, nodeType: 'lesson', lesson: l1, status: 'available' },
+    { id: l2.id, nodeType: 'lesson', lesson: l2, status: 'available' },
+  ];
+  const snapshot = buildCourseStudyFlowSnapshot({
+    course: c,
+    nodes,
+    cards: [reviewedCard, freshCard],
+    links: [],
+    exposures: [],
+    examDateContext: makeExamDateContext(c, [l1, l2], []),
+    meanReviewSeconds: 20,
+    now: NOW,
+  });
+  expect(snapshot.unavailableLessonIds?.has('l1')).toBe(true);
+  expect(planNextStudyStep(snapshot)).toMatchObject({
+    kind: 'step',
+    step: { kind: 'lesson', lessonId: 'l2' },
+  });
+});

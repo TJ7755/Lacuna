@@ -31,7 +31,7 @@ export {
   examPracticePool,
 } from '@lacuna/core/fsrs/eligibility';
 
-/** Cards still needing a successful introduction in this particular lesson. */
+/** Cards still needing a first introduction in Simple learn. */
 export function lessonStudyPool(
   lessonId: string,
   cards: Card[],
@@ -43,7 +43,9 @@ export function lessonStudyPool(
       .filter((exposure) => exposure.lessonId === lessonId)
       .map((exposure) => exposure.cardId),
   );
-  return lessonCardMembership(lessonId, cards, links).filter((card) => !exposedIds.has(card.id));
+  return lessonCardMembership(lessonId, cards, links).filter(
+    (card) => card.lastReviewed === null && !exposedIds.has(card.id),
+  );
 }
 
 /** Lesson members eligible to enter FSRS directly, including the shared daily new-card cap. */

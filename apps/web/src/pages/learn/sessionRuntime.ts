@@ -1,5 +1,6 @@
 import type { JevMarkProvenance } from '@lacuna/core/jev/types';
 import { SessionAnswers, type AnswerResponse } from './sessionAnswers';
+import type { AnswerSnapshot } from './sessionAnswerPersistence';
 import { createRevisionSessionState } from '../../course/revisionSession';
 import { type SessionCardOutcome, type SessionSummary } from '../../course/sessionSummary';
 
@@ -130,7 +131,136 @@ export class SessionRuntime {
       occlusions: this.occlusionMap,
     }));
   };
+  private carriedUndo: {
+    receipt: AnswerSnapshot;
+    ctx: SessionContext | null;
+    schedulingUnits: Map<string, StudyUnit>;
+    schedulingConfig: SessionSchedulingConfig | null;
+    singleDeck: StudyUnit | null;
+    unitDisplayName: string | null;
+    reviewKind: 'scheduling-unit' | 'course';
+    ratchetCourseId: string | null;
+    ratchetLessonId: string | null;
+    practiceSession: PracticeSession | null;
+    serveableCardCount: number;
+    progressBefore: number | null;
+    answerModeLessons: Map<string, Lesson>;
+    linesModeMap: Map<string, Sequence>;
+    occlusionMap: Map<string, OcclusionCardData>;
+  } | null = null;
+
+  private captureCarriedUndo = (receipt: AnswerSnapshot) => ({
+    receipt,
+    ctx: this.ctx,
+    schedulingUnits: this.schedulingUnits,
+    schedulingConfig: this.schedulingConfig,
+    singleDeck: this.singleDeck,
+    unitDisplayName: this.unitDisplayName,
+    reviewKind: this.reviewKind,
+    ratchetCourseId: this.ratchetCourseId,
+    ratchetLessonId: this.ratchetLessonId,
+    practiceSession: this.practiceSession,
+    serveableCardCount: this.serveableCardCount,
+    progressBefore: this.progressBefore,
+    answerModeLessons: this.answerModeLessons,
+    linesModeMap: this.linesModeMap,
+    occlusionMap: this.occlusionMap,
+  });
+
+  /**
+   * Load the next contiguous quiet Card practice step in place without
+   * unmounting the card surface or discarding the previous step's Undo receipt.
+   */
+  continuePractice = (nextOptions: SessionRuntimeOptions) => {
+    this.cancelLoad?.();
+    this.cancelLoad = undefined;
+    this.generation += 1;
+    const loadGeneration = this.generation;
+    this.options = nextOptions;
+    if (!(this.options.enabled ?? true)) return;
+    this.cancelLoad = startSessionLoad(
+      this.options,
+      { isGlobal: this.isGlobal, simpleSessionScope: this.simpleSessionScope },
+      {
+        redirect: (path) => {
+          if (!this.mounted || this.generation !== loadGeneration) return;
+          if (this.options.onFlowExit) this.options.onFlowExit();
+          else void this.options.navigate(path);
+        },
+        source: () => {
+          // Defer applying source fields until the pool is ready so an Undo
+          // triggered during the async load still sees the previous step's state.
+        },
+        ready: (source, data, markLoad) => {
+          if (!this.mounted || this.generation !== loadGeneration) return;
+          this.resolvedCourseId = source.resolvedCourseId;
+          this.lessonHasCompletionMembers = source.lessonHasCompletionMembers;
+          this.reviewKind = source.reviewKind;
+          this.ratchetCourseId = source.ratchetCourseId;
+          this.ratchetLessonId = source.ratchetLessonId;
+          this.lessonExposureId = source.lessonExposureId;
+          this.unitDisplayName = source.unitDisplayName;
+          this.revisionPlan = source.revisionPlan;
+          this.revisionInitialRevision = source.revisionInitialRevision;
+          this.revisionWindowStartedAt = source.revisionWindowStartedAt;
+          this.revisionWindowBudgetSeconds = source.revisionWindowBudgetSeconds;
+          this.revisionSecondsRemaining = source.revisionSecondsRemaining;
+          this.revisionNextWindowDay = source.revisionNextWindowDay;
+          this.practiceSession = source.practiceSession;
+          const outcomes = data.simple?.outcomes ?? new Map<string, SessionCardOutcome>();
+          this.machineState = {
+            ...emptySessionState(),
+            cards: data.cards,
+            introduction: data.introduction,
+            cardIds: (data.simple?.queue ?? data.cards).map((card) => card.id),
+            events: data.simple?.events ?? [],
+            outcomes,
+            simple: {
+              queue: data.simple?.queue ?? [],
+              mastered: data.simple?.mastered ?? new Set(),
+              wrong: data.simple?.wrong ?? new Set(),
+              outcomes,
+            },
+          };
+          this.schedulingUnits = data.schedulingUnits;
+          this.schedulingConfig = data.schedulingConfig;
+          this.ctx = data.context;
+          this.answerModeLessons = data.answerModeLessons;
+          this.linesModeMap = data.linesMode;
+          this.occlusionMap = data.occlusions;
+          this.progressBefore = data.progressBefore;
+          this.schedulerProgress = data.schedulerProgress;
+          this.serveableCardCount = data.serveableCardCount;
+          this.answers.initialise(data.performance, data.reviewsDayStart, data.reviewsByDeck);
+          this.resetCompletion();
+          this.summary = null;
+          this.cardActions.reset();
+          this.limitOverride = false;
+          this.timeLimitOverride = false;
+          const nextDeck = !this.isGlobal ? source.units[0] : null;
+          if (this.singleDeck?.id !== nextDeck?.id) this.singleDeck = nextDeck;
+          this.canUndo = this.answers.lastAnswer !== null;
+          if (data.entry.type === 'notes') {
+            this.lessonNotesScreen = data.entry.screen;
+            this.phase = 'notes';
+            this.publish();
+          } else if (data.entry.type === 'summary') {
+            this.finaliseSummary(data.entry.summary);
+          } else {
+            if (!source.firstStudyLessonId || !source.firstStudyLessonName) {
+              markLoad('serve-start');
+              this.sessionStartMs = this.revisionWindowStartedAt || Date.now();
+            }
+            this.serveNext();
+            if (!source.firstStudyLessonId || !source.firstStudyLessonName) markLoad('serve-end');
+          }
+        },
+      },
+    );
+  };
+
   private load = () => {
+    this.carriedUndo = null;
     this.machineState = emptySessionState();
     // Restarting after disposal must not reuse the previous session.
     this.answers.reset();
@@ -582,6 +712,11 @@ export class SessionRuntime {
   });
 
   private clearCompletionUndo = () => {
+    if (this.options.quietCardPractice && !this.options.isSimpleMode && this.answers.lastAnswer) {
+      this.carriedUndo = this.captureCarriedUndo(this.answers.lastAnswer);
+      return;
+    }
+    this.carriedUndo = null;
     this.answers.clearUndo();
     if (this.mounted) this.canUndo = false;
   };
@@ -845,7 +980,19 @@ export class SessionRuntime {
 
   private undoLast = async (options?: { reveal?: boolean }) => {
     if (!this.introductions.hasUndo) {
+      const carried =
+        this.carriedUndo && this.answers.lastAnswer === this.carriedUndo.receipt
+          ? this.carriedUndo
+          : null;
+      if (carried) {
+        // Cancel any in-flight continuation load before reverting the previous step.
+        this.cancelLoad?.();
+        this.cancelLoad = undefined;
+      }
       const restored = await this.answers.undo(options);
+      if (restored && carried?.practiceSession) {
+        await persistSessionPracticeMilestone(carried.practiceSession, [restored], false);
+      }
       return restored;
     }
     if (this.answers.submitting) return;
@@ -918,6 +1065,9 @@ export class SessionRuntime {
     };
     const result = await this.answers.record(cardNow, response);
     if (!this.mounted || generation !== this.generation) return { undoAvailable: false };
+    if (this.carriedUndo && this.answers.lastAnswer !== this.carriedUndo.receipt) {
+      this.carriedUndo = null;
+    }
     if (this.options.isSimpleMode) this.introductions.clearUndo();
     return this.completion.pending && result.undoAvailable
       ? { ...result, completionPending: true }
@@ -1066,6 +1216,32 @@ export class SessionRuntime {
       }
     },
     restore: (restored, reveal) => {
+      if (this.carriedUndo && restored === this.carriedUndo.receipt) {
+        const carried = this.carriedUndo;
+        this.carriedUndo = null;
+        this.ctx = carried.ctx;
+        this.schedulingUnits = carried.schedulingUnits;
+        this.schedulingConfig = carried.schedulingConfig;
+        this.singleDeck = carried.singleDeck;
+        this.unitDisplayName = carried.unitDisplayName;
+        this.reviewKind = carried.reviewKind;
+        this.ratchetCourseId = carried.ratchetCourseId;
+        this.ratchetLessonId = carried.ratchetLessonId;
+        this.practiceSession = carried.practiceSession;
+        this.serveableCardCount = carried.serveableCardCount;
+        this.progressBefore = carried.progressBefore;
+        this.answerModeLessons = carried.answerModeLessons;
+        this.linesModeMap = carried.linesModeMap;
+        this.occlusionMap = carried.occlusionMap;
+        if (this.ctx) {
+          this.schedulerProgress = sessionCompletionProgress(
+            this.cards,
+            this.ctx,
+            this.sessionCardOutcomes,
+          );
+        }
+        this.options.onCarriedUndo?.();
+      }
       this.completion.reset();
       this.summary = null;
       this.answers.clearUndo();

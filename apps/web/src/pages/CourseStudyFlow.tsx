@@ -214,6 +214,11 @@ function CourseStudyFlowInner() {
   const committedScopeLessonIds = frozenScopeRef.current.ids;
   const committedMilestoneLessonIds = frozenScopeRef.current.milestoneIds;
   const completedGenerationRef = useRef(-1);
+  // Keep one LearnMode scene across contiguous quiet Card practice steps so
+  // StudyCardTransition and Undo survive when one practice pool hands on to the next.
+  const quietPracticeSceneRef = useRef<string | null>(null);
+  const chainedFromStepRef = useRef<StudyFlowStep | null>(null);
+  const completedStepOverrideRef = useRef<StudyFlowStep | null>(null);
 
   const request = useMemo<LearnSessionRequest | null>(() => {
     if (!displayStep) return null;
@@ -246,7 +251,8 @@ function CourseStudyFlowInner() {
 
   const handleStepFinished = useCallback(
     (summary: SessionSummary) => {
-      const completed = currentStep ?? displayStep;
+      const completed = completedStepOverrideRef.current ?? currentStep ?? displayStep;
+      completedStepOverrideRef.current = null;
       if (!completed || !courseId) return;
       // Explicit report continuation may repeat completion; an outgoing Learn
       // instance must never re-plan or overwrite the next step's transition.
@@ -334,10 +340,18 @@ function CourseStudyFlowInner() {
         quietStudy,
       )
     ) {
+      chainedFromStepRef.current = transition.completedStep;
+      completedStepOverrideRef.current = null;
       setCurrentStep(decision.step);
       setTransition(null);
     }
   }, [nextFlow, pauseAfterBlock, quietStudy, transition]);
+
+  const handleCarriedUndo = useCallback(() => {
+    if (chainedFromStepRef.current) {
+      completedStepOverrideRef.current = chainedFromStepRef.current;
+    }
+  }, []);
 
   const reviewDueCards = useCallback(() => {
     if (!courseId) return;
@@ -368,6 +382,7 @@ function CourseStudyFlowInner() {
   let scene: string;
   let body: ReactNode;
   if (transition && !awaitingContinuation) {
+    quietPracticeSceneRef.current = null;
     const label = (step: StudyFlowStep) =>
       quietStudy && step.kind === 'practice' ? CARD_PRACTICE_LABEL : step.label;
     const planningNextStep = transitionComplete && flow?.generation !== refreshKey;
@@ -419,6 +434,7 @@ function CourseStudyFlowInner() {
       />
     );
   } else if (displayStep?.kind === 'exam-questions') {
+    quietPracticeSceneRef.current = null;
     scene = `questions-${frozenScopeRef.current.serial}-${stepGeneration}`;
     body = (
       <StudyQuestionStep
@@ -436,29 +452,37 @@ function CourseStudyFlowInner() {
       />
     );
   } else if (request && displayStep && flowIdentity) {
-    // One scene per committed step. A finished session never serves another card,
-    // so StepSwap must not hand the next step to the outgoing Learn instance when
-    // the planner answers before its exit completes (#402).
-    scene = `learn-${frozenScopeRef.current.serial}-${stepGeneration}`;
+    const isQuietPractice = quietStudy && displayStep.kind === 'practice';
+    if (isQuietPractice) {
+      quietPracticeSceneRef.current ??= `learn-${frozenScopeRef.current.serial}-${stepGeneration}`;
+      scene = quietPracticeSceneRef.current;
+    } else {
+      quietPracticeSceneRef.current = null;
+      // One scene per committed step. A finished session never serves another card,
+      // so StepSwap must not hand the next step to the outgoing Learn instance when
+      // the planner answers before its exit completes (#402).
+      scene = `learn-${frozenScopeRef.current.serial}-${stepGeneration}`;
+    }
     body = (
       <LearnMode
         request={request}
-        quietCardPractice={quietStudy && displayStep.kind === 'practice'}
+        quietCardPractice={isQuietPractice}
+        stepSerial={frozenScopeRef.current.serial}
         pauseAtReviewCheckpoint={
           // Due reviews retain priority while the same pool has work. Other practice
           // steps return to the planner to reconsider lessons, questions and Catch-up.
-          quietStudy && displayStep.kind === 'practice' && displayStep.mode === 'recurring'
-            ? pauseAfterBlock
-            : undefined
+          isQuietPractice && displayStep.mode === 'recurring' ? pauseAfterBlock : undefined
         }
         studyHeading={frozenScopeRef.current.heading}
         showConfirmedReport={false}
         onStepFinished={handleStepFinished}
+        onCarriedUndo={handleCarriedUndo}
         onFlowExit={finishFlow}
         sessionId={flowIdentity?.sessionId}
       />
     );
   } else if (flow?.decision.kind === 'blocked') {
+    quietPracticeSceneRef.current = null;
     scene = 'blocked';
     body = (
       <StudyFlowMessage
@@ -472,6 +496,7 @@ function CourseStudyFlowInner() {
       />
     );
   } else {
+    quietPracticeSceneRef.current = null;
     scene = 'message';
     body = (
       <StudyFlowMessage

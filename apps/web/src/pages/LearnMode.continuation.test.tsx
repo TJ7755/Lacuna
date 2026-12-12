@@ -200,4 +200,98 @@ describe('embedded report continuation', () => {
       ]),
     ).toEqual(before);
   });
+
+  it('continues across two quiet Card practice steps in place and preserves Undo for the previous card', async () => {
+    const course = await createCourse('Contiguous practice', {
+      learnFirst: true,
+      unlockMode: 'semi-linear',
+    });
+    const l1 = await createLesson(course.id, 'Lesson 1');
+    const l2 = await createLesson(course.id, 'Lesson 2');
+    await db.courses.update(course.id, { studyStartLessonId: l2.id });
+    const dueCard = await createLessonCard(course.id, l2.id, 'front_back', 'Due question', 'Ans 1');
+    const catchUpCard = await createLessonCard(
+      course.id,
+      l1.id,
+      'front_back',
+      'Catch-up question',
+      'Ans 2',
+    );
+    await db.lessonCardExposures.add({
+      lessonId: l2.id,
+      cardId: dueCard.id,
+      taughtAt: Date.now() - 86_400_000,
+      updatedAt: Date.now() - 86_400_000,
+    });
+    await db.cards.update(dueCard.id, {
+      state: 2,
+      stability: 0.5,
+      stabilityFast: null,
+      difficulty: 5,
+      reps: 3,
+      lastReviewed: Date.now() - 86_400_000,
+      due: Date.now() - 1,
+    });
+    await db.cards.update(catchUpCard.id, { state: 0, reps: 0, lastReviewed: null, due: null });
+
+    render(
+      <LazyMotion features={domAnimation}>
+        <ThemeProvider>
+          <AccentProvider>
+            <ToastProvider>
+              <MemoryRouter initialEntries={[`/course/${course.id}/study`]}>
+                <Routes>
+                  <Route path="/course/:courseId/study" element={<CourseStudyFlow />} />
+                </Routes>
+              </MemoryRouter>
+            </ToastProvider>
+          </AccentProvider>
+        </ThemeProvider>
+      </LazyMotion>,
+    );
+
+    await waitFor(() =>
+      expect(document.querySelector('[data-study-card-id]')).toHaveAttribute(
+        'data-study-card-id',
+        dueCard.id,
+      ),
+    );
+    const entrance = document.querySelector('[data-study-entrance]');
+    expect(entrance).not.toBeNull();
+
+    await answerManually();
+
+    // Contiguous quiet Card practice advances in place into Catch-up without remounting LearnMode.
+    await waitFor(() =>
+      expect(document.querySelector('[data-study-card-id]')).toHaveAttribute(
+        'data-study-card-id',
+        catchUpCard.id,
+      ),
+    );
+    expect(document.querySelector('[data-study-entrance]')).toBe(entrance);
+    expect(await db.reviewHistory.count()).toBe(1);
+
+    // Undo stays available for the final answer of the previous Card practice step.
+    const undoButton = screen.getByRole('button', { name: 'Undo last answer' });
+    expect(undoButton).toBeEnabled();
+    fireEvent.click(undoButton);
+
+    await waitFor(() =>
+      expect(document.querySelector('[data-study-card-id]')).toHaveAttribute(
+        'data-study-card-id',
+        dueCard.id,
+      ),
+    );
+    await waitFor(async () => expect(await db.reviewHistory.count()).toBe(0));
+
+    // Re-answering the restored card advances cleanly into Catch-up again.
+    await answerManually();
+    await waitFor(() =>
+      expect(document.querySelector('[data-study-card-id]')).toHaveAttribute(
+        'data-study-card-id',
+        catchUpCard.id,
+      ),
+    );
+    expect(await db.reviewHistory.count()).toBe(1);
+  });
 });
