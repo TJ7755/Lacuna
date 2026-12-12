@@ -59,6 +59,14 @@ describe('MarkdownEditor accessible name', () => {
     expect(screen.getByRole('textbox', { name: 'Front' })).toBeInTheDocument();
   });
 
+  it('opts the inner textarea out of typing glow so the toolbar divider does not flash', () => {
+    render(<MarkdownEditor label="Front" value="" onChange={vi.fn()} />);
+
+    expect(screen.getByRole('textbox', { name: 'Front' })).toHaveAttribute(
+      'data-no-typing-feedback',
+    );
+  });
+
   it('prefers an explicit accessible name over the visible label', () => {
     render(<MarkdownEditor label="Text" ariaLabel="Cloze prompt" value="" onChange={vi.fn()} />);
 
