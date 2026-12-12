@@ -116,3 +116,50 @@ it.each([
     expect(screen.queryByRole('button', { name: 'Remove from lesson' })).not.toBeInTheDocument();
   }
 });
+
+it('omits visible Front/Back labels and numbering while surfacing CardRow metadata', () => {
+  const card = {
+    id: 'c1',
+    type: 'cloze',
+    front: 'The {{c1::optic nerve}} carries impulses.',
+    back: '',
+    tags: ['anatomy', 'eye'],
+    flagged: true,
+    lapses: 8,
+    lastReviewed: null,
+    due: null,
+  } as Card;
+  render(
+    <MemoryRouter>
+      <LessonCardDocument
+        card={card}
+        course={{ id: 'course' } as Course}
+        lessonId="lesson"
+        position={2}
+        count={9}
+        editable
+        sequences={[]}
+        occlusions={[]}
+        selection={{
+          selectMode: false,
+          selected: new Set(),
+          onToggle: vi.fn(),
+          linkedCardIds: new Set(['c1']),
+        }}
+      />
+    </MemoryRouter>,
+  );
+
+  expect(screen.getByRole('article', { name: 'Card 2 of 9' })).toBeInTheDocument();
+  expect(screen.getByRole('region', { name: 'Front' })).toBeInTheDocument();
+  expect(screen.getByRole('region', { name: 'Back' })).toBeInTheDocument();
+  expect(screen.queryByText('2 of 9')).not.toBeInTheDocument();
+  expect(screen.queryByText('Front')).not.toBeInTheDocument();
+  expect(screen.queryByText('Back')).not.toBeInTheDocument();
+
+  expect(screen.getByLabelText('Flagged')).toBeInTheDocument();
+  expect(screen.getByText('Leech')).toBeInTheDocument();
+  expect(screen.getByText('Linked')).toBeInTheDocument();
+  expect(screen.getByText('anatomy')).toBeInTheDocument();
+  expect(screen.getByText('eye')).toBeInTheDocument();
+});
