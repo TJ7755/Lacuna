@@ -101,10 +101,12 @@ it.each([
     </MemoryRouter>,
   );
   if (selectable) {
-    fireEvent.click(screen.getByRole('checkbox', { name: 'Select card: Question' }));
+    const selectButton = screen.getByRole('button', { name: 'Select card: Question' });
+    expect(selectButton).toHaveAttribute('aria-pressed', 'false');
+    fireEvent.click(selectButton);
     expect(onToggle).toHaveBeenCalledWith(card.id);
   } else {
-    expect(screen.queryByRole('checkbox')).not.toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: 'Select card: Question' })).not.toBeInTheDocument();
     expect(onToggle).not.toHaveBeenCalled();
   }
   if (linked) {

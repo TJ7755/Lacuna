@@ -114,7 +114,7 @@ export function LessonCardDocument({
             {occlusion ? 'Edit diagram' : sequence ? 'Edit sequence' : 'Edit'}
           </Button>
         )}
-        {editable && linked && !selecting && selection?.onUnlinkCard && (
+        {editable && linked && selection?.onUnlinkCard && (
           <Button variant="ghost" size="sm" onClick={() => selection.onUnlinkCard?.(card)}>
             Remove from lesson
           </Button>
