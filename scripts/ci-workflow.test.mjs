@@ -784,7 +784,12 @@ test('Windows evidence is selected conservatively on PRs and pushes', () => {
   assert.equal(ai['runs-on'], 'windows-latest');
   assert.equal(ai.needs, 'changes');
   assert.equal(renderer.needs, undefined);
-  assert.deepEqual(renderer.steps.slice(0, 2), workflow.jobs.changes.steps);
+  const [checkout, scope] = workflow.jobs.changes.steps;
+  assert.deepEqual(renderer.steps[0], checkout);
+  assert.deepEqual(renderer.steps[1].parallel, [
+    scope,
+    { uses: './.github/actions/setup-node', with: { 'node-version': '24.22.1' } },
+  ]);
   assert.equal(upgrade.needs, undefined);
   assert.deepEqual(upgrade.steps.slice(0, 2), workflow.jobs.changes.steps);
   for (const event_name of ['pull_request', 'push']) {

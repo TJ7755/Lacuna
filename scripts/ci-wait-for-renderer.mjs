@@ -81,7 +81,7 @@ export async function waitForRenderer({
   const read = readWorkflowRun({ repository, runId, token, request, sleep });
   const deadline = Date.now() + timeoutMs;
   const pollIntervals = [
-    ...Array(kind === 'web' ? 8 : 3).fill(3_000),
+    ...Array(kind === 'web' ? 8 : 10).fill(3_000),
     ...Array(5).fill(15_000),
     ...Array(4).fill(30_000),
   ];
