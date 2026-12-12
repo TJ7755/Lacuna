@@ -159,3 +159,46 @@ test('selecting multiple lessons in course settings deletes them together and ca
     page.getByRole('button', { name: `Delete ${before[1]}`, exact: true }),
   ).toBeVisible();
 });
+
+test('wrapped multi-line lesson titles keep lesson actions aligned with the first line and Study lesson', async ({
+  page,
+}, testInfo) => {
+  await page.setViewportSize({ width: 1280, height: 800 });
+  await openWelcomeInEditMode(page);
+  await page.locator('[data-path-lesson] > button').first().click();
+
+  const longTitle = 'Germany reactions to the Treaty of Versailles and Weimar politics';
+  const heading = page.getByRole('heading', { level: 1 });
+  await expect(heading).toBeVisible();
+  await heading.dblclick();
+  const input = page.getByRole('textbox', { name: 'Lesson name', exact: true });
+  await input.fill(longTitle);
+  await input.press('Enter');
+
+  const wrappedHeading = page.getByRole('heading', { level: 1, name: longTitle, exact: true });
+  await expect(wrappedHeading).toBeVisible();
+  const actionsButton = page.getByRole('button', {
+    name: `Lesson actions: ${longTitle}`,
+    exact: true,
+  });
+  const studyButton = page.getByRole('button', { name: 'Study lesson', exact: true });
+  await expect(actionsButton).toBeVisible();
+  await expect(studyButton).toBeVisible();
+
+  const lineHeight = await wrappedHeading.evaluate((el) =>
+    parseFloat(getComputedStyle(el).lineHeight),
+  );
+  const headingBox = (await wrappedHeading.boundingBox())!;
+  const actionsBox = (await actionsButton.boundingBox())!;
+  const studyBox = (await studyButton.boundingBox())!;
+
+  // Confirm the title actually wrapped onto at least two lines.
+  expect(headingBox.height).toBeGreaterThan(lineHeight * 1.5);
+  // Actions trigger stays aligned with the first line of the title and the Study lesson button.
+  expect(Math.abs(actionsBox.y - headingBox.y)).toBeLessThanOrEqual(4);
+  expect(
+    Math.abs(actionsBox.y + actionsBox.height / 2 - (studyBox.y + studyBox.height / 2)),
+  ).toBeLessThanOrEqual(4);
+
+  await page.screenshot({ path: testInfo.outputPath('multiline-lesson-header.png') });
+});
