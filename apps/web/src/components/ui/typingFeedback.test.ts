@@ -58,4 +58,35 @@ describe('installTypingFeedback', () => {
     quiet.dispatchEvent(new Event('input', { bubbles: true }));
     expect(animate).not.toHaveBeenCalled();
   });
+
+  it('skips chromeless inputs with no visible background, border or shadow', () => {
+    const chromeless = document.createElement('input');
+    chromeless.style.backgroundColor = 'rgba(0, 0, 0, 0)';
+    chromeless.style.borderWidth = '0px';
+    chromeless.style.borderStyle = 'none';
+    chromeless.style.boxShadow =
+      'rgba(0, 0, 0, 0) 0px 0px 0px 0px, rgba(0, 0, 0, 0) 0px 0px 0px 0px';
+    document.body.append(chromeless);
+
+    chromeless.dispatchEvent(new Event('input', { bubbles: true }));
+    expect(animate).not.toHaveBeenCalled();
+  });
+
+  it('still glows framed inputs with a visible background or border', () => {
+    const filled = document.createElement('input');
+    filled.style.backgroundColor = 'rgb(20, 24, 18)';
+    filled.style.borderWidth = '0px';
+    filled.style.borderStyle = 'none';
+    filled.style.boxShadow = 'none';
+
+    const bordered = document.createElement('input');
+    bordered.style.backgroundColor = 'transparent';
+    bordered.style.border = '1px solid rgb(120, 130, 110)';
+    bordered.style.boxShadow = 'none';
+
+    document.body.append(filled, bordered);
+    filled.dispatchEvent(new Event('input', { bubbles: true }));
+    bordered.dispatchEvent(new Event('input', { bubbles: true }));
+    expect(animate).toHaveBeenCalledTimes(2);
+  });
 });

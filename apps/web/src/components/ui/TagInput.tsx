@@ -86,7 +86,7 @@ export function TagInput({ tags, onChange, suggestions = [], placeholder }: TagI
           onKeyDown={onKeyDown}
           onBlur={() => addTag(draft)}
           placeholder={tags.length === 0 ? (placeholder ?? 'Add tags…') : ''}
-          className="min-w-[6rem] flex-1 bg-transparent px-1 py-0.5 text-sm text-ink outline-none placeholder:text-ink-faint"
+          className="min-w-[6rem] flex-1 bg-transparent px-1 py-0.5 text-sm text-ink outline-none focus-visible:shadow-none placeholder:text-ink-faint"
         />
       </div>
       {available.length > 0 && (
