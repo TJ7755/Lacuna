@@ -106,7 +106,7 @@ export async function mirrorToFolder(payload: BackupFile): Promise<FolderMirrorR
       create: true,
     });
     const writable = await fileHandle.createWritable();
-    await writable.write(JSON.stringify(payload, null, 2));
+    await writable.write(JSON.stringify(payload));
     await writable.close();
     // Pruning an older copy must not turn a completed write into an apparent failure.
     await pruneFolderMirror(handle).catch(() => undefined);

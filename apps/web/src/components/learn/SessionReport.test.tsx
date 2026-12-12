@@ -50,6 +50,15 @@ const mockSummary: SessionSummary = {
 };
 
 describe('SessionReport', () => {
+  it('loads the grading chart alongside the report before details open', async () => {
+    render(<SessionReport summary={mockSummary} onReturn={vi.fn()} />);
+    expect(screen.getByRole('button', { name: /Session details/ })).toHaveAttribute(
+      'aria-expanded',
+      'false',
+    );
+    expect(await screen.findByTestId('bar-chart')).toBeInTheDocument();
+  });
+
   it('reports progress changes in percentage points with a named progress bar', () => {
     render(<SessionReport summary={mockSummary} onReturn={vi.fn()} />);
     expect(screen.getByText('+15 percentage points')).toBeInTheDocument();

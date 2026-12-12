@@ -183,7 +183,9 @@ describe('backup export, replacement and file boundary', () => {
       await downloadBackup();
       expect(createObjectURL).toHaveBeenCalledOnce();
       const blob = createObjectURL.mock.calls[0][0] as Blob;
-      const downloaded = JSON.parse(await blob.text()) as BackupFile;
+      const json = await blob.text();
+      const downloaded = JSON.parse(json) as BackupFile;
+      expect(json).toBe(JSON.stringify(downloaded));
       expect(downloaded.courses?.map((item) => item.id)).toContain(course.id);
       expect(click).toHaveBeenCalledOnce();
       expect(revokeObjectURL).toHaveBeenCalledWith(url);

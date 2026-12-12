@@ -40,16 +40,21 @@ function mergeReviewHistoryForRead(
   canonical: readonly ReviewHistoryEntry[],
   cards: Card[],
 ): ReviewHistoryEntry[] {
-  const canonicalEvents = new Set(
-    canonical
-      .filter((entry) => entry.eventId)
-      .map((entry) => `${entry.cardId}\u0000${entry.eventId}`),
+  const legacyCards = cards.filter(
+    (card) => Array.isArray(card.history) && card.history.length > 0,
   );
-  const projections = cards.flatMap((card) =>
+  const canonicalEvents = legacyCards.length
+    ? new Set(
+        canonical
+          .filter((entry) => entry.eventId)
+          .map((entry) => `${entry.cardId}\u0000${entry.eventId}`),
+      )
+    : undefined;
+  const projections = legacyCards.flatMap((card) =>
     reviewHistoryEntriesForCard({
       ...card,
-      history: (Array.isArray(card.history) ? card.history : []).filter(
-        (review) => !review.eventId || !canonicalEvents.has(`${card.id}\u0000${review.eventId}`),
+      history: card.history.filter(
+        (review) => !review.eventId || !canonicalEvents?.has(`${card.id}\u0000${review.eventId}`),
       ),
     }),
   );

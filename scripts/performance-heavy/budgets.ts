@@ -2,7 +2,7 @@
 const routeAssetBudgets: Record<string, { javascriptBytes: number; cssBytes: number }> = {
   'route-assets-today': { javascriptBytes: 1_670_000, cssBytes: 155_000 },
   'route-assets-course': { javascriptBytes: 1_530_000, cssBytes: 174_000 },
-  'route-assets-learn': { javascriptBytes: 3_200_000, cssBytes: 196_000 },
+  'route-assets-learn': { javascriptBytes: 2_750_000, cssBytes: 196_000 },
 };
 
 /** Initial timing ceilings; compare retained reports before tightening them. */

@@ -4,12 +4,9 @@ import { createCourse, createCourseCard } from '../db/repository';
 import { reviewHistoryEntryForCard } from '@lacuna/core/db/reviewHistory';
 import { searchCardsInScope } from '@lacuna/core/db/search';
 import { db } from '../db/schema';
-import type { SearchData } from './useSearchData';
+import { render, renderHook, waitFor } from '@testing-library/react';
+import { ShellCourseDataProvider, useShellCards } from './ShellCourseData';
 import { useSearchData } from './useSearchData';
-
-vi.mock('dexie-react-hooks', () => ({
-  useLiveQuery: (query: () => unknown) => query(),
-}));
 
 beforeEach(async () => {
   await Promise.all([
@@ -24,6 +21,35 @@ beforeEach(async () => {
 });
 
 describe('useSearchData', () => {
+  it('shares the shell card read and follows edits while search is open', async () => {
+    const course = await createCourse('Biology');
+    const card = await createCourseCard(course.id, 'front_back', 'Before', 'Answer');
+    const reads = vi.spyOn(db.cards, 'toArray');
+    let search: ReturnType<typeof useSearchData>;
+    function Search() {
+      search = useSearchData();
+      return null;
+    }
+    function Consumer() {
+      return useShellCards() ? <Search /> : null;
+    }
+    const { unmount } = render(
+      <ShellCourseDataProvider>
+        <Consumer />
+      </ShellCourseDataProvider>,
+    );
+    try {
+      await waitFor(() => expect(search?.cards[0]?.front).toBe('Before'));
+      expect(reads).toHaveBeenCalledTimes(1);
+      await db.cards.update(card.id, { front: 'After' });
+      await waitFor(() => expect(search?.cards[0]?.front).toBe('After'));
+      expect(reads).toHaveBeenCalledTimes(2);
+    } finally {
+      unmount();
+      reads.mockRestore();
+    }
+  });
+
   it('loads searchable card projections without reading review history', async () => {
     const course = await createCourse('Biology');
     const card = await createCourseCard(course.id, 'front_back', 'Cell membrane', 'Phospholipid');
@@ -47,7 +73,9 @@ describe('useSearchData', () => {
     });
 
     try {
-      const data = await (useSearchData() as unknown as Promise<SearchData>);
+      const { result } = renderHook(useSearchData);
+      await waitFor(() => expect(result.current).toBeDefined());
+      const data = result.current!;
 
       expect(data.cards).toHaveLength(1);
       expect(data.cards[0]).toMatchObject({

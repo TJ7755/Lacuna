@@ -34,6 +34,7 @@ interface CourseDashboardData extends SidebarData {
 }
 
 interface ShellCourseData {
+  cards: Card[];
   sidebar: SidebarData;
   dashboard?: CourseDashboardData;
 }
@@ -160,6 +161,7 @@ export function ShellCourseDataProvider({
     });
 
     return {
+      cards,
       sidebarAt,
       // The closure retains the current shared snapshot, not an independent cache:
       // Dexie's live query replaces it whenever its underlying records change.
@@ -187,6 +189,7 @@ export function ShellCourseDataProvider({
         const reviewStats = studyReviewStats(cards, now, activity);
         const sidebar = sidebarAt(now, reviewStats);
         return {
+          cards,
           sidebar,
           dashboard: {
             courses,
@@ -239,7 +242,7 @@ export function ShellCourseDataProvider({
     // Retain a complete published snapshot while an updated supplement resolves.
     // Its sidebar and dashboard must refer to the same set of Cards.
     if (activeDashboard) return activeDashboard;
-    return { sidebar: data.sidebarAt(Date.now()) };
+    return { cards: data.cards, sidebar: data.sidebarAt(Date.now()) };
   }, [data, activeDashboard]);
 
   return (
@@ -251,6 +254,11 @@ function useShellCourseData() {
   const data = useContext(ShellCourseDataContext);
   if (data === null) throw new Error('Course data requires ShellCourseDataProvider.');
   return data;
+}
+
+/** Search can reuse the live card projections, including their cached searchable text. */
+export function useShellCards(): Card[] | undefined {
+  return useContext(ShellCourseDataContext)?.cards;
 }
 
 export function useSidebarData(): SidebarData | undefined {

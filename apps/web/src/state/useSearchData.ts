@@ -1,3 +1,4 @@
+import { useShellCards } from './ShellCourseData';
 import { useLiveQuery } from 'dexie-react-hooks';
 import { db } from '../db/schema';
 import { finalAssessmentForCourse, hydrateCourse } from '../db/assessmentMigration';
@@ -31,6 +32,7 @@ function hydrateCourses(records: CourseRecord[], assessments: CourseAssessment[]
  * All Course/Lesson entities needed by the global search surfaces.
  */
 export function useSearchData(): SearchData | undefined {
+  const sharedCards = useShellCards();
   return useLiveQuery(async () => {
     const [cards, records, assessments, lessons, notes, questions, questionSets] =
       await db.transaction(
@@ -46,7 +48,7 @@ export function useSearchData(): SearchData | undefined {
         ],
         () =>
           Promise.all([
-            db.cards.toArray(),
+            sharedCards ?? db.cards.toArray(),
             db.courses.orderBy('createdAt').toArray(),
             db.courseAssessments.toArray(),
             db.lessons.orderBy('orderIndex').toArray(),
@@ -63,5 +65,5 @@ export function useSearchData(): SearchData | undefined {
       questions: questions.filter((question) => !question.migratedToSetId),
       questionSets,
     };
-  }, []);
+  }, [sharedCards]);
 }

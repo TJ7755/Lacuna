@@ -123,10 +123,10 @@ export interface ReviewHistoryCollisionState {
   eventOwners: Map<string, string>;
   /**
    * Optional identity tracking. Import/merge paths use it to make replayed rows
-   * idempotent; the schema migration omits it so it does not retain a full JSON
-   * copy of every historical event in memory.
+   * idempotent. Keep references to immutable inputs and only serialise actual
+   * collisions. The streaming migration omits this map to release old batches.
    */
-  entryIdentities?: Map<string, string>;
+  entriesById?: Map<string, ReviewHistoryEntry>;
 }
 
 function reviewHistoryEntryIdentity(entry: ReviewHistoryEntry): string {
@@ -151,42 +151,48 @@ export function resolveReviewHistoryCollisions(
   state: ReviewHistoryCollisionState = {
     usedIds: new Set(),
     eventOwners: new Map(),
-    entryIdentities: new Map(),
+    entriesById: new Map(),
   },
 ): ReviewHistoryEntry[] {
+  function isReplay(id: string, entry: ReviewHistoryEntry): boolean {
+    const previous = state.entriesById?.get(id);
+    return (
+      previous !== undefined &&
+      reviewHistoryEntryIdentity(previous) === reviewHistoryEntryIdentity(entry)
+    );
+  }
+
   const resolved: ReviewHistoryEntry[] = [];
   for (const entry of entries) {
-    const identity = reviewHistoryEntryIdentity(entry);
-    if (state.usedIds.has(entry.id) && state.entryIdentities?.get(entry.id) === identity) {
+    if (state.usedIds.has(entry.id) && isReplay(entry.id, entry)) {
       continue;
     }
     const owner = entry.eventId ? state.eventOwners.get(entry.eventId) : undefined;
     if (owner && owner !== entry.cardId) {
       let collision = `${entry.id}:card:${encodeURIComponent(entry.cardId)}`;
       if (state.usedIds.has(collision)) {
-        if (state.entryIdentities?.get(collision) === identity) continue;
+        if (isReplay(collision, entry)) continue;
         let suffix = 1;
         while (state.usedIds.has(collision)) collision = `${entry.id}:collision:${suffix++}`;
       }
       const resolvedEntry = { ...entry, id: collision };
       state.usedIds.add(collision);
-      state.entryIdentities?.set(collision, identity);
+      state.entriesById?.set(collision, resolvedEntry);
       resolved.push(resolvedEntry);
       continue;
     }
     if (state.usedIds.has(entry.id)) {
-      if (state.entryIdentities?.get(entry.id) === identity) continue;
       let collision = `${entry.id}:duplicate`;
       let suffix = 1;
       while (state.usedIds.has(collision)) collision = `${entry.id}:duplicate:${suffix++}`;
       const resolvedEntry = { ...entry, id: collision };
       state.usedIds.add(collision);
-      state.entryIdentities?.set(collision, identity);
+      state.entriesById?.set(collision, resolvedEntry);
       resolved.push(resolvedEntry);
       continue;
     }
     state.usedIds.add(entry.id);
-    state.entryIdentities?.set(entry.id, identity);
+    state.entriesById?.set(entry.id, entry);
     resolved.push(entry);
     if (entry.eventId) state.eventOwners.set(entry.eventId, entry.cardId);
   }

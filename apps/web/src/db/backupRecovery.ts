@@ -277,7 +277,7 @@ export async function mergeBackupForRecovery(prepared: PreparedBackup): Promise<
     const collisionState: ReviewHistoryCollisionState = {
       usedIds: new Set(),
       eventOwners: new Map(),
-      entryIdentities: new Map(),
+      entriesById: new Map(),
     };
     resolveReviewHistoryCollisions(existingReviewHistory, collisionState);
     const resolvedIncoming = resolveReviewHistoryCollisions(hydratedReviewHistory, collisionState);

@@ -94,7 +94,7 @@ describe('canonical review history storage', () => {
     const state = {
       usedIds: new Set<string>(),
       eventOwners: new Map<string, string>(),
-      entryIdentities: new Map<string, string>(),
+      entriesById: new Map<string, typeof first>(),
     };
     const resolved = [
       ...resolveReviewHistoryCollisions([first], state),
