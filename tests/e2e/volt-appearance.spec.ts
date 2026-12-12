@@ -70,15 +70,17 @@ for (const palette of ['volt', 'graphite', 'paper', 'tidal', 'heather']) {
         .getByRole('radio', { name: 'Volt', exact: true });
       await page.keyboard.press('Tab');
       await accentControl.focus();
-      const ring = await accentControl.evaluate((button) => {
+      const ringColour = await accentControl.evaluate((button) => {
         const probe = document.createElement('span');
         probe.style.color = 'hsl(var(--accent-ink))';
         button.append(probe);
         const colour = getComputedStyle(probe).color;
         probe.remove();
-        return { shadow: getComputedStyle(button).boxShadow, colour };
+        return colour;
       });
-      expect(ring.shadow).toContain(ring.colour);
+      await expect(accentControl).toHaveCSS('outline-style', 'solid');
+      await expect(accentControl).toHaveCSS('outline-width', '2px');
+      await expect(accentControl).toHaveCSS('outline-color', ringColour);
     });
   }
 }
@@ -143,9 +145,11 @@ test('keyboard theme choices persist independently of mode and accent', async ({
   await expect(page.locator('html')).toHaveAttribute('data-accent', 'rose');
   await expect(page.locator('html')).toHaveCSS('color-scheme', 'light');
   await accents.getByRole('radio', { name: 'Theme default' }).click();
-  await expect(page.locator('html')).toHaveAttribute('data-accent', 'teal');
+  await expect(page.locator('html')).not.toHaveAttribute('data-accent');
+  await expect(page.locator('html')).toHaveCSS('--accent', '186 90% 36%');
   await themes.getByRole('radio', { name: 'Tidal' }).focus();
   await page.keyboard.press('Home');
   await expect(page.locator('html')).toHaveAttribute('data-palette', 'volt');
-  await expect(page.locator('html')).toHaveAttribute('data-accent', 'volt');
+  await expect(page.locator('html')).not.toHaveAttribute('data-accent');
+  await expect(page.locator('html')).toHaveCSS('--accent', '73 100% 59%');
 });
