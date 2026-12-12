@@ -372,23 +372,25 @@ export function buildCourseStudyFlowSnapshot(
           unavailableLessonIds.add(node.id);
           continue;
         }
-      } else if (!members.some((card) => isAvailable(card, now) && !exposed?.has(card.id))) {
+      } else if (
+        !members.some(
+          (card) => isAvailable(card, now) && card.lastReviewed === null && !exposed?.has(card.id),
+        )
+      ) {
         unavailableLessonIds.add(node.id);
         continue;
       }
     }
     if (node.status !== 'available') continue;
-    if (earlier.has(node.id) && (members.length === 0 || node.lesson.isExtension)) continue;
+    // Prior-knowledge lessons before the study start enter Catch-up / Assessment
+    // practice rather than Simple learn; keep the explicit studyStartLessonId eligible.
+    if (earlier.has(node.id) && node.id !== course.studyStartLessonId) continue;
     const date = lessonDates.get(node.id);
     const examDate = isUpcomingExamDate(date, now) ? date : Infinity;
     if (
       Number.isFinite(examDate) &&
       (examDate < (examPriority?.examDate ?? Infinity) ||
-        (examDate === examPriority?.examDate &&
-          (node.id === course.studyStartLessonId ||
-            (examPriority.lessonId !== course.studyStartLessonId &&
-              earlier.has(examPriority.lessonId) &&
-              !earlier.has(node.id)))))
+        (examDate === examPriority?.examDate && node.id === course.studyStartLessonId))
     )
       examPriority = { examDate, lessonId: node.id };
   }

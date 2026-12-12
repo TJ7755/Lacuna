@@ -410,7 +410,7 @@ describe('CourseStudyFlow', () => {
     ).toBeInTheDocument();
   });
 
-  it('keeps the current Practice mounted until contiguous Practice is ready', async () => {
+  it('keeps the same Learn instance mounted across contiguous quiet Practice', async () => {
     mockFlows = [
       flow({ kind: 'practice', nodeKey: 'auto-1', mode: 'curricular', label: 'Practice' }, 0, [
         practiceState('auto-1', 'Practice', ['lesson-1']),
@@ -434,7 +434,7 @@ describe('CourseStudyFlow', () => {
     act(() => mockFlowListeners.forEach((listener) => listener()));
 
     await waitFor(() => expect(request()).toMatchObject({ nodeKey: 'auto-2' }));
-    expect(learnMounts).toBe(2);
+    expect(learnMounts).toBe(1);
     expect(screen.queryByRole('button', { name: /^Continue$/ })).not.toBeInTheDocument();
   });
 

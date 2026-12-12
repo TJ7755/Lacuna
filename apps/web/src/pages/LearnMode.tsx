@@ -44,10 +44,14 @@ interface LearnModeProps {
   request?: LearnSessionRequest;
   /** Ordinary Study's contiguous card practice. */
   quietCardPractice?: boolean;
+  /** Monotonic step counter from CourseStudyFlow for in-place practice continuation. */
+  stepSerial?: number;
   pauseAtReviewCheckpoint?: boolean;
   studyHeading?: string;
   /** Emits only after progression writes have completed, so the caller can safely re-plan. */
   onStepFinished?: (summary: SessionSummary) => void;
+  /** Emits when Undo restores the previous chained quiet Card practice step. */
+  onCarriedUndo?: () => void;
   /** Leaves the whole continuous flow rather than merely ending the current step. */
   onFlowExit?: () => void;
   /** Stable identity for a containing continuous study flow. */
@@ -67,9 +71,11 @@ export function LearnMode(props: LearnModeProps = {}) {
 function LearnSession({
   request,
   quietCardPractice,
+  stepSerial,
   pauseAtReviewCheckpoint,
   studyHeading,
   onStepFinished,
+  onCarriedUndo,
   onFlowExit,
   sessionId,
   showConfirmedReport = true,
@@ -160,12 +166,14 @@ function LearnSession({
     enabled: sessionReady,
     ...sessionOptions,
     quietCardPractice,
+    stepSerial,
     pauseAtReviewCheckpoint,
     answerStrictness,
     sessionId,
     navigate,
     onFlowExit,
     onStepFinished: onStepFinished ? stepFinished : undefined,
+    onCarriedUndo,
     notify,
     distraction,
     onCardServed: resetForCard,

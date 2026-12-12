@@ -8,6 +8,8 @@ import type { LearnModeType } from './types';
 export interface SessionRuntimeParams {
   enabled?: boolean;
   quietCardPractice?: boolean;
+  /** Monotonic step counter from CourseStudyFlow so repeated practice steps reload in place. */
+  stepSerial?: number;
   courseId: string | undefined;
   lessonId: string | undefined;
   sessionId: string | undefined;
@@ -37,6 +39,8 @@ export interface SessionRuntimeParams {
   mode: LearnModeType;
   onFlowExit?: () => void;
   onStepFinished?: (summary: SessionSummary) => void;
+  /** Called when Undo reverts back to the previous chained quiet Card practice step. */
+  onCarriedUndo?: () => void;
   /** Called whenever a card is served, so per-card view state can reset. */
   onCardServed?: () => void;
   /** Called when the session (re)loads, so session view state can reset. */

@@ -198,11 +198,16 @@ describe('lesson pools', () => {
     ]);
   });
 
-  it('excludes only exposures for this lesson', () => {
-    const cards = [makeCard('linked', 'l2')];
-    const links = [link('l1', 'linked')];
-    expect(lessonStudyPool('l1', cards, links, [exposure('l2', 'linked')])).toEqual(cards);
-    expect(lessonStudyPool('l1', cards, links, [exposure('l1', 'linked')])).toEqual([]);
+  it('excludes exposures for this lesson and cards already reviewed in any lesson', () => {
+    const unreviewed = makeCard('linked', 'l2');
+    const reviewed = makeCard('reviewed', 'l2', { lastReviewed: NOW - 1000, state: 2, reps: 1 });
+    const links = [link('l1', 'linked'), link('l1', 'reviewed')];
+    expect(
+      lessonStudyPool('l1', [unreviewed, reviewed], links, [exposure('l2', 'linked')]),
+    ).toEqual([unreviewed]);
+    expect(
+      lessonStudyPool('l1', [unreviewed, reviewed], links, [exposure('l1', 'linked')]),
+    ).toEqual([]);
   });
 
   it('admits lesson members directly while respecting the new-card cap', () => {
