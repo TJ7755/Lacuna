@@ -47,4 +47,15 @@ describe('application routes', () => {
     expect(await screen.findByRole('heading', { name: 'Download Lacuna.' })).toBeInTheDocument();
     expect(screen.queryByRole('heading', { name: 'Not found' })).not.toBeInTheDocument();
   });
+
+  it('opens the not-found page outside the application shell for unknown routes', async () => {
+    render(<RouterProvider router={router} />);
+
+    await act(async () => {
+      await router.navigate('/definitely-not-a-route');
+    });
+
+    expect(await screen.findByRole('heading', { name: 'Not found' })).toBeInTheDocument();
+    expect(screen.queryByTestId('study-shell')).not.toBeInTheDocument();
+  });
 });

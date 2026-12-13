@@ -5,7 +5,7 @@ import { describe, expect, it } from 'vitest';
 import { NotFound } from './NotFound';
 
 describe('NotFound', () => {
-  it('explains the missing route and offers a dashboard recovery link', () => {
+  it('presents the unified 404 page with a recovery link home', () => {
     render(
       <MemoryRouter initialEntries={['/definitely-not-a-route']}>
         <Routes>
@@ -14,10 +14,7 @@ describe('NotFound', () => {
       </MemoryRouter>,
     );
 
-    expect(
-      screen.getByRole('heading', { name: 'This page is not on the path.' }),
-    ).toBeInTheDocument();
-    expect(screen.getByText('/definitely-not-a-route')).toBeInTheDocument();
-    expectAppDestination(screen.getByRole('link', { name: 'Back to Today' }), '/');
+    expect(screen.getByRole('heading', { name: '404 Page not found' })).toBeInTheDocument();
+    expectAppDestination(screen.getByRole('link', { name: 'Back to Lacuna' }), '/');
   });
 });
