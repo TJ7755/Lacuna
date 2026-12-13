@@ -1,9 +1,15 @@
 import assert from 'node:assert/strict';
+import { execFileSync } from 'node:child_process';
 import { afterEach, test } from 'node:test';
-import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs';
+import { mkdirSync, mkdtempSync, rmSync, symlinkSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
-import { checkFileLinks, checkRetiredPaths } from './check-docs.mjs';
+import {
+  checkDocs,
+  checkRepositoryText,
+  checkFileLinks,
+  checkRetiredPaths,
+} from './check-docs.mjs';
 
 const directories = [];
 afterEach(() => {
@@ -68,4 +74,46 @@ test('rejects review captures and change fragments committed under docs', () => 
       'docs/review-evidence/trial/README.md: attach PR evidence and change notes to the pull request instead',
     ],
   );
+});
+
+test('checks repository text without treating ordinary digits or symbols as emoji', () => {
+  assert.deepEqual(checkRepositoryText('notes.md', '1 2 # * ©'), []);
+  for (const value of ['\u{1f600}', '1\ufe0f\u20e3', '\u{1f1ec}\u{1f1e7}', 'TO' + 'DO: later'])
+    assert.equal(checkRepositoryText('src/file.ts', value).length, 1);
+  for (const home of ['/Users/example/project', '/home/example/project']) {
+    assert.equal(checkRepositoryText('guide.md', home).length, 1);
+    assert.deepEqual(checkRepositoryText('paths.test.ts', home), []);
+  }
+});
+
+test('checks nested links and workspace locks while skipping binary files and symlinks', () => {
+  const directory = fixture('');
+  execFileSync('git', ['init', '--quiet'], { cwd: directory });
+  writeFileSync(join(directory, 'bun.lock'), '');
+  writeFileSync(join(directory, 'image.bin'), '\0\u{1f600}');
+  symlinkSync('missing', join(directory, 'link.md'));
+  checkDocs(directory);
+  writeFileSync(join(directory, 'src', 'README.md'), '[bad](missing)');
+  for (const lock of ['bun.lock', 'package-lock.json', 'yarn.lock', 'pnpm-lock.yaml', 'bun.lockb'])
+    writeFileSync(join(directory, 'src', lock), '');
+  assert.throws(
+    () => checkDocs(directory),
+    (error) => {
+      assert.match(error.message, /missing repository target missing/);
+      assert.equal(error.message.match(/use the root bun.lock/g)?.length, 5);
+      return true;
+    },
+  );
+});
+
+test('allows unstaged removal of a tracked review capture', () => {
+  const directory = fixture('');
+  execFileSync('git', ['init', '--quiet'], { cwd: directory });
+  mkdirSync(join(directory, 'docs/review'));
+  const capture = join(directory, 'docs/review/capture.png');
+  writeFileSync(capture, '');
+  execFileSync('git', ['add', 'docs/review/capture.png'], { cwd: directory });
+  assert.throws(() => checkDocs(directory), /attach PR evidence/);
+  rmSync(capture);
+  checkDocs(directory);
 });

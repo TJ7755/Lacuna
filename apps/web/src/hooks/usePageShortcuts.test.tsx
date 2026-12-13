@@ -15,6 +15,60 @@ describe('usePageShortcuts', () => {
     expect(onStudy).toHaveBeenCalledTimes(1);
   });
 
+  it('claims Shift+S once on an ordinary button', () => {
+    const onStudy = vi.fn();
+    render(<Host onStudy={onStudy} />);
+    const { getByRole } = render(<button type="button">Start</button>);
+    expect(fireEvent.keyDown(getByRole('button'), { key: 'S', shiftKey: true })).toBe(false);
+    expect(onStudy).toHaveBeenCalledTimes(1);
+  });
+
+  it.each([{ isComposing: true }, { keyCode: 229 }])('leaves IME input alone (%o)', (event) => {
+    const onStudy = vi.fn();
+    render(<Host onStudy={onStudy} />);
+    expect(fireEvent.keyDown(document.body, { key: 's', ...event })).toBe(true);
+    expect(onStudy).not.toHaveBeenCalled();
+  });
+
+  it.each(['textbox', 'searchbox', 'combobox', 'listbox'])(
+    'leaves nested keys with the %s',
+    (role) => {
+      const onStudy = vi.fn();
+      const owner = vi.fn();
+      render(<Host onStudy={onStudy} />);
+      const { container } = render(
+        <div role={role} onKeyDown={owner}>
+          <span>
+            <svg />
+          </span>
+        </div>,
+      );
+      for (const element of container.querySelectorAll('div, span, svg')) {
+        expect(fireEvent.keyDown(element, { key: 's' })).toBe(true);
+      }
+      expect(owner).toHaveBeenCalledTimes(3);
+      expect(onStudy).not.toHaveBeenCalled();
+    },
+  );
+
+  it('respects the nearest editable boundary for nested targets', () => {
+    const onStudy = vi.fn();
+    render(<Host onStudy={onStudy} />);
+    const { container } = render(
+      <div contentEditable suppressContentEditableWarning>
+        <svg />
+        <span contentEditable={false}>Preview</span>
+      </div>,
+    );
+    const svg = container.querySelector('svg')!;
+    expect(fireEvent.keyDown(svg, { key: 's' })).toBe(true);
+    svg.setAttribute('contenteditable', 'true');
+    expect(fireEvent.keyDown(svg, { key: 's' })).toBe(true);
+    expect(onStudy).not.toHaveBeenCalled();
+    expect(fireEvent.keyDown(container.querySelector('span')!, { key: 's' })).toBe(false);
+    expect(onStudy).toHaveBeenCalledTimes(1);
+  });
+
   it('ignores typing, modifiers and unbound keys', () => {
     const onStudy = vi.fn();
     const { getByLabelText } = render(<Host onStudy={onStudy} />);
