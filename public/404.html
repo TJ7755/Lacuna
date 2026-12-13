@@ -1,0 +1,91 @@
+<!doctype html>
+<html lang="en-GB">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <meta name="robots" content="noindex" />
+    <title>404 — Page not found | Lacuna</title>
+    <link rel="icon" href="/icon.svg" />
+    <style>
+      @font-face {
+        font-family: 'Instrument Sans';
+        src: url('/fonts/InstrumentSans-Variable.ttf');
+        font-display: swap;
+      }
+      @font-face {
+        font-family: 'Space Grotesk';
+        src: url('/fonts/SpaceGrotesk-Variable.ttf');
+        font-display: swap;
+      }
+      body {
+        margin: 0;
+        min-height: max(100svh, 600px);
+        background: #dce9e6 url('/landing/missing.svg') center / 100% 100% no-repeat;
+        color: #102e3c;
+        font-family: 'Instrument Sans', sans-serif;
+      }
+      header {
+        position: absolute;
+        inset: 4svh auto auto max(7vw, (100vw - 1200px) / 2);
+        display: flex;
+        align-items: center;
+        gap: 10px;
+        font:
+          25px 'Space Grotesk',
+          sans-serif;
+      }
+      main {
+        padding-top: max(78px, 12svh);
+        text-align: center;
+      }
+      h1 {
+        margin: 0;
+        font:
+          500 clamp(32px, 5.2svh, 64px) / 1.1 Georgia,
+          serif;
+        letter-spacing: -0.045em;
+      }
+      h1 span {
+        display: block;
+        margin-bottom: 5svh;
+        font-size: clamp(112px, min(26svh, 21vw), 320px);
+        line-height: 0.9;
+        letter-spacing: -0.06em;
+        padding-right: 0.06em;
+      }
+      a {
+        display: inline-flex;
+        align-items: center;
+        gap: 12px;
+        margin-top: max(24px, 3.6svh);
+        padding: 0 26px;
+        min-height: 50px;
+        border-radius: 40px;
+        background: #102e3c;
+        color: white;
+        font-size: 16px;
+        font-weight: 550;
+        text-decoration: none;
+      }
+      a:hover {
+        background: #285367;
+      }
+      a:focus-visible {
+        outline: 3px solid #102e3c;
+        outline-offset: 5px;
+      }
+    </style>
+  </head>
+  <body>
+    <header><img src="/icon.svg" width="26" height="26" alt="" />Lacuna</header>
+    <main>
+      <h1><span>404</span> Page not found</h1>
+      <a href="/">
+        <svg width="18" height="18" viewBox="0 0 18 18" fill="none" aria-hidden="true">
+          <path d="M16 9H2m6-6L2 9l6 6" stroke="currentColor" stroke-width="1.6" />
+        </svg>
+        Back to Lacuna
+      </a>
+    </main>
+  </body>
+</html>
