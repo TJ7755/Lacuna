@@ -50,3 +50,29 @@ it('snaps backwards across a boundary and recomputes the window after resizing',
   expect(row.parentElement).toHaveClass('h-2');
   expect(screen.getByText('Card 14 of 322')).toBeInTheDocument();
 });
+
+it('slides five more reviews into a ten-slot strip and reverses on Undo', async () => {
+  vi.spyOn(HTMLElement.prototype, 'clientWidth', 'get').mockReturnValue(814);
+  const strip = (total: number, index: number) => (
+    <SessionSegments
+      cardIds={Array.from({ length: total }, (_, id) => String(id))}
+      currentCardIds={[String(index)]}
+      outcomes={new Map()}
+      value={index / total}
+      label="Session progress"
+      windowLimit={10}
+      m={0}
+    />
+  );
+  const { rerender } = render(strip(10, 9), {
+    wrapper: ({ children }) => <LazyMotion features={domAnimation}>{children}</LazyMotion>,
+  });
+  const row = screen.getByRole('progressbar').querySelector('[data-session-segment-row]')!;
+  const first = row.firstElementChild;
+  rerender(strip(15, 10));
+  expect(row.firstElementChild).toBe(first);
+  expect(first).toHaveStyle({ width: '76px' });
+  await waitFor(() => expect(row).toHaveStyle({ transform: 'translateX(-410px)' }));
+  rerender(strip(10, 9));
+  await waitFor(() => expect(row).toHaveStyle({ transform: 'none' }));
+});

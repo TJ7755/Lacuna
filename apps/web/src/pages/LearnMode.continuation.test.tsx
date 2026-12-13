@@ -256,6 +256,11 @@ describe('embedded report continuation', () => {
         dueCard.id,
       ),
     );
+    const progress = screen.getByRole('progressbar', { name: 'Session progress' });
+    const statuses = () =>
+      Array.from(progress.querySelectorAll('[data-session-card-status]'), (segment) =>
+        segment.getAttribute('data-session-card-status'),
+      );
     const entrance = document.querySelector('[data-study-entrance]');
     expect(entrance).not.toBeNull();
 
@@ -271,6 +276,9 @@ describe('embedded report continuation', () => {
     expect(document.querySelector('[data-study-entrance]')).toBe(entrance);
     expect(await db.reviewHistory.count()).toBe(1);
 
+    expect(statuses()).toEqual(['correct', 'current']);
+    expect(progress).toHaveAttribute('aria-valuetext', '1 of 2 reviews complete');
+
     // Undo stays available for the final answer of the previous Card practice step.
     const undoButton = screen.getByRole('button', { name: 'Undo last answer' });
     expect(undoButton).toBeEnabled();
@@ -284,25 +292,21 @@ describe('embedded report continuation', () => {
     );
     await waitFor(async () => expect(await db.reviewHistory.count()).toBe(0));
 
-    // Answering the restored card incorrectly keeps it in the restored pool for retry.
+    expect(statuses()).toEqual(['current']);
+
+    // Let the planner settle before checking the result of the replacement answer.
     fireEvent.click(await screen.findByText(/^show answer$/i, { selector: 'button' }));
     fireEvent.click(await screen.findByRole('button', { name: 'No' }));
-    await waitFor(async () => expect(await db.reviewHistory.count()).toBe(1));
-    await waitFor(() =>
-      expect(document.querySelector('[data-study-card-id]')).toHaveAttribute(
-        'data-study-card-id',
-        dueCard.id,
-      ),
-    );
-
-    // Answering the retried card correctly advances cleanly into Catch-up again.
-    await answerManually();
     await waitFor(() =>
       expect(document.querySelector('[data-study-card-id]')).toHaveAttribute(
         'data-study-card-id',
         catchUpCard.id,
       ),
     );
-    expect(await db.reviewHistory.count()).toBe(2);
+    expect(await db.reviewHistory.count()).toBe(1);
+    expect(screen.getByRole('progressbar')).toBe(progress);
+    expect(statuses()).toEqual(['wrong', 'current']);
+    await answerManually();
+    await waitFor(async () => expect(await db.reviewHistory.count()).toBe(2));
   });
 });

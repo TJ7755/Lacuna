@@ -15,6 +15,7 @@ export function SessionSegments({
   label,
   m,
   noun = 'Card',
+  windowLimit,
 }: {
   cardIds: string[];
   outcomes: Map<string, SessionCardOutcome>;
@@ -25,6 +26,7 @@ export function SessionSegments({
   m: number;
   /** What each segment stands for, in the spoken position. */
   noun?: string;
+  windowLimit?: number;
 }) {
   const viewport = useRef<HTMLDivElement>(null);
   const [width, setWidth] = useState(0);
@@ -38,6 +40,7 @@ export function SessionSegments({
     cardIds.length,
     currentCardIds.length === 0 ? cardIds.length - 1 : currentIndex,
     width,
+    windowLimit,
   );
   const windowed = size < cardIds.length;
   const offset = -start * (segmentWidth + gap);

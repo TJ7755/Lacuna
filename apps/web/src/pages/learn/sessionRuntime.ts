@@ -131,8 +131,11 @@ export class SessionRuntime {
       occlusions: this.occlusionMap,
     }));
   };
+  // Only the progress strip spans blocks. Scheduling and reports use this block's events.
+  private previousReviewOutcomes: SessionCardOutcome[] = [];
   private carriedUndo: {
     receipt: AnswerSnapshot;
+    previousReviewOutcomes: SessionCardOutcome[];
     cards: Card[];
     ctx: SessionContext | null;
     schedulingConfig: SessionSchedulingConfig | null;
@@ -151,6 +154,7 @@ export class SessionRuntime {
 
   private captureCarriedUndo = (receipt: AnswerSnapshot) => ({
     receipt,
+    previousReviewOutcomes: this.previousReviewOutcomes,
     cards: this.cards,
     ctx: this.ctx,
     schedulingConfig: this.schedulingConfig,
@@ -208,6 +212,12 @@ export class SessionRuntime {
           this.revisionNextWindowDay = source.revisionNextWindowDay;
           this.practiceSession = source.practiceSession;
           const outcomes = data.simple?.outcomes ?? new Map<string, SessionCardOutcome>();
+          this.previousReviewOutcomes = [
+            ...this.previousReviewOutcomes,
+            ...this.events.map<SessionCardOutcome>((event) =>
+              event.correct ? 'correct' : 'wrong',
+            ),
+          ];
           this.machineState = {
             ...emptySessionState(),
             cards: data.cards,
@@ -259,6 +269,7 @@ export class SessionRuntime {
   };
 
   private load = () => {
+    this.previousReviewOutcomes = [];
     this.carriedUndo = null;
     this.machineState = emptySessionState();
     // Restarting after disposal must not reuse the previous session.
@@ -1210,6 +1221,7 @@ export class SessionRuntime {
             card.id === restored.undo.cardBefore.id ? restored.undo.cardBefore : card,
           ),
         };
+        this.previousReviewOutcomes = carried.previousReviewOutcomes;
         this.ctx = carried.ctx;
         this.schedulingConfig = carried.schedulingConfig;
         this.singleDeck = carried.singleDeck;
@@ -1329,11 +1341,12 @@ export class SessionRuntime {
     sessionCardIds: this.sessionCardIds,
     sessionCardOutcomes: this.sessionCardOutcomes,
     reviewEvents: this.events,
+    previousReviewOutcomes: this.previousReviewOutcomes,
     schedulerProgress: this.schedulerProgress,
     // Show the known pool for continuous due reviews, or the current block for
     // practice that returns to the planner at its limit. Retries can add slots.
     reviewBlockSize:
-      this.phase === 'finished'
+      this.phase === 'finished' || this.completion.pending
         ? this.events.length
         : Math.min(
             this.options.pauseAtReviewCheckpoint === undefined
