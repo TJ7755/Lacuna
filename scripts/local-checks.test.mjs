@@ -312,24 +312,37 @@ describe('POSIX PATH executable fixtures', { skip: process.platform === 'win32' 
     });
   }
 
-  test('unknown changes and explicit full mode select the CONTRIBUTING matrix and expose native gaps', (t) => {
+  test('unknown changes and explicit full mode select all required checks and expose native gaps', (t) => {
     const { change, run } = fixture(t);
     change('unknown/new.txt');
     const automatic = run('verify.mjs', ['--plan']);
     const full = run('verify.mjs', ['--full', '--plan']);
     assert.equal(automatic.status, 2);
     assert.deepEqual(automatic.report.plan, full.report.plan);
-    const policy = readFileSync(join(repository, 'CONTRIBUTING.md'), 'utf8');
-    // Read the independent policy instead of copying the runner's command inventory.
-    const rootMatrix = policy.split('# Root\n')[1].split('# Relay')[0];
-    for (const match of rootMatrix.matchAll(/^bun run (\S+)/gm)) {
-      assert.ok(
-        full.report.plan.some(
-          ({ command, args, cwd }) =>
-            command === 'bun' && cwd === '.' && args[0] === 'run' && args[1] === match[1],
-        ),
-        match[1],
-      );
+    for (const [cwd, required] of [
+      [
+        '.',
+        [
+          'typecheck',
+          'lint',
+          'knip',
+          'test:ci:unit',
+          'test:coverage',
+          'test:coverage:recovery',
+          'test:coverage:risk',
+          'build:assets',
+          'release:scenario',
+          'perf:check',
+          'test:e2e:web',
+        ],
+      ],
+      ['apps/relay', ['typecheck', 'lint', 'test']],
+      ['tooling/lacuna-ai-mcp', ['typecheck', 'lint', 'test', 'build']],
+    ]) {
+      const scripts = full.report.plan
+        .filter((step) => step.cwd === cwd && step.command === 'bun' && step.args[0] === 'run')
+        .map((step) => step.args[1]);
+      for (const script of required) assert.ok(scripts.includes(script), cwd + ' ' + script);
     }
     assert.ok(full.report.outstanding.some((entry) => /Windows|linux|darwin/.test(entry)));
     assert.ok(full.report.outstanding.some((entry) => /not executed/.test(entry)));

@@ -2,68 +2,34 @@
 
 ## Publish a frozen artefact
 
-Complete the sol-loop skill’s independent review of the exact frozen candidate and its build/import/update
-checks before publishing. Record the accepted SHA-256 separately from historical draft fields.
-Source booleans do not authorise publication. Supply that accepted hash to the existing publisher.
+Require independent sol-loop review of the exact build, import and update checks.
+Keep the existing owner's `relayUrl` and `writeToken` in an owner-only JSON file outside
+checkouts. Use HTTPS remotely. Disable tracing. Keep tokens and responses private.
 
-Provide the existing share's owner credentials through `LACUNA_RELAY_URL` and
-`LACUNA_WRITE_TOKEN`, or through an external JSON file with `relayUrl` and `writeToken`
-fields passed as `--credentials "$LACUNA_OWNER_FILE"`. Specify the owning relay explicitly.
-Keep this file outside every checkout, restrict access to its owner and inject environment
-credentials through your secret manager. Never paste tokens into command arguments, commit them,
-include them in review evidence or enable shell tracing. HTTP is accepted only for loopback relays;
-remote relays require HTTPS. Keep private response text out of publication evidence.
-
-Run a dry-run with the catalogue course ID and a synthetic stable link.
-
-```bash
-bun scripts/library-publish.ts --artefact "$FROZEN_ARTEFACT" --course-id synthetic \
+```sh
+bun scripts/library-publish.ts --artefact "$FROZEN_ARTEFACT" --course-id "$COURSE_ID" \
   --share "$STABLE_SHARE_URL" --credentials "$LACUNA_OWNER_FILE" --dry-run
 ```
 
-Review the dry-run plan and record the exact frozen artefact hash in private approval evidence.
-Supply that hash for publication:
-
-```bash
-bun scripts/library-publish.ts --artefact "$FROZEN_ARTEFACT" --course-id synthetic \
-  --share "$STABLE_SHARE_URL" --credentials "$LACUNA_OWNER_FILE" \
-  --approved-sha256 "$APPROVED_SHA256" > "$PUBLICATION_RECORD"
-```
-
-Serialise publishers for each share. After a failed publication, stop other publishers,
-repeat the dry-run and inspect both published slots before retrying. Investigate revision
-conflicts rather than overwriting another publication.
+Rehearse with a synthetic link. Review the actual plan and record approved SHA-256 privately.
+Replace `--dry-run` with `--approved-sha256 "$APPROVED_SHA256"` and retain output privately.
+Serialise per share. On failure stop publishers, repeat the dry run and inspect both slots.
+Resolve revision conflicts before retrying.
 
 ## Hosting
 
-Create `lacuna-library` and assign `library.getlacuna.app` to its Production environment.
-Use the [workspace dashboard procedure](maintenance/workspaces.md). Deploy the main domain before
-the Library redirects.
-
-## Main-domain specification-topic pages
-
-Refresh samples with `python3 scripts/extract-topic-samples.py` after catalogue changes.
-Retain the publication identity and source revision, and inspect a rendered sample. Keep production
-builds independent of mutable share payloads. Preserve published URLs or redirect them permanently.
-
-Publish only original Lacuna flashcards and practice questions. Use specification codes and titles
-to identify coverage. Keep specification body text, assessment guidance and past-paper questions
-out of public samples.
+Deploy the main domain before [library redirects](maintenance/workspaces.md) at library.getlacuna.app.
+After catalogue changes run `python3 scripts/extract-topic-samples.py`. Record publication and
+revision, inspect rendered samples and preserve URLs or permanently redirect. Build from frozen
+original material. Publish specification codes and titles only. Exclude past papers and guidance.
 
 ## Official publication retention
 
-The relay operator owns additions and removal. Before adding a share ID, verify ownership using
-the publication command's dry-run with the existing private credentials, verify the approved
-payload/hash, and review the exact ID in a relay PR. Deploy it before the ordinary expiry window
-ends. Never accept an ID from a public request or automatically copy all catalogue entries into
-this allow-list. The relay configuration deliberately contains public IDs, not write tokens.
+The relay operator verifies ownership by private dry run and checks the approved payload hash.
+Review individual public IDs in a relay PR and deploy before expiry. Never auto-enrol catalogue
+entries or accept public requests. Verify manifests, payloads and hashes after deployment.
+Monitor maintenance.
 
-To withdraw a publication, remove its catalogue entry and use the existing authorised share DELETE
-with its write token. Remove the ID from the relay policy in the same withdrawal.
-
-After deployment, check all listed payload/manifest reads and compare the publication hashes.
-Monitor daily maintenance and investigate failed reads. For an expired share, verify retained
-objects and ownership privately before deploying a reviewed retention-policy correction.
-If recovery fails, stop and recover from the approved artefact and private ownership records
-through an operator-reviewed recovery. Verify subscriber identity impact before publication.
-Do not mint a replacement and claim the old link was repaired.
+For withdrawal remove the listing and policy entry and issue authorised share DELETE.
+For expiry verify retained objects and ownership before reviewed policy repair. Otherwise
+recover from approved artefacts and private records. Check subscriber identity before replacing links.

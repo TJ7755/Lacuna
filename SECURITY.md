@@ -1,39 +1,18 @@
 # Security policy
 
-Lacuna is a local-first beta. The latest `master` and the latest published beta are supported for
-security fixes. Older beta releases are not guaranteed to receive patches; update to the latest
-release before investigating a report.
+We support current master and the latest published beta. Report vulnerabilities privately
+through GitHub Security Advisories or a trusted maintainer channel. If neither is available,
+request private reporting in a public issue without disclosing details.
 
-## Reporting a vulnerability
+Include affected version, platform, prerequisites, reproduction, impact and data exposure.
+Redact credentials and personal data. Allow time for triage and coordinated disclosure.
+We acknowledge privately without promising a deadline or bounty.
 
-Do not open a public issue, discussion or pull request for a suspected vulnerability. If the
-repository has GitHub Security Advisories enabled, use **Security → Advisories → Report a
-vulnerability** in the GitHub repository. This creates a private report for the maintainers.
+## Dependencies and releases
 
-If that private route is unavailable, do not post vulnerability details publicly. Use a trusted
-private contact route you already have with the maintainer, or open a detail-free issue asking for
-private vulnerability reporting to be enabled. Do not invent or publish an email address for
-security reports.
+Review the root lockfile and run `bun audit`. Before a temporary tooling exception, check
+production dependencies and release artefacts. Require maintainer approval for the exact
+advisory and locked version, visible audit output, rationale, owner and CI-enforced expiry.
+Review scheduled findings before beta releases.
 
-Include, where safe:
-
-- the affected release, commit and platform;
-- a concise description of the impact and realistic threat prerequisites;
-- exact reproduction steps or a minimal proof of concept;
-- whether data was read, changed, deleted or sent to a remote service;
-- logs or screenshots with credentials, tokens, learner data and other personal data removed.
-
-Please allow time for triage, a fix and a coordinated release before public disclosure. We will
-acknowledge receipt through the private channel and may ask for further reproduction details. We do
-not promise a particular response time or bounty.
-
-## Dependency and release security
-
-Run `bun audit` against the root and relay lockfiles for dependency changes. Build tooling processes
-archives and release inputs, so development-only findings are not automatically harmless. A finding
-that cannot affect Lacuna needs a concrete rationale, an owner and a review date; blanket ignores are
-not an acceptable policy.
-
-Releases must be built from the exact commit whose checks passed. Keep per-platform artefact allowlists,
-checksums and the unsigned macOS status explicit. Do not claim signing, notarisation or automatic
-updates for a format that has not been tested.
+See [TLS rollout](docs/maintenance/tls-trust.md) and [release gates](docs/maintenance/release.md).

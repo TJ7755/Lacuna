@@ -1,5 +1,5 @@
 import { execFileSync } from 'node:child_process';
-import { existsSync, readFileSync } from 'node:fs';
+import { existsSync, lstatSync, readFileSync } from 'node:fs';
 import { basename, dirname, relative, resolve, sep } from 'node:path';
 import { fileURLToPath } from 'node:url';
 
@@ -68,26 +68,49 @@ export function checkRetiredPaths(files) {
     .map((file) => `${file}: attach PR evidence and change notes to the pull request instead`);
 }
 
+export function checkRepositoryText(file, text) {
+  const problems = [];
+  if (/\p{RGI_Emoji}/v.test(text)) problems.push(`${file}: remove emoji`);
+  if (/\bTODO\b/.test(text)) problems.push(`${file}: remove unfinished placeholder`);
+  if (/\.(?:mdx?|mdc)$/i.test(file) && /\/(?:Users|home)\/[\w.-]+\//.test(text))
+    problems.push(`${file}: replace private home path`);
+  return problems;
+}
+
 export function checkDocs(directory = root) {
   const files = execFileSync(
     'git',
-    ['ls-files', '-z', '--cached', '--others', '--exclude-standard', '--', 'docs', '*.md'],
+    ['ls-files', '-z', '--cached', '--others', '--exclude-standard'],
     {
       cwd: directory,
       encoding: 'utf8',
     },
   )
     .split('\0')
-    .filter((file) => file && existsSync(resolve(directory, file)));
-  const documents = files.filter(
-    (file) => file.endsWith('.md') && (file.startsWith('docs/') || !file.includes('/')),
-  );
-  const problems = [
-    ...checkRetiredPaths(files),
-    ...checkFileLinks(directory, [...new Set(documents)]),
-  ];
+    .filter(
+      (file) =>
+        file &&
+        basename(file).toUpperCase() !== 'MEMORIES.MD' &&
+        existsSync(resolve(directory, file)),
+    );
+  const problems = checkRetiredPaths(files);
+  const documents = [];
+  for (const file of new Set(files)) {
+    const path = resolve(directory, file);
+    if (!lstatSync(path, { throwIfNoEntry: false })?.isFile()) continue;
+    if (
+      /^(?:package-lock\.json|yarn\.lock|pnpm-lock\.yaml|bun\.lockb)$/.test(basename(file)) ||
+      (file !== 'bun.lock' && basename(file) === 'bun.lock')
+    )
+      problems.push(`${file}: use the root bun.lock`);
+    const bytes = readFileSync(path);
+    if (bytes.includes(0)) continue;
+    problems.push(...checkRepositoryText(file, bytes.toString()));
+    if (/\.(?:mdx?|mdc)$/i.test(file)) documents.push(file);
+  }
+  problems.push(...checkFileLinks(directory, documents));
   if (problems.length) throw new Error(problems.join('\n'));
-  console.log('Documentation file links pass');
+  console.log('Repository text and documentation links pass');
 }
 
 if (process.argv[1] && resolve(process.argv[1]) === fileURLToPath(import.meta.url)) {
