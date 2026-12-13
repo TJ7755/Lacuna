@@ -34,7 +34,7 @@
   position: absolute;
   inset: 0;
   z-index: -1;
-  background: #8cbcc8 url('/landing/pond.webp') center / cover;
+  background: #8cbcc8 url('/landing/pond.svg') center / cover;
   border-radius: 24px;
 }
 /* Let both examples contribute to the same track without exposing inactive controls. */

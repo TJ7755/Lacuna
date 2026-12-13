@@ -5,7 +5,7 @@
   justify-content: center;
   padding: max(128px, 17svh) 24px max(260px, 38svh);
   text-align: center;
-  background: #dce9e6 url('/landing/lake.webp') center bottom / 100% 100% no-repeat;
+  background: #dce9e6 url('/landing/lake.svg') center bottom / 100% 100% no-repeat;
   color: var(--landing-ink);
 }
 .motion-opening h1 {
