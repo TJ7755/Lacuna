@@ -72,7 +72,7 @@ it('uses per-Card recall instead of a final-only forecast before and after its p
       expect(result.current.sidebar?.forecasts[course.id]).toBeUndefined();
       expect(result.current.dashboard?.forecasts[course.id]).toBeUndefined();
       expect(result.current.sidebar?.forecasts[legacy.id]).toBeDefined();
-      clock.mockReturnValue(now + 11 * day);
+      clock.mockReturnValue(now + 15 * day);
       await db.courses.update(course.id, { name: 'Science after the first paper' });
       await waitFor(() =>
         expect(result.current.sidebar?.summaries[course.id].mastery).toBeLessThan(0.9),

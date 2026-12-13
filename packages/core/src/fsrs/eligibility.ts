@@ -12,6 +12,7 @@
 
 import { startOfDay } from '@lacuna/core/utils/datetime';
 import { resolveCardExamDates, type ExamDateContext } from '@lacuna/core/fsrs/examDate';
+import { cardExamHorizon } from '@lacuna/core/fsrs/horizon';
 import { simContext } from '@lacuna/core/fsrs/forwardSim';
 import { worthwhileAssessmentPractice } from '@lacuna/core/fsrs/assessmentTiming';
 import { makeEngine } from '@lacuna/core/fsrs/fsrs';
@@ -61,7 +62,9 @@ function newCardsIntroducedToday(
  * The set of cards a study session may serve right now for a deck: available cards,
  * with brand-new (state 0) cards rationed by the deck's `newCardsPerDay` cap. An
  * undefined/zero cap means unlimited. New cards are admitted oldest-first so the
- * deck's authored order is respected. Accepts any SchedulerConfig (a Deck or a Course).
+ * deck's authored order is respected. Reviewed cards without an upcoming exam date
+ * (steady retention or passed exam) enter only when due. Accepts any SchedulerConfig
+ * (a Deck or a Course).
  */
 export function studyPool(
   cards: Card[],
@@ -69,23 +72,28 @@ export function studyPool(
   now: number = Date.now(),
   activity?: ReviewActivity,
   budgetCards: Card[] = cards,
+  examDateContext?: ExamDateContext,
 ): Card[] {
   // Archived decks are withdrawn from all study, but their cards are retained and
   // still counted in progress/objective denominators (which use availableCards).
   if (deck.archived) return [];
   const available = availableCards(cards, now);
+  const eligible = available.filter(
+    (c) =>
+      c.state === 0 || isDue(c, now) || cardExamHorizon(c, deck, examDateContext, now) !== null,
+  );
   const cap = Math.floor(deck.newCardsPerDay ?? 0);
-  if (cap <= 0) return available; // unlimited
+  if (cap <= 0) return eligible; // unlimited
 
   const budget = Math.max(cap - newCardsIntroducedToday(budgetCards, now, activity), 0);
   const newAllowed = new Set(
-    available
+    eligible
       .filter((c) => c.state === 0)
       .sort((a, b) => a.createdAt - b.createdAt)
       .slice(0, budget)
       .map((c) => c.id),
   );
-  return available.filter((c) => c.state !== 0 || newAllowed.has(c.id));
+  return eligible.filter((c) => c.state !== 0 || newAllowed.has(c.id));
 }
 
 /** Exam-target practice, or scheduled work and new cards without a future exam. */

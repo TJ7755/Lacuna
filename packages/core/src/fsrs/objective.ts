@@ -22,7 +22,7 @@ import {
   type SimContext,
 } from '@lacuna/core/fsrs/forwardSim';
 import { averagePredictedRetrievability, masteryFraction } from '@lacuna/core/fsrs/progress';
-import { cardSchedulingHorizon } from '@lacuna/core/fsrs/horizon';
+import { cardExamHorizon } from '@lacuna/core/fsrs/horizon';
 import { availableCards } from '@lacuna/core/fsrs/eligibility';
 import { MASTERY_R } from '@lacuna/core/fsrs/params';
 import type { ExamDateContext } from '@lacuna/core/fsrs/examDate';
@@ -76,10 +76,18 @@ export function progressValue(
 
 /**
  * Scheduler sort key for a card under the deck's objective. Higher = serve sooner.
+ * Without an upcoming exam date (steady retention or passed exam), due reviews
+ * precede new cards and are ordered by lowest current retrievability R(now) first.
  */
 export function scoreCard(card: Card, oc: ObjectiveContext, now: number = Date.now()): number {
   const { deck, ctx } = oc;
-  const horizon = cardSchedulingHorizon(card, deck, oc.examDateContext, now);
+  const horizon = cardExamHorizon(card, deck, oc.examDateContext, now);
+
+  if (horizon === null) {
+    if (card.state === 0) return 0;
+    const rNow = rAtExam(card, now, now, ctx.model);
+    return 2 - (rNow ?? 0);
+  }
 
   if (oc.objective === 'expectedMarks') {
     // Greedy maximisation of Sigma R: serve the largest expected lift first.
@@ -120,8 +128,9 @@ export function sortByObjective(
 
 /**
  * Whether the session goal for the deck's objective has been reached.
- *  - securedTopics: every card is at or above 0.90 on exam day.
- *  - expectedMarks: no card offers a meaningful further gain in Sigma R.
+ *  - steady retention / passed exam: no card is new or due.
+ *  - securedTopics: every exam-bound card is at or above 0.90 on exam day.
+ *  - expectedMarks: no exam-bound card offers a meaningful further gain in Sigma R.
  */
 export function isObjectiveComplete(
   cards: Card[],
@@ -129,17 +138,18 @@ export function isObjectiveComplete(
   now: number = Date.now(),
 ): boolean {
   if (cards.length === 0) return true;
-  if (oc.objective === 'securedTopics') {
-    for (const card of cards) {
-      const horizon = cardSchedulingHorizon(card, oc.deck, oc.examDateContext, now);
+  for (const card of cards) {
+    const horizon = cardExamHorizon(card, oc.deck, oc.examDateContext, now);
+    if (horizon === null) {
+      if (card.state === 0 || card.due === null || card.due <= now) return false;
+      continue;
+    }
+    if (oc.objective === 'securedTopics') {
       const r = rAtExam(card, horizon, now, oc.ctx.model);
       if (r === null || r < MASTERY_R) return false;
+    } else if (deltaR(card, horizon, now, oc.ctx) >= EXPECTED_MARKS_EPSILON) {
+      return false;
     }
-    return true;
-  }
-  for (const card of cards) {
-    const horizon = cardSchedulingHorizon(card, oc.deck, oc.examDateContext, now);
-    if (deltaR(card, horizon, now, oc.ctx) >= EXPECTED_MARKS_EPSILON) return false;
   }
   return true;
 }

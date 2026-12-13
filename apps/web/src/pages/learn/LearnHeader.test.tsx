@@ -122,13 +122,13 @@ it.each([false, true])(
     expect(screen.queryByText(/75% forecast recall/)).not.toBeInTheDocument();
     expect(screen.getByRole('heading', { name: course.name })).toBeVisible();
     rerender(<LearnHeader {...props} menuOpen />);
-    for (const [examDate, horizon] of [
-      [undefined, 'in 7 days'],
-      [Date.now() - 86_400_000, 'in 7 days'],
-      [Date.now() + 86_400_000, 'at the exam'],
+    for (const [examDate, label] of [
+      [undefined, '75% current recall'],
+      [Date.now() - 86_400_000, '75% current recall'],
+      [Date.now() + 86_400_000, '75% forecast recall at the exam'],
     ] as const) {
       rerender(<LearnHeader {...props} singleDeck={{ ...course, examDate }} menuOpen />);
-      expect(screen.getByText(`75% forecast recall ${horizon}`)).toBeVisible();
+      expect(screen.getByText(label)).toBeVisible();
     }
     rerender(<LearnHeader {...props} predictedRecall={null} menuOpen />);
     expect(screen.queryByText(/forecast recall/)).not.toBeInTheDocument();

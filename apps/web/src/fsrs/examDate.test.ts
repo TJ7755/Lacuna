@@ -262,7 +262,7 @@ describe('resolveCardExamDate', () => {
     expect(resolveCardExamDate(card, ctx, first.examDate! + 1)).toBe(final.examDate);
     const afterFinal = final.examDate! + 1;
     expect(resolveCardExamDate(card, ctx, afterFinal)).toBeUndefined();
-    expect(cardSchedulingHorizon(card, course, ctx, afterFinal)).toBe(afterFinal + 7 * MS_PER_DAY);
+    expect(cardSchedulingHorizon(card, course, ctx, afterFinal)).toBe(afterFinal);
   });
 
   it('does not target an unrelated final after a Card has finished its own paper', () => {
@@ -308,9 +308,7 @@ describe('resolveCardExamDate', () => {
     ]);
     const betweenPapers = first.examDate! + 1;
     expect(resolveCardExamDate(cards[0], ctx, betweenPapers)).toBeUndefined();
-    expect(cardSchedulingHorizon(cards[0], course, ctx, betweenPapers)).toBe(
-      betweenPapers + 7 * MS_PER_DAY,
-    );
+    expect(cardSchedulingHorizon(cards[0], course, ctx, betweenPapers)).toBe(betweenPapers);
     const laterTest = makeExamDate({ id: 'school-test', examDate: NOW + 30 * MS_PER_DAY });
     expect(
       resolveCardExamDate(

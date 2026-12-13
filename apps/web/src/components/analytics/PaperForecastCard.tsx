@@ -1,7 +1,6 @@
 import { useId } from 'react';
 import type { PaperForecast } from '../../course/courseProgress';
 import { formatDate } from '../../utils/datetime';
-import { MAINTENANCE_HORIZON_DAYS } from '@lacuna/core/fsrs/horizon';
 import { Button } from '../ui/Button';
 import { SectionCard } from '../ui/SectionCard';
 
@@ -51,9 +50,7 @@ export function PaperForecastCard({
               <tr key={paper.assessments.map(({ id }) => id).join(',') || paper.date || 'undated'}>
                 <th scope="row" className="py-3 pr-3 font-normal">
                   {paper.date === undefined ? (
-                    <span className="text-ink-soft">
-                      {MAINTENANCE_HORIZON_DAYS}-day forecast (no exam date)
-                    </span>
+                    <span className="text-ink-soft">Current recall (no exam date)</span>
                   ) : (
                     <span className="flex flex-wrap items-center gap-x-2 gap-y-1">
                       <span className="tabular-nums">{formatDate(paper.date, timeZone)}</span>
