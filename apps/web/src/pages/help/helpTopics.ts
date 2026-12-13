@@ -95,7 +95,7 @@ export const helpTopics: readonly HelpTopic[] = [
     group: 'Studying',
     question: 'How should I grade an answer?',
     answer:
-      'Try to recall the answer before revealing it, then grade honestly: if you were not sure, mark it wrong. Silent grading uses Yes or No and your response time; manual grading lets you choose Again, Hard, Good or Easy. Change grading mode in Settings under Study behaviour.',
+      'Try to recall the answer before revealing it, then grade honestly: if you were not sure, mark it wrong. Silent grading maps Yes to Good, No to Again, and a correct answer with a lines-mode hint to Hard; manual grading lets you choose Again, Hard, Good or Easy. Change grading mode in Settings under Study behaviour.',
     keywords: ['correct', 'incorrect', 'silent', 'manual', 'reveal'],
     action: { label: 'Study settings', to: '/settings#settings-study' },
   },

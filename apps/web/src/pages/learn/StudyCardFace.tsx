@@ -3,7 +3,6 @@ import type { Card, Occlusion } from '@lacuna/core/db/types';
 import { MarkdownView } from '../../components/markdown/MarkdownView';
 import { CardContent } from '../../components/cards/CardContent';
 import { LineHintButton, LineHintDisplay } from '../../components/learn/LineHint';
-import { HINT_TIME_PENALTY_SEC } from '@lacuna/core/fsrs/grading';
 import type { AnswerStrictness } from '../../state/answerStrictness';
 import { typedComparisonOptions } from './typedRecall';
 import { typingExpectedAnswer } from './sessionCardCapabilities';
@@ -137,8 +136,7 @@ export function StudyCardFace({
               />
               {hintAffectsScheduling && (
                 <p className="mx-auto mt-2 max-w-prose text-center text-xs text-ink-faint">
-                  Hints add {HINT_TIME_PENALTY_SEC} seconds to the response time used for silent
-                  grading.
+                  Using a hint grades a correct answer as Hard.
                 </p>
               )}
             </>

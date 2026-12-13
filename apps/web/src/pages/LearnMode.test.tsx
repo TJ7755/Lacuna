@@ -99,7 +99,7 @@ describe('LearnMode scope', () => {
         expect(finished.mock.calls[0][0]).toMatchObject({ reachedGoal: true });
         const reviews = await storedReviewsForCard(due.id);
         expect(reviews).toHaveLength(1);
-        expect(reviews[0]).toMatchObject({ grade: 2, correct: true });
+        expect(reviews[0]).toMatchObject({ grade: 3, correct: true });
         expect((await db.cards.get(due.id))!.due).toBeGreaterThan(Date.now());
         expect(await storedReviewsForCard(future.id)).toHaveLength(0);
         expect(await storedReviewsForCard(unseen.id)).toHaveLength(0);

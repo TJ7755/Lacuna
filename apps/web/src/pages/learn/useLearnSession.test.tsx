@@ -252,7 +252,7 @@ describe('useLearnSession answer boundary', () => {
     },
   );
 
-  it('uses the course-keyed calibration row for a course session', async () => {
+  it('records pass/fail Good and updates the course-keyed performance row', async () => {
     const course = await createCourse('Biology');
     const lesson = await createLesson(course.id, 'Cells');
     const card = await createLessonCard(course.id, lesson.id, 'front_back', 'Question', 'Answer');
@@ -299,15 +299,16 @@ describe('useLearnSession answer boundary', () => {
         await result.current.answer(true);
       });
       expect(await db.reviewHistory.where('cardId').equals(card.id).first()).toMatchObject({
-        grade: 4,
+        grade: 3,
       });
+      expect((await db.coursePerformance.get(course.id))?.totalCorrectReviews).toBe(21);
     } finally {
       unmount?.();
       nowSpy.mockRestore();
     }
   });
 
-  it('records a Simple Learn answer as a timing-graded canonical FSRS review', async () => {
+  it('records a Simple Learn answer as a pass/fail canonical FSRS review', async () => {
     const course = await createCourse('Simple scheduling');
     const lesson = await createLesson(course.id, 'Cells');
     const card = await createLessonCard(course.id, lesson.id, 'front_back', 'Nucleus', 'DNA');
@@ -357,7 +358,7 @@ describe('useLearnSession answer boundary', () => {
       expect(reviews[0]).toMatchObject({
         sessionId: 'simple-session',
         sessionKind: 'practice',
-        grade: 4,
+        grade: 3,
         correct: true,
         responseTimeSec: 10,
       });
@@ -366,7 +367,7 @@ describe('useLearnSession answer boundary', () => {
           fastCardId,
           slowCardId,
         ])?.events,
-      ).toEqual([expect.objectContaining({ cardId: fastCardId, grade: 4 })]);
+      ).toEqual([expect.objectContaining({ cardId: fastCardId, grade: 3 })]);
       expect((await db.cards.get(fastCardId))?.reps).toBe(1);
 
       await waitFor(() => expect(rendered.result.current.current?.id).toBe(slowCardId));
@@ -376,7 +377,7 @@ describe('useLearnSession answer boundary', () => {
       await act(async () => {
         await rendered.result.current.answer(true);
       });
-      expect((await db.reviewHistory.where('cardId').equals(slowCardId).first())?.grade).toBe(2);
+      expect((await db.reviewHistory.where('cardId').equals(slowCardId).first())?.grade).toBe(3);
       expect((await db.cards.get(slowCardId))?.reps).toBe(1);
     } finally {
       rendered.unmount();

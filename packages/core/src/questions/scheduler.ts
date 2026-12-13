@@ -6,6 +6,7 @@ import {
   type QuestionAttempt,
   type QuestionDefinition,
   type QuestionScheduleState,
+  type QuestionSchedulerVersion,
 } from '@lacuna/core/questions/types';
 
 export interface QuestionReviewResult {
@@ -38,10 +39,16 @@ function hash(value: string): string {
 }
 
 /** Fingerprint the complete deterministic configuration, not merely FSRS weights. */
-export function questionSchedulerConfigFingerprint(params: FsrsParameters): string {
+export function questionSchedulerConfigFingerprint(
+  params: FsrsParameters,
+  schedulerVersion?: QuestionSchedulerVersion,
+): string {
   const config = normaliseQuestionSchedulerConfig(params);
+  const version =
+    schedulerVersion ??
+    (config.w.length === 21 ? 'fsrs-6-question-v1' : QUESTION_SCHEDULER_VERSION);
   const serialised = JSON.stringify([
-    config.w.length === 21 ? 'fsrs-6-question-v1' : QUESTION_SCHEDULER_VERSION,
+    version,
     config.w,
     config.requestRetention,
     config.enable_fuzz,
@@ -67,17 +74,23 @@ export function emptyQuestionSchedule(): QuestionScheduleState {
   };
 }
 
+/** Legacy fsrs-7-question-v1 receipts clamped learning steps; v2+ lets FSRS-7 override them. */
+export function questionAllowsModelOverride(schedulerVersion?: QuestionSchedulerVersion): boolean {
+  return schedulerVersion !== 'fsrs-7-question-v1';
+}
+
 /** Apply one Question grade without reading or writing Card state. */
 export function scheduleQuestionReview(
   schedule: QuestionScheduleState,
   grade: Grade,
   params: FsrsParameters,
   now: number,
+  options?: { allowModelOverride?: boolean },
 ): QuestionReviewResult {
   const schedulerConfig = normaliseQuestionSchedulerConfig(params);
   // Historical receipts remain immutable; their single-trace weights cannot seed FSRS-7.
   if (schedulerConfig.w.length === 21) schedulerConfig.w = [...FSRS7_DEFAULT_WEIGHTS];
-  const engine = makeEngine(schedulerConfig);
+  const engine = makeEngine(schedulerConfig, options);
   const result = applyReview(engine, schedule, grade, now);
 
   return {
@@ -155,13 +168,16 @@ export function replayQuestionSchedule(
     }
     if (
       attempt.schedulerConfigFingerprint &&
-      attempt.schedulerConfigFingerprint !== questionSchedulerConfigFingerprint(activeConfig)
+      attempt.schedulerConfigFingerprint !==
+        questionSchedulerConfigFingerprint(activeConfig, attempt.schedulerVersion)
     ) {
       throw new Error(
         `Question attempt ${attempt.id} has an invalid scheduler configuration fingerprint.`,
       );
     }
-    schedule = scheduleQuestionReview(schedule, effect.grade, activeConfig, answeredAt).schedule;
+    schedule = scheduleQuestionReview(schedule, effect.grade, activeConfig, answeredAt, {
+      allowModelOverride: questionAllowsModelOverride(attempt.schedulerVersion),
+    }).schedule;
   }
 
   return schedule;

@@ -23,52 +23,29 @@ function performance(
 
 describe('gradeFromResponse', () => {
   it('always grades an incorrect response as Again', () => {
-    expect(gradeFromResponse(false, 0, undefined)).toBe(1);
-    expect(gradeFromResponse(false, 100, performance(20, 10, 4))).toBe(1);
+    expect(gradeFromResponse(false)).toBe(1);
+    expect(gradeFromResponse(false, true)).toBe(1);
   });
 
-  describe.each([0, 1, 2, 19])('with %i correct reviews', (totalCorrectReviews) => {
-    it.each([
-      [2.999, 4],
-      [3, 3],
-      [8, 3],
-      [8.001, 2],
-    ] as const)('grades a response at %s seconds as %i', (responseTimeSec, expected) => {
-      expect(gradeFromResponse(true, responseTimeSec, performance(totalCorrectReviews))).toBe(
-        expected,
-      );
-    });
-  });
-
-  describe('with 20 correct reviews', () => {
-    const calibratedPerformance = performance(20, 10, 4);
-
-    it.each([
-      [6.999, 4],
-      [7, 3],
-      [13, 3],
-      [13.001, 2],
-    ] as const)('grades a response at %s seconds as %i', (responseTimeSec, expected) => {
-      expect(gradeFromResponse(true, responseTimeSec, calibratedPerformance)).toBe(expected);
-    });
+  it('grades a correct unhinted response as Good and a hinted response as Hard', () => {
+    expect(gradeFromResponse(true)).toBe(3);
+    expect(gradeFromResponse(true, false)).toBe(3);
+    expect(gradeFromResponse(true, true)).toBe(2);
   });
 });
 
 describe('gradeFromMarks', () => {
   it.each([
-    { marksEarned: 4, marksAvailable: 4, responseTimeSec: 2.999, selfCorrected: false, grade: 4 },
-    { marksEarned: 4, marksAvailable: 4, responseTimeSec: 3, selfCorrected: false, grade: 3 },
-    { marksEarned: 4, marksAvailable: 4, responseTimeSec: 20, selfCorrected: true, grade: 3 },
-    { marksEarned: 3, marksAvailable: 4, responseTimeSec: 2, selfCorrected: true, grade: 2 },
-    { marksEarned: 1, marksAvailable: 4, responseTimeSec: 20, selfCorrected: true, grade: 2 },
-    { marksEarned: 3, marksAvailable: 4, responseTimeSec: 2, selfCorrected: false, grade: 1 },
-    { marksEarned: 0, marksAvailable: 4, responseTimeSec: 2, selfCorrected: true, grade: 1 },
+    { marksEarned: 4, marksAvailable: 4, selfCorrected: false, grade: 3 },
+    { marksEarned: 4, marksAvailable: 4, selfCorrected: true, grade: 3 },
+    { marksEarned: 3, marksAvailable: 4, selfCorrected: true, grade: 2 },
+    { marksEarned: 1, marksAvailable: 4, selfCorrected: true, grade: 2 },
+    { marksEarned: 3, marksAvailable: 4, selfCorrected: false, grade: 1 },
+    { marksEarned: 0, marksAvailable: 4, selfCorrected: true, grade: 1 },
   ])(
-    'maps $marksEarned/$marksAvailable marks at $responseTimeSec seconds to grade $grade',
-    ({ marksEarned, marksAvailable, responseTimeSec, selfCorrected, grade }) => {
-      expect(gradeFromMarks(marksEarned, marksAvailable, responseTimeSec, selfCorrected)).toBe(
-        grade,
-      );
+    'maps $marksEarned/$marksAvailable marks (selfCorrected=$selfCorrected) to grade $grade',
+    ({ marksEarned, marksAvailable, selfCorrected, grade }) => {
+      expect(gradeFromMarks(marksEarned, marksAvailable, selfCorrected)).toBe(grade);
     },
   );
 
@@ -80,15 +57,8 @@ describe('gradeFromMarks', () => {
     [-1, 4],
     [5, 4],
   ])('grades invalid marks %s/%s as Again', (marksEarned, marksAvailable) => {
-    expect(gradeFromMarks(marksEarned, marksAvailable, 2, true)).toBe(1);
+    expect(gradeFromMarks(marksEarned, marksAvailable, true)).toBe(1);
   });
-
-  it.each([Number.NaN, Number.POSITIVE_INFINITY, -0.001])(
-    'does not award Easy for an invalid response time of %s',
-    (responseTimeSec) => {
-      expect(gradeFromMarks(1, 1, responseTimeSec, false)).toBe(3);
-    },
-  );
 });
 
 describe('emptyPerformance', () => {

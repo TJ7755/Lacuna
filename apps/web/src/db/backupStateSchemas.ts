@@ -274,7 +274,9 @@ export const stateSchemas = {
       object({ kind: z.literal('included-in-opaque-baseline') }),
       object({ kind: z.literal('none') }),
     ]),
-    schedulerVersion: z.enum(['fsrs-6-question-v1', 'fsrs-7-question-v1']).optional(),
+    schedulerVersion: z
+      .enum(['fsrs-6-question-v1', 'fsrs-7-question-v1', 'fsrs-7-question-v2'])
+      .optional(),
     gradeMappingVersion: z.literal('full-good-otherwise-again-v1').optional(),
     schedulerConfigFingerprint: text.optional(),
     schedulerConfig: parameters.optional(),

@@ -10,7 +10,11 @@ import type { QuestionSetQuestion } from '@lacuna/core/questions/questionSets';
 import { activeTechniqueIds, type TechniqueId } from '@lacuna/core/questions/techniqueTags';
 import type { QuestionScheduleState } from '@lacuna/core/questions/types';
 import { questionPresentationFingerprint } from './generators/declarative';
-import { emptyQuestionSchedule, scheduleQuestionReview } from '@lacuna/core/questions/scheduler';
+import {
+  emptyQuestionSchedule,
+  questionAllowsModelOverride,
+  scheduleQuestionReview,
+} from '@lacuna/core/questions/scheduler';
 
 function nodes(question: QuestionSetQuestion) {
   return [
@@ -124,6 +128,7 @@ export function deriveTechniqueSchedules(
           grade,
           snapshot.schedulerConfig,
           snapshot.recordedAt,
+          { allowModelOverride: questionAllowsModelOverride(snapshot.schedulerVersion) },
         ).schedule,
       );
     }

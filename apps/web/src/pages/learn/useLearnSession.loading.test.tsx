@@ -225,13 +225,13 @@ describe('useLearnSession pool preparation', () => {
         await result.current.answer(true);
       });
       expect(await db.reviewHistory.where('cardId').equals(card.id).first()).toMatchObject({
-        grade: 2,
+        grade: 3,
         correct: true,
       });
       expect((await db.cards.get(card.id))!.due).toBeGreaterThan(Date.now());
       await waitFor(() => expect(result.current.phase).toBe('finished'));
       expect(result.current.summary?.events).toEqual([
-        expect.objectContaining({ cardId: card.id, grade: 2, correct: true }),
+        expect.objectContaining({ cardId: card.id, grade: 3, correct: true }),
       ]);
     } finally {
       unmount();

@@ -1,10 +1,6 @@
 import type { Card, Grade, SchedulerConfig, UserPerformance } from '@lacuna/core/db/types';
 import type { ExamDateContext } from '@lacuna/core/fsrs/examDate';
-import {
-  gradeFromMarks,
-  gradeFromResponse,
-  HINT_TIME_PENALTY_SEC,
-} from '@lacuna/core/fsrs/grading';
+import { gradeFromMarks, gradeFromResponse } from '@lacuna/core/fsrs/grading';
 import { reviewFeedbackMessage, reviewRetentionMessage } from '../../fsrs/gradingFeedback';
 import type { MachineMarkedAnswer } from './types';
 export type AnswerInput = boolean | Grade | MachineMarkedAnswer;
@@ -21,41 +17,30 @@ export function answerCorrect(input: AnswerInput): boolean {
 
 /**
  * The FSRS grade for an answer. Machine-marked answers are graded from their marks,
- * a manual grade is taken as given, and otherwise the grade is inferred from
- * correctness and timing. Hint use only nudges that inferred grade; the true response
- * time is what is persisted and calibrated on.
+ * a manual grade is taken as given, and otherwise silent mode uses pass/fail (Good/Again)
+ * with hinted correct answers graded Hard.
  */
 export function answerGrade({
   machineMarked,
   manualGrade,
   correct,
-  responseTimeSec,
   hintUsed,
-  performance,
 }: {
   machineMarked: MachineMarkedAnswer | null;
   manualGrade: Grade | null;
   correct: boolean;
-  responseTimeSec: number;
+  responseTimeSec?: number;
   hintUsed: boolean;
-  performance: UserPerformance | undefined;
+  performance?: UserPerformance | undefined;
 }): Grade {
   if (machineMarked) {
     return gradeFromMarks(
       machineMarked.marksEarned,
       machineMarked.marksAvailable,
-      responseTimeSec,
       machineMarked.selfCorrected ?? false,
     );
   }
-  return (
-    manualGrade ??
-    gradeFromResponse(
-      correct,
-      hintUsed ? responseTimeSec + HINT_TIME_PENALTY_SEC : responseTimeSec,
-      performance,
-    )
-  );
+  return manualGrade ?? gradeFromResponse(correct, hintUsed);
 }
 
 /** The undo availability and learner-facing message for a scheduled review. */

@@ -42,15 +42,17 @@ export type SchedulingMemory = Pick<
 > & { id?: string; stabilityFast?: number | null };
 
 /** Preserve the configured learning, fuzzing and interval policies. */
-export function makeEngine(params: FsrsParameters): FsrsEngine {
+export function makeEngine(
+  params: FsrsParameters,
+  options?: { allowModelOverride?: boolean },
+): FsrsEngine {
   return definition.create({
     config: {
       weights: params.w,
       fractionalDays: true,
       desiredRetention: params.requestRetention,
       enableShortTerm: true,
-      // Retain configured learning steps during the model upgrade.
-      allowModelOverride: false,
+      allowModelOverride: options?.allowModelOverride ?? true,
       enableFuzz: params.enable_fuzz,
       maximumInterval: params.maximum_interval,
       learningSteps: params.learning_steps as StepUnit[],
