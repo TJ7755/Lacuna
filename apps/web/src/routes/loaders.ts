@@ -103,3 +103,6 @@ export const loadQuestionSetPractice = () =>
 
 export const loadPupilClassPage = () =>
   import('../pages/PupilClassPage').then((module) => ({ default: module.PupilClassPage }));
+
+export const loadNotFound = () =>
+  import('../pages/NotFound').then((module) => ({ default: module.NotFound }));

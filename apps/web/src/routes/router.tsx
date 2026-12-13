@@ -7,7 +7,6 @@ import { AppShell } from '../components/layout/AppShell';
 import { ErrorBoundary } from '../components/layout/ErrorBoundary';
 import { RouteTransition } from '../components/layout/RouteTransition';
 import { Dashboard } from '../pages/Dashboard';
-import { NotFound } from '../pages/NotFound';
 import { LazyRoute } from './LazyRoute';
 import { PageLoadingBoundary } from '../components/ui/PageLoadingBoundary';
 import { LegacyBankRedirect } from './LegacyBankRedirect';
@@ -43,6 +42,7 @@ import {
   loadShareLinkPage,
   loadLanding,
   loadPupilClassPage,
+  loadNotFound,
 } from './loaders';
 
 // Keep the dashboard as the only eager page. Every other route is loaded on demand
@@ -87,6 +87,7 @@ const Privacy = lazy(() =>
 const Terms = lazy(() =>
   import('../pages/publicPages').then((module) => ({ default: module.Terms })),
 );
+const NotFound = lazy(loadNotFound);
 
 function lazyRoute(Component: ComponentType, study = false) {
   return (
@@ -252,7 +253,6 @@ export const router = createHashRouter([
             path: 'course/:courseId/lesson/:lessonId/occlusion/new',
             element: courseAccessRoute(<OcclusionEditor />),
           },
-          { path: '*', element: <NotFound /> },
         ],
       },
       {
@@ -308,6 +308,11 @@ export const router = createHashRouter([
         // A Simple lesson session for cards not yet exposed in that lesson.
         path: '/lesson/:lessonId/learn',
         element: courseAccessRoute(isolatedRoute('the Learn session', <LearnMode />), true),
+      },
+      {
+        // Unknown hash routes present the same full-screen 404 screen outside the shell.
+        path: '*',
+        element: isolatedRoute('page not found', lazyRoute(NotFound)),
       },
     ],
   },
