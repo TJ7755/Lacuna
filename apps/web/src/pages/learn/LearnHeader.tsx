@@ -181,7 +181,12 @@ export function LearnHeader({
   cardCompletion?: { completed: number; total: number };
   quietCardPractice?: boolean;
   studyHeading?: string;
-  reviewBlock?: { total: number; outcomes: readonly SessionCardOutcome[]; active: boolean };
+  reviewBlock?: {
+    initialCount: number;
+    total: number;
+    outcomes: readonly SessionCardOutcome[];
+    active: boolean;
+  };
   /** What each segment represents in the spoken position. */
   segmentNoun?: string;
 }) {
@@ -221,13 +226,14 @@ export function LearnHeader({
   // A continuous review pool can span the whole course. Keep the animated slots
   // for short pools, where each attempt (including a retry) gets its own segment.
   const reviewSegments =
-    reviewBlock && reviewBlock.total <= 50
+    reviewBlock && reviewBlock.initialCount <= 50
       ? {
           cardIds: Array.from({ length: reviewBlock.total }, (_, index) => String(index)),
           outcomes: new Map(reviewBlock.outcomes.map((outcome, index) => [String(index), outcome])),
           currentCardIds: reviewBlock.active ? [String(reviewBlock.outcomes.length)] : [],
           ...reviewProgress,
           noun: 'Review',
+          windowLimit: reviewBlock.initialCount,
         }
       : undefined;
   // Segmented practice names the card's place in the bar, as its announcement does. Other
@@ -323,10 +329,11 @@ export function LearnHeader({
           </span>
         )}
 
-        {cardActions && (
+        {(cardActions || quietCardPractice) && (
           <div className={cn('relative', menuOpen && 'z-30')}>
             <button
               ref={menuTrigger}
+              disabled={!cardActions}
               type="button"
               onClick={() => setMenuOpen(!menuOpen)}
               aria-label="Card actions"
@@ -346,7 +353,8 @@ export function LearnHeader({
               </motion.span>
             </button>
             <AnimatePresence>
-              {menuOpen &&
+              {cardActions &&
+                menuOpen &&
                 current &&
                 (isTouchMode ? (
                   <TouchMenuSheet

@@ -1,4 +1,4 @@
-import { useCallback, useId, type RefObject } from 'react';
+import { useCallback, useId, useState, type RefObject } from 'react';
 import { AnimatePresence, m as motion } from 'motion/react';
 import type { Card, ItemPayload } from '@lacuna/core/db/types';
 import { LessonChoiceControls } from './LessonChoiceControls';
@@ -113,6 +113,7 @@ export function LearnStudyPhase({
     sessionCardOutcomes,
     reviewBlockSize,
     reviewEvents,
+    previousReviewOutcomes,
     currentCardIds,
     canEditCurrent,
     openEdit,
@@ -182,13 +183,18 @@ export function LearnStudyPhase({
     },
     [cardTransitionRef, continueIntroduction, serial],
   );
+  const [initialReviewCount] = useState(reviewBlockSize);
   const reviewBlock =
     quietCardPractice && !isSimpleMode
       ? {
-          outcomes: reviewEvents.map<SessionCardOutcome>((review) =>
-            review.correct ? 'correct' : 'wrong',
-          ),
-          total: reviewBlockSize,
+          outcomes: [
+            ...previousReviewOutcomes,
+            ...reviewEvents.map<SessionCardOutcome>((review) =>
+              review.correct ? 'correct' : 'wrong',
+            ),
+          ],
+          initialCount: initialReviewCount,
+          total: previousReviewOutcomes.length + reviewBlockSize,
           active: phase !== 'finished' && reviewEvents.length < reviewBlockSize,
         }
       : undefined;
