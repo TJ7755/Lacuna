@@ -22,7 +22,6 @@ function routeTransitionKey(pathname: string): string {
   if (pathname === '/welcome') return 'welcome';
   if (pathname === '/download') return 'download';
   if (
-    pathname === '/learn' ||
     /^\/course\/[^/]+\/(?:study|learn|questions\/learn)$/.test(pathname) ||
     /^\/lesson\/[^/]+\/learn$/.test(pathname)
   ) {

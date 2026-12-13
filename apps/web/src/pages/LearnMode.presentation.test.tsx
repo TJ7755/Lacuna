@@ -57,10 +57,11 @@ describe('LearnMode presentation', () => {
 
   it('keeps practice-session chrome and grading controls mounted while Yes and No replace the card surface', async () => {
     const now = Date.now();
-    const deck = await createCourse('Continuous practice');
+    const deck = await createCourse('Continuous practice', { learnFirst: false });
+    const deckLesson = await createLesson(deck.id, 'Lesson');
     await db.schedulingUnits.update(deck.id, { examDate: now + 7 * 24 * 60 * 60 * 1000 });
     for (const question of ['First question', 'Second question', 'Third question']) {
-      const card = await createCard(deck.id, 'front_back', question, 'Answer');
+      const card = await createCard(deckLesson.id, 'front_back', question, 'Answer');
       await db.cards.update(card.id, {
         stability: 2,
         stabilityFast: 1.6,
@@ -76,9 +77,9 @@ describe('LearnMode presentation', () => {
       <ThemeProvider>
         <AccentProvider>
           <ToastProvider>
-            <MemoryRouter initialEntries={['/learn']}>
+            <MemoryRouter initialEntries={[`/course/${deck.id}/learn`]}>
               <Routes>
-                <Route path="/learn" element={<LearnMode />} />
+                <Route path="/course/:courseId/learn" element={<LearnMode />} />
               </Routes>
             </MemoryRouter>
           </ToastProvider>
@@ -157,16 +158,17 @@ describe('LearnMode presentation', () => {
 
   it('portals touch card actions outside the sticky study header', async () => {
     localStorage.setItem('lacuna.inputMode', 'touch');
-    const deck = await createCourse('Touch actions');
-    await createCard(deck.id, 'front_back', 'Touch question', 'Touch answer');
+    const deck = await createCourse('Touch actions', { learnFirst: false });
+    const deckLesson = await createLesson(deck.id, 'Lesson');
+    await createCard(deckLesson.id, 'front_back', 'Touch question', 'Touch answer');
 
     render(
       <ThemeProvider>
         <AccentProvider>
           <ToastProvider>
-            <MemoryRouter initialEntries={['/learn']}>
+            <MemoryRouter initialEntries={[`/course/${deck.id}/learn`]}>
               <Routes>
-                <Route path="/learn" element={<LearnMode />} />
+                <Route path="/course/:courseId/learn" element={<LearnMode />} />
               </Routes>
             </MemoryRouter>
           </ToastProvider>

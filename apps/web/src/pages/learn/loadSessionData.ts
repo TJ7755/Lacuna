@@ -32,7 +32,6 @@ interface SessionDataRequest {
   plannedRevision: boolean;
   isSimpleMode: boolean;
   introduceNewCards: boolean;
-  isGlobal: boolean;
   mode: LearnModeType;
   simpleSessionScope: SimpleSessionScope;
   markLoad: (stage: string) => void;
@@ -53,7 +52,6 @@ export async function loadSessionData(request: SessionDataRequest) {
     plannedRevision,
     isSimpleMode,
     introduceNewCards,
-    isGlobal,
     mode,
     simpleSessionScope,
   } = request;
@@ -68,7 +66,6 @@ export async function loadSessionData(request: SessionDataRequest) {
   units.forEach((unit, index) =>
     performance.set(unit.id, perfs[index] ?? emptyPerformance(unit.id)),
   );
-  const schedulingUnits = new Map(units.map((unit) => [unit.id, unit]));
   const schedulingConfig:
     (SchedulerConfig & { dailyReviewGoal?: number; sessionTimeLimitMinutes?: number }) | null =
     sessionUnits.length === 1 && 'config' in sessionUnits[0] ? sessionUnits[0].config : null;
@@ -150,9 +147,7 @@ export async function loadSessionData(request: SessionDataRequest) {
             : `No cards matching ${filterLabel} to study`
           : cards.length > 0
             ? 'No cards are currently eligible to study'
-            : !isGlobal
-              ? progressHeading(units[0])
-              : 'Predicted readiness across all courses',
+            : progressHeading(units[0]),
         focusFraction: 1,
         reachedGoal: practiceAlreadySecured,
         limitReached: false,
@@ -160,12 +155,9 @@ export async function loadSessionData(request: SessionDataRequest) {
       },
     };
   } else {
-    const cardUnitIds = new Set(serveableCards.map((card) => card.schedulingUnitId));
-    const activeUnits = isGlobal ? units.filter((unit) => cardUnitIds.has(unit.id)) : units;
     const hasReached = (setting: 'maxReviewsPerDay' | 'dailyReviewGoal') =>
-      activeUnits.some((unit) => {
-        const config = isGlobal ? unit : schedulingConfig;
-        const threshold = config?.[setting];
+      units.some((unit) => {
+        const threshold = schedulingConfig?.[setting];
         return Boolean(threshold && (reviewsByDeck.get(unit.id) ?? 0) >= threshold);
       });
     const limitReached = !isSimpleMode && hasReached('maxReviewsPerDay');
@@ -181,9 +173,7 @@ export async function loadSessionData(request: SessionDataRequest) {
           events: [],
           masteryBefore: initialProgress,
           masteryAfter: initialProgress,
-          objectiveLabel: isGlobal
-            ? 'Predicted readiness across all courses'
-            : progressHeading(units[0]),
+          objectiveLabel: progressHeading(units[0]),
           focusFraction: 1,
           reachedGoal: limitReached || goalReached ? !limitReached && goalReached : true,
           limitReached,
@@ -200,7 +190,6 @@ export async function loadSessionData(request: SessionDataRequest) {
     courseChoiceCards: introduction ? (source.courseChoiceCards ?? []) : [],
     lessonChoiceCards: introduction ? (source.lessonMembers ?? []) : [],
     performance,
-    schedulingUnits,
     schedulingConfig,
     context,
     answerModeLessons,

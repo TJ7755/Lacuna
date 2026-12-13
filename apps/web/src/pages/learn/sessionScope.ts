@@ -17,7 +17,6 @@ export interface LearnSessionScopeInput {
 export interface LearnSessionScope {
   isLessonScoped: boolean;
   isCourseScoped: boolean;
-  isGlobal: boolean;
   requestScopeLessonIdsKey: string | undefined;
   filterParamsKey: string;
   simpleSessionScope: SimpleSessionScope;
@@ -27,7 +26,6 @@ export interface LearnSessionScope {
 export function resolveLearnSessionScope(input: LearnSessionScopeInput): LearnSessionScope {
   const isLessonScoped = Boolean(input.lessonId);
   const isCourseScoped = Boolean(input.courseId) && !isLessonScoped;
-  const isGlobal = !isLessonScoped && !isCourseScoped;
   const requestScopeLessonIdsKey = input.requestScopeLessonIds?.join('\0');
   const filterParamsKey = input.filterParams.join('\0');
 
@@ -61,17 +59,12 @@ export function resolveLearnSessionScope(input: LearnSessionScopeInput): LearnSe
       tag: input.tagFilter ?? undefined,
     };
   } else {
-    simpleSessionScope = {
-      kind: 'global',
-      filters: input.filterParams,
-      tag: input.tagFilter ?? undefined,
-    };
+    throw new Error('Study requires a course or lesson.');
   }
 
   return {
     isLessonScoped,
     isCourseScoped,
-    isGlobal,
     requestScopeLessonIdsKey,
     filterParamsKey,
     simpleSessionScope,

@@ -1,5 +1,11 @@
 import { fireEvent, render, screen, waitFor } from '@testing-library/react';
-import { createMemoryRouter, Outlet, RouterProvider, useSearchParams } from 'react-router-dom';
+import {
+  createMemoryRouter,
+  matchRoutes,
+  Outlet,
+  RouterProvider,
+  useSearchParams,
+} from 'react-router-dom';
 import { expect, it } from 'vitest';
 import { router } from './router';
 
@@ -41,4 +47,11 @@ it('preserves every typed character and focus while updating the current page qu
     view.unmount();
     memory.dispose();
   }
+});
+
+it('retires cross-course study while preserving course and lesson routes', () => {
+  const pattern = (url: string) => matchRoutes(router.routes, url)?.at(-1)?.route.path;
+  expect(pattern('/learn?filter=due')).toBe('*');
+  expect(pattern('/course/one/learn')).toBe('/course/:courseId/learn');
+  expect(pattern('/lesson/two/learn')).toBe('/lesson/:lessonId/learn');
 });

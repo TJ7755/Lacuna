@@ -16,7 +16,7 @@ interface SessionLoadTarget {
 /** Owns the cancellable source/metadata pipeline and its startup measurements. */
 export function startSessionLoad(
   options: SessionRuntimeParams,
-  scope: { isGlobal: boolean; simpleSessionScope: SimpleSessionScope },
+  { simpleSessionScope }: { simpleSessionScope: SimpleSessionScope },
   target: SessionLoadTarget,
 ): () => void {
   let cancelled = false;
@@ -58,9 +58,8 @@ export function startSessionLoad(
       plannedRevision: options.plannedRevision,
       isSimpleMode: options.isSimpleMode,
       introduceNewCards: options.introduceNewCards ?? false,
-      isGlobal: scope.isGlobal,
       mode: options.mode,
-      simpleSessionScope: scope.simpleSessionScope,
+      simpleSessionScope,
       markLoad,
     });
     if (!cancelled) target.ready(source, data, markLoad);

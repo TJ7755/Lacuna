@@ -96,8 +96,6 @@ export type SessionEventInput =
       event: SessionEvent;
       eventId: string;
       recorded: boolean;
-      deckId: string;
-      global: boolean;
       now: number;
       revisionWindowEndsAt?: number;
       hasRevisionPlan: boolean;
@@ -340,26 +338,8 @@ export function transitionSession(
             windowEndsAt: event.revisionWindowEndsAt,
           },
         );
-        // Failed revision cards cool down like any other failure; without this a
-        // failed card is served again immediately (see the eligible filter below).
-        if (event.event.grade === 1) {
-          applyCooldown(
-            cooldowns,
-            event.card.id,
-            event.global
-              ? cards.filter((card) => card.schedulingUnitId === event.deckId).length
-              : cards.length,
-          );
-        }
-      } else if (event.event.grade === 1) {
-        applyCooldown(
-          cooldowns,
-          event.card.id,
-          event.global
-            ? cards.filter((card) => card.schedulingUnitId === event.deckId).length
-            : cards.length,
-        );
       }
+      if (event.event.grade === 1) applyCooldown(cooldowns, event.card.id, cards.length);
       decrementCooldowns(cooldowns, event.card.id);
       return {
         state: {

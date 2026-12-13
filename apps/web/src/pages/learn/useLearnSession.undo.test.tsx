@@ -477,11 +477,12 @@ describe('useLearnSession Undo presentation', () => {
   );
 
   it("clears the next card's typed answer and hints when restoring the previous card", async () => {
-    const course = await createCourse('Vocabulary', { newCardsPerDay: 2 });
-    await createCard(course.id, 'front_back', 'Cat', 'chat', [], { answerMode: 'type' });
-    await createCard(course.id, 'front_back', 'Dog', 'chien', [], { answerMode: 'type' });
+    const course = await createCourse('Vocabulary', { learnFirst: false, newCardsPerDay: 2 });
+    const courseLesson = await createLesson(course.id, 'Lesson');
+    await createCard(courseLesson.id, 'front_back', 'Cat', 'chat', [], { answerMode: 'type' });
+    await createCard(courseLesson.id, 'front_back', 'Dog', 'chien', [], { answerMode: 'type' });
     const params: UseLearnSessionParams = {
-      courseId: undefined,
+      courseId: course.id,
       lessonId: undefined,
       sessionId: undefined,
       tagFilter: null,

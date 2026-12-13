@@ -101,16 +101,12 @@ export function resolveLearnSessionRequest({
     ? 'assessment-revision'
     : lessonId
       ? 'lesson'
-      : courseId
-        ? 'practice'
-        : 'deck';
+      : 'practice';
   const dueReviewRequest = request?.kind === 'practice' && request.mode === 'recurring';
   const filters = searchParams.getAll('filter') as CardFilter[];
   const filterParams =
     dueReviewRequest && !filters.includes('due') ? [...filters, 'due' as const] : filters;
-  // Course lessons follow their introduction setting; the global preference remains
-  // available for ad-hoc deck/global sessions. Bounded point practice uses scheduled
-  // reviews rather than cumulative recitation.
+  // Bounded point practice uses scheduled reviews rather than cumulative recitation.
   const isSimpleMode =
     standaloneSimple ||
     (lessonId
