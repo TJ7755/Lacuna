@@ -153,7 +153,15 @@ export async function loadSessionSource(
         ? []
         : membership
       : course.learnFirst === false
-        ? directLessonStudyPool(lessonId, allCourseCards, links, schedulingUnit)
+        ? directLessonStudyPool(
+            lessonId,
+            allCourseCards,
+            links,
+            schedulingUnit,
+            Date.now(),
+            undefined,
+            examDateContext,
+          )
         : lessonStudyPool(
             lessonId,
             allCourseCards,
@@ -280,7 +288,7 @@ export async function loadSessionSource(
         course.learnFirst === false && !catchUpPractice ? schedulingUnit.newCardsPerDay : undefined,
     };
     if (course.learnFirst === false && !catchUpPractice && !plannedRevision && !standaloneSimple) {
-      cards = studyPool(cards, practiceConfig, Date.now(), undefined, allCards);
+      cards = studyPool(cards, practiceConfig, Date.now(), undefined, allCards, examDateContext);
     }
     units = [course];
     sessionUnits = [

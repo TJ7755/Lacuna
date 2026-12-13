@@ -268,6 +268,26 @@ describe('lesson pools', () => {
       ),
     ).toEqual([]);
   });
+
+  it('excludes non-due reviewed cards from direct lesson study on steady retention', () => {
+    const steadyCourse = {
+      ...makeCourse(),
+      examDate: undefined,
+      schedulingMode: 'steady' as const,
+    };
+    const cards = [
+      makeCard('not-due', 'l1', {
+        state: 2,
+        due: NOW + 5 * 86_400_000,
+        lastReviewed: NOW - 86_400_000,
+      }),
+      makeCard('due', 'l1', { state: 2, due: NOW - 1_000, lastReviewed: NOW - 3 * 86_400_000 }),
+      makeCard('fresh', 'l1', { state: 0, due: null, lastReviewed: null }),
+    ];
+    expect(
+      directLessonStudyPool('l1', cards, [], steadyCourse, NOW).map((card) => card.id),
+    ).toEqual(['due', 'fresh']);
+  });
 });
 
 describe('practice pools', () => {

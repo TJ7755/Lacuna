@@ -210,11 +210,12 @@ function indexSessionCards(cards: Card[], ctx: SessionContext): SessionCardIndex
 /** Apply the eligibility rules for one unit consistently across selection and completion. */
 function unitServePool(
   cards: Card[],
-  deck: SchedulerConfig,
+  unit: SessionDeckContext,
   ctx: SessionContext,
   now: number,
   courseBudget?: CourseNewCardBudget,
 ): Card[] {
+  const { deck, oc } = unit;
   const { mode } = ctx;
   if (deck.archived) return [];
   const pool =
@@ -223,8 +224,8 @@ function unitServePool(
       : mode === 'cram'
         ? availableCards(cards, now)
         : courseBudget
-          ? courseBudgetedStudyPool(cards, deck, now, courseBudget)
-          : studyPool(cards, deck, now);
+          ? courseBudgetedStudyPool(cards, deck, now, courseBudget, oc.examDateContext)
+          : studyPool(cards, deck, now, undefined, cards, oc.examDateContext);
   const initialReviewCounts = ctx.initialReviewCounts;
   if (!initialReviewCounts || mode === 'cram') return pool;
   return pool.filter((card) => {
@@ -268,7 +269,7 @@ export function sessionServePool(
 ): Card[] {
   if (ctx.decks.size === 1) {
     const unit = ctx.decks.values().next().value as SessionDeckContext;
-    return unitServePool(cardsForUnit(cards, unit), unit.deck, ctx, now);
+    return unitServePool(cardsForUnit(cards, unit), unit, ctx, now);
   }
   return sessionServePoolFromIndex(indexSessionCards(cards, ctx), ctx, now);
 }
@@ -281,9 +282,9 @@ function sessionServePoolFromIndex(
   const seen = new Set<string>();
   const pool: Card[] = [];
   const courseBudget = courseNewCardBudget(index.byUnit.values());
-  for (const { deck, scope } of ctx.decks.values()) {
-    const deckCards = index.byUnit.get(unitKey(scope)) ?? [];
-    const eligible = unitServePool(deckCards, deck, ctx, now, courseBudget);
+  for (const unit of ctx.decks.values()) {
+    const deckCards = index.byUnit.get(unitKey(unit.scope)) ?? [];
+    const eligible = unitServePool(deckCards, unit, ctx, now, courseBudget);
     for (const c of eligible) {
       if (seen.has(c.id)) continue;
       seen.add(c.id);
@@ -309,7 +310,7 @@ export function selectNext(
       : null;
   const index = singleUnit ? null : indexSessionCards(cards, ctx);
   let pool = singleUnit
-    ? unitServePool(cardsForUnit(cards, singleUnit), singleUnit.deck, ctx, now)
+    ? unitServePool(cardsForUnit(cards, singleUnit), singleUnit, ctx, now)
     : sessionServePoolFromIndex(index!, ctx, now);
   if (pool.length === 0) return null;
   const tieBreak = (a: Card, b: Card) =>
@@ -382,11 +383,9 @@ export function selectNext(
     return selectNextCard(pool, only.oc, cooldowns, now, tieBreak);
   }
 
-  // Multi-unit: normalise each unit's scores to 0..1 and weight by urgency so the
-  // figures are comparable across units with different objectives and exam dates.
-  // Each unit's normalised value is kept per-unit (perUnitPriority) so a card
-  // shared across units can be resolved deterministically afterwards, instead
-  // of last-write-wins over Map iteration order.
+  // Multi-unit: steady-retention cards (earliest === Infinity) share one universal
+  // scale (due reviews in [1, 2] by lowest R(now), new cards at 0), so compare them
+  // directly. Upcoming exams normalise each unit's scores to 0..1 weighted by urgency.
   const perUnitPriority = new Map<string, Map<string, number>>();
   const poolIds = new Set(pool.map((card) => card.id));
   for (const dc of ctx.decks.values()) {
@@ -396,17 +395,23 @@ export function selectNext(
     );
     if (deckCards.length === 0) continue;
     const scores = deckCards.map((c) => scoreCard(c, oc, now));
-    const min = scores.reduce((a, b) => Math.min(a, b), Infinity);
-    const max = scores.reduce((a, b) => Math.max(a, b), -Infinity);
-    const span = max - min;
-    const degenerate = Math.abs(span) < 1e-9;
     const values = new Map<string, number>();
-    deckCards.forEach((c, i) => {
-      const normalised = degenerate ? 0.5 : (scores[i] - min) / span;
-      const horizon = cardSchedulingHorizon(c, deck, oc.examDateContext, now);
-      const weight = 1 / (1 + daysUntil(horizon, now));
-      values.set(c.id, weight * normalised);
-    });
+    if (earliest === Infinity) {
+      deckCards.forEach((c, i) => {
+        values.set(c.id, scores[i]);
+      });
+    } else {
+      const min = scores.reduce((a, b) => Math.min(a, b), Infinity);
+      const max = scores.reduce((a, b) => Math.max(a, b), -Infinity);
+      const span = max - min;
+      const degenerate = Math.abs(span) < 1e-9;
+      deckCards.forEach((c, i) => {
+        const normalised = degenerate ? 0.5 : (scores[i] - min) / span;
+        const horizon = cardSchedulingHorizon(c, deck, oc.examDateContext, now);
+        const weight = 1 / (1 + daysUntil(horizon, now));
+        values.set(c.id, weight * normalised);
+      });
+    }
     perUnitPriority.set(unitKey(scope), values);
   }
 
@@ -471,22 +476,22 @@ export function sessionComplete(
   }
   if (ctx.decks.size === 1) {
     const unit = ctx.decks.values().next().value as SessionDeckContext;
-    const served = unitServePool(cardsForUnit(cards, unit), unit.deck, ctx, now);
+    const served = unitServePool(cardsForUnit(cards, unit), unit, ctx, now);
     return served.length > 0 && isObjectiveComplete(served, unit.oc, now);
   }
   const index = indexSessionCards(cards, ctx);
   const courseBudget = courseNewCardBudget(index.byUnit.values());
   let anyPoolNonEmpty = false;
-  for (const { deck, scope, oc } of ctx.decks.values()) {
+  for (const unit of ctx.decks.values()) {
     const served = unitServePool(
-      index.byUnit.get(unitKey(scope)) ?? [],
-      deck,
+      index.byUnit.get(unitKey(unit.scope)) ?? [],
+      unit,
       ctx,
       now,
       courseBudget,
     );
     if (served.length > 0) anyPoolNonEmpty = true;
-    if (!isObjectiveComplete(served, oc, now)) return false;
+    if (!isObjectiveComplete(served, unit.oc, now)) return false;
   }
   return anyPoolNonEmpty;
 }

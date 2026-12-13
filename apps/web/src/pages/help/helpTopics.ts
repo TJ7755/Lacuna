@@ -195,7 +195,7 @@ export const helpTopics: readonly HelpTopic[] = [
     group: 'Progress',
     question: 'How do I set an exam date?',
     answer:
-      'Set the date and time in course settings. Lacuna then prioritises the reviews predicted to help most on exam day. Without an exam date, it uses a rolling study horizon.',
+      'Set the date and time in course settings. Lacuna then prioritises the reviews predicted to help most on exam day. Without an exam date, Lacuna uses steady spaced repetition and serves cards as they come due.',
     keywords: ['exam', 'date', 'assessment', 'deadline', 'time'],
   },
   {

@@ -59,9 +59,10 @@ export function directLessonStudyPool(
   course: SchedulerConfig,
   now: number = Date.now(),
   activity?: ReviewActivity,
+  examDateContext?: ExamDateContext,
 ): Card[] {
   const members = lessonCardMembership(lessonId, cards, links);
-  return studyPool(members, course, now, activity, cards);
+  return studyPool(members, course, now, activity, cards, examDateContext);
 }
 
 export function countsForDirectLessonCompletion(

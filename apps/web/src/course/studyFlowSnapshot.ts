@@ -362,7 +362,7 @@ export function buildCourseStudyFlowSnapshot(
     const exposed = exposedByLesson.get(node.id);
     if (members.length > 0) {
       if (objective) {
-        const pool = studyPool(members, course, now, undefined, cards);
+        const pool = studyPool(members, course, now, undefined, cards, examDateContext);
         const notesOnly =
           pool.length === 0 &&
           course.unlockMode === 'semi-linear' &&
@@ -464,7 +464,7 @@ export function buildCourseStudyFlowSnapshot(
     recurringPracticeEligibleCount: dueReviewCardIds.size,
     examPracticeEligibleCount:
       course.learnFirst === false
-        ? studyPool(examPractice, course, now, undefined, cards).length
+        ? studyPool(examPractice, course, now, undefined, cards, examDateContext).length
         : examPractice.length,
     examPriority,
     cardCount: cards.length,

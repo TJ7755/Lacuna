@@ -3,7 +3,6 @@ import { useNavigate } from 'react-router-dom';
 import type { CourseProgressReport } from '../../course/courseProgress';
 import type { Course, CourseAssessment } from '@lacuna/core/db/types';
 import { progressHeading } from '../../fsrs/progressHeading';
-import { MAINTENANCE_HORIZON_DAYS } from '@lacuna/core/fsrs/horizon';
 import { formatDate } from '../../utils/datetime';
 import { countOf } from '../../utils/plural';
 import { useStudySheet } from '../learn/StudySheetContext';
@@ -216,12 +215,12 @@ export function ProgressOverview({
           forecast.sharedDate !== undefined
             ? `On ${formatDate(forecast.sharedDate, report.timeZone)} if you stop reviewing now.`
             : forecast.undatedCards === cardCount
-              ? `No upcoming test or paper, so cards are measured ${MAINTENANCE_HORIZON_DAYS} days ahead.`
+              ? 'No upcoming test or paper, so cards are measured at current recall.'
               : `Each card is measured at its next test or paper${
                   forecast.undatedCards > 0
                     ? `; ${countOf(forecast.undatedCards, 'card')} with no upcoming date ${
                         forecast.undatedCards === 1 ? 'is' : 'are'
-                      } measured ${MAINTENANCE_HORIZON_DAYS} days ahead`
+                      } measured at current recall`
                     : ''
                 }.`,
       };

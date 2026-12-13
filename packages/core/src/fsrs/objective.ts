@@ -76,10 +76,16 @@ export function progressValue(
 
 /**
  * Scheduler sort key for a card under the deck's objective. Higher = serve sooner.
+ * Without an upcoming exam date (steady retention or passed exam), due reviews
+ * precede new cards and are ordered by lowest current retrievability R(now) first.
  */
 export function scoreCard(card: Card, oc: ObjectiveContext, now: number = Date.now()): number {
   const { deck, ctx } = oc;
   const horizon = cardSchedulingHorizon(card, deck, oc.examDateContext, now);
+
+  if (horizon <= now) {
+    return card.state === 0 ? 0 : 2 - (rAtExam(card, now, now, ctx.model) ?? 0);
+  }
 
   if (oc.objective === 'expectedMarks') {
     // Greedy maximisation of Sigma R: serve the largest expected lift first.
@@ -120,26 +126,25 @@ export function sortByObjective(
 
 /**
  * Whether the session goal for the deck's objective has been reached.
- *  - securedTopics: every card is at or above 0.90 on exam day.
- *  - expectedMarks: no card offers a meaningful further gain in Sigma R.
+ *  - steady retention / passed exam: no card is new or due.
+ *  - securedTopics: every exam-bound card is at or above 0.90 on exam day.
+ *  - expectedMarks: no exam-bound card offers a meaningful further gain in Sigma R.
  */
 export function isObjectiveComplete(
   cards: Card[],
   oc: ObjectiveContext,
   now: number = Date.now(),
 ): boolean {
-  if (cards.length === 0) return true;
-  if (oc.objective === 'securedTopics') {
-    for (const card of cards) {
-      const horizon = cardSchedulingHorizon(card, oc.deck, oc.examDateContext, now);
-      const r = rAtExam(card, horizon, now, oc.ctx.model);
-      if (r === null || r < MASTERY_R) return false;
-    }
-    return true;
-  }
   for (const card of cards) {
     const horizon = cardSchedulingHorizon(card, oc.deck, oc.examDateContext, now);
-    if (deltaR(card, horizon, now, oc.ctx) >= EXPECTED_MARKS_EPSILON) return false;
+    if (horizon <= now) {
+      if (card.state === 0 || card.due === null || card.due <= now) return false;
+    } else if (oc.objective === 'securedTopics') {
+      const r = rAtExam(card, horizon, now, oc.ctx.model);
+      if (r === null || r < MASTERY_R) return false;
+    } else if (deltaR(card, horizon, now, oc.ctx) >= EXPECTED_MARKS_EPSILON) {
+      return false;
+    }
   }
   return true;
 }

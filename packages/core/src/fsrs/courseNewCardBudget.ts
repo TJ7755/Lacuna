@@ -3,7 +3,8 @@
 // separately would let a session over N lessons introduce N times the course cap.
 
 import type { Card, SchedulerConfig } from '@lacuna/core/db/types';
-import { availableCards, studyPool } from '@lacuna/core/fsrs/eligibility';
+import type { ExamDateContext } from '@lacuna/core/fsrs/examDate';
+import { studyPool } from '@lacuna/core/fsrs/eligibility';
 
 /** Session cards grouped by course, with each course's admitted new cards memoised by cap. */
 export interface CourseNewCardBudget {
@@ -34,8 +35,9 @@ export function courseBudgetedStudyPool(
   deck: SchedulerConfig,
   now: number,
   budget: CourseNewCardBudget,
+  examDateContext?: ExamDateContext,
 ): Card[] {
-  const unitPool = studyPool(cards, deck, now);
+  const unitPool = studyPool(cards, deck, now, undefined, cards, examDateContext);
   const cap = Math.floor(deck.newCardsPerDay ?? 0);
   if (cap <= 0) return unitPool;
   const admittedFor = (courseId: string): Set<string> => {
@@ -43,7 +45,14 @@ export function courseBudgetedStudyPool(
     let admitted = budget.admittedNew.get(key);
     if (!admitted) {
       admitted = new Set(
-        studyPool(budget.cardsByCourse.get(courseId) ?? [], deck, now)
+        studyPool(
+          budget.cardsByCourse.get(courseId) ?? [],
+          deck,
+          now,
+          undefined,
+          undefined,
+          examDateContext,
+        )
           .filter((card) => card.state === 0)
           .map((card) => card.id),
       );
@@ -52,7 +61,7 @@ export function courseBudgetedStudyPool(
     return admitted;
   };
   const unitAdmitted = new Set(unitPool.map((card) => card.id));
-  return availableCards(cards, now).filter((card) => {
+  return unitPool.filter((card) => {
     if (card.state !== 0) return true;
     return card.courseId ? admittedFor(card.courseId).has(card.id) : unitAdmitted.has(card.id);
   });

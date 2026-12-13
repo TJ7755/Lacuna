@@ -187,7 +187,7 @@ export interface CheckerDisputeReport {
  */
 export interface SchedulerConfig {
   id: string;
-  /** Absent for steady-retention courses, which use a rolling maintenance horizon. */
+  /** Absent for steady-retention courses, which use due-based SRS. */
   examDate?: number;
   examObjective: ExamObjective;
   fsrsParameters: FsrsParameters;

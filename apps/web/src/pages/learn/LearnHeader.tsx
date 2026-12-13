@@ -1,5 +1,4 @@
 import { useEffect, useId, useRef } from 'react';
-import { MAINTENANCE_HORIZON_DAYS } from '@lacuna/core/fsrs/horizon';
 import { CARD_PRACTICE_LABEL } from '../../course/studySessionPlan';
 import { AnimatePresence, m as motion } from 'motion/react';
 import type { Card } from '@lacuna/core/db/types';
@@ -501,16 +500,15 @@ function UndoIcon({ width, height }: { width: number; height: number }) {
 }
 
 /**
- * What the header's second figure forecasts. Recall is a prediction at the scheduling
- * horizon, so it names that horizon: the exam while one is ahead, otherwise the
- * rolling maintenance window.
+ * What the header's second figure shows: predicted recall at the exam while one
+ * is ahead, otherwise current recall.
  */
 function forecastLabel(unit: StudyUnit | null, now: number = Date.now()): string {
   if (!unit) return 'predicted readiness';
   if (unit.examObjective === 'securedTopics') return 'secured';
-  return unit.examDate !== undefined && unit.examDate >= now
+  return unit.examDate !== undefined && unit.examDate > now
     ? 'forecast recall at the exam'
-    : `forecast recall in ${MAINTENANCE_HORIZON_DAYS} days`;
+    : 'current recall';
 }
 
 function SessionProgressTrack({
