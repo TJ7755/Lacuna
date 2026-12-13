@@ -4,7 +4,7 @@ import { LearnMode } from './LearnMode';
 import { describe, expect, it, beforeEach, vi } from 'vitest';
 import { act, render, screen, fireEvent, waitFor } from '@testing-library/react';
 import { MemoryRouter, Route, Routes } from 'react-router-dom';
-import { createCard, createCourse } from '../db/repository';
+import { createCard, createCourse, createLesson } from '../db/repository';
 import { ToastProvider } from '../components/ui/Toast';
 import { ThemeProvider } from '../state/ThemeContext';
 import { AccentProvider } from '../state/AccentContext';
@@ -13,8 +13,9 @@ describe('LearnMode items', () => {
 
   it('checks a numeric answer and records full marks without self-grading', async () => {
     const performanceNow = vi.spyOn(performance, 'now').mockReturnValue(0);
-    const deck = await createCourse('Numeric deck');
-    const card = await createCard(deck.id, 'front_back', 'What is 8 / 2?', '', [], {
+    const deck = await createCourse('Numeric deck', { learnFirst: false });
+    const deckLesson = await createLesson(deck.id, 'Lesson');
+    const card = await createCard(deckLesson.id, 'front_back', 'What is 8 / 2?', '', [], {
       payload: { v: 1, kind: 'numeric', answer: { kind: 'exact', value: '4' } },
     });
 
@@ -23,9 +24,9 @@ describe('LearnMode items', () => {
         <ThemeProvider>
           <AccentProvider>
             <ToastProvider>
-              <MemoryRouter initialEntries={['/learn']}>
+              <MemoryRouter initialEntries={[`/course/${deck.id}/learn`]}>
                 <Routes>
-                  <Route path="/learn" element={<LearnMode />} />
+                  <Route path="/course/:courseId/learn" element={<LearnMode />} />
                 </Routes>
               </MemoryRouter>
             </ToastProvider>
@@ -64,19 +65,22 @@ describe('LearnMode items', () => {
   });
 
   it('grades an incorrect numeric answer as Again and clears it for the next card', async () => {
-    const deck = await createCourse('Numeric retry deck');
-    const card = await createCard(deck.id, 'front_back', 'What is 3 squared?', '', [], {
+    const deck = await createCourse('Numeric retry deck', { learnFirst: false });
+    const deckLesson = await createLesson(deck.id, 'Lesson');
+    const card = await createCard(deckLesson.id, 'front_back', 'What is 3 squared?', '', [], {
       payload: { v: 1, kind: 'numeric', answer: { kind: 'exact', value: '9' } },
     });
 
-    await createCard(deck.id, 'front_back', 'Next question', '', [], { payload: card.payload });
+    await createCard(deckLesson.id, 'front_back', 'Next question', '', [], {
+      payload: card.payload,
+    });
     render(
       <ThemeProvider>
         <AccentProvider>
           <ToastProvider>
-            <MemoryRouter initialEntries={['/learn']}>
+            <MemoryRouter initialEntries={[`/course/${deck.id}/learn`]}>
               <Routes>
-                <Route path="/learn" element={<LearnMode />} />
+                <Route path="/course/:courseId/learn" element={<LearnMode />} />
               </Routes>
             </MemoryRouter>
           </ToastProvider>
@@ -109,8 +113,9 @@ describe('LearnMode items', () => {
 
   it('checks working lines and persists full marks with their verdicts', async () => {
     const performanceNow = vi.spyOn(performance, 'now').mockReturnValue(0);
-    const deck = await createCourse('Working deck');
-    const card = await createCard(deck.id, 'front_back', 'Solve 2x = 8.', '', [], {
+    const deck = await createCourse('Working deck', { learnFirst: false });
+    const deckLesson = await createLesson(deck.id, 'Lesson');
+    const card = await createCard(deckLesson.id, 'front_back', 'Solve 2x = 8.', '', [], {
       payload: {
         v: 1,
         kind: 'working',
@@ -125,9 +130,9 @@ describe('LearnMode items', () => {
         <ThemeProvider>
           <AccentProvider>
             <ToastProvider>
-              <MemoryRouter initialEntries={['/learn']}>
+              <MemoryRouter initialEntries={[`/course/${deck.id}/learn`]}>
                 <Routes>
-                  <Route path="/learn" element={<LearnMode />} />
+                  <Route path="/course/:courseId/learn" element={<LearnMode />} />
                 </Routes>
               </MemoryRouter>
             </ToastProvider>
@@ -170,8 +175,9 @@ describe('LearnMode items', () => {
   });
 
   it('grades partial working as Again and clears it for the next card', async () => {
-    const deck = await createCourse('Working retry deck');
-    const card = await createCard(deck.id, 'front_back', 'Solve 2x = 8.', '', [], {
+    const deck = await createCourse('Working retry deck', { learnFirst: false });
+    const deckLesson = await createLesson(deck.id, 'Lesson');
+    const card = await createCard(deckLesson.id, 'front_back', 'Solve 2x = 8.', '', [], {
       payload: {
         v: 1,
         kind: 'working',
@@ -181,14 +187,16 @@ describe('LearnMode items', () => {
         ],
       },
     });
-    await createCard(deck.id, 'front_back', 'Next question', '', [], { payload: card.payload });
+    await createCard(deckLesson.id, 'front_back', 'Next question', '', [], {
+      payload: card.payload,
+    });
     render(
       <ThemeProvider>
         <AccentProvider>
           <ToastProvider>
-            <MemoryRouter initialEntries={['/learn']}>
+            <MemoryRouter initialEntries={[`/course/${deck.id}/learn`]}>
               <Routes>
-                <Route path="/learn" element={<LearnMode />} />
+                <Route path="/course/:courseId/learn" element={<LearnMode />} />
               </Routes>
             </MemoryRouter>
           </ToastProvider>
@@ -219,18 +227,26 @@ describe('LearnMode items', () => {
   });
 
   it('renders a scaffold-kind item read-only, with no grading affordance and an empty history', async () => {
-    const deck = await createCourse('Scaffold deck');
-    const card = await createCard(deck.id, 'front_back', 'Solve 2x = 8 by scaffold.', '', [], {
-      payload: { v: 1, kind: 'scaffold' },
-    });
+    const deck = await createCourse('Scaffold deck', { learnFirst: false });
+    const deckLesson = await createLesson(deck.id, 'Lesson');
+    const card = await createCard(
+      deckLesson.id,
+      'front_back',
+      'Solve 2x = 8 by scaffold.',
+      '',
+      [],
+      {
+        payload: { v: 1, kind: 'scaffold' },
+      },
+    );
 
     render(
       <ThemeProvider>
         <AccentProvider>
           <ToastProvider>
-            <MemoryRouter initialEntries={['/learn']}>
+            <MemoryRouter initialEntries={[`/course/${deck.id}/learn`]}>
               <Routes>
-                <Route path="/learn" element={<LearnMode />} />
+                <Route path="/course/:courseId/learn" element={<LearnMode />} />
               </Routes>
             </MemoryRouter>
           </ToastProvider>
@@ -253,8 +269,9 @@ describe('LearnMode items', () => {
   });
 
   it('falls back to the read-only face for an unknown payload version, not just an unknown kind', async () => {
-    const deck = await createCourse('Unknown version deck');
-    await createCard(deck.id, 'front_back', 'What is 8 / 2?', '', [], {
+    const deck = await createCourse('Unknown version deck', { learnFirst: false });
+    const deckLesson = await createLesson(deck.id, 'Lesson');
+    await createCard(deckLesson.id, 'front_back', 'What is 8 / 2?', '', [], {
       // A hypothetical future `v: 2` numeric payload — the version guard, not the
       // kind check, is what must catch this.
       payload: { v: 2, kind: 'numeric', answer: { kind: 'exact', value: '4' } } as never,
@@ -264,9 +281,9 @@ describe('LearnMode items', () => {
       <ThemeProvider>
         <AccentProvider>
           <ToastProvider>
-            <MemoryRouter initialEntries={['/learn']}>
+            <MemoryRouter initialEntries={[`/course/${deck.id}/learn`]}>
               <Routes>
-                <Route path="/learn" element={<LearnMode />} />
+                <Route path="/course/:courseId/learn" element={<LearnMode />} />
               </Routes>
             </MemoryRouter>
           </ToastProvider>
@@ -285,8 +302,9 @@ describe('LearnMode items', () => {
   });
 
   it('buries a scaffold-kind item from its read-only face and advances the session', async () => {
-    const deck = await createCourse('Scaffold bury deck');
-    const card = await createCard(deck.id, 'front_back', 'Scaffold question', '', [], {
+    const deck = await createCourse('Scaffold bury deck', { learnFirst: false });
+    const deckLesson = await createLesson(deck.id, 'Lesson');
+    const card = await createCard(deckLesson.id, 'front_back', 'Scaffold question', '', [], {
       payload: { v: 1, kind: 'scaffold' },
     });
 
@@ -294,9 +312,9 @@ describe('LearnMode items', () => {
       <ThemeProvider>
         <AccentProvider>
           <ToastProvider>
-            <MemoryRouter initialEntries={['/learn']}>
+            <MemoryRouter initialEntries={[`/course/${deck.id}/learn`]}>
               <Routes>
-                <Route path="/learn" element={<LearnMode />} />
+                <Route path="/course/:courseId/learn" element={<LearnMode />} />
               </Routes>
             </MemoryRouter>
           </ToastProvider>

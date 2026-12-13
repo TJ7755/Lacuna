@@ -44,7 +44,7 @@ function computeHeaderInfo({
 }) {
   // unitDisplayName overrides the unit's own name for lesson scope, whose
   // scheduling unit is the parent Course rather than the lesson itself.
-  const deckName = unitDisplayName ?? (singleDeck ? singleDeck.name : 'Review all courses');
+  const deckName = unitDisplayName ?? (singleDeck ? singleDeck.name : 'Practice');
   const tagPart = tagFilter ? `tag "${tagFilter}"` : '';
 
   const filterLabels = filterParams.map((f) => FILTER_LABELS[f] ?? f);

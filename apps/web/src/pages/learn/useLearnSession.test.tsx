@@ -29,12 +29,13 @@ describe('useLearnSession answer boundary', () => {
     ['an unsupported kind', { v: 1, kind: 'scaffold' }],
     ['an unsupported version', { v: 2, kind: 'numeric', answer: { kind: 'exact', value: '4' } }],
   ])('does not grade a card with %s', async (_label, payload) => {
-    const deck = await createCourse('Unsupported payload');
-    const card = await createCard(deck.id, 'front_back', 'Question', 'Answer', [], {
+    const deck = await createCourse('Unsupported payload', { learnFirst: false });
+    const deckLesson = await createLesson(deck.id, 'Lesson');
+    const card = await createCard(deckLesson.id, 'front_back', 'Question', 'Answer', [], {
       payload: payload as never,
     });
     const params = {
-      courseId: undefined,
+      courseId: deck.id,
       lessonId: undefined,
       sessionId: undefined,
       tagFilter: null,
@@ -492,15 +493,16 @@ describe('useLearnSession answer boundary', () => {
   });
 
   it('grades a card with a null payload like an ordinary card', async () => {
-    const deck = await createCourse('Null payload', { newCardsPerDay: 2 });
-    await createCard(deck.id, 'front_back', 'Question', 'Answer', [], {
+    const deck = await createCourse('Null payload', { learnFirst: false, newCardsPerDay: 2 });
+    const deckLesson = await createLesson(deck.id, 'Lesson');
+    await createCard(deckLesson.id, 'front_back', 'Question', 'Answer', [], {
       payload: null as never,
     });
-    await createCard(deck.id, 'front_back', 'Next question', 'Next answer', [], {
+    await createCard(deckLesson.id, 'front_back', 'Next question', 'Next answer', [], {
       payload: null as never,
     });
     const params = {
-      courseId: undefined,
+      courseId: deck.id,
       lessonId: undefined,
       sessionId: undefined,
       tagFilter: null,

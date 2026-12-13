@@ -17,11 +17,9 @@ import { makeExamDateContext, resolveCardExamDate } from '@lacuna/core/fsrs/exam
 import { finalExamNeedsDecision } from '../../state/finalExamLifecycle';
 import {
   loadCourseSessionSource,
-  loadGlobalSessionSource,
   prepareCourseSessionPool,
   resolveCourseSessionSelection,
 } from './sessionPool';
-import { makeSessionContext } from '@lacuna/core/fsrs/session';
 import {
   paperSpecification,
   paperSpecificationReference,
@@ -143,11 +141,6 @@ it('keeps paper scope, revision, selected targets and final lifecycle aligned wi
     finalPlan,
   );
   expect(resolveCardExamDate(cells, selected.examDateContext, now)).toBe(datedCourse.examDate);
-  const globalSource = await loadGlobalSessionSource();
-  const globalContext = makeSessionContext(globalSource.sessionUnits);
-  const globalExamDates = globalContext.decks.get(cells.schedulingUnitId!)?.oc.examDateContext;
-  expect(globalExamDates).toBeDefined();
-  expect(resolveCardExamDate(cells, globalExamDates!, now)).toBe(first.examDate);
 
   await updateCourseAssessment(first.id, { examDate: first.examDate! + MS_PER_DAY });
   const moved = await refreshRevisionPlan(firstPlan.id, projection, now + 1);

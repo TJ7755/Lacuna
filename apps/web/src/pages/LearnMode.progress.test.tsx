@@ -66,11 +66,12 @@ describe('LearnMode progress', () => {
     });
   });
 
-  it('separates session completion from predicted recall in a global objective session', async () => {
+  it('separates session completion from predicted recall in a course objective session', async () => {
     const now = Date.now();
-    const deck = await createCourse('Objective deck');
+    const deck = await createCourse('Objective deck', { learnFirst: false });
+    const deckLesson = await createLesson(deck.id, 'Lesson');
     await db.schedulingUnits.update(deck.id, { examDate: now + 7 * 24 * 60 * 60 * 1000 });
-    const card = await createCard(deck.id, 'front_back', 'Objective question', 'Answer');
+    const card = await createCard(deckLesson.id, 'front_back', 'Objective question', 'Answer');
     await db.cards.update(card.id, {
       stability: 2,
       stabilityFast: 2,
@@ -84,9 +85,9 @@ describe('LearnMode progress', () => {
       <ThemeProvider>
         <AccentProvider>
           <ToastProvider>
-            <MemoryRouter initialEntries={['/learn']}>
+            <MemoryRouter initialEntries={[`/course/${deck.id}/learn`]}>
               <Routes>
-                <Route path="/learn" element={<LearnMode />} />
+                <Route path="/course/:courseId/learn" element={<LearnMode />} />
               </Routes>
             </MemoryRouter>
           </ToastProvider>
@@ -100,7 +101,7 @@ describe('LearnMode progress', () => {
     );
     // The recall forecast lives in the card actions menu.
     fireEvent.click(screen.getByRole('button', { name: 'Card actions' }));
-    const forecast = screen.getByText(/^\d+% predicted readiness$/);
+    const forecast = screen.getByText(/^\d+% forecast recall at the exam$/);
     const percentage = Number.parseInt(forecast.textContent!, 10);
     expect(percentage).toBeGreaterThan(0);
     expect(percentage).toBeLessThan(100);
@@ -108,17 +109,18 @@ describe('LearnMode progress', () => {
   });
 
   it('offers Undo after an ordinary button answer and reverses that review', async () => {
-    const deck = await createCourse('Undo controls');
-    await createCard(deck.id, 'front_back', 'First undo question', 'Answer');
-    await createCard(deck.id, 'front_back', 'Second undo question', 'Answer');
+    const deck = await createCourse('Undo controls', { learnFirst: false });
+    const deckLesson = await createLesson(deck.id, 'Lesson');
+    await createCard(deckLesson.id, 'front_back', 'First undo question', 'Answer');
+    await createCard(deckLesson.id, 'front_back', 'Second undo question', 'Answer');
 
     render(
       <ThemeProvider>
         <AccentProvider>
           <ToastProvider>
-            <MemoryRouter initialEntries={['/learn']}>
+            <MemoryRouter initialEntries={[`/course/${deck.id}/learn`]}>
               <Routes>
-                <Route path="/learn" element={<LearnMode />} />
+                <Route path="/course/:courseId/learn" element={<LearnMode />} />
               </Routes>
             </MemoryRouter>
           </ToastProvider>
@@ -136,16 +138,17 @@ describe('LearnMode progress', () => {
   });
 
   it('does not offer Undo after the answer has finished the session', async () => {
-    const deck = await createCourse('Terminal answer');
-    await createCard(deck.id, 'front_back', 'Only question', 'Answer');
+    const deck = await createCourse('Terminal answer', { learnFirst: false });
+    const deckLesson = await createLesson(deck.id, 'Lesson');
+    await createCard(deckLesson.id, 'front_back', 'Only question', 'Answer');
 
     render(
       <ThemeProvider>
         <AccentProvider>
           <ToastProvider>
-            <MemoryRouter initialEntries={['/learn']}>
+            <MemoryRouter initialEntries={[`/course/${deck.id}/learn`]}>
               <Routes>
-                <Route path="/learn" element={<LearnMode />} />
+                <Route path="/course/:courseId/learn" element={<LearnMode />} />
               </Routes>
             </MemoryRouter>
           </ToastProvider>
@@ -170,10 +173,11 @@ describe('LearnMode progress', () => {
 
   it('does not create rigid progress slots from unavailable cards outside Simple mode', async () => {
     const now = Date.now();
-    const deck = await createCourse('Eligibility deck');
+    const deck = await createCourse('Eligibility deck', { learnFirst: false });
+    const deckLesson = await createLesson(deck.id, 'Lesson');
     await db.schedulingUnits.update(deck.id, { examDate: now + 7 * 24 * 60 * 60 * 1000 });
-    const available = await createCard(deck.id, 'front_back', 'Available question', 'Answer');
-    const suspended = await createCard(deck.id, 'front_back', 'Suspended question', 'Answer');
+    const available = await createCard(deckLesson.id, 'front_back', 'Available question', 'Answer');
+    const suspended = await createCard(deckLesson.id, 'front_back', 'Suspended question', 'Answer');
     await db.cards.update(available.id, {
       stability: 2,
       stabilityFast: 2,
@@ -189,9 +193,9 @@ describe('LearnMode progress', () => {
       <ThemeProvider>
         <AccentProvider>
           <ToastProvider>
-            <MemoryRouter initialEntries={['/learn']}>
+            <MemoryRouter initialEntries={[`/course/${deck.id}/learn`]}>
               <Routes>
-                <Route path="/learn" element={<LearnMode />} />
+                <Route path="/course/:courseId/learn" element={<LearnMode />} />
               </Routes>
             </MemoryRouter>
           </ToastProvider>
@@ -207,10 +211,11 @@ describe('LearnMode progress', () => {
 
   it('uses the filtered card pool for scheduler-driven sessions', async () => {
     const now = Date.now();
-    const deck = await createCourse('Filtered deck');
+    const deck = await createCourse('Filtered deck', { learnFirst: false });
+    const deckLesson = await createLesson(deck.id, 'Lesson');
     await db.schedulingUnits.update(deck.id, { examDate: now + 7 * 24 * 60 * 60 * 1000 });
-    const flagged = await createCard(deck.id, 'front_back', 'Flagged question', 'Answer');
-    const unflagged = await createCard(deck.id, 'front_back', 'Unflagged question', 'Answer');
+    const flagged = await createCard(deckLesson.id, 'front_back', 'Flagged question', 'Answer');
+    const unflagged = await createCard(deckLesson.id, 'front_back', 'Unflagged question', 'Answer');
     const reviewState = {
       stability: 2,
       stabilityFast: 2,
@@ -227,9 +232,9 @@ describe('LearnMode progress', () => {
       <ThemeProvider>
         <AccentProvider>
           <ToastProvider>
-            <MemoryRouter initialEntries={['/learn?filter=flagged']}>
+            <MemoryRouter initialEntries={[`/course/${deck.id}/learn?filter=flagged`]}>
               <Routes>
-                <Route path="/learn" element={<LearnMode />} />
+                <Route path="/course/:courseId/learn" element={<LearnMode />} />
               </Routes>
             </MemoryRouter>
           </ToastProvider>
@@ -243,17 +248,18 @@ describe('LearnMode progress', () => {
   });
 
   it('does not report a suspended-only filtered pool as completed', async () => {
-    const deck = await createCourse('Suspended deck');
-    const suspended = await createCard(deck.id, 'front_back', 'Suspended question', 'Answer');
+    const deck = await createCourse('Suspended deck', { learnFirst: false });
+    const deckLesson = await createLesson(deck.id, 'Lesson');
+    const suspended = await createCard(deckLesson.id, 'front_back', 'Suspended question', 'Answer');
     await db.cards.update(suspended.id, { suspended: true });
 
     render(
       <ThemeProvider>
         <AccentProvider>
           <ToastProvider>
-            <MemoryRouter initialEntries={['/learn?filter=suspended']}>
+            <MemoryRouter initialEntries={[`/course/${deck.id}/learn?filter=suspended`]}>
               <Routes>
-                <Route path="/learn" element={<LearnMode />} />
+                <Route path="/course/:courseId/learn" element={<LearnMode />} />
               </Routes>
             </MemoryRouter>
           </ToastProvider>
@@ -262,11 +268,11 @@ describe('LearnMode progress', () => {
     );
 
     expect(
-      await screen.findByText('No eligible cards matching suspended cards to study'),
+      await screen.findByText('No cards matching suspended cards to study'),
     ).toBeInTheDocument();
     expect(
       screen.getByRole('progressbar', {
-        name: 'No eligible cards matching suspended cards to study',
+        name: 'No cards matching suspended cards to study',
       }),
     ).toHaveAttribute('aria-valuenow', '0');
     expect(screen.queryByText('Suspended question')).not.toBeInTheDocument();

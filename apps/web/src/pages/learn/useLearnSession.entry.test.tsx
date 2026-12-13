@@ -237,7 +237,7 @@ it('offers sorted, distinct tags from the edited card’s scheduling unit', asyn
   }
 });
 
-it('blocks editing a locked course in an all-course session and reacts when it is detached', async () => {
+it('blocks editing a locked course in a lesson session and reacts when it is detached', async () => {
   const course = await createCourse('Published');
   const lesson = await createLesson(course.id, 'First');
   await createLessonCard(course.id, lesson.id, 'front_back', 'Question', 'Answer');
@@ -249,7 +249,7 @@ it('blocks editing a locked course in an all-course session and reacts when it i
       autoAcceptUpdates: false,
     },
   });
-  const params = sessionParams();
+  const params = sessionParams({ lessonId: lesson.id, isSimpleMode: true, mode: 'simple' });
   const hook = renderHook(() => useLearnSession(params));
   try {
     await waitFor(() => expect(hook.result.current.phase).toBe('question'));

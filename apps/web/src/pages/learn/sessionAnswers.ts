@@ -39,7 +39,6 @@ interface AnswerContext {
   mounted: boolean;
   generation: number;
   simple: boolean;
-  global: boolean;
   context: SessionContext | null;
   schedulingConfig:
     | (SchedulerConfig & {
@@ -157,7 +156,7 @@ export class SessionAnswers {
     const initial = this.environment.read();
     const { generation, simple, context: ctx } = initial;
     const deck = this.environment.unitForCard(cardNow);
-    const schedulingConfig = initial.global ? deck : initial.schedulingConfig;
+    const schedulingConfig = initial.schedulingConfig;
     if (!deck || (!simple && (!ctx || !schedulingConfig))) return { undoAvailable: false };
     const perf = this.performance.get(deck.id);
     const eventId = this.pendingReviewEventId ?? makeId();
@@ -223,8 +222,6 @@ export class SessionAnswers {
         event,
         eventId,
         recorded: result.recorded,
-        deckId: deck.id,
-        global: current.global,
         now: Date.now(),
         hasRevisionPlan: current.revisionPlan !== null,
         revisionWindowEndsAt:
@@ -262,8 +259,7 @@ export class SessionAnswers {
           },
     });
     if (simple) this.beginCard();
-    // Course/lesson contexts hold one unit; global contexts key by scheduling-unit id.
-    const sessionDeck = current.global ? ctx?.decks.get(deck.id) : ctx?.decks.values().next().value;
+    const sessionDeck = ctx?.decks.values().next().value;
     const feedback = simple
       ? { undoAvailable: true }
       : answerFeedback({

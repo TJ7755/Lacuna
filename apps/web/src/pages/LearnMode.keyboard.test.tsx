@@ -2,7 +2,7 @@ import 'fake-indexeddb/auto';
 import { act, fireEvent, render, screen, waitFor } from '@testing-library/react';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { MemoryRouter, Route, Routes } from 'react-router-dom';
-import { createCard, createCourse } from '../db/repository';
+import { createCard, createCourse, createLesson } from '../db/repository';
 import { db } from '../db/schema';
 import { ThemeProvider } from '../state/ThemeContext';
 import { ToastProvider } from '../components/ui/Toast';
@@ -17,15 +17,16 @@ beforeEach(async () => {
 
 describe('study actions during the retained grading pause', () => {
   it('cancels an uncommitted grade when opening the editor', async () => {
-    const course = await createCourse('Keyboard regression');
-    await createCard(course.id, 'front_back', 'First question', 'First answer');
-    await createCard(course.id, 'front_back', 'Second question', 'Second answer');
+    const course = await createCourse('Keyboard regression', { learnFirst: false });
+    const courseLesson = await createLesson(course.id, 'Lesson');
+    await createCard(courseLesson.id, 'front_back', 'First question', 'First answer');
+    await createCard(courseLesson.id, 'front_back', 'Second question', 'Second answer');
     render(
       <ThemeProvider>
         <ToastProvider>
-          <MemoryRouter initialEntries={['/learn']}>
+          <MemoryRouter initialEntries={[`/course/${course.id}/learn`]}>
             <Routes>
-              <Route path="/learn" element={<LearnMode />} />
+              <Route path="/course/:courseId/learn" element={<LearnMode />} />
             </Routes>
           </MemoryRouter>
         </ToastProvider>

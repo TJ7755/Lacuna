@@ -135,7 +135,6 @@ export class SessionRuntime {
     receipt: AnswerSnapshot;
     cards: Card[];
     ctx: SessionContext | null;
-    schedulingUnits: Map<string, StudyUnit>;
     schedulingConfig: SessionSchedulingConfig | null;
     singleDeck: StudyUnit | null;
     unitDisplayName: string | null;
@@ -154,7 +153,6 @@ export class SessionRuntime {
     receipt,
     cards: this.cards,
     ctx: this.ctx,
-    schedulingUnits: this.schedulingUnits,
     schedulingConfig: this.schedulingConfig,
     singleDeck: this.singleDeck,
     unitDisplayName: this.unitDisplayName,
@@ -182,7 +180,7 @@ export class SessionRuntime {
     if (!(this.options.enabled ?? true)) return;
     this.cancelLoad = startSessionLoad(
       this.options,
-      { isGlobal: this.isGlobal, simpleSessionScope: this.simpleSessionScope },
+      { simpleSessionScope: this.simpleSessionScope },
       {
         redirect: (path) => {
           if (!this.mounted || this.generation !== loadGeneration) return;
@@ -224,7 +222,6 @@ export class SessionRuntime {
               outcomes,
             },
           };
-          this.schedulingUnits = data.schedulingUnits;
           this.schedulingConfig = data.schedulingConfig;
           this.ctx = data.context;
           this.answerModeLessons = data.answerModeLessons;
@@ -239,7 +236,7 @@ export class SessionRuntime {
           this.cardActions.reset();
           this.limitOverride = false;
           this.timeLimitOverride = false;
-          const nextDeck = !this.isGlobal ? source.units[0] : null;
+          const nextDeck = source.units[0];
           if (this.singleDeck?.id !== nextDeck?.id) this.singleDeck = nextDeck;
           this.canUndo = this.answers.lastAnswer !== null;
           if (data.entry.type === 'notes') {
@@ -271,7 +268,6 @@ export class SessionRuntime {
     this.resetCompletion();
     this.progressBefore = 0;
     this.progressCache = { dirty: true, value: 0 };
-    this.schedulingUnits = new Map();
     this.schedulingConfig = null;
     this.ctx = null;
     this.linesModeMap = new Map();
@@ -306,7 +302,7 @@ export class SessionRuntime {
     if (!(this.options.enabled ?? true)) return;
     return startSessionLoad(
       this.options,
-      { isGlobal: this.isGlobal, simpleSessionScope: this.simpleSessionScope },
+      { simpleSessionScope: this.simpleSessionScope },
       {
         redirect: (path) => {
           if (this.options.onFlowExit) this.options.onFlowExit();
@@ -351,7 +347,6 @@ export class SessionRuntime {
               cards: data.courseChoiceCards,
               targets: data.lessonChoiceCards,
             };
-          this.schedulingUnits = data.schedulingUnits;
           this.schedulingConfig = data.schedulingConfig;
           this.ctx = data.context;
           this.answerModeLessons = data.answerModeLessons;
@@ -362,7 +357,7 @@ export class SessionRuntime {
           this.serveableCardCount = data.serveableCardCount;
           this.answers.initialise(data.performance, data.reviewsDayStart, data.reviewsByDeck);
           this.limitOverride = false;
-          const nextDeck = !this.isGlobal ? source.units[0] : null;
+          const nextDeck = source.units[0];
           if (this.singleDeck?.id !== nextDeck?.id) this.singleDeck = nextDeck;
           if (data.simple) this.recitation.steps = data.simple.recitations;
           if (data.entry.type === 'notes') {
@@ -412,10 +407,6 @@ export class SessionRuntime {
 
   private get isCourseScoped() {
     return this.sessionScope.isCourseScoped;
-  }
-
-  private get isGlobal() {
-    return this.sessionScope.isGlobal;
   }
 
   private get curricularSimpleScope() {
@@ -591,8 +582,6 @@ export class SessionRuntime {
     return this.machineState.cooldowns;
   }
 
-  private schedulingUnits: Map<string, StudyUnit> = new Map();
-
   private schedulingConfig: SessionSchedulingConfig | null = null;
 
   private ctx: SessionContext | null = null;
@@ -691,7 +680,7 @@ export class SessionRuntime {
   private objectiveLabel = () => {
     if (this.options.isSimpleMode) return 'Cards correct in this pass';
     if (this.singleDeck) return progressHeading(this.singleDeck);
-    return 'Predicted readiness across all courses';
+    return 'Predicted readiness';
   };
 
   private cachedSessionProgress = (cards: Card[], ctx: SessionContext): number | null => {
@@ -1155,19 +1144,13 @@ export class SessionRuntime {
     publish: this.publish,
   });
 
-  private answerUnit = (card: Card): StudyUnit | undefined =>
-    this.isGlobal
-      ? card.schedulingUnitId
-        ? this.schedulingUnits.get(card.schedulingUnitId)
-        : undefined
-      : this.schedulingUnits.values().next().value;
+  private answerUnit = () => this.singleDeck ?? undefined;
 
   private answers = new SessionAnswers({
     read: () => ({
       mounted: this.mounted,
       generation: this.generation,
       simple: this.options.isSimpleMode,
-      global: this.isGlobal,
       context: this.ctx,
       schedulingConfig: this.schedulingConfig,
       review: {
@@ -1228,7 +1211,6 @@ export class SessionRuntime {
           ),
         };
         this.ctx = carried.ctx;
-        this.schedulingUnits = carried.schedulingUnits;
         this.schedulingConfig = carried.schedulingConfig;
         this.singleDeck = carried.singleDeck;
         this.unitDisplayName = carried.unitDisplayName;
