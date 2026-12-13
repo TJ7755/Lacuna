@@ -67,6 +67,13 @@ const INITIAL_ASSET_BUDGET = {
 const OPTIONAL_ASSET_BUDGET = { javascriptChunkBytes: 700_000, lessonCaptureBytes: 250_000 };
 
 const PUBLIC_ASSET_BUDGET = {
+  notFound: {
+    javascriptBytes: 0,
+    javascriptGzipBytes: 0,
+    scriptRequests: 0,
+    cssBytes: 0,
+    cssGzipBytes: 0,
+  },
   comparison: {
     javascriptBytes: 1_652_000,
     javascriptGzipBytes: 510_000,
@@ -373,6 +380,13 @@ async function measureBuildOutput() {
 
 type BuildOutput = Awaited<ReturnType<typeof measureBuildOutput>>;
 
+function publicAssetBudget(path: string) {
+  if (path === '404.html') return PUBLIC_ASSET_BUDGET.notFound;
+  if (path.startsWith('compare/')) return PUBLIC_ASSET_BUDGET.comparison;
+  if (path.startsWith('courses/')) return PUBLIC_ASSET_BUDGET.courses;
+  throw new Error(`No initial asset budget for shipped HTML: ${path}`);
+}
+
 function assertInitialAssetBudget(build: BuildOutput): void {
   if (!build.available) {
     throw new Error('Production assets are missing. Run `bun run build` before the audit.');
@@ -380,12 +394,7 @@ function assertInitialAssetBudget(build: BuildOutput): void {
 
   const failures: string[] = [];
   for (const page of build.publicPages) {
-    const budget = page.path.startsWith('compare/')
-      ? PUBLIC_ASSET_BUDGET.comparison
-      : page.path.startsWith('courses/')
-        ? PUBLIC_ASSET_BUDGET.courses
-        : null;
-    if (!budget) throw new Error(`No initial asset budget for shipped HTML: ${page.path}`);
+    const budget = publicAssetBudget(page.path);
     const checks = [
       ['JavaScript bytes', page.javascript.bytes, budget.javascriptBytes],
       ['JavaScript gzip bytes', page.javascript.gzipBytes, budget.javascriptGzipBytes],
