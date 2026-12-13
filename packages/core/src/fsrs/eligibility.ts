@@ -12,7 +12,7 @@
 
 import { startOfDay } from '@lacuna/core/utils/datetime';
 import { resolveCardExamDates, type ExamDateContext } from '@lacuna/core/fsrs/examDate';
-import { cardExamHorizon } from '@lacuna/core/fsrs/horizon';
+import { cardSchedulingHorizon } from '@lacuna/core/fsrs/horizon';
 import { simContext } from '@lacuna/core/fsrs/forwardSim';
 import { worthwhileAssessmentPractice } from '@lacuna/core/fsrs/assessmentTiming';
 import { makeEngine } from '@lacuna/core/fsrs/fsrs';
@@ -21,10 +21,10 @@ import { cardReviewTimestamps, type ReviewActivity } from '@lacuna/core/fsrs/hea
 
 /** Whether a card may be studied or counted at `now` (not suspended, not buried). */
 export function isAvailable(card: Card, now: number = Date.now()): boolean {
-  if (card.suspended) return false;
-  if (card.buriedUntil !== null && card.buriedUntil !== undefined && card.buriedUntil > now)
-    return false;
-  return true;
+  return (
+    !card.suspended &&
+    !(card.buriedUntil !== null && card.buriedUntil !== undefined && card.buriedUntil > now)
+  );
 }
 
 /** All cards that are available (not suspended/buried) at `now`. */
@@ -80,7 +80,7 @@ export function studyPool(
   const available = availableCards(cards, now);
   const eligible = available.filter(
     (c) =>
-      c.state === 0 || isDue(c, now) || cardExamHorizon(c, deck, examDateContext, now) !== null,
+      c.state === 0 || isDue(c, now) || cardSchedulingHorizon(c, deck, examDateContext, now) > now,
   );
   const cap = Math.floor(deck.newCardsPerDay ?? 0);
   if (cap <= 0) return eligible; // unlimited
@@ -96,6 +96,26 @@ export function studyPool(
   return eligible.filter((c) => c.state !== 0 || newAllowed.has(c.id));
 }
 
+function practicePool(
+  cards: Card[],
+  course: Course,
+  examDateContext: ExamDateContext,
+  now: number,
+  includeSteady: boolean,
+): Card[] {
+  if (course.archived) return [];
+  const ctx = simContext(course, makeEngine(course.fsrsParameters));
+  const available = availableCards(cards, now);
+  const dates = resolveCardExamDates(available, examDateContext, now);
+  return available.filter((card, index) => {
+    const examDate = dates[index];
+    if (examDate === undefined || examDate < now) {
+      return includeSteady && (card.state === 0 || isDue(card, now));
+    }
+    return card.state === 0 || worthwhileAssessmentPractice(card, examDate, now, ctx);
+  });
+}
+
 /** Exam-target practice, or scheduled work and new cards without a future exam. */
 export function eligiblePracticePool(
   scope: Card[],
@@ -103,17 +123,7 @@ export function eligiblePracticePool(
   examDateContext: ExamDateContext,
   now: number = Date.now(),
 ): Card[] {
-  if (course.archived) return [];
-  const ctx = simContext(course, makeEngine(course.fsrsParameters));
-  const available = availableCards(scope, now);
-  const dates = resolveCardExamDates(available, examDateContext, now);
-  return available.filter((card, index) => {
-    const examDate = dates[index];
-    if (examDate === undefined || examDate < now) {
-      return card.state === 0 || (card.due !== null && card.due <= now);
-    }
-    return card.state === 0 || worthwhileAssessmentPractice(card, examDate, now, ctx);
-  });
+  return practicePool(scope, course, examDateContext, now, true);
 }
 
 /** Scheduled reviews due now, independent of lessons and exam readiness. */
@@ -128,16 +138,5 @@ export function examPracticePool(
   examDateContext: ExamDateContext,
   now: number = Date.now(),
 ): Card[] {
-  if (course.archived) return [];
-  const ctx = simContext(course, makeEngine(course.fsrsParameters));
-  const available = availableCards(cards, now);
-  const dates = resolveCardExamDates(available, examDateContext, now);
-  return available.filter((card, index) => {
-    const examDate = dates[index];
-    return (
-      examDate !== undefined &&
-      examDate >= now &&
-      (card.state === 0 || worthwhileAssessmentPractice(card, examDate, now, ctx))
-    );
-  });
+  return practicePool(cards, course, examDateContext, now, false);
 }

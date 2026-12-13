@@ -210,4 +210,41 @@ describe('assessment urgency', () => {
     ]);
     expect(selectNext(cards, ctx, new Map(), NOW)?.id).toBe('paper-card');
   });
+
+  it('orders multi-unit steady-retention due cards by lowest current recall ahead of new cards', () => {
+    const first = { ...deck('steady-1', 10), examDate: undefined };
+    const second = { ...deck('steady-2', 10), examDate: undefined };
+    const cards = [
+      card('new-1', first.id),
+      card('due-strong', first.id, {
+        state: 2,
+        due: NOW - 1_000,
+        lastReviewed: NOW - 2 * MS_PER_DAY,
+        stability: 10,
+        stabilityFast: 2,
+        difficulty: 5,
+        reps: 1,
+      }),
+      card('due-weak', second.id, {
+        state: 2,
+        due: NOW - MS_PER_DAY,
+        lastReviewed: NOW - 20 * MS_PER_DAY,
+        stability: 10,
+        stabilityFast: 2,
+        difficulty: 5,
+        reps: 1,
+      }),
+      card('not-due', second.id, {
+        state: 2,
+        due: NOW + 5 * MS_PER_DAY,
+        lastReviewed: NOW - MS_PER_DAY,
+        stability: 10,
+        stabilityFast: 2,
+        difficulty: 5,
+        reps: 1,
+      }),
+    ];
+    const ctx = makeSessionContext([first, second], 'objective', cards);
+    expect(selectNext(cards, ctx, new Map(), NOW)?.id).toBe('due-weak');
+  });
 });

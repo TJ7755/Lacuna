@@ -1,10 +1,6 @@
 import { modelOf } from '@lacuna/core/fsrs/fsrs';
 import { describe, it, expect } from 'vitest';
-import {
-  cardExamHorizon,
-  cardSchedulingHorizon,
-  schedulingHorizon,
-} from '@lacuna/core/fsrs/horizon';
+import { cardSchedulingHorizon, schedulingHorizon } from '@lacuna/core/fsrs/horizon';
 import { studyPool } from '@lacuna/core/fsrs/eligibility';
 import {
   isObjectiveComplete,
@@ -76,8 +72,8 @@ describe('schedulingHorizon', () => {
     const steady = makeDeck({ examDate: undefined });
     expect(schedulingHorizon(passed, now)).toBe(now);
     expect(schedulingHorizon(steady, now)).toBe(now);
-    expect(cardExamHorizon(makeCard(), passed, undefined, now)).toBeNull();
-    expect(cardExamHorizon(makeCard(), steady, undefined, now)).toBeNull();
+    expect(cardSchedulingHorizon(makeCard(), passed, undefined, now)).toBe(now);
+    expect(cardSchedulingHorizon(makeCard(), steady, undefined, now)).toBe(now);
   });
 
   it('does not pin progress to 100% after the exam passes (no bogus mastery)', () => {
