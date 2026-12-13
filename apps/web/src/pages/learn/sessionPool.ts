@@ -20,69 +20,6 @@ import {
   practiceCardScope,
 } from '../../course/studyPools';
 import { makeExamDateContext } from '@lacuna/core/fsrs/examDate';
-import { finalAssessmentForCourse, hydrateCourse } from '../../db/assessmentMigration';
-import type { SessionUnit } from '@lacuna/core/fsrs/session';
-
-/** Global study keeps scheduling-unit ownership while honouring each Course's papers. */
-export async function loadGlobalSessionSource() {
-  const [schedulingUnits, cards, assessments] = await Promise.all([
-    db.schedulingUnits.toArray(),
-    db.cards.toArray(),
-    db.courseAssessments.toArray(),
-  ]);
-  const paperCourseIds = [
-    ...new Set(
-      assessments
-        .filter((assessment) => assessment.coverageMode === 'specification')
-        .map((assessment) => assessment.courseId),
-    ),
-  ];
-  if (!paperCourseIds.length) return { schedulingUnits, sessionUnits: schedulingUnits, cards };
-  const [records, lessons, concepts] = await Promise.all([
-    db.courses.bulkGet(paperCourseIds),
-    db.lessons.where('courseId').anyOf(paperCourseIds).toArray(),
-    db.concepts.where('courseId').anyOf(paperCourseIds).toArray(),
-  ]);
-  const links = lessons.length
-    ? await db.lessonCards
-        .where('lessonId')
-        .anyOf(lessons.map((lesson) => lesson.id))
-        .toArray()
-    : [];
-  const contexts = new Map(
-    records.flatMap((record) => {
-      if (!record) return [];
-      const courseAssessments = assessments.filter(
-        (assessment) => assessment.courseId === record.id,
-      );
-      const course = hydrateCourse(record, finalAssessmentForCourse(record.id, courseAssessments));
-      return [
-        [
-          record.id,
-          makeExamDateContext(
-            course,
-            lessons.filter((lesson) => lesson.courseId === record.id),
-            courseAssessments,
-            links,
-            concepts,
-          ),
-        ],
-      ] as const;
-    }),
-  );
-  const sessionUnits = schedulingUnits.map((unit) => {
-    const context = unit.courseId ? contexts.get(unit.courseId) : undefined;
-    return context
-      ? ({
-          config: unit,
-          scope: { kind: 'scheduling-unit', schedulingUnitId: unit.id },
-          examDateContext: context,
-        } satisfies SessionUnit)
-      : unit;
-  });
-  return { schedulingUnits, sessionUnits, cards };
-}
-
 export interface CoursePoolRequest {
   standaloneSimple: boolean;
   requestScopeLessonIds: string[] | undefined;

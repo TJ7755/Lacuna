@@ -7,7 +7,6 @@ const STORAGE_PREFIX = 'lacuna.simpleSession.v1:';
 export type SimpleSessionScope = (
   | { kind: 'lesson'; lessonId: string }
   | { kind: 'course'; courseId: string; filters?: string[]; tag?: string }
-  | { kind: 'global'; filters?: string[]; tag?: string }
   | {
       kind: 'practice';
       courseId: string;
@@ -62,12 +61,6 @@ function normalisedScope(scope: SimpleSessionScope): unknown {
       return {
         kind: scope.kind,
         courseId: scope.courseId,
-        filters: [...(scope.filters ?? [])].sort(),
-        tag: scope.tag ?? null,
-      };
-    case 'global':
-      return {
-        kind: scope.kind,
         filters: [...(scope.filters ?? [])].sort(),
         tag: scope.tag ?? null,
       };

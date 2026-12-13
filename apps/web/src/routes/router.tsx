@@ -300,12 +300,6 @@ export const router = createHashRouter([
         ),
       },
       {
-        // Learn mode is a full-screen, focused experience outside the shell. The
-        // global, cross-course "Today" session (no deckId param).
-        path: '/learn',
-        element: isolatedRoute('the Learn session', lazyRoute(LearnMode, true)),
-      },
-      {
         // A course Practice session selected by the curricular objective engine.
         path: '/course/:courseId/learn',
         element: courseAccessRoute(isolatedRoute('the Learn session', <LearnMode />), true),

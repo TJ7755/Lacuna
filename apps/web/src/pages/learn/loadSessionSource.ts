@@ -2,13 +2,7 @@ import { db } from '../../db/schema';
 import { getCourse } from '../../db/read';
 import { getSchedulingUnit } from '../../db/backingDecks';
 import { refreshRevisionPlan, startRevisionWindow } from '../../db/revisionPlanRepository';
-import type {
-  Card,
-  Lesson,
-  RevisionPlan,
-  SchedulerConfig,
-  SchedulingUnitRecord,
-} from '@lacuna/core/db/types';
+import type { Card, Lesson, RevisionPlan, SchedulerConfig } from '@lacuna/core/db/types';
 import {
   countsForDirectLessonCompletion,
   directLessonStudyPool,
@@ -30,7 +24,6 @@ import type { PracticeSession } from './sessionCompletionPersistence';
 import {
   loadLessonSessionSource,
   loadCourseSessionSource,
-  loadGlobalSessionSource,
   resolveCourseSessionSelection,
   prepareCourseSessionPool,
 } from './sessionPool';
@@ -54,13 +47,13 @@ export interface SessionSourceRequest extends CoursePoolRequest {
 
 export interface LoadedSessionSource {
   units: StudyUnit[];
-  sessionUnits: Array<SchedulingUnitRecord | SessionUnit>;
+  sessionUnits: SessionUnit[];
   cards: Card[];
   resolvedCourseId: string | null;
   lessonHasCompletionMembers: boolean;
   courseChoiceCards?: Card[];
   lessonMembers?: Card[];
-  reviewKind: 'scheduling-unit' | 'course';
+  reviewKind: 'course';
   ratchetCourseId: string | null;
   ratchetLessonId: string | null;
   lessonExposureId: string | null;
@@ -99,7 +92,7 @@ export async function loadSessionSource(
   const result: Omit<LoadedSessionSource, 'units' | 'sessionUnits' | 'cards'> = {
     resolvedCourseId: null,
     lessonHasCompletionMembers: false,
-    reviewKind: 'scheduling-unit',
+    reviewKind: 'course',
     ratchetCourseId: null,
     ratchetLessonId: null,
     lessonExposureId: null,
@@ -113,7 +106,7 @@ export async function loadSessionSource(
     practiceSession: null,
   };
   let units: StudyUnit[];
-  let sessionUnits: Array<SchedulingUnitRecord | SessionUnit>;
+  let sessionUnits: SessionUnit[];
   let cards: Card[];
   let firstStudyLessonId: string | undefined;
   let firstStudyLessonName: string | undefined;
@@ -206,7 +199,6 @@ export async function loadSessionSource(
         examDateContext,
       },
     ];
-    result.reviewKind = 'course';
     if (!standaloneSimple) {
       result.ratchetCourseId = course.id;
       result.ratchetLessonId = lessonId;
@@ -298,7 +290,6 @@ export async function loadSessionSource(
         examDateContext,
       },
     ];
-    result.reviewKind = 'course';
     if (!standaloneSimple) result.ratchetCourseId = course.id;
     result.unitDisplayName = prepared.scopeTitle ?? selectedAssessment?.name ?? course.name;
     // The milestone is measured against the node's fixed lesson prefix, exactly as
@@ -327,10 +318,7 @@ export async function loadSessionSource(
       };
     }
   } else {
-    const source = await loadGlobalSessionSource();
-    units = source.schedulingUnits;
-    sessionUnits = source.sessionUnits;
-    cards = source.cards;
+    return { redirect: '/' };
   }
   return { ...result, units, sessionUnits, cards, firstStudyLessonId, firstStudyLessonName };
 }

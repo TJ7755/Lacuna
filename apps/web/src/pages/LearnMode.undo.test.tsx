@@ -3,7 +3,7 @@ import { act, fireEvent, render, screen, waitFor } from '@testing-library/react'
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { MemoryRouter, Route, Routes } from 'react-router-dom';
 import { ToastProvider } from '../components/ui/Toast';
-import { createCard, createCourse } from '../db/repository';
+import { createCard, createCourse, createLesson } from '../db/repository';
 import * as reviews from '../db/reviewRepository';
 import { db } from '../db/schema';
 import { ThemeProvider } from '../state/ThemeContext';
@@ -22,9 +22,10 @@ beforeEach(async () => {
 
 describe('LearnMode pending Undo', () => {
   it.each([false, true])('blocks grades until Undo settles (failure: %s)', async (fails) => {
-    const course = await createCourse('Pending Undo');
-    await createCard(course.id, 'front_back', 'First question', 'First answer');
-    await createCard(course.id, 'front_back', 'Second question', 'Second answer');
+    const course = await createCourse('Pending Undo', { learnFirst: false });
+    const courseLesson = await createLesson(course.id, 'Lesson');
+    await createCard(courseLesson.id, 'front_back', 'First question', 'First answer');
+    await createCard(courseLesson.id, 'front_back', 'Second question', 'Second answer');
     const originalUndo = reviews.undoReview;
     let releaseUndo!: () => void;
     const pending = new Promise<void>((resolve) => {
@@ -41,9 +42,9 @@ describe('LearnMode pending Undo', () => {
       render(
         <ThemeProvider>
           <ToastProvider>
-            <MemoryRouter initialEntries={['/learn']}>
+            <MemoryRouter initialEntries={[`/course/${course.id}/learn`]}>
               <Routes>
-                <Route path="/learn" element={<LearnMode />} />
+                <Route path="/course/:courseId/learn" element={<LearnMode />} />
               </Routes>
             </MemoryRouter>
           </ToastProvider>

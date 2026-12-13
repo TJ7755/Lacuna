@@ -127,7 +127,7 @@ describe('Simple session persistence', () => {
     const scopes: SimpleSessionScope[] = [
       scope,
       { kind: 'course', courseId: 'course-1', filters: ['due'] },
-      { kind: 'global', filters: ['new'], tag: 'core' },
+      { kind: 'course', courseId: 'course-1', filters: ['new'], tag: 'core' },
       {
         kind: 'practice',
         courseId: 'course-1',

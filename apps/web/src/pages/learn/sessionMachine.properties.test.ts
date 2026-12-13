@@ -212,8 +212,6 @@ describe('session machine operation sequences', () => {
           },
           eventId: `review-${step}`,
           recorded: true,
-          deckId: 'unit',
-          global: false,
           now,
           hasRevisionPlan: revision,
           revisionWindowEndsAt: revision ? NOW + 120_000 : undefined,
@@ -397,8 +395,6 @@ describe('session machine operation sequences', () => {
       event: { cardId: updated.id, correct: true, grade: 3, responseTimeSec: 1, distracted: false },
       eventId: 'review',
       recorded: true,
-      deckId: 'unit',
-      global: false,
       now: NOW,
       hasRevisionPlan: false,
     }).state;
@@ -424,8 +420,6 @@ describe('session machine operation sequences', () => {
       },
       eventId: 'review',
       recorded: true,
-      deckId: 'unit',
-      global: false,
       now: NOW,
       hasRevisionPlan: false,
     };
@@ -456,8 +450,6 @@ describe('session machine operation sequences', () => {
       // never counted it: the first acknowledgement was lost in flight.
       eventId: 'review',
       recorded: false,
-      deckId: 'unit',
-      global: false,
       now: NOW,
       hasRevisionPlan: false,
     };
@@ -480,8 +472,6 @@ describe('session machine operation sequences', () => {
       },
       eventId: 'review',
       recorded: true,
-      deckId: 'unit',
-      global: false,
       now: NOW,
       hasRevisionPlan: true,
       revisionWindowEndsAt: NOW + 120_000,

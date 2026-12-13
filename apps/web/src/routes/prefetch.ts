@@ -37,7 +37,6 @@ import { loadRouteModule, loadRouteModuleForNavigation, type RouteLoader } from 
 const PREFETCH_LOADERS: Partial<Record<string, RouteLoader>> = {
   '/analytics': loadAnalytics,
   '/teach': loadTeacherHome,
-  '/learn': loadLearnMode,
   '/welcome': loadLanding,
   '/landing': loadLanding,
   '/download': loadDownload,
