@@ -43,7 +43,7 @@ describe('LearnMode items', () => {
 
       await waitFor(async () => {
         expect((await storedReviewsForCard(card.id))[0]).toMatchObject({
-          grade: 4,
+          grade: 3,
           correct: true,
           marksEarned: 1,
           marksAvailable: 1,
@@ -146,7 +146,7 @@ describe('LearnMode items', () => {
       fireEvent.click(screen.getByRole('button', { name: 'Continue' }));
       await waitFor(async () => {
         expect((await storedReviewsForCard(card.id))[0]).toMatchObject({
-          grade: 4,
+          grade: 3,
           correct: true,
           marksEarned: 3,
           marksAvailable: 3,

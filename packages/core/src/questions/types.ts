@@ -7,7 +7,10 @@ import type {
 } from '@lacuna/core/db/types';
 import type { QuestionPayload } from '@lacuna/core/items/types';
 
-export const QUESTION_SCHEDULER_VERSION = 'fsrs-7-question-v1' as const;
+export type QuestionSchedulerVersion =
+  'fsrs-6-question-v1' | 'fsrs-7-question-v1' | 'fsrs-7-question-v2';
+
+export const QUESTION_SCHEDULER_VERSION = 'fsrs-7-question-v2' as const;
 export const QUESTION_GRADE_MAPPING_VERSION = 'full-good-otherwise-again-v1' as const;
 
 export type { QuestionPayload } from '@lacuna/core/items/types';
@@ -189,7 +192,7 @@ export interface QuestionAttempt {
 
   scheduleEffect:
     { kind: 'replay'; grade: Grade } | { kind: 'included-in-opaque-baseline' } | { kind: 'none' };
-  schedulerVersion?: 'fsrs-6-question-v1' | 'fsrs-7-question-v1';
+  schedulerVersion?: QuestionSchedulerVersion;
   gradeMappingVersion?: typeof QUESTION_GRADE_MAPPING_VERSION;
   schedulerConfigFingerprint?: string;
   /** Stored on the first attempt and whenever configuration changes. */

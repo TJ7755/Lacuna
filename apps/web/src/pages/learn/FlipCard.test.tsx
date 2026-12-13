@@ -217,7 +217,7 @@ describe('FlipCard audio replay', () => {
 });
 
 describe('FlipCard hint disclosure', () => {
-  it('states the silent-grading timing adjustment beside a revealed hint', () => {
+  it('states the silent-grading hint effect beside a revealed hint', () => {
     render(
       <FlipCard
         card={{ ...card, front: 'Prompt' }}
@@ -243,7 +243,7 @@ describe('FlipCard hint disclosure', () => {
       within(
         screen.getByRole('button', { name: 'Show answer' }).querySelector('[data-study-face]')!
           .parentElement!,
-      ).getByText('Hints add 1.5 seconds to the response time used for silent grading.'),
+      ).getByText('Using a hint grades a correct answer as Hard.'),
     ).toBeInTheDocument();
   });
 });

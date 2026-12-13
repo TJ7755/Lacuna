@@ -14,7 +14,11 @@ import {
   type ConceptPracticeSelection,
   type QuestionSetAttemptRecord,
 } from '@lacuna/core/questions/questionSetAttempts';
-import { emptyQuestionSchedule, scheduleQuestionReview } from '@lacuna/core/questions/scheduler';
+import {
+  emptyQuestionSchedule,
+  questionAllowsModelOverride,
+  scheduleQuestionReview,
+} from '@lacuna/core/questions/scheduler';
 import type { QuestionScheduleState } from '@lacuna/core/questions/types';
 import {
   deriveConceptDiagnosticEvidence,
@@ -111,6 +115,7 @@ export function deriveConceptApplicationSchedules(
           grade,
           snapshot.schedulerConfig,
           snapshot.recordedAt,
+          { allowModelOverride: questionAllowsModelOverride(snapshot.schedulerVersion) },
         ).schedule,
       );
     }

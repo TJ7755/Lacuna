@@ -24,11 +24,12 @@ describe('answerGrade', () => {
     expect(answerGrade({ ...base, manualGrade: 2, responseTimeSec: 1 })).toBe(2);
   });
 
-  it('infers the grade from timing, with the hint penalty applied', () => {
-    expect(answerGrade({ ...base, responseTimeSec: 2 })).toBe(4);
-    // 2s plus the 1.5s hint penalty is no longer a fast answer.
-    expect(answerGrade({ ...base, responseTimeSec: 2, hintUsed: true })).toBe(3);
+  it('uses pass/fail in silent mode, grading hinted correct answers as Hard', () => {
+    expect(answerGrade({ ...base, responseTimeSec: 1 })).toBe(3);
+    expect(answerGrade({ ...base, responseTimeSec: 20 })).toBe(3);
+    expect(answerGrade({ ...base, responseTimeSec: 2, hintUsed: true })).toBe(2);
     expect(answerGrade({ ...base, correct: false, responseTimeSec: 2 })).toBe(1);
+    expect(answerGrade({ ...base, correct: false, responseTimeSec: 2, hintUsed: true })).toBe(1);
   });
 
   it('grades machine-marked answers from their marks, ignoring a manual grade', () => {

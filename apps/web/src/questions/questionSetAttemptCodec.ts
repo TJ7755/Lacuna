@@ -91,7 +91,7 @@ const firstMarkingSnapshot = z
     recordedAt: z.number().int().nonnegative(),
     source: z.literal('self-mark'),
     gradeMappingVersion: z.enum(['full-good-otherwise-again-v1', 'fractional-hard-v2']),
-    schedulerVersion: z.enum(['fsrs-6-question-v1', 'fsrs-7-question-v1']),
+    schedulerVersion: z.enum(['fsrs-6-question-v1', 'fsrs-7-question-v1', 'fsrs-7-question-v2']),
     schedulerConfigFingerprint: z.string().min(1),
     schedulerConfig: z
       .object({
@@ -341,7 +341,7 @@ export function parseQuestionSetAttemptRecord(value: unknown): QuestionSetAttemp
       }
       if (
         snapshot.schedulerConfigFingerprint !==
-        questionSchedulerConfigFingerprint(snapshot.schedulerConfig)
+        questionSchedulerConfigFingerprint(snapshot.schedulerConfig, snapshot.schedulerVersion)
       )
         throw new Error('First marking scheduler configuration fingerprint is invalid.');
     }

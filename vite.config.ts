@@ -208,7 +208,7 @@ export default defineConfig({
               test(id) {
                 return (
                   /[\\/]node_modules[\\/](?:dexie|dexie-react-hooks)[\\/]/.test(id) ||
-                  /[\\/]src[\\/](?:utils[\\/]id|db[\\/](?:database|schema|reviewActivityProjection|reviewActivityRead|schemaFloor|assessmentMigration|backingDecks|schedulingUnitBuilder|reviewHistory|mutationStamp|preMigrationSnapshots))\.ts$/.test(
+                  /[\\/]src[\\/](?:utils[\\/]id|fsrs[\\/]grading|db[\\/](?:database|schema|reviewActivityProjection|reviewActivityRead|schemaFloor|assessmentMigration|backingDecks|schedulingUnitBuilder|reviewHistory|mutationStamp|preMigrationSnapshots))\.ts$/.test(
                     id,
                   )
                 );

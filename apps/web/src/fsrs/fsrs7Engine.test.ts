@@ -85,6 +85,23 @@ describe('FSRS-7 engine boundary', () => {
     },
   );
 
+  it('unclamps new-card intervals with allowModelOverride while keeping Again on the 1m floor', () => {
+    const scheduler = engine();
+    const again = applyReview(scheduler, fresh, 1, now);
+    const hard = applyReview(scheduler, fresh, 2, now);
+    const good = applyReview(scheduler, fresh, 3, now);
+    const easy = applyReview(scheduler, fresh, 4, now);
+
+    expect((again.memory.due - now) / 60_000).toBeCloseTo(1, 2);
+    expect((hard.memory.due - now) / MS_PER_DAY).toBeCloseTo(0.597, 2);
+    expect((good.memory.due - now) / MS_PER_DAY).toBeCloseTo(4.78, 2);
+    expect(good.memory.state).toBe(2);
+    expect((easy.memory.due - now) / MS_PER_DAY).toBeCloseTo(53.87, 2);
+
+    const recovered = applyReview(scheduler, { ...fresh, ...again.memory }, 3, again.memory.due);
+    expect((recovered.memory.due - again.memory.due) / 60_000).toBeCloseTo(27.5, 1);
+  });
+
   it('rejects FSRS-6 weights rather than silently scheduling with another model', () => {
     expect(() => makeEngine({ ...defaultFsrsParameters(), w: new Array(21).fill(1) })).toThrow();
   });

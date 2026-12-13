@@ -61,6 +61,7 @@ export function StudySection() {
       <SettingToggle
         bordered
         title="Manual four-point grading"
+        description="Off uses Yes/No (Again or Good); on lets you choose Again, Hard, Good or Easy."
         checked={gradingMode === 'manual'}
         onChange={(checked) => setGradingMode(checked ? 'manual' : 'silent')}
       />

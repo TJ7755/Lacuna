@@ -253,9 +253,9 @@ it('replays a concurrent reset absent from the first-answer origin', () => {
     [course('course-1')],
   )[0];
   expect(merged).toMatchObject({
-    state: 1,
-    learningSteps: 1,
-    due: 602000,
+    state: 2,
+    learningSteps: 0,
+    due: 432002000,
     reps: 13,
     scheduleEdits: [reset],
   });

@@ -202,6 +202,43 @@ describe('Question scheduler', () => {
     );
   });
 
+  it('replays legacy clamped fsrs-7-question-v1 receipts deterministically alongside v2 receipts', () => {
+    const parameters = defaultFsrsParameters();
+    const clamped = scheduleQuestionReview(newSchedule(), 3, parameters, NOW, {
+      allowModelOverride: false,
+    });
+    const unclamped = scheduleQuestionReview(newSchedule(), 3, parameters, NOW);
+    expect(clamped.schedule.due! - NOW).toBe(10 * 60_000);
+    expect((unclamped.schedule.due! - NOW) / 86_400_000).toBeCloseTo(4.78, 2);
+
+    const legacyAttempt = answeredAttempt('legacy-v1', NOW, 3, {
+      schedulerVersion: 'fsrs-7-question-v1',
+      schedulerConfig: clamped.schedulerConfig,
+      schedulerConfigFingerprint: questionSchedulerConfigFingerprint(
+        parameters,
+        'fsrs-7-question-v1',
+      ),
+    });
+    expect(replayQuestionSchedule(question(), [legacyAttempt], parameters)).toEqual(
+      clamped.schedule,
+    );
+
+    const followUpTime = NOW + 10 * 60_000;
+    const clampedFollowUp = scheduleQuestionReview(clamped.schedule, 2, parameters, followUpTime, {
+      allowModelOverride: false,
+    });
+    const followUp = scheduleQuestionReview(clamped.schedule, 2, parameters, followUpTime);
+    expect(followUp.schedule.due).not.toBe(clampedFollowUp.schedule.due);
+    const v2Attempt = answeredAttempt('modern-v2', followUpTime, 2, {
+      schedulerVersion: 'fsrs-7-question-v2',
+      schedulerConfig: followUp.schedulerConfig,
+      schedulerConfigFingerprint: followUp.schedulerConfigFingerprint,
+    });
+    expect(replayQuestionSchedule(question(), [legacyAttempt, v2Attempt], parameters)).toEqual(
+      followUp.schedule,
+    );
+  });
+
   it('starts opaque migrations at their copied baseline and excludes evidence already in it', () => {
     const parameters = defaultFsrsParameters();
     const initial = scheduleQuestionReview(newSchedule(), 3, parameters, NOW).schedule;
