@@ -89,7 +89,7 @@ describe('deltaR', () => {
       [10, 0.08459023947069833],
       [100, 0.05750853299116809],
     ];
-    for (const [gap, expectedGain] of cases) {
+    for (const [gap, expectedGoodGain] of cases) {
       const memory =
         gap === 0
           ? initial
@@ -99,8 +99,46 @@ describe('deltaR', () => {
               elapsedDays: gap,
             });
       const card = makeCard({ ...memory, lastReviewed: NOW, state: 2, reps: gap === 0 ? 1 : 2 });
-      expect(deltaR(card, deck.examDate, now, ctx)).toBeCloseTo(expectedGain, 12);
+      expect(deltaR(card, deck.examDate, now, ctx, 3)).toBeCloseTo(expectedGoodGain, 12);
     }
+  });
+
+  it('weights reviewed-card deltaR by R(now) between Good and Again, while keeping Good for new and opaque cards', () => {
+    const now = NOW + 30 * MS_PER_DAY;
+    const deck = makeDeck({ examDate: now + 7 * MS_PER_DAY });
+    const ctx = simContext(deck, makeEngine(deck.fsrsParameters));
+    const memory = ctx.model.step({ memoryState: null, rating: 3, elapsedDays: 0 });
+    const reviewed = makeCard({ ...memory, lastReviewed: NOW, state: 2, reps: 1 });
+
+    const rNow = rAtExam(reviewed, now, now, ctx.model)!;
+    const rPass = rAtExamIfReviewedNow(reviewed, 3, deck.examDate, now, ctx);
+    const rFail = rAtExamIfReviewedNow(reviewed, 1, deck.examDate, now, ctx);
+    const baseline = rAtExam(reviewed, deck.examDate, now, ctx.model)!;
+    const expected = rNow * rPass + (1 - rNow) * rFail - baseline;
+
+    expect(rNow).toBeGreaterThan(0);
+    expect(rNow).toBeLessThan(1);
+    expect(deltaR(reviewed, deck.examDate, now, ctx)).toBeCloseTo(expected, 12);
+    expect(deltaR(reviewed, deck.examDate, now, ctx)).toBeLessThan(
+      deltaR(reviewed, deck.examDate, now, ctx, 3),
+    );
+
+    const fresh = makeCard();
+    expect(deltaR(fresh, deck.examDate, now, ctx)).toBe(
+      rAtExamIfReviewedNow(fresh, 3, deck.examDate, now, ctx),
+    );
+
+    const opaque = makeCard({
+      state: 2,
+      stability: 7,
+      stabilityFast: null,
+      difficulty: 5,
+      lastReviewed: NOW,
+      reps: 1,
+    });
+    expect(deltaR(opaque, deck.examDate, now, ctx)).toBe(
+      rAtExamIfReviewedNow(opaque, 3, deck.examDate, now, ctx),
+    );
   });
 
   it('on exam day a review reaches the upstream recall ceiling', () => {

@@ -1,7 +1,12 @@
 import { MASTERY_R, MS_PER_DAY } from '@lacuna/core/fsrs/params';
 import type { SchedulingMemory } from '@lacuna/core/fsrs/fsrs';
 import { isUpcomingExamDate } from '@lacuna/core/fsrs/examDate';
-import { rAtExam, rAtExamIfReviewedNow, type SimContext } from '@lacuna/core/fsrs/forwardSim';
+import {
+  deltaR,
+  rAtExam,
+  rAtExamIfReviewedNow,
+  type SimContext,
+} from '@lacuna/core/fsrs/forwardSim';
 
 /** FSRS's reference retention; a model target, not a guarantee of human recall. */
 export const ASSESSMENT_TARGET_RECALL = MASTERY_R;
@@ -60,10 +65,7 @@ export function assessmentReviewGain(
   now: number,
   ctx: SimContext,
 ): number {
-  return (
-    rAtExamIfReviewedNow(card, ctx.expectedGrade, examDate, now, ctx) -
-    (rAtExam(card, examDate, now, ctx.model) ?? 0)
-  );
+  return deltaR(card, examDate, now, ctx);
 }
 
 /**

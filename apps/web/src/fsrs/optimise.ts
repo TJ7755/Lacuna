@@ -305,13 +305,25 @@ export async function optimiseParameters(
     throw new Error(`Trainer returned weights outside FSRS valid ranges: ${validation.message}`);
   }
 
-  const w = [...rawW];
+  let w = [...rawW];
 
   const final = evaluateParameters(allSequences, w, requestRetention, {
     scoreAfterTimestamp: cutoffTimestamp,
   });
 
   const isOutOfSampleWin = final.scored > 0 && final.logLoss < before;
+
+  if (isOutOfSampleWin) {
+    const fullSet = allSequences.map((seq) => options.createItem(sequenceToBindingReviews(seq)));
+    const refitRawW = await options.computeParameters(fullSet, {
+      modelVersion: 'FSRS-7',
+      enableShortTerm: true,
+      numRelearningSteps: NUM_RELEARNING_STEPS,
+    });
+    if (tryValidateFittedWeights(refitRawW).ok) {
+      w = [...refitRawW];
+    }
+  }
 
   return {
     w,
