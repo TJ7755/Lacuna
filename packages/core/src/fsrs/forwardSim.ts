@@ -65,10 +65,17 @@ export function deltaR(
   examDate: number,
   now: number,
   ctx: SimContext,
-  grade: Grade = ctx.expectedGrade,
+  grade?: Grade,
 ): number {
-  return (
-    rAtExamIfReviewedNow(card, grade, examDate, now, ctx) -
-    (rAtExam(card, examDate, now, ctx.model) ?? 0)
-  );
+  const baseline = rAtExam(card, examDate, now, ctx.model) ?? 0;
+  if (grade !== undefined) {
+    return rAtExamIfReviewedNow(card, grade, examDate, now, ctx) - baseline;
+  }
+  const rNow = card.state === State.New ? null : rAtExam(card, now, now, ctx.model);
+  if (rNow === null) {
+    return rAtExamIfReviewedNow(card, ctx.expectedGrade, examDate, now, ctx) - baseline;
+  }
+  const rPass = rAtExamIfReviewedNow(card, ctx.expectedGrade, examDate, now, ctx);
+  const rFail = rAtExamIfReviewedNow(card, Rating.Again as Grade, examDate, now, ctx);
+  return rNow * rPass + (1 - rNow) * rFail - baseline;
 }

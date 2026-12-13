@@ -7,7 +7,7 @@ import {
   worthwhileAssessmentPractice,
 } from '@lacuna/core/fsrs/assessmentTiming';
 import { makeEngine } from '@lacuna/core/fsrs/fsrs';
-import { simContext } from '@lacuna/core/fsrs/forwardSim';
+import { deltaR, simContext } from '@lacuna/core/fsrs/forwardSim';
 import { card, course, NOW } from './session.testFixtures';
 
 function context() {
@@ -123,5 +123,17 @@ describe('worthwhile early assessment practice', () => {
     expect(worthwhileAssessmentPractice({ ...c, due: NOW }, NOW + 30 * MS_PER_DAY, NOW, ctx)).toBe(
       true,
     );
+  });
+
+  it('uses expected-value deltaR for assessmentReviewGain', () => {
+    const ctx = context();
+    const c = card('reviewed', 'course', {
+      state: 2,
+      ...ctx.model.step({ memoryState: null, rating: 3, elapsedDays: 0 }),
+      lastReviewed: NOW - 10 * MS_PER_DAY,
+      due: NOW + 5 * MS_PER_DAY,
+    });
+    const exam = NOW + 7 * MS_PER_DAY;
+    expect(assessmentReviewGain(c, exam, NOW, ctx)).toBe(deltaR(c, exam, NOW, ctx));
   });
 });

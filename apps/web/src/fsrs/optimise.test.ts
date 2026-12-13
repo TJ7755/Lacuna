@@ -233,6 +233,92 @@ describe('optimiseParameters', () => {
     expect(regressed.isOutOfSampleWin).toBe(false);
   });
 
+  it('refits on 100% of history after an out-of-sample win while preserving held-out metrics', async () => {
+    const cards = syntheticDeck();
+    const sequences = reviewSequences(cards);
+    const { trainSequences, cutoffTimestamp } = chronologicallySplitSequences(sequences);
+    const trainReviews = trainSequences.reduce((sum, seq) => sum + seq.grades.length, 0);
+    const totalReviews = countReviews(cards);
+    expect(totalReviews).toBeGreaterThan(trainReviews);
+
+    const overconfident = [...default_w];
+    overconfident.splice(0, 4, 50, 100, 100, 100);
+    const heldOutLoss = (w: number[]) =>
+      evaluateParameters(sequences, w, 0.9, { scoreAfterTimestamp: cutoffTimestamp }).logLoss;
+    const [better, worse] = [[...default_w], overconfident].sort(
+      (a, b) => heldOutLoss(a) - heldOutLoss(b),
+    );
+    const refitted = [...better];
+    refitted[0] = Math.max(0.01, better[0] * 0.99);
+
+    const seenReviewCounts: number[] = [];
+    const result = await optimiseParameters(cards, {
+      requestRetention: 0.9,
+      initialW: worse,
+      createItem: (reviews) => ({ reviews }) as unknown as FSRSBindingItem,
+      computeParameters: async (items) => {
+        const count = (items as unknown as { reviews: unknown[] }[]).reduce(
+          (sum, item) => sum + item.reviews.length,
+          0,
+        );
+        seenReviewCounts.push(count);
+        return seenReviewCounts.length === 1 ? [...better] : [...refitted];
+      },
+    });
+
+    expect(seenReviewCounts).toEqual([trainReviews, totalReviews]);
+    expect(result.isOutOfSampleWin).toBe(true);
+    expect(result.w).toEqual(refitted);
+    expect(result.before).toBeCloseTo(heldOutLoss(worse), 12);
+    expect(result.after).toBeCloseTo(heldOutLoss(better), 12);
+  });
+
+  it('falls back to the 80% weights if the 100% refit fails validation', async () => {
+    const cards = syntheticDeck();
+    const sequences = reviewSequences(cards);
+    const { cutoffTimestamp } = chronologicallySplitSequences(sequences);
+    const overconfident = [...default_w];
+    overconfident.splice(0, 4, 50, 100, 100, 100);
+    const heldOutLoss = (w: number[]) =>
+      evaluateParameters(sequences, w, 0.9, { scoreAfterTimestamp: cutoffTimestamp }).logLoss;
+    const [better, worse] = [[...default_w], overconfident].sort(
+      (a, b) => heldOutLoss(a) - heldOutLoss(b),
+    );
+
+    let calls = 0;
+    const result = await optimiseParameters(cards, {
+      ...bindingDeps,
+      requestRetention: 0.9,
+      initialW: worse,
+      computeParameters: async () => {
+        calls += 1;
+        if (calls === 1) return [...better];
+        const invalid = [...better];
+        invalid[0] = 999;
+        return invalid;
+      },
+    });
+
+    expect(calls).toBe(2);
+    expect(result.isOutOfSampleWin).toBe(true);
+    expect(result.w).toEqual(better);
+  });
+
+  it('skips the 100% refit when validation does not improve', async () => {
+    const cards = syntheticDeck();
+    let calls = 0;
+    const result = await optimiseParameters(cards, {
+      ...bindingDeps,
+      computeParameters: async () => {
+        calls += 1;
+        return [...default_w];
+      },
+    });
+
+    expect(result.isOutOfSampleWin).toBe(false);
+    expect(calls).toBe(1);
+  });
+
   it('rejects out-of-range trainer output', async () => {
     const badCompute: typeof computeParameters = async () => {
       const w = [...default_w];
