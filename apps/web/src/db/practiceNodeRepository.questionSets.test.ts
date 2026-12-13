@@ -14,7 +14,7 @@ import {
 } from './practiceNodeRepository';
 import { createQuestionSet } from '../questions/questionSetRepository';
 import { importQuestionBank, declarativeFamilyCapacity } from '../questions/bank';
-import familyExample from '../../../../docs/question-bank/examples/numeric-family.json';
+import familyExample from '../../../../tests/fixtures/question-bank/numeric-family.json';
 import { startQuestionSetAttempt } from '../questions/questionSetAttemptRepository';
 import { createEmptyQuestionSetDraft, saveQuestionSetDraft } from '../questions/questionSetDrafts';
 

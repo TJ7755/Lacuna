@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
-import staticBank from '../../../../docs/question-bank/examples/static-multipart.json';
-import familyBank from '../../../../docs/question-bank/examples/numeric-family.json';
+import staticBank from '../../../../tests/fixtures/question-bank/static-multipart.json';
+import familyBank from '../../../../tests/fixtures/question-bank/numeric-family.json';
 import { materialiseQuestionBank, parseQuestionBank } from './bank';
 import { searchQuestionSets } from './questionSetSearch';
 import type { QuestionSet } from '@lacuna/core/questions/questionSets';

@@ -48,8 +48,8 @@ describe('isDocsOnly', () => {
 describe('area scope', () => {
   it('runs app tests for question-bank fixtures while keeping the prose docs-only', () => {
     for (const path of [
-      'docs/question-bank/examples/numeric-family.json',
-      'docs/question-bank/examples/static-multipart.json',
+      'tests/fixtures/question-bank/numeric-family.json',
+      'tests/fixtures/question-bank/static-multipart.json',
     ]) {
       expect(isDocsOnly([path])).toBe(false);
       expect(classifyPaths(parseNameStatus(`D\0${path}\0`))).toMatchObject({
@@ -72,16 +72,16 @@ describe('area scope', () => {
         .trimEnd()
         .split('\n')
         .at(-1);
-    expect(run('M\0docs/question-bank/examples/static-multipart.json\0')).toBe(
+    expect(run('M\0tests/fixtures/question-bank/static-multipart.json\0')).toBe(
       'web_specs=concept-practice.spec.ts',
     );
-    expect(run('M\0docs/question-bank/examples/numeric-family.json\0')).toBe(
+    expect(run('M\0tests/fixtures/question-bank/numeric-family.json\0')).toBe(
       'web_specs=concept-practice.spec.ts question-technique-authoring.spec.ts',
     );
     expect(
       run(
         [
-          'M\0docs/question-bank/examples/numeric-family.json\0',
+          'M\0tests/fixtures/question-bank/numeric-family.json\0',
           'M\0tests/e2e/concept-practice.spec.ts\0',
           'D\0tests/e2e/deleted.spec.ts\0',
           'R100\0tests/e2e/old.spec.ts\0tests/e2e/new.spec.ts\0',

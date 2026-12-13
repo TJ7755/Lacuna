@@ -45,9 +45,7 @@
                     "criterion": "Density = 24 ÷ 8 = 3 g/cm³.",
                     "maxMarks": 1,
                     "dimension": "application",
-                    "targetConceptIds": [
-                      "density"
-                    ]
+                    "targetConceptIds": ["density"]
                   }
                 ],
                 "prerequisiteConceptIds": []
@@ -68,9 +66,7 @@
                     "criterion": "Mass = 3 × 2 = 6 g.",
                     "maxMarks": 1,
                     "dimension": "application",
-                    "targetConceptIds": [
-                      "density"
-                    ]
+                    "targetConceptIds": ["density"]
                   }
                 ],
                 "prerequisiteConceptIds": []

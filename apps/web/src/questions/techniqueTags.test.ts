@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import staticExample from '../../../../docs/question-bank/examples/static-multipart.json';
+import staticExample from '../../../../tests/fixtures/question-bank/static-multipart.json';
 import { parseQuestionSetRecord } from '@lacuna/core/questions/questionSetCodec';
 import { validateQuestionSet } from '@lacuna/core/questions/questionSets';
 

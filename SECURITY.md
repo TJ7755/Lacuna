@@ -14,5 +14,3 @@ Review the root lockfile and run `bun audit`. Before a temporary tooling excepti
 production dependencies and release artefacts. Require maintainer approval for the exact
 advisory and locked version, visible audit output, rationale, owner and CI-enforced expiry.
 Review scheduled findings before beta releases.
-
-See [TLS rollout](docs/maintenance/tls-trust.md) and [release gates](docs/maintenance/release.md).

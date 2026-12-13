@@ -1,5 +1,5 @@
 import { expect, it, vi } from 'vitest';
-import familyExample from '../../../../docs/question-bank/examples/numeric-family.json';
+import familyExample from '../../../../tests/fixtures/question-bank/numeric-family.json';
 
 const repository = vi.hoisted(() => ({
   loaded: vi.fn(),

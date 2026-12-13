@@ -8,7 +8,7 @@ import { expect, it } from 'vitest';
 it('audits exact Course bytes and bank family templates without rewriting the source or an existing output', async () => {
   const directory = await mkdtemp(join(tmpdir(), 'lacuna-classification-audit-'));
   try {
-    const bankPath = 'docs/question-bank/examples/numeric-family.json';
+    const bankPath = 'tests/fixtures/question-bank/numeric-family.json';
     const bankBytes = await readFile(bankPath);
     const bank = spawnSync('bun', ['scripts/question-bank.ts', 'audit', bankPath], {
       encoding: 'utf8',

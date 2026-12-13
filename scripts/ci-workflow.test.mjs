@@ -728,7 +728,7 @@ test('controlled path fixtures select the expected existing worker jobs', () => 
     [['apps/relay/shared/insights/index.ts'], all],
     [['apps/library/vercel.json'], [...all, 'browser-standalone']],
     [
-      ['docs/question-bank/examples/numeric-family.json'],
+      ['tests/fixtures/question-bank/numeric-family.json'],
       ['typecheck', 'lint', 'test-unit', 'test-coverage', ...web],
     ],
     [['.github/workflows/ci.yml'], full],

@@ -9,7 +9,7 @@ import type { MarkAllocation, QuestionSetQuestion } from '@lacuna/core/questions
 import { listConceptPractice } from './conceptPractice';
 import { loadQuestionPracticeSnapshot } from './questionPracticeSnapshot';
 import { importQuestionBank } from './bank';
-import familyExample from '../../../../docs/question-bank/examples/numeric-family.json';
+import familyExample from '../../../../tests/fixtures/question-bank/numeric-family.json';
 
 beforeEach(async () => {
   await db.delete();

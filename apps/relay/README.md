@@ -15,8 +15,8 @@ Name.com DNS (configured 27 September 2026, TTL 300):
 | `www` | CNAME | `1569694c36fe1c59.vercel-dns-017.com` | 308 redirect to `getlacuna.app` |
 | `relay` | CNAME | `da5705de4c43a022.vercel-dns-017.com` | `lacuna-relay` production |
 
-Confirm DNS against current Domains settings. Use [workspace settings](../../docs/maintenance/workspaces.md),
-private Blob in lhr1 and Node Fluid Compute with the Other preset.
+Confirm DNS against current Domains settings. Use private Blob in lhr1 and Node Fluid Compute
+with the Other preset.
 
 ## Environment
 
@@ -25,8 +25,7 @@ Configure lacuna-relay Production and redeploy after changes.
 - Append https://preview.getlacuna.app to `RELAY_ALLOWED_ORIGINS`. Test both aliases.
 - Set independent `openssl rand -hex 32` values for scheduled `CRON_SECRET` and optional
   operator bypass `RELAY_MINT_SECRET`. Keep secrets and terminal pairing codes private.
-- Off Vercel supply `BLOB_READ_WRITE_TOKEN`. For [Gaps](../../docs/gaps-trial-operations.md)
-  set `RELAY_INSIGHTS_ENABLED=1`.
+- Off Vercel supply `BLOB_READ_WRITE_TOKEN`. For Gaps set `RELAY_INSIGHTS_ENABLED=1`.
 
 ## Usage analytics rollout
 
@@ -51,7 +50,6 @@ Deploy relay and learner releases together when the learner minor version change
 
 On the production host use a disposable channel. Mint, write with If-Match "0", read back,
 overwrite with the returned ETag and delete with the owner token. Keep credentials private.
-Check [official publication retention](../../docs/library.md#official-publication-retention).
 
 ## Concurrency measurement provenance
 

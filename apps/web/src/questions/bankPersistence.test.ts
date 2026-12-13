@@ -1,7 +1,7 @@
 import 'fake-indexeddb/auto';
 import { beforeEach, expect, it } from 'vitest';
-import familyExample from '../../../../docs/question-bank/examples/numeric-family.json';
-import staticExample from '../../../../docs/question-bank/examples/static-multipart.json';
+import familyExample from '../../../../tests/fixtures/question-bank/numeric-family.json';
+import staticExample from '../../../../tests/fixtures/question-bank/static-multipart.json';
 import { db } from '../db/schema';
 import { createCourse } from '../db/repository';
 import { exportDatabase, importBackup } from '../db/portability';
