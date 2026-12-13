@@ -17,7 +17,7 @@ import { makeEngine } from '@lacuna/core/fsrs/fsrs';
 import {
   deltaR,
   rAtExam,
-  rAtExamIfReviewedNow,
+  expectedRAtExamIfReviewedNow,
   simContext,
   type SimContext,
 } from '@lacuna/core/fsrs/forwardSim';
@@ -96,7 +96,7 @@ export function scoreCard(card: Card, oc: ObjectiveContext, now: number = Date.n
   // cheapest to secure first.
   const rNo = rAtExam(card, horizon, now, ctx.model) ?? 0;
   if (rNo >= MASTERY_R) return -1; // already secured: nothing to gain, lowest priority
-  const rYes = rAtExamIfReviewedNow(card, ctx.expectedGrade, horizon, now, ctx);
+  const rYes = expectedRAtExamIfReviewedNow(card, horizon, now, ctx);
   if (rYes >= MASTERY_R) {
     // Securable now. A higher current rNo means it is closer to the line and so
     // cheaper to secure; rank those first. The +1 keeps every securable card
