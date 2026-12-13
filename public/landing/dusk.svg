@@ -71,6 +71,7 @@
   </g>
   <use href="#shore" fill="#10273a" transform="translate(1600 664) scale(-1.9 1.44)"/>
   <g fill="#081f2f">
+    <path d="M642 720Q1042 654 1600 499V720Z"/>
     <use href="#shore" transform="translate(1600 730) scale(-2.23 1.79)"/>
     <use href="#shore" transform="translate(0 728) scale(.95 1.33)"/>
     <use href="#grove" transform="translate(2 765) scale(2.4 4.1)"/>

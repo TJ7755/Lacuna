@@ -24,6 +24,13 @@
         color: #102e3c;
         font-family: 'Instrument Sans', sans-serif;
       }
+      .flock {
+        position: absolute;
+        inset: 0;
+        width: 100%;
+        height: max(100svh, 600px);
+        pointer-events: none;
+      }
       header {
         position: absolute;
         inset: 4svh auto auto max(7vw, (100vw - 1200px) / 2);
@@ -78,6 +85,19 @@
   </head>
   <body>
     <header><img src="/icon.svg" width="26" height="26" alt="" />Lacuna</header>
+    <svg class="flock" viewBox="0 0 1440 900" preserveAspectRatio="none" aria-hidden="true">
+      <defs>
+        <path id="bird" d="M0 0Q13-2 20 7Q27-5 43-5Q26 0 21 12Q15 4 0 0" />
+      </defs>
+      <g fill="#173d4f">
+        <use href="#bird" transform="translate(935 238) rotate(-9) scale(.8)" />
+        <use href="#bird" transform="translate(990 167) rotate(12) scale(1.12)" />
+        <use href="#bird" transform="translate(1040 210) rotate(-4) scale(.56)" />
+        <use href="#bird" transform="translate(1080 144) rotate(-13) scale(.4)" />
+        <use href="#bird" transform="translate(452 363) rotate(8) scale(.48)" />
+        <use href="#bird" transform="translate(411 337) rotate(-7) scale(.68)" />
+      </g>
+    </svg>
     <main>
       <h1><span>404</span> Page not found</h1>
       <a href="/">
