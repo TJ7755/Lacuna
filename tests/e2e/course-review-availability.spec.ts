@@ -162,7 +162,7 @@ for (const exam of [false, true]) {
       });
       await expect(page.getByRole('button', { name: 'Continue', exact: true })).toHaveCount(0);
       await expect(title).toBeVisible();
-      await expect(progress).toHaveAttribute('aria-valuetext', '0 of 1 review complete');
+      await expect(progress).toHaveAttribute('aria-valuetext', '1 of 2 reviews complete');
       // Make two more cards due while the assessment block is open.
       await page.evaluate(
         () =>
@@ -221,11 +221,11 @@ for (const exam of [false, true]) {
       await expect(
         page.getByRole('heading', { name: 'Other due reviews', exact: true }),
       ).toBeVisible();
-      await expect(progress).toHaveAttribute('aria-valuetext', '0 of 2 reviews complete');
-      await expect(segments).toHaveCount(2);
+      await expect(progress).toHaveAttribute('aria-valuetext', '2 of 4 reviews complete');
+      await expect(segments).toHaveCount(4);
       await page.getByRole('button', { name: 'Show answer', exact: true }).last().click();
       await page.getByRole('button', { name: 'Yes', exact: true }).click();
-      await expect(progress).toHaveAttribute('aria-valuetext', '1 of 2 reviews complete');
+      await expect(progress).toHaveAttribute('aria-valuetext', '3 of 4 reviews complete');
       await expect(segments.first()).toHaveAttribute('data-session-card-status', 'correct');
       await expect(segments.last()).toHaveAttribute('data-session-card-status', 'current');
       await page.screenshot({ path: testInfo.outputPath('quiet-card-practice.png') });
