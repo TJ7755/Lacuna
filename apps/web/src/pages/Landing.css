@@ -85,7 +85,7 @@
 .landing-ending {
   text-align: center;
   color: var(--ivory);
-  background: var(--landing-ink) url('/landing/dusk.webp') center bottom / cover;
+  background: var(--landing-ink) url('/landing/dusk.svg') center bottom / cover;
   padding: clamp(68px, 7vw, 124px) 24px max(260px, 22vw);
 }
 .landing-ending h2 {
