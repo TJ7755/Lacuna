@@ -51,6 +51,24 @@ describe('usePageShortcuts', () => {
     },
   );
 
+  it('respects the nearest editable boundary for nested targets', () => {
+    const onStudy = vi.fn();
+    render(<Host onStudy={onStudy} />);
+    const { container } = render(
+      <div contentEditable suppressContentEditableWarning>
+        <svg />
+        <span contentEditable={false}>Preview</span>
+      </div>,
+    );
+    const svg = container.querySelector('svg')!;
+    expect(fireEvent.keyDown(svg, { key: 's' })).toBe(true);
+    svg.setAttribute('contenteditable', 'true');
+    expect(fireEvent.keyDown(svg, { key: 's' })).toBe(true);
+    expect(onStudy).not.toHaveBeenCalled();
+    expect(fireEvent.keyDown(container.querySelector('span')!, { key: 's' })).toBe(false);
+    expect(onStudy).toHaveBeenCalledTimes(1);
+  });
+
   it('ignores typing, modifiers and unbound keys', () => {
     const onStudy = vi.fn();
     const { getByLabelText } = render(<Host onStudy={onStudy} />);

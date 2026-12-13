@@ -8,7 +8,7 @@ function ownsKeyboardInput(target: EventTarget | null) {
   if (!(target instanceof Element)) return false;
   return Boolean(
     target.closest(
-      'input, textarea, select, [role="radiogroup"], [role="textbox"], [role="searchbox"], [role="combobox"], [role="listbox"]',
+      'input,textarea,select,[role=radiogroup],[role=textbox],[role=searchbox],[role=combobox],[role=listbox]',
     ) ||
     (target instanceof HTMLElement && target.isContentEditable) ||
     target.closest('[contenteditable]')?.matches(':not([contenteditable="false" i])'),
