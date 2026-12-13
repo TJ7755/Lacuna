@@ -8,7 +8,7 @@ test('documentation changes deploy nothing', () => {
 });
 
 test('question-bank fixtures select tests without deploying sites', () => {
-  const fixture = 'docs/question-bank/examples/numeric-family.json';
+  const fixture = 'tests/fixtures/question-bank/numeric-family.json';
   assert.deepEqual(affectedProjects([fixture]), []);
   assert.deepEqual(affectedProjects([fixture, 'docs/question-bank/contract.md']), []);
   assert.deepEqual(

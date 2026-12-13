@@ -4,7 +4,7 @@ import { ownerFor } from './check-catalogue.mjs';
 
 const DOCS_PREFIXES = ['docs/', '.github/ISSUE_TEMPLATE/'];
 const DOCS_FILES = new Set(['.github/PULL_REQUEST_TEMPLATE.md']);
-const questionBankExamples = 'docs/question-bank/examples/';
+const questionBankExamples = 'tests/fixtures/question-bank/';
 export const isQuestionBankFixture = (path) =>
   typeof path === 'string' && path.startsWith(questionBankExamples) && path.endsWith('.json');
 const fixtureBrowserSpecs = new Map([

@@ -9,4 +9,4 @@ Use [Lacuna](https://getlacuna.app). Before moving devices or switching from the
 address, export a full backup in **Settings → Full backup & recovery** and import it at the destination.
 Keep a full backup before replacing existing data.
 
-[Operations](docs/README.md) · [Contributing](CONTRIBUTING.md) · [Security](SECURITY.md) · [Contributors](https://github.com/TJ7755/Lacuna/graphs/contributors)
+[Contributing](CONTRIBUTING.md) · [Security](SECURITY.md) · [Contributors](https://github.com/TJ7755/Lacuna/graphs/contributors)

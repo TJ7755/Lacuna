@@ -3,7 +3,7 @@ import { expect, test, type Page, type TestInfo } from '@playwright/test';
 import { SCIENCE_TECHNIQUES } from '@lacuna/core/questions/techniqueTags';
 import { createCourse, enterFreshLacuna } from './fixtures/lacunaApp';
 
-const examples = 'docs/question-bank/examples';
+const examples = 'tests/fixtures/question-bank';
 const density = 'Set up a calculation';
 const source = {
   title: 'Original browser test content',

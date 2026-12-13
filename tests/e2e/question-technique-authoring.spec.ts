@@ -131,7 +131,7 @@ test('keeps a generated family’s techniques tied to its source template', asyn
   const bank = parseQuestionBank(
     JSON.parse(
       readFileSync(
-        new URL('../../docs/question-bank/examples/numeric-family.json', import.meta.url),
+        new URL('../../tests/fixtures/question-bank/numeric-family.json', import.meta.url),
         'utf8',
       ),
     ),

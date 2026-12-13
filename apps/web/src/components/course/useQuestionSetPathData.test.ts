@@ -1,7 +1,7 @@
 import 'fake-indexeddb/auto';
 import { cleanup, renderHook, waitFor } from '@testing-library/react';
 import { afterEach, beforeEach, expect, it } from 'vitest';
-import familyExample from '../../../../../docs/question-bank/examples/numeric-family.json';
+import familyExample from '../../../../../tests/fixtures/question-bank/numeric-family.json';
 import { db } from '../../db/schema';
 import { createCourse } from '../../db/courseRepository';
 import { createLesson } from '../../db/lessonRepository';

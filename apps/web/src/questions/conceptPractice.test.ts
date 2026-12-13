@@ -1,6 +1,6 @@
 import 'fake-indexeddb/auto';
 import { beforeEach, expect, it } from 'vitest';
-import familyExample from '../../../../docs/question-bank/examples/numeric-family.json';
+import familyExample from '../../../../tests/fixtures/question-bank/numeric-family.json';
 import { db } from '../db/schema';
 import { createCard } from '../db/cardRepository';
 import { createCourse } from '../db/repository';

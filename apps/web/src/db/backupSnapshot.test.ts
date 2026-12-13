@@ -7,7 +7,7 @@ import { exportDatabase, importBackup } from './portability';
 import { storeImageBlob } from './assets';
 import { createQuestionSetPracticeNode } from './practiceNodeRepository';
 import { importQuestionBank } from '../questions/bank';
-import familyExample from '../../../../docs/question-bank/examples/numeric-family.json';
+import familyExample from '../../../../tests/fixtures/question-bank/numeric-family.json';
 
 beforeEach(async () => {
   await db.delete();
