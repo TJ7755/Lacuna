@@ -26,5 +26,5 @@ test('an unknown hash route shows the same full-screen 404 page and returns home
   await expect(page.getByRole('navigation')).toHaveCount(0);
   await page.getByRole('link', { name: 'Back to Lacuna' }).click();
   await expect(page).toHaveURL(/\/#\/?$/);
-  await expect(page.getByRole('navigation')).toHaveCount(1);
+  await expect(page.getByRole('link', { name: 'Today' })).toBeVisible();
 });

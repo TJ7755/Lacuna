@@ -1,11 +1,77 @@
 import { AppLink as Link } from '../components/ui/AppLink';
-import './NotFound.css';
+
+const NOT_FOUND_STYLES = `
+.not-found-page {
+  position: relative;
+  isolation: isolate;
+  margin: 0;
+  min-height: max(100svh, 600px);
+  background: #dce9e6 url('/landing/lake.svg') center / 100% 100% no-repeat;
+  color: #102e3c;
+  font-family: 'Instrument Sans', sans-serif;
+}
+.not-found-flock {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: max(100svh, 600px);
+  pointer-events: none;
+}
+.not-found-header {
+  position: absolute;
+  inset: 4svh auto auto max(7vw, (100vw - 1200px) / 2);
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  font: 25px 'Space Grotesk', sans-serif;
+}
+.not-found-main {
+  position: relative;
+  padding-top: max(78px, 12svh);
+  text-align: center;
+}
+.not-found-heading {
+  margin: 0;
+  font: 500 clamp(32px, 5.2svh, 64px) / 1.1 Georgia, serif;
+  letter-spacing: -0.045em;
+}
+.not-found-code {
+  display: block;
+  margin-bottom: 5svh;
+  font-size: clamp(112px, min(26svh, 21vw), 320px);
+  line-height: 0.9;
+  letter-spacing: -0.06em;
+  padding-right: 0.06em;
+}
+.not-found-home {
+  display: inline-flex;
+  align-items: center;
+  gap: 12px;
+  margin-top: max(24px, 3.6svh);
+  padding: 0 26px;
+  min-height: 50px;
+  border-radius: 40px;
+  background: #102e3c;
+  color: white;
+  font-size: 16px;
+  font-weight: 550;
+  text-decoration: none;
+}
+.not-found-home:hover {
+  background: #285367;
+}
+.not-found-home:focus-visible {
+  outline: 3px solid #102e3c;
+  outline-offset: 5px;
+}
+`;
 
 // Matches the standalone static public/404.html so unknown hash routes and
 // missing server paths present the same full-screen recovery page.
 export function NotFound() {
   return (
     <div className="not-found-page">
+      <style>{NOT_FOUND_STYLES}</style>
       <header className="not-found-header">
         <img src="/icon.svg" width={26} height={26} alt="" />
         Lacuna
