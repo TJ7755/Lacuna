@@ -1,5 +1,6 @@
 import { describe, it, expect } from 'vitest';
 import {
+  expectedRAtExamIfReviewedNow,
   forgettingCurve,
   rAtExam,
   rAtExamIfReviewedNow,
@@ -114,11 +115,15 @@ describe('deltaR', () => {
     const rPass = rAtExamIfReviewedNow(reviewed, 3, deck.examDate, now, ctx);
     const rFail = rAtExamIfReviewedNow(reviewed, 1, deck.examDate, now, ctx);
     const baseline = rAtExam(reviewed, deck.examDate, now, ctx.model)!;
-    const expected = rNow * rPass + (1 - rNow) * rFail - baseline;
+    const expectedRecall = rNow * rPass + (1 - rNow) * rFail;
+    expect(expectedRAtExamIfReviewedNow(reviewed, deck.examDate, now, ctx)).toBeCloseTo(
+      expectedRecall,
+      12,
+    );
 
     expect(rNow).toBeGreaterThan(0);
     expect(rNow).toBeLessThan(1);
-    expect(deltaR(reviewed, deck.examDate, now, ctx)).toBeCloseTo(expected, 12);
+    expect(deltaR(reviewed, deck.examDate, now, ctx)).toBeCloseTo(expectedRecall - baseline, 12);
     expect(deltaR(reviewed, deck.examDate, now, ctx)).toBeLessThan(
       deltaR(reviewed, deck.examDate, now, ctx, 3),
     );

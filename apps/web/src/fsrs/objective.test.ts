@@ -5,6 +5,7 @@ import {
   makeObjectiveContext,
   isObjectiveComplete,
 } from '@lacuna/core/fsrs/objective';
+import { rAtExamIfReviewedNow } from '@lacuna/core/fsrs/forwardSim';
 import { modelOf } from '@lacuna/core/fsrs/fsrs';
 import { defaultFsrsParameters, MS_PER_DAY } from '@lacuna/core/fsrs/params';
 import type { Card, LegacyDeckRecord, ExamObjective } from '@lacuna/core/db/types';
@@ -163,6 +164,20 @@ describe('scheduler scoring follows the objective', () => {
     // Already-secured cards score -1 (nothing to gain); securable cards score > 1.
     expect(secScore).toBe(-1);
     expect(lowScore).toBeGreaterThan(1);
+  });
+
+  it('securedTopics reserves the one-review bonus for expected recall above mastery', () => {
+    const deck = makeDeck('securedTopics');
+    const oc = makeObjectiveContext(deck);
+    const recent = reviewedCard('recent', 0, { lastReviewed: NOW - 10 * MS_PER_DAY });
+    const decayed = reviewedCard('decayed', 0, { lastReviewed: NOW - 200 * MS_PER_DAY });
+
+    expect(rAtExamIfReviewedNow(decayed, 3, deck.examDate, NOW, oc.ctx)).toBeGreaterThan(0.9);
+    const recentScore = scoreCard(recent, oc, NOW);
+    const decayedScore = scoreCard(decayed, oc, NOW);
+    expect(recentScore).toBeGreaterThan(1);
+    expect(decayedScore).toBeLessThan(0.9);
+    expect(recentScore).toBeGreaterThan(decayedScore);
   });
 
   it('uses resolved card horizons to determine securedTopics completion', () => {

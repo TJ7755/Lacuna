@@ -60,6 +60,21 @@ export function rAtExamIfReviewedNow(
   return ctx.model.forgettingCurve(next, Math.max(examDate - now, 0) / MS_PER_DAY);
 }
 
+export function expectedRAtExamIfReviewedNow(
+  card: SchedulingMemory,
+  examDate: number,
+  now: number,
+  ctx: SimContext,
+): number {
+  const rNow = card.state === State.New ? null : rAtExam(card, now, now, ctx.model);
+  if (rNow === null) {
+    return rAtExamIfReviewedNow(card, ctx.expectedGrade, examDate, now, ctx);
+  }
+  const rPass = rAtExamIfReviewedNow(card, ctx.expectedGrade, examDate, now, ctx);
+  const rFail = rAtExamIfReviewedNow(card, Rating.Again as Grade, examDate, now, ctx);
+  return rNow * rPass + (1 - rNow) * rFail;
+}
+
 export function deltaR(
   card: SchedulingMemory,
   examDate: number,
@@ -68,14 +83,9 @@ export function deltaR(
   grade?: Grade,
 ): number {
   const baseline = rAtExam(card, examDate, now, ctx.model) ?? 0;
-  if (grade !== undefined) {
-    return rAtExamIfReviewedNow(card, grade, examDate, now, ctx) - baseline;
-  }
-  const rNow = card.state === State.New ? null : rAtExam(card, now, now, ctx.model);
-  if (rNow === null) {
-    return rAtExamIfReviewedNow(card, ctx.expectedGrade, examDate, now, ctx) - baseline;
-  }
-  const rPass = rAtExamIfReviewedNow(card, ctx.expectedGrade, examDate, now, ctx);
-  const rFail = rAtExamIfReviewedNow(card, Rating.Again as Grade, examDate, now, ctx);
-  return rNow * rPass + (1 - rNow) * rFail - baseline;
+  const reviewed =
+    grade === undefined
+      ? expectedRAtExamIfReviewedNow(card, examDate, now, ctx)
+      : rAtExamIfReviewedNow(card, grade, examDate, now, ctx);
+  return reviewed - baseline;
 }
