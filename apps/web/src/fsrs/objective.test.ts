@@ -5,7 +5,7 @@ import {
   makeObjectiveContext,
   isObjectiveComplete,
 } from '@lacuna/core/fsrs/objective';
-import { rAtExamIfReviewedNow } from '@lacuna/core/fsrs/forwardSim';
+import { reviewForecast, rAtExam } from '@lacuna/core/fsrs/forwardSim';
 import { modelOf } from '@lacuna/core/fsrs/fsrs';
 import { defaultFsrsParameters, MS_PER_DAY } from '@lacuna/core/fsrs/params';
 import type { Card, LegacyDeckRecord, ExamObjective } from '@lacuna/core/db/types';
@@ -166,18 +166,37 @@ describe('scheduler scoring follows the objective', () => {
     expect(lowScore).toBeGreaterThan(1);
   });
 
-  it('securedTopics reserves the one-review bonus for expected recall above mastery', () => {
-    const deck = makeDeck('securedTopics');
-    const oc = makeObjectiveContext(deck);
-    const recent = reviewedCard('recent', 0, { lastReviewed: NOW - 10 * MS_PER_DAY });
-    const decayed = reviewedCard('decayed', 0, { lastReviewed: NOW - 200 * MS_PER_DAY });
+  it('ranks the chance of crossing mastery ahead of mean recall after review', () => {
+    const exam = NOW + 14 * MS_PER_DAY;
+    const oc = makeObjectiveContext({ ...makeDeck('securedTopics'), examDate: exam });
+    const recent = reviewedCard('recent', 0, { lastReviewed: NOW - MS_PER_DAY });
+    const older = reviewedCard('older', 1, { lastReviewed: NOW - 20 * MS_PER_DAY });
 
-    expect(rAtExamIfReviewedNow(decayed, 3, deck.examDate, NOW, oc.ctx)).toBeGreaterThan(0.9);
-    const recentScore = scoreCard(recent, oc, NOW);
-    const decayedScore = scoreCard(decayed, oc, NOW);
-    expect(recentScore).toBeGreaterThan(1);
-    expect(decayedScore).toBeLessThan(0.9);
-    expect(recentScore).toBeGreaterThan(decayedScore);
+    expect(reviewForecast(recent, exam, NOW, oc.ctx).expectedRecall).toBeLessThan(0.9);
+    expect(reviewForecast(older, exam, NOW, oc.ctx).expectedRecall).toBeGreaterThan(0.9);
+    // Only Good reaches mastery for either card, so the crossing chance is R(now).
+    for (const card of [recent, older]) {
+      expect(scoreCard(card, oc, NOW)).toBeCloseTo(1 + rAtExam(card, NOW, NOW, model)!, 12);
+    }
+    expect(scoreCard(recent, oc, NOW)).toBeGreaterThan(scoreCard(older, oc, NOW));
+  });
+
+  it('uses expected recall when neither outcome secures the card', () => {
+    const exam = NOW + 90 * MS_PER_DAY;
+    const oc = makeObjectiveContext({ ...makeDeck('securedTopics'), examDate: exam });
+    const card = reviewedCard('recent', 0, { lastReviewed: NOW - MS_PER_DAY });
+    const forecast = reviewForecast(card, exam, NOW, oc.ctx);
+    expect(forecast.secureProbability).toBe(0);
+    expect(scoreCard(card, oc, NOW)).toBe(forecast.expectedRecall);
+  });
+
+  it('distinguishes two securing outcomes from a Good-only fallback', () => {
+    const exam = NOW + 60_000;
+    const oc = makeObjectiveContext({ ...makeDeck('securedTopics'), examDate: exam });
+    const card = reviewedCard('decayed', 0, { lastReviewed: NOW - 20 * MS_PER_DAY });
+    expect(scoreCard(card, oc, NOW)).toBe(2);
+    expect(scoreCard(newCard('fresh'), oc, NOW)).toBe(1);
+    expect(scoreCard({ ...card, stabilityFast: null }, oc, NOW)).toBe(1);
   });
 
   it('uses resolved card horizons to determine securedTopics completion', () => {

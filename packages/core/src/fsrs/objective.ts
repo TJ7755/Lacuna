@@ -10,14 +10,14 @@
 //    predicted R across the deck.
 //  - "securedTopics": maximise how many cards are at or above 0.90 on exam day.
 //    The scheduler prioritises cards a review would push across the 0.90 line,
-//    cheapest (closest to the line) first; the bar shows the fraction of cards
+//    most likely first; the bar shows the fraction of cards
 //    already at or above 0.90.
 
 import { makeEngine } from '@lacuna/core/fsrs/fsrs';
 import {
   deltaR,
   rAtExam,
-  expectedRAtExamIfReviewedNow,
+  reviewForecast,
   simContext,
   type SimContext,
 } from '@lacuna/core/fsrs/forwardSim';
@@ -92,19 +92,12 @@ export function scoreCard(card: Card, oc: ObjectiveContext, now: number = Date.n
     return deltaR(card, horizon, now, ctx);
   }
 
-  // securedTopics: rank cards by whether reviewing now secures them (>= 0.90),
-  // cheapest to secure first.
-  const rNo = rAtExam(card, horizon, now, ctx.model) ?? 0;
-  if (rNo >= MASTERY_R) return -1; // already secured: nothing to gain, lowest priority
-  const rYes = expectedRAtExamIfReviewedNow(card, horizon, now, ctx);
-  if (rYes >= MASTERY_R) {
-    // Securable now. A higher current rNo means it is closer to the line and so
-    // cheaper to secure; rank those first. The +1 keeps every securable card
-    // above every not-yet-securable one.
-    return 1 + rNo;
-  }
-  // Cannot be secured by a single review yet: make the most progress available.
-  return rYes;
+  const baseline = rAtExam(card, horizon, now, ctx.model) ?? 0;
+  if (baseline >= MASTERY_R) return -1;
+  const { expectedRecall, secureProbability } = reviewForecast(card, horizon, now, ctx);
+  // Preserve the Good-only fallback below known chances of crossing mastery.
+  if (secureProbability === null) return expectedRecall >= MASTERY_R ? 1 : expectedRecall;
+  return secureProbability > 0 ? 1 + secureProbability : expectedRecall;
 }
 
 export interface ScoredCard {

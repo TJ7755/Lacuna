@@ -1,5 +1,6 @@
 import type { Card, Grade, RevisionProjection, UserPerformance } from '@lacuna/core/db/types';
 import { isAvailable } from '@lacuna/core/fsrs/eligibility';
+import { probabilityOfMastery } from '@lacuna/core/fsrs/forwardSim';
 import { applyReview } from '@lacuna/core/fsrs/fsrs';
 import { sortByObjective, type ObjectiveContext } from '@lacuna/core/fsrs/objective';
 import { MASTERY_R } from '@lacuna/core/fsrs/params';
@@ -183,13 +184,7 @@ export function simulateReviewOutcomes(
       )
     : undefined;
   const secureProbability =
-    currentAssessmentRecall.probability >= MASTERY_R
-      ? 0
-      : outcomes.reduce(
-          (sum, outcome) =>
-            sum + (outcome.assessmentRecall.probability >= MASTERY_R ? outcome.probability : 0),
-          0,
-        );
+    currentAssessmentRecall.probability >= MASTERY_R ? 0 : probabilityOfMastery(outcomes);
   return {
     successProbability: successNow.probability,
     currentAssessmentRecall,

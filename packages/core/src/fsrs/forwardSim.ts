@@ -2,7 +2,7 @@
 import { Rating, State, type Grade as TsGrade } from 'ts-fsrs';
 import type { FSRS7ModelCore, FSRS7State } from 'ts-fsrs/models/fsrs-7';
 import { memoryState, type FsrsEngine, type SchedulingMemory } from '@lacuna/core/fsrs/fsrs';
-import { MS_PER_DAY } from '@lacuna/core/fsrs/params';
+import { MASTERY_R, MS_PER_DAY } from '@lacuna/core/fsrs/params';
 import type { SchedulerConfig, Grade } from '@lacuna/core/db/types';
 
 /** Both traces and difficulty are required by FSRS-7's mixture curve. */
@@ -60,19 +60,34 @@ export function rAtExamIfReviewedNow(
   return ctx.model.forgettingCurve(next, Math.max(examDate - now, 0) / MS_PER_DAY);
 }
 
-export function expectedRAtExamIfReviewedNow(
+export function probabilityOfMastery(
+  outcomes: readonly { probability: number; assessmentRecall: { probability: number } }[],
+): number {
+  return outcomes.reduce(
+    (sum, outcome) =>
+      sum + (outcome.assessmentRecall.probability >= MASTERY_R ? outcome.probability : 0),
+    0,
+  );
+}
+
+export function reviewForecast(
   card: SchedulingMemory,
   examDate: number,
   now: number,
   ctx: SimContext,
-): number {
+): { expectedRecall: number; secureProbability: number | null } {
   const rNow = card.state === State.New ? null : rAtExam(card, now, now, ctx.model);
-  if (rNow === null) {
-    return rAtExamIfReviewedNow(card, ctx.expectedGrade, examDate, now, ctx);
-  }
   const rPass = rAtExamIfReviewedNow(card, ctx.expectedGrade, examDate, now, ctx);
+  // A Good projection for unknown memory is not evidence of a guaranteed pass.
+  if (rNow === null) return { expectedRecall: rPass, secureProbability: null };
   const rFail = rAtExamIfReviewedNow(card, Rating.Again as Grade, examDate, now, ctx);
-  return rNow * rPass + (1 - rNow) * rFail;
+  return {
+    expectedRecall: rNow * rPass + (1 - rNow) * rFail,
+    secureProbability: probabilityOfMastery([
+      { probability: rNow, assessmentRecall: { probability: rPass } },
+      { probability: 1 - rNow, assessmentRecall: { probability: rFail } },
+    ]),
+  };
 }
 
 export function deltaR(
@@ -85,7 +100,7 @@ export function deltaR(
   const baseline = rAtExam(card, examDate, now, ctx.model) ?? 0;
   const reviewed =
     grade === undefined
-      ? expectedRAtExamIfReviewedNow(card, examDate, now, ctx)
+      ? reviewForecast(card, examDate, now, ctx).expectedRecall
       : rAtExamIfReviewedNow(card, grade, examDate, now, ctx);
   return reviewed - baseline;
 }
