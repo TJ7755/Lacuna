@@ -73,6 +73,16 @@ jobs:
           HEAD_SHA: ${{ github.event.pull_request.head.sha }}
         run: |
           if [ "$EVENT_NAME" = pull_request ]; then
+            # The event base SHA can name a commit this checkout never fetched, for
+            # example when a stacked base branch is deleted and the pull request is
+            # retargeted before the run starts. Fetch it if possible; otherwise use
+            # the checkout merge commit, whose first parent is the current base.
+            if ! git cat-file -e "$BASE_SHA^{commit}" 2>/dev/null; then
+              git fetch --no-tags origin "$BASE_SHA" 2>/dev/null || true
+            fi
+            if ! git cat-file -e "$BASE_SHA^{commit}" 2>/dev/null && [ "$(git rev-parse HEAD^2 2>/dev/null || true)" = "$HEAD_SHA" ]; then
+              BASE_SHA="$(git rev-parse HEAD^1)"
+            fi
             git diff --name-status -z --find-renames "$BASE_SHA...$HEAD_SHA" | node scripts/ci-change-scope.mjs --name-status >> "$GITHUB_OUTPUT"
           else
             node scripts/ci-change-scope.mjs < /dev/null >> "$GITHUB_OUTPUT"
