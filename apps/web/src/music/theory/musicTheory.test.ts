@@ -80,15 +80,29 @@ describe('music theory engines', () => {
     expect(roman.degree).toBeLessThanOrEqual(6);
   });
 
-  it('generates four-chord SATB cadences for every cadence type', () => {
+  it('generates 4-bar SATB cadences and modulating Harder phrases', () => {
     for (const cad of CADENCE_SPECS) {
-      const q = generateCadenceQuestion({ cadenceId: cad.id });
-      expect(q.chords).toHaveLength(4);
+      const q = generateCadenceQuestion({ cadenceId: cad.id, harder: false });
+      const totalBeats = q.chords.reduce((sum, c) => sum + c.beats, 0);
+      expect(totalBeats).toBe(16);
+      expect(q.modulates).toBe(false);
+      expect(q.endKey.id).toBe(q.key.id);
+      expect(q.chords[q.chords.length - 2]!.beats).toBe(2);
+      expect(q.chords[q.chords.length - 1]!.beats).toBe(4);
       for (const chord of q.chords) {
-        expect(chord.treble).toHaveLength(3);
-        expect(chord.bass).toHaveLength(1);
+        expect(chord.voices).toHaveLength(4);
+        expect(chord.voices[0]).toBeLessThan(chord.voices[1]);
+        expect(chord.voices[1]).toBeLessThan(chord.voices[2]);
+        expect(chord.voices[2]).toBeLessThan(chord.voices[3]);
       }
     }
+
+    const modQ = generateCadenceQuestion({ harder: true, forceModulate: true });
+    expect(modQ.modulates).toBe(true);
+    expect(modQ.cadence.id).toBe('perfect');
+    expect(modQ.endKey.id).not.toBe(modQ.key.id);
+    expect(modQ.chords.some((c) => c.pivot)).toBe(true);
+    expect(modQ.pivotSummary).toContain('pivot chord:');
   });
 
   it('transposes melodies cleanly both ways and verifies answers', () => {
