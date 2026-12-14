@@ -1,0 +1,85 @@
+import 'fake-indexeddb/auto';
+import { afterEach, describe, expect, it } from 'vitest';
+import {
+  createMusicDbForTests,
+  exportMusicBackup,
+  getAllModuleProgress,
+  getHighScores,
+  getOverviewStats,
+  importMusicBackup,
+  recordHighScore,
+  recordSkillReview,
+  selectNextDueSkill,
+} from './musicDb';
+import { MUSIC_SKILLS } from './musicCourse';
+
+const openDbs: ReturnType<typeof createMusicDbForTests>[] = [];
+
+function freshDb() {
+  const db = createMusicDbForTests(`lacuna-music-test-${Math.random().toString(36).slice(2)}`);
+  openDbs.push(db);
+  return db;
+}
+
+afterEach(async () => {
+  while (openDbs.length) {
+    const db = openDbs.pop()!;
+    await db.delete();
+  }
+});
+
+describe('music FSRS-7 store', () => {
+  it('schedules reviews via FSRS-7 and surfaces overdue skills first', async () => {
+    const db = freshDb();
+    const now = Date.UTC(2026, 11, 14, 12, 0, 0);
+
+    expect(MUSIC_SKILLS.length).toBeGreaterThan(300);
+    const updated = await recordSkillReview('key:Eb-major', 3, 3500, now, db);
+    expect(updated.reps).toBe(1);
+    expect(updated.stability).toBeGreaterThan(0);
+    expect(updated.due).toBeGreaterThan(now);
+
+    const progress = await getAllModuleProgress(now, db);
+    expect(progress.get('key-signatures')?.reviewed).toBe(1);
+
+    // Jump past the scheduled due date and ensure the skill is surfaced as due.
+    const future = (updated.due ?? now) + 60_000;
+    const nextDue = await selectNextDueSkill({ moduleId: 'key-signatures', now: future }, db);
+    expect(nextDue?.skillId).toBe('key:Eb-major');
+    expect(nextDue?.isNew).toBe(false);
+
+    const stats = await getOverviewStats(now, db);
+    expect(stats.reviewedToday).toBe(1);
+    expect(stats.streak).toBe(1);
+  });
+
+  it('keeps the chosen exercise filter even when another skill is overdue', async () => {
+    const db = freshDb();
+    const progress = await recordSkillReview('key:Eb-major', 1, 500, Date.now(), db);
+    const next = await selectNextDueSkill(
+      {
+        moduleId: 'key-signatures',
+        matches: (id) => id.endsWith('-minor'),
+        now: progress.due! + 1,
+      },
+      db,
+    );
+    expect(next?.skillId).toMatch(/-minor$/);
+  });
+
+  it('persists high scores and supports full JSON backup/restore', async () => {
+    const db = freshDb();
+    expect(
+      await recordHighScore('note-reading', 'Treble · Easier', 120, 0.92, Date.now(), db),
+    ).toBe(true);
+    expect(await recordHighScore('note-reading', 'Treble · Easier', 90, 0.8, Date.now(), db)).toBe(
+      false,
+    );
+    expect((await getHighScores('note-reading', db))[0]?.score).toBe(120);
+
+    const backup = await exportMusicBackup(db);
+    const db2 = freshDb();
+    await importMusicBackup(backup, db2);
+    expect((await getHighScores('note-reading', db2))[0]?.score).toBe(120);
+  });
+});

@@ -428,3 +428,11 @@ export const FilterIcon = (p: IconProps) => (
     <path d="M3 5h18l-7 8.5V19l-4 2v-7.5z" />
   </Icon>
 );
+
+export const MusicIcon = (p: IconProps) => (
+  <Icon {...p}>
+    <path d="M9 18V5l12-2v13" />
+    <circle cx="6" cy="18" r="3" />
+    <circle cx="18" cy="16" r="3" />
+  </Icon>
+);

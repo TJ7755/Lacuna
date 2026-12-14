@@ -41,6 +41,7 @@ import {
   loadTeacherHome,
   loadShareLinkPage,
   loadLanding,
+  loadMusicApp,
   loadPupilClassPage,
   loadNotFound,
 } from './loaders';
@@ -77,6 +78,7 @@ const QuestionEditor = lazy(loadQuestionEditor);
 const QuestionLearnMode = lazy(loadQuestionLearnMode);
 const MergeReviewPanel = lazy(loadMergeReviewPanel);
 const Landing = lazy(loadLanding);
+const MusicApp = lazy(loadMusicApp);
 // Not in loaders: onboarding reaches the route prefetcher, which imports the loaders.
 const loadOnboarding = () => import('../pages/onboarding/Onboarding');
 const Onboarding = lazy(loadOnboarding);
@@ -254,6 +256,15 @@ export const router = createHashRouter([
             element: courseAccessRoute(<OcclusionEditor />),
           },
         ],
+      },
+      {
+        // Music studio runs full-viewport outside AppShell with its own distinct layout.
+        path: '/music',
+        element: isolatedRoute('Lacuna Music', lazyRoute(MusicApp)),
+      },
+      {
+        path: '/music/:moduleId',
+        element: isolatedRoute('Lacuna Music', lazyRoute(MusicApp)),
       },
       {
         // The landing page is a full-screen editorial experience outside the shell.

@@ -106,3 +106,6 @@ export const loadPupilClassPage = () =>
 
 export const loadNotFound = () =>
   import('../pages/NotFound').then((module) => ({ default: module.NotFound }));
+
+export const loadMusicApp = () =>
+  import('../music/MusicApp').then((module) => ({ default: module.MusicApp }));

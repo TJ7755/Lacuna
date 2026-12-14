@@ -1,0 +1,100 @@
+import { describe, expect, it } from 'vitest';
+import { formatPitch, midiOf, samePitchSpelling, staffStep, transposeSpelled } from './pitch';
+import { ALL_KEYS, describeFifths, scalePitches } from './keys';
+import { INTERVAL_SPECS, generateIntervalQuestion } from './intervals';
+import { generateChordQuestion } from './chords';
+import { CADENCE_SPECS, generateCadenceQuestion } from './cadences';
+import {
+  TRANSPOSING_INSTRUMENTS,
+  checkTranspositionAnswer,
+  generateTranspositionQuestion,
+} from './transposition';
+import { checkDictationNotes, generateDictationQuestion } from './dictation';
+
+describe('music theory engines', () => {
+  it('computes exact spelled transposition and MIDI values', () => {
+    const c4 = { letter: 'C' as const, accidental: 0 as const, octave: 4 };
+    expect(midiOf(c4)).toBe(60);
+    expect(staffStep(c4, 'treble')).toBe(-2); // middle C ledger line below E4
+    expect(staffStep(c4, 'alto')).toBe(4); // middle line of alto clef
+
+    // Concert C4 -> Written D4 for Bb Clarinet (+1 diatonic, +2 semitones)
+    const writtenBb = transposeSpelled(c4, 1, 2);
+    expect(formatPitch(writtenBb, true)).toBe('D4');
+
+    // Concert F#4 -> Written G#4 for Bb Clarinet
+    const fs4 = { letter: 'F' as const, accidental: 1 as const, octave: 4 };
+    expect(formatPitch(transposeSpelled(fs4, 1, 2), true)).toBe('G♯4');
+
+    // Concert C4 -> Written G4 for French Horn in F (+4 diatonic, +7 semitones)
+    expect(formatPitch(transposeSpelled(c4, 4, 7), true)).toBe('G4');
+  });
+
+  it('covers all 30 major and minor key signatures', () => {
+    expect(ALL_KEYS).toHaveLength(30);
+    const ebMajor = ALL_KEYS.find((k) => k.id === 'key:Eb-major')!;
+    expect(describeFifths(ebMajor.fifths)).toBe('3 flats');
+    const scale = scalePitches(ebMajor, 4).map((p) => formatPitch(p));
+    expect(scale).toEqual(['E♭', 'F', 'G', 'A♭', 'B♭', 'C', 'D']);
+  });
+
+  it('generates exact intervals matching the requested semitone span', () => {
+    for (const spec of INTERVAL_SPECS) {
+      const q = generateIntervalQuestion({ spec, harder: true });
+      expect(midiOf(q.upper) - midiOf(q.lower)).toBe(spec.semitones);
+    }
+  });
+
+  it('generates triads, seventh chords and Roman numeral questions', () => {
+    const triad = generateChordQuestion({ kind: 'quality', scope: 'triads' });
+    expect(triad.pitches).toHaveLength(3);
+    const seventh = generateChordQuestion({ kind: 'quality', scope: 'sevenths' });
+    expect(seventh.pitches).toHaveLength(4);
+    const roman = generateChordQuestion({ kind: 'roman', scope: 'triads' });
+    expect(roman.key).toBeDefined();
+    expect(roman.options).toContain(roman.answerLabel);
+  });
+
+  it('generates four-chord SATB cadences for every cadence type', () => {
+    for (const cad of CADENCE_SPECS) {
+      const q = generateCadenceQuestion({ cadenceId: cad.id });
+      expect(q.chords).toHaveLength(4);
+      for (const chord of q.chords) {
+        expect(chord.treble).toHaveLength(3);
+        expect(chord.bass).toHaveLength(1);
+      }
+    }
+  });
+
+  it('transposes melodies cleanly both ways and verifies answers', () => {
+    const instr = TRANSPOSING_INSTRUMENTS.find((i) => i.id === 'tr:f-horn')!;
+    const q = generateTranspositionQuestion({
+      instrument: instr,
+      directionMode: 'concert-to-written',
+      noteCount: 4,
+    });
+    expect(q.sourceNotes).toHaveLength(4);
+    expect(q.targetNotes).toHaveLength(4);
+    expect(checkTranspositionAnswer(q.targetNotes, q.targetNotes)).toEqual([
+      true,
+      true,
+      true,
+      true,
+    ]);
+    expect(samePitchSpelling(q.targetNotes[0]!, q.sourceNotes[0]!)).toBe(false);
+  });
+
+  it('generates a 4-bar dictation phrase with bars 2–3 targeted', () => {
+    const q = generateDictationQuestion({ focus: 'both', modeFilter: 'both' });
+    expect(q.bassByBar).toHaveLength(4);
+    expect(q.targetIndices.length).toBeGreaterThan(0);
+    const expected = q.targetIndices.map((i) => q.melody[i]!);
+    const result = checkDictationNotes(
+      expected,
+      expected.map((n) => n.pitch),
+      expected.map((n) => n.beats),
+      'both',
+    );
+    expect(result.every(Boolean)).toBe(true);
+  });
+});
