@@ -10,7 +10,7 @@ import {
 } from './pitch';
 import { keyAccidentalForLetter } from './keys';
 
-export type ShownAccidental = 'sharp' | 'flat' | 'natural' | null;
+type ShownAccidental = 'sharp' | 'flat' | 'natural' | null;
 
 export interface NoteReadingQuestion {
   readonly clef: ClefId;
