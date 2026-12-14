@@ -23,11 +23,11 @@ type FileRecord = {
 
 const LOCALE = /(?:^|[\\/])locales[\\/][^\\/]+\.pak$/i;
 const WINDOWS_PACKAGE_BUDGET = {
-  // Cadences parity grows its lazy renderer chunk, bringing the measured
-  // Windows archive to 18,473,032 bytes and its payload to 18,271,924 bytes
+  // Transposition parity grows its lazy renderer chunk, bringing the measured
+  // Windows archive to 18,490,225 bytes and its payload to 18,289,113 bytes
   // in 754 files.
-  archiveBytes: 18_490_000,
-  payloadBytes: 18_290_000,
+  archiveBytes: 18_520_000,
+  payloadBytes: 18_320_000,
   payloadFileCount: 754,
   sourceMapBytes: 0,
   buildOnlyAssetBytes: 10_000,
