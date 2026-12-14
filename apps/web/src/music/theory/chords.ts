@@ -9,7 +9,7 @@ import {
 } from './pitch';
 import { keysForFilter, scaleDegreePitch, type KeySignature } from './keys';
 
-export type ChordQualityId = 'maj' | 'min' | 'dim' | 'aug' | 'dom7' | 'maj7' | 'min7' | 'dim7';
+type ChordQualityId = 'maj' | 'min' | 'dim' | 'aug' | 'dom7' | 'maj7' | 'min7' | 'dim7';
 
 export interface ChordQualitySpec {
   readonly id: ChordQualityId;

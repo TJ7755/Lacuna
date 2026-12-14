@@ -17,7 +17,7 @@ export const CADENCE_SPECS: readonly CadenceSpec[] = [
   { id: 'interrupted', label: 'Interrupted', formulaMajor: 'V → vi', formulaMinor: 'V → VI' },
 ];
 
-export interface VoicedChord {
+interface VoicedChord {
   readonly numeral: string;
   readonly treble: readonly SpelledPitch[];
   readonly bass: readonly SpelledPitch[];

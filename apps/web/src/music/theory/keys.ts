@@ -1,11 +1,4 @@
-import {
-  LETTERS,
-  LETTER_SEMITONES,
-  type Accidental,
-  type ClefId,
-  type Letter,
-  type SpelledPitch,
-} from './pitch';
+import { LETTERS, type Accidental, type ClefId, type Letter, type SpelledPitch } from './pitch';
 
 export type KeyMode = 'major' | 'minor';
 
@@ -19,8 +12,8 @@ export interface KeySignature {
   readonly fifths: number;
 }
 
-export const SHARP_ORDER: readonly Letter[] = ['F', 'C', 'G', 'D', 'A', 'E', 'B'];
-export const FLAT_ORDER: readonly Letter[] = ['B', 'E', 'A', 'D', 'G', 'C', 'F'];
+const SHARP_ORDER: readonly Letter[] = ['F', 'C', 'G', 'D', 'A', 'E', 'B'];
+const FLAT_ORDER: readonly Letter[] = ['B', 'E', 'A', 'D', 'G', 'C', 'F'];
 
 // Standard engraved staff steps (0 = bottom line, 8 = top line) for key signatures per clef.
 export const KEY_SIG_SHARP_STEPS: Readonly<Record<ClefId, readonly number[]>> = {
@@ -330,10 +323,6 @@ export function scaleDegreePitch(
     return { ...base, accidental: (base.accidental + 1) as Accidental };
   }
   return base;
-}
-
-export function keyTonicPitchClass(key: KeySignature): number {
-  return (LETTER_SEMITONES[key.tonicLetter] + key.tonicAccidental + 12) % 12;
 }
 
 export function describeFifths(fifths: number): string {

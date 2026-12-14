@@ -75,7 +75,7 @@ export const CLEFS: Readonly<Record<ClefId, ClefSpec>> = {
 
 export const CLEF_IDS: readonly ClefId[] = ['treble', 'bass', 'alto', 'tenor'];
 
-export function diatonicIndex(letter: Letter, octave: number): number {
+function diatonicIndex(letter: Letter, octave: number): number {
   return octave * 7 + LETTERS.indexOf(letter);
 }
 
@@ -110,7 +110,7 @@ export function pitchFromStaffStep(
   return fromDiatonicIndex(CLEFS[clef].bottomLineDiatonic + step, accidental);
 }
 
-export function accidentalSymbol(acc: Accidental): string {
+function accidentalSymbol(acc: Accidental): string {
   if (acc === 2) return '𝄪';
   if (acc === 1) return '♯';
   if (acc === -1) return '♭';

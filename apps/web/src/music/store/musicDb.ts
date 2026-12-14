@@ -14,7 +14,7 @@ export interface MusicSkillState extends SchedulingMemory {
   moduleId: MusicModuleId;
 }
 
-export interface MusicReviewLog {
+interface MusicReviewLog {
   id?: number;
   skillId: string;
   moduleId: MusicModuleId;
@@ -91,7 +91,7 @@ export function createMusicDbForTests(name: string): LacunaMusicDatabase {
   return new LacunaMusicDatabase(name);
 }
 
-export function freshSkillMemory(id: string, moduleId: MusicModuleId): MusicSkillState {
+function freshSkillMemory(id: string, moduleId: MusicModuleId): MusicSkillState {
   return {
     id,
     moduleId,

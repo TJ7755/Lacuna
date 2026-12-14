@@ -3,7 +3,7 @@ import { BRAVURA_GLYPHS } from './bravura';
 import { CLEFS, staffStep, type Accidental, type ClefId, type SpelledPitch } from '../theory/pitch';
 import { KEY_SIG_FLAT_STEPS, KEY_SIG_SHARP_STEPS, keyAccidentalForLetter } from '../theory/keys';
 
-export type StaveNoteState = 'default' | 'active' | 'correct' | 'wrong' | 'muted';
+type StaveNoteState = 'default' | 'active' | 'correct' | 'wrong' | 'muted';
 
 export interface StaveEvent {
   /** One note or a vertical chord. */

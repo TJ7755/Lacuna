@@ -34,7 +34,11 @@ class ClipPlayer {
   play(url: string): void {
     this.stop();
     if (typeof Audio === 'undefined') return;
-    const audio = new Audio(url);
+    const resolvedUrl =
+      typeof window !== 'undefined' && window.electronAPI?.isElectron && url.startsWith('/audio/')
+        ? `https://getlacuna.app${url}`
+        : url;
+    const audio = new Audio(resolvedUrl);
     this.current = audio;
     this.notify(true);
     audio.onended = () => {
