@@ -1,5 +1,18 @@
 import { useEffect, useState } from 'react';
 
+const MUSIC_MODULE_LABELS: Record<string, string> = {
+  'note-reading': 'Note Reading',
+  'key-signatures': 'Key Signatures',
+  intervals: 'Intervals',
+  chords: 'Chords',
+  transposition: 'Transposition',
+  cadences: 'Cadences',
+  dictation: 'Dictation',
+  terms: 'IGCSE Terminology',
+  orchestral: 'Orchestral Instruments',
+  world: 'World Music Instruments',
+};
+
 function routeLabel(pathname: string): string {
   const pages: Record<string, string> = {
     '/': 'Today',
@@ -24,6 +37,9 @@ function routeLabel(pathname: string): string {
   if (segments[0] === 'lesson' && segments[2] === 'learn') return 'Learn lesson';
   if (segments[0] === 's') return 'Shared course';
   if (segments[0] === 'gaps' && segments.length === 2) return 'Gaps';
+  if (segments[0] === 'music' && segments.length <= 2) {
+    return (segments[1] && MUSIC_MODULE_LABELS[segments[1]]) || 'Music';
+  }
   if (segments[0] !== 'course') return 'Page not found';
 
   const section = segments[2];
