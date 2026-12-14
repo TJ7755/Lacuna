@@ -2,6 +2,7 @@ import 'fake-indexeddb/auto';
 import { act, cleanup, renderHook, waitFor } from '@testing-library/react';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { musicDb } from '../store/musicDb';
+import { stepSplitPianoCursor } from './Piano';
 import { useDrillSession, type CommonDrillProps } from './useDrillSession';
 
 function session(mode: CommonDrillProps['mode']) {
@@ -94,5 +95,29 @@ describe('music practice', () => {
     await act(() => vi.advanceTimersByTimeAsync(500));
     expect(next).toHaveBeenCalledTimes(1);
     vi.useRealTimers();
+  });
+
+  it('navigates valid enharmonic keys on the split piano cursor', () => {
+    const majorNoSeven = new Set([
+      'C',
+      'Db',
+      'D',
+      'Eb',
+      'E',
+      'F',
+      'F#',
+      'Gb',
+      'G',
+      'Ab',
+      'A',
+      'Bb',
+      'B',
+    ]);
+    expect(stepSplitPianoCursor('F', 'right', majorNoSeven)).toBe('F#');
+    expect(stepSplitPianoCursor('F#', 'down', majorNoSeven)).toBe('Gb');
+    expect(stepSplitPianoCursor('Gb', 'up', majorNoSeven)).toBe('F#');
+    expect(stepSplitPianoCursor('F#', 'right', majorNoSeven)).toBe('G');
+    // Skips C# (disabled) and auto-picks Db
+    expect(stepSplitPianoCursor('C', 'right', majorNoSeven)).toBe('Db');
   });
 });

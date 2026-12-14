@@ -23,9 +23,7 @@ import { DrillShell } from '../ui/DrillShell';
 import { useMusicShortcuts } from '../ui/useMusicShortcuts';
 import { useDrillSession, type CommonDrillProps } from '../ui/useDrillSession';
 
-const KEYBOARD_OCTAVES = 2;
-const MAX_KEY_INDEX = KEYBOARD_OCTAVES * 12 - 1;
-const DEFAULT_CURSOR_KEY = 12; // Middle C on the two-octave keyboard
+const DEFAULT_CURSOR_PC = LETTER_SEMITONES.F;
 
 export function NoteReadingDrill(props: CommonDrillProps) {
   const { mode } = props;
@@ -38,7 +36,7 @@ export function NoteReadingDrill(props: CommonDrillProps) {
   const [question, setQuestion] = useState<NoteReadingQuestion>(() =>
     generateNoteReadingQuestion({ clef: 'treble', harder: false }),
   );
-  const [cursor, setCursor] = useState(DEFAULT_CURSOR_KEY);
+  const [cursor, setCursor] = useState(DEFAULT_CURSOR_PC);
   const [wrongKey, setWrongKey] = useState<number | undefined>(undefined);
   const wrongTimer = useRef<number | undefined>(undefined);
 
@@ -61,7 +59,7 @@ export function NoteReadingDrill(props: CommonDrillProps) {
     ) => {
       window.clearTimeout(wrongTimer.current);
       setWrongKey(undefined);
-      setCursor(DEFAULT_CURSOR_KEY);
+      setCursor(DEFAULT_CURSOR_PC);
       const isCurrent = reset();
 
       if (mode === 'fsrs') {
@@ -144,7 +142,7 @@ export function NoteReadingDrill(props: CommonDrillProps) {
         setCursor((c) => Math.max(0, c - 1));
       } else if (e.key === 'ArrowRight') {
         e.preventDefault();
-        setCursor((c) => Math.min(MAX_KEY_INDEX, c + 1));
+        setCursor((c) => Math.min(11, c + 1));
       } else if (e.key === 'Enter') {
         e.preventDefault();
         handleAnswer(cursor);
@@ -155,9 +153,7 @@ export function NoteReadingDrill(props: CommonDrillProps) {
         const upper = e.key.toUpperCase() as Letter;
         if (LETTERS.includes(upper)) {
           e.preventDefault();
-          const pc = LETTER_SEMITONES[upper];
-          const nearest = Math.abs(pc + 12 - cursor) < Math.abs(pc - cursor) ? pc + 12 : pc;
-          handleAnswer(nearest);
+          handleAnswer(LETTER_SEMITONES[upper]);
         }
       }
     },
@@ -221,7 +217,6 @@ export function NoteReadingDrill(props: CommonDrillProps) {
       }
       answerArea={
         <PianoKeys
-          octaves={KEYBOARD_OCTAVES}
           active={locked ? question.pitchClass : undefined}
           cursor={locked ? undefined : cursor}
           wrong={wrongKey}
