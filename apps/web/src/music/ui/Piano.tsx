@@ -6,26 +6,78 @@ import { useMusicShortcuts } from './useMusicShortcuts';
 
 const bindings = 'AWSEDFTGYHUJK';
 const pitches = ['C', 'C♯', 'D', 'D♯', 'E', 'F', 'F♯', 'G', 'G♯', 'A', 'A♯', 'B', 'C'];
+const BLACK_LABELS: Readonly<Record<number, readonly [string, string]>> = {
+  1: ['C♯', 'D♭'],
+  3: ['D♯', 'E♭'],
+  6: ['F♯', 'G♭'],
+  8: ['G♯', 'A♭'],
+  10: ['A♯', 'B♭'],
+};
 
 interface KeysProps {
   active?: number;
+  cursor?: number;
+  wrong?: number;
   onPlay: (semitone: number, letter: Letter) => void;
   octave?: number;
+  octaves?: number;
   disabled?: boolean;
 }
 
-export function PianoKeys({ active, onPlay, octave, disabled }: KeysProps) {
-  const letters: readonly Letter[] = octave === undefined ? LETTERS : [...LETTERS, 'C'];
+export function PianoKeys({
+  active,
+  cursor,
+  wrong,
+  onPlay,
+  octave,
+  octaves = 1,
+  disabled,
+}: KeysProps) {
+  const drillMode = octave === undefined;
+  const slots = drillMode
+    ? Array.from({ length: octaves }, (_, oct) =>
+        LETTERS.map((letter) => ({
+          letter,
+          note: oct * 12 + LETTER_SEMITONES[letter],
+          pc: LETTER_SEMITONES[letter],
+          octOffset: oct,
+        })),
+      ).flat()
+    : [...LETTERS, 'C' as const].map((letter, i) => ({
+        letter,
+        note: i === 7 ? 12 : LETTER_SEMITONES[letter],
+        pc: LETTER_SEMITONES[letter],
+        octOffset: i === 7 ? 1 : 0,
+      }));
+
+  function trigger(semitone: number, letter: Letter) {
+    if (!disabled) onPlay(semitone, letter);
+  }
+
   return (
     <div
       className="piano-keys"
+      data-octaves={drillMode ? octaves : undefined}
       role="group"
-      aria-label={octave === undefined ? 'Name the note' : 'Piano'}
+      aria-label={drillMode ? 'Name the note' : 'Piano'}
     >
-      {letters.map((letter, i) => {
-        const note = i === 7 ? 12 : LETTER_SEMITONES[letter];
-        const sharp = pitches[note + 1]?.includes('♯');
-        const title = octave === undefined ? letter : letter + (i === 7 ? octave + 1 : octave);
+      {slots.map(({ letter, note, pc, octOffset }) => {
+        const sharp = (drillMode || note < 12) && pitches[pc + 1]?.includes('♯');
+        const blackNote = note + 1;
+        const blackPc = pc + 1;
+        const blackPair = BLACK_LABELS[blackPc];
+        const title = drillMode ? letter : letter + (octave + octOffset);
+        const blackTitle = drillMode
+          ? blackPair
+            ? `${blackPair[0]} / ${blackPair[1]}`
+            : pitches[blackPc]!
+          : pitches[blackPc]! + (octave + octOffset);
+        const whiteActive =
+          active !== undefined && (drillMode && octaves > 1 ? pc === active : active === note);
+        const blackActive =
+          active !== undefined &&
+          (drillMode && octaves > 1 ? blackPc === active : active === blackNote);
+
         return (
           <div key={note} className="key-slot">
             <button
@@ -35,25 +87,50 @@ export function PianoKeys({ active, onPlay, octave, disabled }: KeysProps) {
               title={title}
               aria-label={title}
               disabled={disabled}
-              data-active={active === note}
-              onClick={() => onPlay(note, letter)}
+              data-active={whiteActive}
+              data-cursor={cursor === note}
+              data-wrong={wrong === note}
+              onPointerDown={(e) => {
+                if (!drillMode || e.button !== 0 || disabled) return;
+                e.preventDefault();
+                trigger(note, letter);
+              }}
+              onClick={(e) => {
+                if (drillMode && e.detail !== 0) return;
+                trigger(note, letter);
+              }}
             >
-              {octave === undefined ? letter : null}
+              {drillMode ? letter : null}
             </button>
-            {sharp &&
-              (octave === undefined ? (
-                <span className="ebony" aria-hidden="true" />
-              ) : (
-                <button
-                  type="button"
-                  data-press="none"
-                  className="ebony"
-                  title={pitches[note + 1]! + octave}
-                  aria-label={pitches[note + 1]! + octave}
-                  data-active={active === note + 1}
-                  onClick={() => onPlay(note + 1, letter)}
-                />
-              ))}
+            {sharp && (
+              <button
+                type="button"
+                data-press="none"
+                className="ebony"
+                title={blackTitle}
+                aria-label={blackTitle}
+                disabled={disabled}
+                data-active={blackActive}
+                data-cursor={cursor === blackNote}
+                data-wrong={wrong === blackNote}
+                onPointerDown={(e) => {
+                  if (!drillMode || e.button !== 0 || disabled) return;
+                  e.preventDefault();
+                  trigger(blackNote, letter);
+                }}
+                onClick={(e) => {
+                  if (drillMode && e.detail !== 0) return;
+                  trigger(blackNote, letter);
+                }}
+              >
+                {drillMode && blackPair ? (
+                  <>
+                    <span>{blackPair[0]}</span>
+                    <span>{blackPair[1]}</span>
+                  </>
+                ) : null}
+              </button>
+            )}
           </div>
         );
       })}

@@ -181,7 +181,7 @@ function renderSingleEvent(
             {accGlyph && (
               <path
                 d={accGlyph.d}
-                transform={glyphTransform(x - 13 - (idx % 2) * 2, y)}
+                transform={glyphTransform(x - accGlyph.w * K - 4 - (idx % 2) * 2, y)}
                 fill={fill}
               />
             )}

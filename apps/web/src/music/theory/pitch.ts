@@ -85,7 +85,7 @@ export function fromDiatonicIndex(index: number, accidental: Accidental = 0): Sp
   return { letter: LETTERS[letterIndex]!, accidental, octave };
 }
 
-export function pitchDiatonic(pitch: Pick<SpelledPitch, 'letter' | 'octave'>): number {
+function pitchDiatonic(pitch: Pick<SpelledPitch, 'letter' | 'octave'>): number {
   return diatonicIndex(pitch.letter, pitch.octave);
 }
 

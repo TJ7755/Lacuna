@@ -148,7 +148,7 @@ export function DrillShell({
               <summary>
                 {sprint.durationSec}s <span className="hidden sm:inline">sprint </span>rules
               </summary>
-              <p>Earn 10 points per correct answer, plus streak bonuses. Lose 5 for a mistake.</p>
+              <p>Correct +10, wrong −5.</p>
             </details>
           )}
           <Button className="relative isolate" variant="primary" size="lg" onClick={start}>
