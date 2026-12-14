@@ -38,7 +38,7 @@ function buildOptions(target: IgcseTerm, pool: readonly IgcseTerm[]): IgcseTerm[
 }
 
 export function TerminologyDrill(props: CommonDrillProps) {
-  const { mode, modalOpen } = props;
+  const { mode } = props;
   const [taskMode, setTaskMode] = useState<TermTaskMode>('options');
   const [topicFilter, setTopicFilter] = useState<number | 'all'>('all');
   const [term, setTerm] = useState<IgcseTerm>(() => IGCSE_TERMS[0]!);
@@ -55,7 +55,7 @@ export function TerminologyDrill(props: CommonDrillProps) {
     `${taskMode} · ${topicFilter === 'all' ? 'All topics' : IGCSE_TOPICS[topicFilter]}`,
     60,
   );
-  const { sprint, feedback, reset, answer } = session;
+  const { feedback, reset, answer } = session;
 
   const loadNext = useCallback(
     async (nextTopic = topicFilter, excludeId?: string) => {
@@ -87,12 +87,8 @@ export function TerminologyDrill(props: CommonDrillProps) {
   );
 
   useEffect(() => {
-    if (mode === 'fsrs') void loadNext();
-  }, [mode]); // eslint-disable-line react-hooks/exhaustive-deps
-
-  useEffect(() => {
-    if (taskMode === 'typed' && !feedback && !modalOpen) inputRef.current?.focus();
-  }, [taskMode, feedback, modalOpen, sprint.phase]);
+    if (taskMode === 'typed' && !feedback && !session.modalOpen) inputRef.current?.focus();
+  }, [taskMode, feedback, session.modalOpen, session.active]);
 
   const finishAnswer = useCallback(
     (correct: boolean) => {
@@ -122,12 +118,12 @@ export function TerminologyDrill(props: CommonDrillProps) {
         }
       }
     },
-    { enabled: session.active && !modalOpen },
+    { enabled: session.active && !session.modalOpen },
   );
 
   return (
     <DrillShell
-      title="IGCSE Terminology"
+      title="Music terminology"
       subtitle={
         taskMode === 'define'
           ? 'Which definition matches this term?'
@@ -135,18 +131,12 @@ export function TerminologyDrill(props: CommonDrillProps) {
       }
       mode={mode}
       session={session}
-      onStart={() => {
-        sprint.start();
-        void loadNext();
-      }}
+      onStart={() => void loadNext()}
       controls={
         <>
           <SegmentedPills
             value={taskMode}
-            onChange={(v) => {
-              setTaskMode(v);
-              void loadNext();
-            }}
+            onChange={setTaskMode}
             label="Terminology mode"
             size="sm"
             options={[
@@ -156,17 +146,18 @@ export function TerminologyDrill(props: CommonDrillProps) {
             ]}
           />
           <select
-            aria-label="Filter by IGCSE topic"
+            aria-label="Filter by topic"
             value={topicFilter === 'all' ? 'all' : String(topicFilter)}
             onChange={(e) => {
               e.currentTarget.blur();
               const next = e.target.value === 'all' ? 'all' : Number(e.target.value);
               setTopicFilter(next);
-              void loadNext(next);
             }}
             className="lacuna-select max-w-[290px] truncate border bg-paper"
           >
-            <option value="all">All 25 IGCSE topics (235 terms)</option>
+            <option value="all">
+              All {IGCSE_TOPICS.length} topics ({IGCSE_TERMS.length} terms)
+            </option>
             {IGCSE_TOPICS.map((t, idx) => (
               <option key={t} value={idx}>
                 {t}
@@ -177,9 +168,7 @@ export function TerminologyDrill(props: CommonDrillProps) {
       }
       stage={
         <div className="flex max-w-xl flex-col items-center gap-3 px-2 py-4 text-center">
-          <div className="rounded-full border border-line bg-surface px-3 py-0.5 text-xs font-medium text-ink-soft">
-            {term.topic}
-          </div>
+          <div className="font-display text-lg font-medium text-ink-soft">{term.topic}</div>
           <p className="font-display text-2xl leading-snug text-ink">
             {taskMode === 'define' ? term.term : term.definition}
           </p>

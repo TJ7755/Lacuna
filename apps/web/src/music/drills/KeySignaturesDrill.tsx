@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useState } from 'react';
+import { useCallback, useState } from 'react';
 import { Button } from '../../components/ui/Button';
 import { SegmentedPills } from '../../components/ui/SegmentedPills';
 import { Stave } from '../notation/Stave';
@@ -32,7 +32,7 @@ function buildKeyQuestion(pool: readonly KeySignature[], forcedKey?: KeySignatur
 }
 
 export function KeySignaturesDrill(props: CommonDrillProps) {
-  const { mode, modalOpen } = props;
+  const { mode } = props;
   const [taskMode, setTaskMode] = useState<KeyTaskMode>('name');
   const [modeFilter, setModeFilter] = useState<'both' | 'major' | 'minor'>('both');
   const [includeSeven, setIncludeSeven] = useState(() =>
@@ -49,7 +49,7 @@ export function KeySignaturesDrill(props: CommonDrillProps) {
     `${taskMode === 'name' ? 'Name' : 'Write'} · ${modeFilter}`,
     60,
   );
-  const { sprint, feedback, reset, answer } = session;
+  const { feedback, reset, answer } = session;
 
   const loadNext = useCallback(
     async (nextModeFilter = modeFilter, nextIncludeSeven = includeSeven, excludeId?: string) => {
@@ -78,10 +78,6 @@ export function KeySignaturesDrill(props: CommonDrillProps) {
     },
     [reset, includeSeven, mode, modeFilter],
   );
-
-  useEffect(() => {
-    if (mode === 'fsrs') void loadNext();
-  }, [mode]); // eslint-disable-line react-hooks/exhaustive-deps
 
   const finishAnswer = useCallback(
     (correct: boolean) => {
@@ -134,7 +130,7 @@ export function KeySignaturesDrill(props: CommonDrillProps) {
         }
       }
     },
-    { enabled: session.active && !modalOpen },
+    { enabled: session.active && !session.modalOpen },
   );
 
   const maxFifths = includeSeven ? 7 : 6;
@@ -145,18 +141,13 @@ export function KeySignaturesDrill(props: CommonDrillProps) {
       subtitle="Identify the key or write its signature on the stave."
       mode={mode}
       session={session}
-      onStart={() => {
-        sprint.start();
-        void loadNext();
-      }}
+      optionsKey={`${session.variant}:${includeSeven}`}
+      onStart={() => void loadNext()}
       controls={
         <>
           <SegmentedPills
             value={taskMode}
-            onChange={(v) => {
-              setTaskMode(v);
-              void loadNext();
-            }}
+            onChange={setTaskMode}
             label="Task"
             size="sm"
             options={[
@@ -166,10 +157,7 @@ export function KeySignaturesDrill(props: CommonDrillProps) {
           />
           <SegmentedPills
             value={modeFilter}
-            onChange={(v) => {
-              setModeFilter(v);
-              void loadNext(v, includeSeven);
-            }}
+            onChange={setModeFilter}
             label="Tonality"
             size="sm"
             options={[
@@ -186,7 +174,6 @@ export function KeySignaturesDrill(props: CommonDrillProps) {
             onClick={() => {
               const next = !includeSeven;
               setIncludeSeven(next);
-              void loadNext(modeFilter, next);
             }}
           >
             7♯ / 7♭

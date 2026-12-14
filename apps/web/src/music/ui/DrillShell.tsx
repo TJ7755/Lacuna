@@ -1,10 +1,18 @@
-import type { ReactNode } from 'react';
+import { AnimatePresence, m, useIsPresent } from 'motion/react';
+import { createPortal } from 'react-dom';
+import { cardArrivalSpring, collapse, motionTransition } from '../../components/ui/motion';
+import { speedMultiplier, useMotionSpeed } from '../../state/motionSpeed';
+import { MusicTool } from './MusicTools';
+import { ModuleSurface } from './ModuleSurface';
+import { createContext, useContext, useLayoutEffect, useRef, type ReactNode } from 'react';
 import { Button } from '../../components/ui/Button';
 import { ProgressBar } from '../../components/ui/ProgressBar';
 import { CheckIcon, CloseIcon, PauseIcon, PlayIcon } from '../../components/ui/icons';
-import { ModeSwitch } from './ModeSwitch';
+
 import { useMusicShortcuts } from './useMusicShortcuts';
 import type { useDrillSession } from './useDrillSession';
+
+export const PracticeTarget = createContext<HTMLElement | null>(null);
 
 export type PracticeMode = 'fsrs' | 'timed';
 
@@ -15,6 +23,7 @@ interface DrillShellProps {
   session: ReturnType<typeof useDrillSession>;
   onStart: () => void;
   controls: ReactNode;
+  optionsKey?: string;
   stage: ReactNode;
   answerArea: ReactNode;
   audioAction?: ReactNode;
@@ -51,75 +60,67 @@ export function DrillShell({
   answerArea,
   audioAction,
   session,
+  optionsKey = session.variant,
   onStart,
 }: DrillShellProps) {
-  const { sprint, feedback, advance, paused, setPaused, changeMode } = session;
+  const { sprint, feedback, advance, paused, setPaused } = session;
+  const present = useIsPresent();
+  const main = useContext(PracticeTarget);
+  const options = useRef<HTMLDivElement>(null);
+  const [speed] = useMotionSpeed();
+  const multiplier = speedMultiplier(speed);
+  const fade = motionTransition('feedback', multiplier);
+  const arrival = { opacity: fade, y: cardArrivalSpring(multiplier) };
   const timed = mode === 'timed';
   const active = timed && sprint.phase === 'active';
   const summary = timed && sprint.phase === 'summary';
   const practising = session.active;
+  useLayoutEffect(() => {
+    if (practising) window.scrollTo({ top: 0, behavior: 'instant' });
+    else if (!multiplier)
+      options.current?.parentElement?.scrollIntoView({ block: 'nearest', behavior: 'instant' });
+  }, [practising, multiplier]);
+
+  const previousOptions = useRef(optionsKey);
+  useLayoutEffect(() => {
+    if (previousOptions.current === optionsKey) return;
+    previousOptions.current = optionsKey;
+    if (practising && present) onStart();
+  }, [optionsKey, practising, present, onStart]);
+
+  function start() {
+    session.start();
+    onStart();
+  }
   useMusicShortcuts(
     (event) => {
       if (event.key !== 'Enter') return;
       event.preventDefault();
-      onStart();
+      start();
     },
     { enabled: !practising && !session.modalOpen },
   );
-  return (
-    <section className="practice">
-      <header className="practice-heading">
-        <div>
-          <h1>{title}</h1>
-          <p>{subtitle}</p>
-        </div>
-        {active ? (
-          <Button onClick={sprint.end}>End sprint</Button>
-        ) : (
-          <ModeSwitch mode={mode} onChange={changeMode} />
-        )}
-      </header>
 
-      <div className="practice-controls">
-        {active ? (
-          <>
-            <strong className="w-12 tabular-nums">{sprint.secondsLeft}s</strong>
-            <ProgressBar
-              className="flex-1"
-              value={sprint.secondsLeft / sprint.durationSec}
-              height={7}
-              label="Time remaining"
-              variant={sprint.secondsLeft <= 10 ? 'warning' : 'accent'}
-            />
-            <span>
-              Score <strong>{sprint.score}</strong>
-            </span>
-            <span>
-              Streak <strong>{sprint.streak}</strong>
-            </span>
-          </>
-        ) : (
-          controls
-        )}
-      </div>
-
-      <div className="practice-desk">
-        {practising ? (
-          <>
-            <div className="practice-stage">{stage}</div>
-            <div className="audio-controls">{audioAction}</div>
-            <div className="answers">{answerArea}</div>
-          </>
-        ) : (
-          <div className="sprint-cover">
-            <h2>
-              {summary
-                ? sprint.isNewBest
-                  ? 'New personal best'
-                  : 'Sprint complete'
-                : `${sprint.durationSec}-second sprint`}
-            </h2>
-            {summary ? (
+  if (!practising) {
+    return (
+      <m.div
+        ref={options}
+        inert={!present}
+        className="module-options"
+        {...collapse(multiplier)}
+        onAnimationComplete={() =>
+          present &&
+          options.current?.parentElement?.scrollIntoView({
+            block: 'nearest',
+            behavior: multiplier ? 'smooth' : 'instant',
+          })
+        }
+      >
+        <div className="setup-body">
+          <div className="practice-controls">{controls}</div>
+          {summary && (
+            <div className="sprint-cover">
+              <h2>{sprint.isNewBest ? 'New personal best' : 'Sprint complete'}</h2>
               <dl>
                 <div>
                   <dt>Score</dt>
@@ -140,44 +141,122 @@ export function DrillShell({
                   </dd>
                 </div>
               </dl>
-            ) : (
-              <p>
-                Earn 10 points for each correct answer and a bonus for consecutive correct answers.
-                A mistake costs 5 points.
-              </p>
-            )}
-            <Button variant="primary" size="lg" onClick={onStart}>
-              <PlayIcon />
-              {summary ? 'Try again' : 'Start sprint'}
-            </Button>
-          </div>
-        )}
-      </div>
-
-      <footer className="practice-feedback" aria-live="polite">
-        {practising && feedback && (
-          <>
-            <div className={feedback.correct ? 'text-positive' : 'text-negative'}>
-              <strong>
-                {feedback.correct ? <CheckIcon /> : <CloseIcon />}
-                {feedback.summary}
-              </strong>
-              {feedback.detail && <p>{feedback.detail}</p>}
             </div>
-            {!timed && (
-              <div className="flex shrink-0 gap-2">
-                <Button variant="ghost" onClick={() => setPaused(!paused)}>
-                  {paused ? <PlayIcon /> : <PauseIcon />}
-                  {paused ? 'Resume' : 'Pause'}
-                </Button>
-                <Button variant="primary" onClick={() => void advance()}>
-                  Continue
-                </Button>
-              </div>
-            )}
-          </>
+          )}
+          {timed && (
+            <details className="sprint-rules">
+              <summary>
+                {sprint.durationSec}s <span className="hidden sm:inline">sprint </span>rules
+              </summary>
+              <p>Earn 10 points per correct answer, plus streak bonuses. Lose 5 for a mistake.</p>
+            </details>
+          )}
+          <Button className="relative isolate" variant="primary" size="lg" onClick={start}>
+            <ModuleSurface />
+            <PlayIcon width={16} />
+            {summary ? 'Try again' : timed ? 'Start sprint' : 'Start'}
+          </Button>
+        </div>
+      </m.div>
+    );
+  }
+
+  if (!main || !present) return null;
+  return createPortal(
+    <section className="practice">
+      <header className="practice-heading">
+        <h1>
+          <span className="sr-only">{title}. </span>
+          {subtitle}
+        </h1>
+        {active ? (
+          <Button onClick={sprint.end}>End sprint</Button>
+        ) : (
+          <MusicTool
+            label="Change options"
+            open={session.optionsOpen}
+            onChange={session.setOptionsOpen}
+          >
+            <div className="practice-controls drill-options">{controls}</div>
+          </MusicTool>
         )}
+      </header>
+      {active && (
+        <div className="practice-controls">
+          <strong className="w-12 tabular-nums">{sprint.secondsLeft}s</strong>
+          <ProgressBar
+            className="flex-1"
+            value={sprint.secondsLeft / sprint.durationSec}
+            height={7}
+            label="Time remaining"
+            variant={sprint.secondsLeft <= 10 ? 'warning' : 'accent'}
+          />
+          <span>
+            Score <strong>{sprint.score}</strong>
+          </span>
+          <span>
+            Streak <strong>{sprint.streak}</strong>
+          </span>
+        </div>
+      )}
+      <div className="practice-desk">
+        <ModuleSurface desk />
+        <AnimatePresence mode="popLayout">
+          <m.div
+            key={session.questionIndex}
+            className="practice-stage"
+            initial={multiplier ? { opacity: 0, y: 12 } : false}
+            animate={{ opacity: 1, y: 0 }}
+            exit={{ opacity: 0, y: multiplier ? -8 : 0, pointerEvents: 'none' }}
+            transition={arrival}
+          >
+            {stage}
+          </m.div>
+        </AnimatePresence>
+        <div className="audio-controls">{audioAction}</div>
+        <m.div
+          className="answers"
+          initial={multiplier ? { opacity: 0 } : false}
+          animate={{ opacity: 1 }}
+          transition={fade}
+        >
+          {answerArea}
+        </m.div>
+      </div>
+      <footer className="practice-feedback" aria-live="polite">
+        <AnimatePresence>
+          {feedback && (
+            <m.div
+              key="result"
+              className="practice-result"
+              initial={multiplier ? { opacity: 0, y: 6 } : false}
+              animate={{ opacity: 1, y: 0 }}
+              exit={{ opacity: 0, y: multiplier ? -6 : 0, pointerEvents: 'none' }}
+              transition={arrival}
+            >
+              <div className={feedback.correct ? 'text-positive' : 'text-negative'}>
+                <strong>
+                  {feedback.correct ? <CheckIcon /> : <CloseIcon />}
+                  {feedback.summary}
+                </strong>
+                {feedback.detail && <p>{feedback.detail}</p>}
+              </div>
+              {!timed && (
+                <div className="flex shrink-0 gap-2">
+                  <Button variant="ghost" onClick={() => setPaused(!paused)}>
+                    {paused ? <PlayIcon /> : <PauseIcon />}
+                    {paused ? 'Resume' : 'Pause'}
+                  </Button>
+                  <Button variant="primary" onClick={() => void advance()}>
+                    Continue
+                  </Button>
+                </div>
+              )}
+            </m.div>
+          )}
+        </AnimatePresence>
       </footer>
-    </section>
+    </section>,
+    main,
   );
 }

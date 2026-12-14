@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useState } from 'react';
+import { useCallback, useState } from 'react';
 import { Button } from '../../components/ui/Button';
 import { SegmentedPills } from '../../components/ui/SegmentedPills';
 import { Stave } from '../notation/Stave';
@@ -18,7 +18,7 @@ import { useMusicShortcuts } from '../ui/useMusicShortcuts';
 import { useDrillSession, type CommonDrillProps } from '../ui/useDrillSession';
 
 export function ChordsDrill(props: CommonDrillProps) {
-  const { mode, modalOpen } = props;
+  const { mode } = props;
   const [kind, setKind] = useState<ChordQuestionKind>('quality');
   const [scope, setScope] = useState<ChordScope>(() =>
     qualitiesForScope('sevenths').some((q) => q.skillId === props.initialSkillId)
@@ -30,7 +30,7 @@ export function ChordsDrill(props: CommonDrillProps) {
   );
 
   const session = useDrillSession(props, 'chords', `${kind} · ${scope}`, 60);
-  const { sprint, feedback, reset, answer } = session;
+  const { feedback, reset, answer } = session;
 
   const playChord = useCallback((q: ChordQuestion) => {
     const midis = q.pitches.map(midiOf);
@@ -60,11 +60,6 @@ export function ChordsDrill(props: CommonDrillProps) {
     },
     [reset, kind, mode, playChord, scope],
   );
-
-  useEffect(() => {
-    if (mode === 'fsrs') void loadNext();
-    return () => pianoSynth.stopAll();
-  }, [mode]); // eslint-disable-line react-hooks/exhaustive-deps
 
   const finishAnswer = useCallback(
     (chosen: string) => {
@@ -101,7 +96,7 @@ export function ChordsDrill(props: CommonDrillProps) {
         finishAnswer(question.options[idx]!);
       }
     },
-    { enabled: session.active && !modalOpen },
+    { enabled: session.active && !session.modalOpen },
   );
 
   return (
@@ -110,18 +105,12 @@ export function ChordsDrill(props: CommonDrillProps) {
       subtitle="Identify the chord by sight or by ear."
       mode={mode}
       session={session}
-      onStart={() => {
-        sprint.start();
-        void loadNext();
-      }}
+      onStart={() => void loadNext()}
       controls={
         <>
           <SegmentedPills
             value={kind}
-            onChange={(v) => {
-              setKind(v);
-              if (mode === 'fsrs') void loadNext(v, scope);
-            }}
+            onChange={setKind}
             label="Chord task"
             size="sm"
             options={[
@@ -133,10 +122,7 @@ export function ChordsDrill(props: CommonDrillProps) {
           {kind !== 'roman' && (
             <SegmentedPills
               value={scope}
-              onChange={(v) => {
-                setScope(v);
-                if (mode === 'fsrs') void loadNext(kind, v);
-              }}
+              onChange={setScope}
               label="Chord type"
               size="sm"
               options={[

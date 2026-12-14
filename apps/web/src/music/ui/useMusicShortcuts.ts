@@ -1,14 +1,16 @@
+import { useIsPresent } from 'motion/react';
 import { useEffect, useRef } from 'react';
 
 export function useMusicShortcuts(
   handler: (event: KeyboardEvent) => void,
   { enabled = true }: { enabled?: boolean } = {},
 ): void {
+  const present = useIsPresent();
   const ref = useRef(handler);
   ref.current = handler;
 
   useEffect(() => {
-    if (!enabled) return;
+    if (!enabled || !present) return;
     const onKeyDown = (event: KeyboardEvent) => {
       if (
         event.defaultPrevented ||
@@ -35,5 +37,5 @@ export function useMusicShortcuts(
     };
     window.addEventListener('keydown', onKeyDown);
     return () => window.removeEventListener('keydown', onKeyDown);
-  }, [enabled]);
+  }, [enabled, present]);
 }

@@ -8,7 +8,7 @@ const MUSIC_MODULE_LABELS: Record<string, string> = {
   transposition: 'Transposition',
   cadences: 'Cadences',
   dictation: 'Dictation',
-  terms: 'IGCSE Terminology',
+  terms: 'Music terminology',
   orchestral: 'Orchestral Instruments',
   world: 'World Music Instruments',
 };
