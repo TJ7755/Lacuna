@@ -134,10 +134,34 @@ function renderSingleEvent(
   const avgStep = (minStep + maxStep) / 2;
   const stemUp = avgStep < 4;
 
+  // Offset upper note of a vertical second so noteheads do not collide.
+  const shifted = sorted.map(() => false);
+  for (let i = 1; i < sorted.length; i++) {
+    if (sorted[i]!.step - sorted[i - 1]!.step === 1 && !shifted[i - 1]) {
+      shifted[i] = true;
+    }
+  }
+  const anyShifted = shifted.some(Boolean);
+
+  // Stagger accidentals into columns top-to-bottom so adjacent accidentals never overlap.
+  const accCols: number[][] = [];
+  const accColOf = sorted.map(() => -1);
+  for (let i = sorted.length - 1; i >= 0; i--) {
+    const { pitch, step } = sorted[i]!;
+    const keyAcc = keyAccidentalForLetter(fifths, pitch.letter);
+    const showAcc = event.forceAccidental || pitch.accidental !== keyAcc;
+    if (!showAcc || !accidentalGlyphKey(pitch.accidental)) continue;
+    let col = 0;
+    while ((accCols[col] ?? []).some((p) => Math.abs(p - step) < 6)) col++;
+    (accCols[col] ??= []).push(step);
+    accColOf[i] = col;
+  }
+
   // Ledger lines below step 0 (even negative steps) and above step 8 (even steps >= 10)
   const ledgers: number[] = [];
   for (let s = -2; s >= minStep; s -= 2) ledgers.push(s);
   for (let s = 10; s <= maxStep; s += 2) ledgers.push(s);
+  const ledgerRight = x + headWidth * (anyShifted ? 2 : 1) + 5;
 
   return (
     <g key={keyPrefix}>
@@ -158,7 +182,7 @@ function renderSingleEvent(
         <line
           key={`${keyPrefix}-ledger-${s}`}
           x1={x - 5}
-          x2={x + headWidth + 5}
+          x2={ledgerRight}
           y1={stepY(topLineY, s)}
           y2={stepY(topLineY, s)}
           stroke="hsl(var(--ink) / 0.52)"
@@ -168,23 +192,15 @@ function renderSingleEvent(
 
       {sorted.map(({ pitch, step }, idx) => {
         const y = stepY(topLineY, step);
-        const keyAcc = keyAccidentalForLetter(fifths, pitch.letter);
-        const showAcc = event.forceAccidental || pitch.accidental !== keyAcc;
-        const accKey = showAcc ? accidentalGlyphKey(pitch.accidental) : null;
+        const col = accColOf[idx]!;
+        const accKey = col >= 0 ? accidentalGlyphKey(pitch.accidental) : null;
         const accGlyph = accKey ? BRAVURA_GLYPHS[accKey] : null;
-        // Slight horizontal offset for seconds in chords.
-        const prevStep = idx > 0 ? sorted[idx - 1]!.step : -99;
-        const noteX = step - prevStep === 1 ? x + headWidth - 1.2 : x;
+        const noteX = shifted[idx] ? x + headWidth - 1.2 : x;
+        const accX = accGlyph && col >= 0 ? x - 4 - (col + 1) * 13 + (13 - accGlyph.w * K) : x - 13;
 
         return (
           <g key={`${keyPrefix}-n-${idx}`}>
-            {accGlyph && (
-              <path
-                d={accGlyph.d}
-                transform={glyphTransform(x - accGlyph.w * K - 4 - (idx % 2) * 2, y)}
-                fill={fill}
-              />
-            )}
+            {accGlyph && <path d={accGlyph.d} transform={glyphTransform(accX, y)} fill={fill} />}
             <path d={headGlyph.d} transform={glyphTransform(noteX, y)} fill={fill} />
             {isDotted && (
               <circle

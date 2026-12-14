@@ -1,7 +1,14 @@
 import { describe, expect, it } from 'vitest';
 import { formatPitch, midiOf, samePitchSpelling, staffStep, transposeSpelled } from './pitch';
 import { ALL_KEYS, describeFifths, scalePitches } from './keys';
-import { INTERVAL_SPECS, generateIntervalQuestion } from './intervals';
+import {
+  EAR_INTERVAL_SPECS,
+  INTERVAL_SPECS,
+  earIntervalsForDifficulty,
+  generateIntervalQuestion,
+  intervalsForDifficulty,
+  isValidIntervalQuality,
+} from './intervals';
 import { generateChordQuestion } from './chords';
 import { CADENCE_SPECS, generateCadenceQuestion } from './cadences';
 import {
@@ -39,10 +46,19 @@ describe('music theory engines', () => {
     expect(scale).toEqual(['E♭', 'F', 'G', 'A♭', 'B♭', 'C', 'D']);
   });
 
-  it('generates exact intervals matching the requested semitone span', () => {
+  it('generates exact intervals matching the requested semitone span across standard and harder pools', () => {
+    expect(intervalsForDifficulty(false)).toHaveLength(13);
+    expect(INTERVAL_SPECS).toHaveLength(23);
+    expect(earIntervalsForDifficulty(false)).toHaveLength(12);
+    expect(EAR_INTERVAL_SPECS).toHaveLength(16);
+    expect(isValidIntervalQuality(5, 'M')).toBe(false);
+    expect(isValidIntervalQuality(5, 'P')).toBe(true);
+    expect(isValidIntervalQuality(9, 'm')).toBe(true);
+
     for (const spec of INTERVAL_SPECS) {
-      const q = generateIntervalQuestion({ spec, harder: true });
+      const q = generateIntervalQuestion({ spec, harder: true, requireKeyboardUpper: true });
       expect(midiOf(q.upper) - midiOf(q.lower)).toBe(spec.semitones);
+      expect(q.upperAscii).not.toMatch(/^(E#|B#|Cb|Fb)$/);
     }
   });
 
