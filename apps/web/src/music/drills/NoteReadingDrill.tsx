@@ -1,5 +1,5 @@
 import { PianoKeys } from '../ui/Piano';
-import { useCallback, useEffect, useState } from 'react';
+import { useCallback, useState } from 'react';
 import { Button } from '../../components/ui/Button';
 import { SegmentedPills } from '../../components/ui/SegmentedPills';
 import { Stave } from '../notation/Stave';
@@ -21,7 +21,7 @@ import { useMusicShortcuts } from '../ui/useMusicShortcuts';
 import { useDrillSession, type CommonDrillProps } from '../ui/useDrillSession';
 
 export function NoteReadingDrill(props: CommonDrillProps) {
-  const { mode, modalOpen } = props;
+  const { mode } = props;
   const [clef, setClef] = useState<ClefId>(
     (props.initialSkillId?.split(':')[1] as ClefId) ?? 'treble',
   );
@@ -38,7 +38,7 @@ export function NoteReadingDrill(props: CommonDrillProps) {
     `${CLEFS[clef].label} · ${harder ? 'Harder' : 'Easier'}`,
     60,
   );
-  const { sprint, feedback, reset, answer } = session;
+  const { feedback, reset, answer } = session;
 
   const loadNext = useCallback(
     async (nextClef = clef, nextHarder = harder, excludeDiatonic?: number) => {
@@ -75,10 +75,6 @@ export function NoteReadingDrill(props: CommonDrillProps) {
     [reset, clef, harder, mode],
   );
 
-  useEffect(() => {
-    if (mode === 'fsrs') void loadNext();
-  }, [mode]); // eslint-disable-line react-hooks/exhaustive-deps
-
   const handleAnswer = useCallback(
     (letter: Letter) => {
       if (feedback) return;
@@ -113,7 +109,7 @@ export function NoteReadingDrill(props: CommonDrillProps) {
         pianoSynth.playNote(midiOf(question.pitch), 0.6);
       }
     },
-    { enabled: session.active && !modalOpen },
+    { enabled: session.active && !session.modalOpen },
   );
 
   return (
@@ -122,18 +118,12 @@ export function NoteReadingDrill(props: CommonDrillProps) {
       subtitle="Which note is on the stave?"
       mode={mode}
       session={session}
-      onStart={() => {
-        sprint.start();
-        void loadNext();
-      }}
+      onStart={() => void loadNext()}
       controls={
         <>
           <SegmentedPills
             value={clef}
-            onChange={(next) => {
-              setClef(next);
-              void loadNext(next, harder);
-            }}
+            onChange={setClef}
             label="Clef"
             size="sm"
             options={[
@@ -148,7 +138,6 @@ export function NoteReadingDrill(props: CommonDrillProps) {
             onChange={(next) => {
               const isHard = next === 'harder';
               setHarder(isHard);
-              void loadNext(clef, isHard);
             }}
             label="Range"
             size="sm"

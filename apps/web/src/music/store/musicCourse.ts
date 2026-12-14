@@ -95,7 +95,7 @@ export const MUSIC_MODULES: readonly MusicModuleMeta[] = [
   },
   {
     id: 'terms',
-    title: 'IGCSE Terminology',
+    title: 'Music terminology',
     shortTitle: 'Terms',
     group: 'igcse',
     description: `Recall terms across ${IGCSE_TOPICS.length} topics`,

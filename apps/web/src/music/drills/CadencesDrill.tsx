@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useState } from 'react';
+import { useCallback, useState } from 'react';
 import { Button } from '../../components/ui/Button';
 import { SegmentedPills } from '../../components/ui/SegmentedPills';
 import { Stave } from '../notation/Stave';
@@ -16,7 +16,7 @@ import { useMusicShortcuts } from '../ui/useMusicShortcuts';
 import { useDrillSession, type CommonDrillProps } from '../ui/useDrillSession';
 
 export function CadencesDrill(props: CommonDrillProps) {
-  const { mode, modalOpen } = props;
+  const { mode } = props;
   const [modeFilter, setModeFilter] = useState<'both' | KeyMode>('both');
   const [harder, setHarder] = useState(false);
   const [question, setQuestion] = useState<CadenceQuestion>(() =>
@@ -29,7 +29,7 @@ export function CadencesDrill(props: CommonDrillProps) {
     `${modeFilter} · ${harder ? 'Harder' : 'Standard'}`,
     60,
   );
-  const { sprint, feedback, reset, answer } = session;
+  const { feedback, reset, answer } = session;
 
   const playProgression = useCallback((q: CadenceQuestion) => {
     pianoSynth.playSequence(
@@ -74,11 +74,6 @@ export function CadencesDrill(props: CommonDrillProps) {
     [reset, harder, mode, modeFilter, playProgression],
   );
 
-  useEffect(() => {
-    if (mode === 'fsrs') void loadNext();
-    return () => pianoSynth.stopAll();
-  }, [mode]); // eslint-disable-line react-hooks/exhaustive-deps
-
   const skillId = `cad:${question.cadence.id}:${question.key.mode}`;
 
   const handleAnswer = useCallback(
@@ -121,7 +116,7 @@ export function CadencesDrill(props: CommonDrillProps) {
         handleAnswer(CADENCE_SPECS[idx]!.id);
       }
     },
-    { enabled: session.active && !modalOpen },
+    { enabled: session.active && !session.modalOpen },
   );
 
   return (
@@ -130,18 +125,12 @@ export function CadencesDrill(props: CommonDrillProps) {
       subtitle="Listen for the last two chords of the progression."
       mode={mode}
       session={session}
-      onStart={() => {
-        sprint.start();
-        void loadNext();
-      }}
+      onStart={() => void loadNext()}
       controls={
         <>
           <SegmentedPills
             value={modeFilter}
-            onChange={(v) => {
-              setModeFilter(v);
-              if (mode === 'fsrs') void loadNext(v, harder);
-            }}
+            onChange={setModeFilter}
             label="Tonality"
             size="sm"
             options={[
@@ -155,7 +144,6 @@ export function CadencesDrill(props: CommonDrillProps) {
             onChange={(v) => {
               const isHard = v === 'harder';
               setHarder(isHard);
-              if (mode === 'fsrs') void loadNext(modeFilter, isHard);
             }}
             label="Keys"
             size="sm"

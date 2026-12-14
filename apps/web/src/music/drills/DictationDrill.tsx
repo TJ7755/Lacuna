@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useState } from 'react';
+import { useCallback, useState } from 'react';
 import { Button } from '../../components/ui/Button';
 import { SegmentedPills } from '../../components/ui/SegmentedPills';
 import { BRAVURA_GLYPHS } from '../notation/bravura';
@@ -42,7 +42,7 @@ function RhythmSymbol({ beats }: { beats: NoteDurationBeats }) {
 }
 
 export function DictationDrill(props: CommonDrillProps) {
-  const { mode, modalOpen } = props;
+  const { mode } = props;
   const [focus, setFocus] = useState<DictationFocus>(
     (props.initialSkillId?.split(':')[1] as DictationFocus) ?? 'notes',
   );
@@ -64,7 +64,7 @@ export function DictationDrill(props: CommonDrillProps) {
   const [results, setResults] = useState<boolean[] | null>(null);
 
   const session = useDrillSession(props, 'dictation', `${focus} · ${modeFilter}`, 120);
-  const { sprint, feedback, reset, answer } = session;
+  const { feedback, reset, answer } = session;
 
   const playPhrase = useCallback((q: DictationQuestion, barsOnly?: 'middle') => {
     const events: ScheduledTone[] = [];
@@ -149,11 +149,6 @@ export function DictationDrill(props: CommonDrillProps) {
     },
     [reset, focus, mode, modeFilter, playPhrase],
   );
-
-  useEffect(() => {
-    if (mode === 'fsrs') void loadNext();
-    return () => pianoSynth.stopAll();
-  }, [mode]); // eslint-disable-line react-hooks/exhaustive-deps
 
   const nudgePitch = useCallback(
     (delta: number) => {
@@ -249,7 +244,7 @@ export function DictationDrill(props: CommonDrillProps) {
         }
       }
     },
-    { enabled: session.active && !modalOpen },
+    { enabled: session.active && !session.modalOpen },
   );
 
   const targetMap = new Map(question.targetIndices.map((melodyIdx, pos) => [melodyIdx, pos]));
@@ -285,18 +280,12 @@ export function DictationDrill(props: CommonDrillProps) {
       subtitle="Complete bars 2 and 3 of a four-bar phrase by ear."
       mode={mode}
       session={session}
-      onStart={() => {
-        sprint.start();
-        void loadNext();
-      }}
+      onStart={() => void loadNext()}
       controls={
         <>
           <SegmentedPills
             value={focus}
-            onChange={(v) => {
-              setFocus(v);
-              if (mode === 'fsrs') void loadNext(v, modeFilter);
-            }}
+            onChange={setFocus}
             label="Dictation focus"
             size="sm"
             options={[
@@ -307,10 +296,7 @@ export function DictationDrill(props: CommonDrillProps) {
           />
           <SegmentedPills
             value={modeFilter}
-            onChange={(v) => {
-              setModeFilter(v);
-              if (mode === 'fsrs') void loadNext(focus, v);
-            }}
+            onChange={setModeFilter}
             label="Tonality"
             size="sm"
             options={[

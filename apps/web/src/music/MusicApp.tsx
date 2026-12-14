@@ -1,29 +1,25 @@
-import { useCallback, useEffect, useState } from 'react';
+import { type ReactNode, useCallback, useEffect, useLayoutEffect, useRef, useState } from 'react';
 import { useNavigate, useParams } from 'react-router-dom';
-import { LazyMotion, MotionConfig } from 'motion/react';
+import { AnimatePresence, LazyMotion, MotionConfig, m } from 'motion/react';
+import { expandingActionSpring, motionTransition } from '../components/ui/motion';
+import { speedMultiplier } from '../state/motionSpeed';
 import { AppLink } from '../components/ui/AppLink';
 import { Button } from '../components/ui/Button';
 import { ModeSwitch } from './ui/ModeSwitch';
-import { ProgressBar } from '../components/ui/ProgressBar';
+import { PracticeTarget } from './ui/DrillShell';
 import { ModuleMark } from './ui/ModuleMark';
 import { Piano } from './ui/Piano';
 import './music.css';
 import {
   ChevronLeftIcon,
-  CalendarIcon,
   ChartIcon,
   PlayIcon,
-  ClockIcon,
-  FlameIcon,
-  ChevronRightIcon,
   LacunaIcon,
   MoonIcon,
-  CheckIcon,
   SettingsIcon,
   SunIcon,
 } from '../components/ui/icons';
 import { useTheme } from '../state/ThemeContext';
-import { calendarDaysUntil, formatDate } from '../utils/datetime';
 import { pianoSynth } from './audio/pianoSynth';
 import { clipPlayer } from './audio/clipPlayer';
 import {
@@ -31,7 +27,6 @@ import {
   type MusicModuleId,
   MUSIC_SKILLS,
   MUSIC_SKILLS_BY_ID,
-  skillsForModule,
 } from './store/musicCourse';
 import {
   getAllModuleProgress,
@@ -46,7 +41,7 @@ import {
   type MusicOverviewStats,
 } from './store/musicDb';
 import type { PracticeMode } from './ui/DrillShell';
-import { CourseSettingsModal, HighScoresModal } from './ui/MusicModals';
+import { CourseSettings, HighScores, MusicTool } from './ui/MusicTools';
 import { useMusicShortcuts } from './ui/useMusicShortcuts';
 import { NoteReadingDrill } from './drills/NoteReadingDrill';
 import { KeySignaturesDrill } from './drills/KeySignaturesDrill';
@@ -61,6 +56,9 @@ import { InstrumentListeningDrill } from './drills/InstrumentListeningDrill';
 const loadMotion = () => import('../motionFeatures').then((m) => m.default);
 
 type ActiveView = 'overview' | MusicModuleId;
+
+const split = Math.ceil(MUSIC_MODULES.length / 2);
+const moduleColumns = [MUSIC_MODULES.slice(0, split), MUSIC_MODULES.slice(split)];
 
 export function MusicApp() {
   return (
@@ -81,6 +79,7 @@ function MusicShell() {
   const { moduleId } = useParams<{ moduleId?: string }>();
   const routerNavigate = useNavigate();
   const activeView = resolveView(moduleId);
+  const [main, setMain] = useState<HTMLElement | null>(null);
   const [initialSkillId, setInitialSkillId] = useState<string>();
   const [mode, setMode] = useState<PracticeMode>('fsrs');
   const [settingsOpen, setSettingsOpen] = useState(false);
@@ -126,28 +125,51 @@ function MusicShell() {
     pianoSynth.stopAll();
     clipPlayer.stop();
     if (activeView === 'overview') setInitialSkillId(undefined);
-    window.scrollTo({ top: 0, behavior: 'instant' });
+
     return () => {
       pianoSynth.stopAll();
       clipPlayer.stop();
     };
   }, [activeView]);
 
+  const returning = useRef<{ id: MusicModuleId; bounds: DOMRect } | null>(null);
+  const [landing, setLanding] = useState<{ from: DOMRect; to: DOMRect } | null>(null);
+  useLayoutEffect(() => {
+    const origin = returning.current;
+    returning.current = null;
+    if (!origin || activeView !== 'overview') return;
+    const row = main?.querySelector<HTMLElement>(`[data-module="${origin.id}"]`);
+    if (!row) return;
+    row.scrollIntoView({ block: 'nearest', behavior: 'instant' });
+    row.focus({ preventScroll: true });
+    if (speedMultiplier()) setLanding({ from: origin.bounds, to: row.getBoundingClientRect() });
+  }, [activeView, main]);
+
   const navigate = useCallback(
     (view: ActiveView) => {
+      const desk = main?.querySelector('.practice-desk');
+      if (view === 'overview' && activeView !== 'overview' && desk) {
+        returning.current = { id: activeView, bounds: desk.getBoundingClientRect() };
+      }
+      setLanding(null);
       void routerNavigate(view === 'overview' ? '/music' : `/music/${view}`);
     },
-    [routerNavigate],
+    [routerNavigate, activeView, main],
   );
 
   async function startDueStudy() {
     const next = await selectNextDueSkill();
     setInitialSkillId(next?.skillId);
 
-    navigate(next?.moduleId ?? 'terms');
+    const target = next?.moduleId ?? 'terms';
+    if (activeView === target) {
+      main?.querySelector<HTMLButtonElement>('.module-options .setup-body > button')?.focus();
+      return;
+    }
+    navigate(target);
   }
 
-  const anyModalOpen = settingsOpen || scoresOpen;
+  const toolOpen = settingsOpen || scoresOpen;
 
   useMusicShortcuts(
     (e) => {
@@ -165,29 +187,14 @@ function MusicShell() {
         }
       }
     },
-    { enabled: !anyModalOpen },
+    { enabled: !toolOpen },
   );
-
-  useMusicShortcuts(
-    (event) => {
-      if (event.key !== 'Escape') return;
-      event.preventDefault();
-      setSettingsOpen(false);
-      setScoresOpen(false);
-    },
-    { enabled: anyModalOpen },
-  );
-
-  const daysUntilExam =
-    settings.examDate && settings.examDate > Date.now()
-      ? calendarDaysUntil(settings.examDate, Date.now())
-      : null;
 
   const commonDrillProps = {
     mode,
     onModeChange: setMode,
     onProgressChange: refreshData,
-    modalOpen: anyModalOpen,
+    modalOpen: toolOpen,
     initialSkillId:
       initialSkillId && MUSIC_SKILLS_BY_ID.get(initialSkillId)?.moduleId === activeView
         ? initialSkillId
@@ -196,23 +203,6 @@ function MusicShell() {
   };
 
   function renderMain() {
-    if (activeView === 'overview') {
-      return (
-        <MusicOverview
-          mode={mode}
-          onModeChange={setMode}
-          enabled={!anyModalOpen}
-          stats={stats}
-          settings={settings}
-          daysUntilExam={daysUntilExam}
-          progress={progress}
-          onStartDue={() => void startDueStudy()}
-          onSelectModule={(id) => navigate(id)}
-          onOpenSettings={() => setSettingsOpen(true)}
-        />
-      );
-    }
-
     switch (activeView) {
       case 'note-reading':
         return <NoteReadingDrill {...commonDrillProps} />;
@@ -242,7 +232,7 @@ function MusicShell() {
       className="music-app"
       onClick={(event) => {
         // Keep pointer use from redirecting the next practice keystroke to a button.
-        if (!anyModalOpen && event.detail && event.target instanceof Element)
+        if (!toolOpen && event.detail && event.target instanceof Element)
           event.target.closest('button')?.blur();
       }}
     >
@@ -257,23 +247,38 @@ function MusicShell() {
           Lacuna <span>Music</span>
         </button>
         {activeView !== 'overview' && (
-          <Button variant="ghost" onClick={() => navigate('overview')}>
+          <Button className="all-modules" variant="ghost" onClick={() => navigate('overview')}>
             <ChevronLeftIcon width={16} /> All modules
           </Button>
         )}
         <nav className="ml-auto flex items-center" aria-label="Practice tools">
-          <Button variant="ghost" onClick={() => setScoresOpen(true)}>
-            <ChartIcon /> High scores
-          </Button>
-          <Button
-            variant="ghost"
-            className="px-0"
-            aria-label="Course settings"
-            title="Course settings"
-            onClick={() => setSettingsOpen(true)}
+          <MusicTool
+            label="High scores"
+            icon={
+              <>
+                <ChartIcon /> High scores
+              </>
+            }
+            open={scoresOpen}
+            onChange={setScoresOpen}
           >
-            <SettingsIcon />
-          </Button>
+            <HighScores scores={scores} />
+          </MusicTool>
+          <MusicTool
+            label="Course settings"
+            icon={<SettingsIcon />}
+            open={settingsOpen}
+            onChange={setSettingsOpen}
+          >
+            <CourseSettings
+              settings={settings}
+              onSave={async (patch) => {
+                const updated = await updateCourseSettings(patch);
+                setSettings(updated);
+              }}
+              onBackupImported={refreshData}
+            />
+          </MusicTool>
           <Button
             variant="ghost"
             className="px-0"
@@ -285,19 +290,47 @@ function MusicShell() {
           </Button>
         </nav>
       </header>
-      <main key={activeView}>{renderMain()}</main>
-      <CourseSettingsModal
-        key={String(settingsOpen)}
-        open={settingsOpen}
-        onClose={() => setSettingsOpen(false)}
-        settings={settings}
-        onSave={async (patch) => {
-          const updated = await updateCourseSettings(patch);
-          setSettings(updated);
-        }}
-        onBackupImported={refreshData}
-      />
-      <HighScoresModal open={scoresOpen} onClose={() => setScoresOpen(false)} scores={scores} />
+      <main ref={setMain}>
+        <PracticeTarget.Provider value={main}>
+          <MusicOverview
+            mode={mode}
+            onModeChange={setMode}
+            enabled={!toolOpen && activeView === 'overview'}
+            stats={stats}
+            progress={progress}
+            onStartDue={() => void startDueStudy()}
+            selected={activeView}
+            onSelectModule={(id) => navigate(activeView === id ? 'overview' : id)}
+          >
+            {renderMain()}
+          </MusicOverview>
+        </PracticeTarget.Provider>
+      </main>
+      {landing && (
+        <m.div
+          aria-hidden="true"
+          className="module-return"
+          style={{
+            left: landing.to.left,
+            top: landing.to.top,
+            width: landing.to.width,
+            height: landing.to.height,
+          }}
+          initial={{
+            x: landing.from.left - landing.to.left,
+            y: landing.from.top - landing.to.top,
+            scaleX: landing.from.width / landing.to.width,
+            scaleY: landing.from.height / landing.to.height,
+            opacity: 1,
+          }}
+          animate={{ x: 0, y: 0, scaleX: 1, scaleY: 1, opacity: 0 }}
+          transition={{
+            ...expandingActionSpring(speedMultiplier()),
+            opacity: motionTransition('local', speedMultiplier(), 'linear'),
+          }}
+          onAnimationComplete={() => setLanding(null)}
+        />
+      )}
     </div>
   );
 }
@@ -307,49 +340,34 @@ function MusicOverview({
   onModeChange,
   enabled,
   stats,
-  settings,
-  daysUntilExam,
   progress,
   onStartDue,
   onSelectModule,
-  onOpenSettings,
+  selected,
+  children,
 }: {
+  selected: ActiveView;
+  children: ReactNode;
   mode: PracticeMode;
   onModeChange: (mode: PracticeMode) => void;
   enabled: boolean;
   stats: MusicOverviewStats;
-  settings: MusicCourseSettings;
-  daysUntilExam: number | null;
   progress: Map<MusicModuleId, ModuleProgressSummary>;
   onStartDue: () => void;
   onSelectModule: (id: MusicModuleId) => void;
-  onOpenSettings: () => void;
 }) {
   return (
     <>
       <section className="today">
         <div>
           <h1>Today’s practice</h1>
-          <div className="daily-stats">
-            <span>
-              <ClockIcon />
-              {stats.dueTotal} due
-            </span>
-            <span>
-              <CheckIcon />
-              {stats.reviewedToday} reviewed
-            </span>
-            <span>
-              <FlameIcon />
-              {stats.streak}-day streak
-            </span>
-          </div>
+          <ModeSwitch mode={mode} onChange={onModeChange} />
           <Button variant="primary" size="lg" onClick={onStartDue}>
             <PlayIcon width={16} />
             {mode === 'timed'
               ? 'Set up sprint'
               : stats.dueTotal
-                ? 'Review due skills'
+                ? `Review ${stats.dueTotal} due ${stats.dueTotal === 1 ? 'skill' : 'skills'}`
                 : stats.reviewedSkills
                   ? 'Continue practising'
                   : 'Start practising'}
@@ -358,62 +376,36 @@ function MusicOverview({
         <Piano enabled={enabled} />
       </section>
 
-      <div className="library-heading">
-        <h2>Practice modules</h2>
-        <ModeSwitch mode={mode} onChange={onModeChange} />
-      </div>
       <nav className="library" aria-label="Practice modules">
-        {MUSIC_MODULES.map((mod) => {
-          const p = progress.get(mod.id);
-          const total = p?.total ?? skillsForModule(mod.id).length;
-          return (
-            <button
-              className="module-row"
-              key={mod.id}
-              type="button"
-              data-group={mod.group}
-              aria-keyshortcuts={mod.shortcut}
-              onClick={() => onSelectModule(mod.id)}
-            >
-              <ModuleMark id={mod.id} />
-              <span className="module-copy">
-                <strong>{mod.title}</strong>
-                <span>{mod.description}</span>
-              </span>
-              <span className="module-count">
-                {p?.due ? (
-                  <strong>{p.due} due</strong>
-                ) : p?.reviewed ? (
-                  `${p.reviewed}/${total} seen`
-                ) : (
-                  `${total} skills`
-                )}
-              </span>
-              <ChevronRightIcon className="module-arrow" width={17} />
-            </button>
-          );
-        })}
+        {moduleColumns.map((column) => (
+          <div key={column[0]!.id}>
+            {column.map((mod) => {
+              const expanded = selected === mod.id;
+              const p = progress.get(mod.id);
+              return (
+                <div key={mod.id} className="module-entry">
+                  <button
+                    className="module-row"
+                    aria-expanded={expanded}
+                    type="button"
+                    data-module={mod.id}
+                    data-group={mod.group}
+                    aria-keyshortcuts={mod.shortcut}
+                    onClick={() => onSelectModule(mod.id)}
+                  >
+                    <ModuleMark id={mod.id} />
+                    <strong>{mod.title}</strong>
+                    {p?.due ? <span className="module-count">{p.due} due</span> : null}
+                  </button>
+                  <AnimatePresence>{expanded && children}</AnimatePresence>
+                </div>
+              );
+            })}
+          </div>
+        ))}
       </nav>
       <footer className="course-summary">
         <AppLink to="/">← Back to Lacuna</AppLink>
-        <span>Cambridge IGCSE Music (0410 / 0978)</span>
-        <ProgressBar
-          className="flex-1"
-          height={6}
-          value={stats.masteredTotal / stats.totalSkills}
-          label="Course mastery"
-        />
-        <span>
-          {stats.masteredTotal} of {stats.totalSkills} skills mastered
-        </span>
-        <Button variant="ghost" size="sm" onClick={onOpenSettings}>
-          <CalendarIcon width={16} />
-          {daysUntilExam !== null
-            ? `${daysUntilExam} days to exam`
-            : settings.examDate
-              ? formatDate(settings.examDate)
-              : 'Set exam date'}
-        </Button>
       </footer>
     </>
   );

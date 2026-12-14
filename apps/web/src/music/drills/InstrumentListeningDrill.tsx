@@ -43,7 +43,7 @@ function buildListeningQuestion(
 export function InstrumentListeningDrill(
   props: CommonDrillProps & { category: InstrumentCategory },
 ) {
-  const { mode, modalOpen, category } = props;
+  const { mode, category } = props;
   const allInstruments = useMemo(() => instrumentsForCategory(category), [category]);
   const families = useMemo(
     () => [...new Set(allInstruments.map((i) => i.family))],
@@ -62,12 +62,12 @@ export function InstrumentListeningDrill(
     familyFilter === 'all' ? 'All families' : familyFilter,
     60,
   );
-  const { sprint, feedback, reset, answer } = session;
+  const { feedback, reset, answer } = session;
 
   useEffect(() => clipPlayer.subscribe(setIsPlaying), []);
 
   const loadNext = useCallback(
-    async (nextFamily = familyFilter, excludeId?: string, autoPlay = true) => {
+    async (nextFamily = familyFilter, excludeId?: string) => {
       clipPlayer.stop();
       const isCurrent = reset();
 
@@ -94,15 +94,10 @@ export function InstrumentListeningDrill(
         forced,
       );
       setQuestion(nextQ);
-      if (autoPlay) clipPlayer.play(nextQ.clip.url);
+      clipPlayer.play(nextQ.clip.url);
     },
     [reset, allInstruments, familyFilter, mode, moduleId],
   );
-
-  useEffect(() => {
-    if (mode === 'fsrs') void loadNext(familyFilter, undefined, false);
-    return () => clipPlayer.stop();
-  }, [category, mode]); // eslint-disable-line react-hooks/exhaustive-deps
 
   const handleAnswer = useCallback(
     (chosen: InstrumentEntry) => {
@@ -120,7 +115,7 @@ export function InstrumentListeningDrill(
           summary,
           detail,
         },
-        () => void loadNext(familyFilter, question.instrument.id, true),
+        () => void loadNext(familyFilter, question.instrument.id),
       );
     },
     [answer, familyFilter, feedback, loadNext, question],
@@ -140,7 +135,7 @@ export function InstrumentListeningDrill(
         handleAnswer(question.options[idx]!);
       }
     },
-    { enabled: session.active && !modalOpen },
+    { enabled: session.active && !session.modalOpen },
   );
 
   const title = category === 'orchestral' ? 'Orchestral Instruments' : 'World Music Instruments';
@@ -150,10 +145,7 @@ export function InstrumentListeningDrill(
       subtitle="Listen to the recording and identify the instrument."
       mode={mode}
       session={session}
-      onStart={() => {
-        sprint.start();
-        void loadNext(familyFilter, undefined, true);
-      }}
+      onStart={() => void loadNext()}
       controls={
         <select
           aria-label="Filter by instrument family"
@@ -161,7 +153,6 @@ export function InstrumentListeningDrill(
           onChange={(e) => {
             e.currentTarget.blur();
             setFamilyFilter(e.target.value);
-            if (mode === 'fsrs') void loadNext(e.target.value, undefined, true);
           }}
           className="lacuna-select border bg-paper"
         >

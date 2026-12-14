@@ -27,6 +27,9 @@ describe('music practice', () => {
     [false, 1],
   ] as const)('automatically records a %s answer once as grade %i', async (correct, grade) => {
     const { result } = session('fsrs');
+    expect(result.current.active).toBe(false);
+    act(() => result.current.start());
+    expect(result.current.active).toBe(true);
     const next = vi.fn();
     const submit = () =>
       result.current.answer('term:ascending', { correct, summary: 'Ascending' }, next);
@@ -48,7 +51,7 @@ describe('music practice', () => {
     vi.useFakeTimers();
     const { result } = session('timed');
     const next = vi.fn();
-    act(() => result.current.sprint.start());
+    act(() => result.current.start());
     act(() =>
       result.current.answer('term:ascending', { correct: false, summary: 'Ascending' }, next),
     );

@@ -30,6 +30,7 @@ export function PianoKeys({ active, onPlay, octave, disabled }: KeysProps) {
           <div key={note} className="key-slot">
             <button
               type="button"
+              data-press="none"
               className="ivory"
               title={title}
               aria-label={title}
@@ -45,6 +46,7 @@ export function PianoKeys({ active, onPlay, octave, disabled }: KeysProps) {
               ) : (
                 <button
                   type="button"
+                  data-press="none"
                   className="ebony"
                   title={pitches[note + 1]! + octave}
                   aria-label={pitches[note + 1]! + octave}

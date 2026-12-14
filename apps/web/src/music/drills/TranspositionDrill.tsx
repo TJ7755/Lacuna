@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useState } from 'react';
+import { useCallback, useState } from 'react';
 import { Button } from '../../components/ui/Button';
 import { SegmentedPills } from '../../components/ui/SegmentedPills';
 import { Stave } from '../notation/Stave';
@@ -24,7 +24,7 @@ import { useMusicShortcuts } from '../ui/useMusicShortcuts';
 import { useDrillSession, type CommonDrillProps } from '../ui/useDrillSession';
 
 export function TranspositionDrill(props: CommonDrillProps) {
-  const { mode, modalOpen } = props;
+  const { mode } = props;
   const [directionMode, setDirectionMode] = useState<'both' | TranspositionDirection>('both');
   const [question, setQuestion] = useState<TranspositionQuestion>(() =>
     generateTranspositionQuestion({ directionMode: 'both' }),
@@ -34,7 +34,7 @@ export function TranspositionDrill(props: CommonDrillProps) {
   const [results, setResults] = useState<boolean[] | null>(null);
 
   const session = useDrillSession(props, 'transposition', directionMode, 90);
-  const { sprint, feedback, reset, answer } = session;
+  const { feedback, reset, answer } = session;
 
   const loadNext = useCallback(
     async (nextDir = directionMode, excludeId?: string) => {
@@ -68,10 +68,6 @@ export function TranspositionDrill(props: CommonDrillProps) {
     },
     [reset, directionMode, mode],
   );
-
-  useEffect(() => {
-    if (mode === 'fsrs') void loadNext();
-  }, [mode]); // eslint-disable-line react-hooks/exhaustive-deps
 
   const skillId = `${question.instrument.id}:${question.direction}`;
 
@@ -156,7 +152,7 @@ export function TranspositionDrill(props: CommonDrillProps) {
         }
       }
     },
-    { enabled: session.active && !modalOpen },
+    { enabled: session.active && !session.modalOpen },
   );
 
   const directionHeading =
@@ -170,23 +166,17 @@ export function TranspositionDrill(props: CommonDrillProps) {
       subtitle="Transpose short melodies accurately between concert and written pitch."
       mode={mode}
       session={session}
-      onStart={() => {
-        sprint.start();
-        void loadNext();
-      }}
+      onStart={() => void loadNext()}
       controls={
         <SegmentedPills
           value={directionMode}
-          onChange={(v) => {
-            setDirectionMode(v);
-            void loadNext(v);
-          }}
+          onChange={setDirectionMode}
           label="Direction"
           size="sm"
           options={[
             { value: 'both', label: 'Both ways' },
-            { value: 'concert-to-written', label: 'Concert → written' },
-            { value: 'written-to-concert', label: 'Written → concert' },
+            { value: 'concert-to-written', label: 'To written pitch' },
+            { value: 'written-to-concert', label: 'To concert pitch' },
           ]}
         />
       }

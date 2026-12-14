@@ -21,7 +21,7 @@ export interface DrillFeedback {
 }
 
 export function useDrillSession(
-  { mode, modalOpen, onModeChange, onProgressChange, onExit }: CommonDrillProps,
+  { mode, modalOpen: toolOpen, onModeChange, onProgressChange, onExit }: CommonDrillProps,
   moduleId: MusicModuleId,
   variant: string,
   duration: number,
@@ -31,8 +31,12 @@ export function useDrillSession(
   const shownAt = useRef(Date.now());
   const next = useRef<(() => void) | null>(null);
   const pending = useRef<Promise<unknown> | null>(null);
+  const [questionIndex, setQuestionIndex] = useState(0);
   const [paused, setPaused] = useState(false);
-  const active = mode === 'fsrs' || sprint.phase === 'active';
+  const [optionsOpen, setOptionsOpen] = useState(false);
+  const modalOpen = toolOpen || optionsOpen;
+  const [studying, setStudying] = useState(false);
+  const active = mode === 'fsrs' ? studying : sprint.phase === 'active';
 
   const generation = useRef(0);
   const reset = useCallback(() => {
@@ -50,6 +54,7 @@ export function useDrillSession(
     await pending.current;
     if (next.current !== proceed) return;
     next.current = null;
+    setQuestionIndex((index) => index + 1);
     proceed();
   }, []);
 
@@ -93,10 +98,20 @@ export function useDrillSession(
     [active, mode, onProgressChange, sprint],
   );
 
+  function configure() {
+    reset();
+    setStudying(false);
+    sprint.resetToReady();
+  }
+
+  function start() {
+    if (mode === 'timed') sprint.start();
+    else setStudying(true);
+  }
+
   function changeMode(value: PracticeMode) {
     if (value === mode || sprint.phase === 'active') return;
-    reset();
-    sprint.resetToReady();
+    configure();
     onModeChange(value);
   }
 
@@ -122,12 +137,16 @@ export function useDrillSession(
 
   return {
     sprint,
+    questionIndex,
     modalOpen,
     active,
     reset,
     feedback,
     answer,
-    changeMode,
+    start,
+    variant,
+    optionsOpen,
+    setOptionsOpen,
     advance,
     paused,
     setPaused,

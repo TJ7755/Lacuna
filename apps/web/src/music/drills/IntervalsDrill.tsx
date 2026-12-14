@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useState } from 'react';
+import { useCallback, useState } from 'react';
 import { Button } from '../../components/ui/Button';
 import { SegmentedPills } from '../../components/ui/SegmentedPills';
 import { Stave } from '../notation/Stave';
@@ -25,7 +25,7 @@ import { useDrillSession, type CommonDrillProps } from '../ui/useDrillSession';
 type IntervalMode = 'name' | 'write' | 'ear';
 
 export function IntervalsDrill(props: CommonDrillProps) {
-  const { mode, modalOpen } = props;
+  const { mode } = props;
   const [taskMode, setTaskMode] = useState<IntervalMode>('name');
   const [harder, setHarder] = useState(() =>
     intervalsForDifficulty(true).some((q) => q.id === props.initialSkillId && q.harderOnly),
@@ -43,7 +43,7 @@ export function IntervalsDrill(props: CommonDrillProps) {
     `${taskMode} · ${harder ? 'Harder' : 'Standard'}`,
     60,
   );
-  const { sprint, feedback, reset, answer } = session;
+  const { feedback, reset, answer } = session;
 
   const playInterval = useCallback((q: IntervalQuestion) => {
     const low = midiOf(q.lower);
@@ -82,11 +82,6 @@ export function IntervalsDrill(props: CommonDrillProps) {
     },
     [reset, harder, mode, playInterval, taskMode],
   );
-
-  useEffect(() => {
-    if (mode === 'fsrs') void loadNext();
-    return () => pianoSynth.stopAll();
-  }, [mode]); // eslint-disable-line react-hooks/exhaustive-deps
 
   const finishAnswer = useCallback(
     (correct: boolean) => {
@@ -163,7 +158,7 @@ export function IntervalsDrill(props: CommonDrillProps) {
         }
       }
     },
-    { enabled: session.active && !modalOpen },
+    { enabled: session.active && !session.modalOpen },
   );
 
   const choices = intervalsForDifficulty(harder).filter(
@@ -178,18 +173,12 @@ export function IntervalsDrill(props: CommonDrillProps) {
       subtitle="Identify or write the distance between two notes."
       mode={mode}
       session={session}
-      onStart={() => {
-        sprint.start();
-        void loadNext();
-      }}
+      onStart={() => void loadNext()}
       controls={
         <>
           <SegmentedPills
             value={taskMode}
-            onChange={(v) => {
-              setTaskMode(v);
-              if (mode === 'fsrs') void loadNext(harder, v);
-            }}
+            onChange={setTaskMode}
             label="Task"
             size="sm"
             options={[
@@ -203,7 +192,6 @@ export function IntervalsDrill(props: CommonDrillProps) {
             onChange={(v) => {
               const isHard = v === 'harder';
               setHarder(isHard);
-              if (mode === 'fsrs') void loadNext(isHard, taskMode);
             }}
             label="Difficulty"
             size="sm"
