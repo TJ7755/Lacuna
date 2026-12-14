@@ -288,6 +288,18 @@ describe('studyTimeSeries', () => {
     expect(totalStudyMinutes(studyTimeSeries([card], 30, now))).toBe(1);
     expect(totalStudyMinutes(studyTimeSeries([], 30, now))).toBe(0);
   });
+
+  it('caps individual AFK review times so one idle tab cannot inflate daily study minutes', () => {
+    const now = Date.UTC(2026, 0, 10, 12);
+    const card = makeCard({
+      id: 'card1',
+      deckId: 'd1',
+      history: [{ ...makeReview(now, 3), responseTimeSec: 70_000 }],
+    });
+
+    const series = studyTimeSeries([card], 30, now);
+    expect(series.at(-1)?.minutes).toBe(2);
+  });
 });
 
 describe('globalTrajectorySeries', () => {

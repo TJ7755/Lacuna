@@ -13,6 +13,7 @@ import type {
   Tombstone,
 } from '@lacuna/core/db/types';
 import type { ReviewHistoryEntry } from '@lacuna/core/db/reviewHistory';
+import { clampResponseTimeSec } from '@lacuna/core/fsrs/grading';
 import { migrateQuestionModeContent } from './domain';
 import { transitionIndividualQuestions } from './questionTransition';
 import type {
@@ -97,10 +98,11 @@ function performance(entries: readonly ReviewHistoryEntry[]): {
   let m2 = 0;
   for (const entry of entries) {
     if (!(entry.correct ?? entry.grade > 1) || !Number.isFinite(entry.responseTimeSec)) continue;
+    const clamped = clampResponseTimeSec(entry.responseTimeSec);
     count += 1;
-    const delta = entry.responseTimeSec - mean;
+    const delta = clamped - mean;
     mean += delta / count;
-    m2 += delta * (entry.responseTimeSec - mean);
+    m2 += delta * (clamped - mean);
   }
   return {
     runningMeanResponseTime: mean,

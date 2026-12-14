@@ -94,6 +94,7 @@ export class SessionRuntime {
   start = () => {
     this.generation += 1;
     this.mounted = true;
+    this.attachVisibilityListeners();
     this.cardActions.watchPermission();
     this.cancelLoad = this.load();
     if (this.options.plannedRevision)
@@ -115,10 +116,55 @@ export class SessionRuntime {
   dispose = () => {
     this.generation += 1;
     this.mounted = false;
+    this.detachVisibilityListeners();
     this.cancelLoad?.();
     this.cardActions.dispose();
     clearInterval(this.interval);
   };
+  private pausedByBlur = false;
+  private visibilityCleanup: (() => void) | null = null;
+  private onPageLeave = () => {
+    if (this.phase === 'question' && !this.cardActions.editing && !this.pausedByBlur) {
+      this.pausedByBlur = true;
+      this.responsePresentation.advanceTimer({ type: 'pause', now: performance.now() });
+    }
+  };
+  private onPageReturn = () => {
+    this.resumeFromBlur(performance.now());
+  };
+  private resumeFromBlur = (now: number) => {
+    if (!this.pausedByBlur) return;
+    this.pausedByBlur = false;
+    if (this.phase === 'question' && !this.cardActions.editing) {
+      this.responsePresentation.advanceTimer({ type: 'resume', now });
+    }
+  };
+  private attachVisibilityListeners() {
+    if (
+      this.visibilityCleanup ||
+      typeof window === 'undefined' ||
+      typeof document === 'undefined'
+    ) {
+      return;
+    }
+    const onVisibility = () => {
+      if (document.hidden) this.onPageLeave();
+      else this.onPageReturn();
+    };
+    window.addEventListener('blur', this.onPageLeave);
+    window.addEventListener('focus', this.onPageReturn);
+    document.addEventListener('visibilitychange', onVisibility);
+    this.visibilityCleanup = () => {
+      window.removeEventListener('blur', this.onPageLeave);
+      window.removeEventListener('focus', this.onPageReturn);
+      document.removeEventListener('visibilitychange', onVisibility);
+    };
+  }
+  private detachVisibilityListeners() {
+    this.visibilityCleanup?.();
+    this.visibilityCleanup = null;
+    this.pausedByBlur = false;
+  }
   preload = () => {
     if (!this.preloadEnabled || !this.current) return;
     return scheduleSessionPreload(() => ({
@@ -877,6 +923,7 @@ export class SessionRuntime {
           this.options.onCardServed?.();
           this.responsePresentation.resetHints();
           this.answers.beginCard();
+          this.pausedByBlur = false;
           this.responsePresentation.start(performance.now());
           this.options.distraction.beginCard();
           this.options.distraction.setAnswerVisible(false);
@@ -953,12 +1000,14 @@ export class SessionRuntime {
 
   private reveal = () => {
     if (this.phase === 'question') {
+      const now = performance.now();
+      this.resumeFromBlur(now);
       const card = this.current;
       this.responsePresentation.reveal(
         card
           ? reviewAnswerInput(card, this.recitation.sequence !== null, this.isTypingCard)
           : this.responsePresentation.input,
-        performance.now(),
+        now,
       );
       this.phase = 'answer';
     }
@@ -968,7 +1017,9 @@ export class SessionRuntime {
 
   private revealRecitation = (lines: number) => {
     if (this.phase !== 'question') return;
-    this.responsePresentation.reveal(undefined, performance.now(), lines);
+    const now = performance.now();
+    this.resumeFromBlur(now);
+    this.responsePresentation.reveal(undefined, now, lines);
     this.phase = 'answer';
     this.options.distraction.setAnswerVisible(true);
     this.publish();
@@ -1060,7 +1111,11 @@ export class SessionRuntime {
       manualGrade: typeof input === 'number' ? input : null,
       machineMarked,
       t: machineMarked
-        ? this.responsePresentation.elapsedSeconds(performance.now())
+        ? (() => {
+            const now = performance.now();
+            this.resumeFromBlur(now);
+            return this.responsePresentation.elapsedSeconds(now);
+          })()
         : this.responsePresentation.responseSeconds,
       distracted: this.options.distraction.wasDistracted(),
       hintUsed: this.responsePresentation.hintStep > 0,
@@ -1256,6 +1311,7 @@ export class SessionRuntime {
       this.options.onCardServed?.();
       this.responsePresentation.resetHints();
       this.answers.beginCard();
+      this.pausedByBlur = false;
       this.responsePresentation.start(performance.now());
       this.options.distraction.beginCard();
       this.responsePresentation.restoreAnswer(restored.responseTimeSec, restored.input);

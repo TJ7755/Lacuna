@@ -1,3 +1,4 @@
+import type { ReviewLog } from '@lacuna/core/db/types';
 import { db } from './schema';
 import { hydrateCardsWithHistory } from './reviewHistoryRead';
 import { SPREADSHEET_FORMULA_PREFIX } from './importCardExport';
@@ -243,6 +244,7 @@ const REVIEW_HISTORY_HEADERS = [
   'revision_plan_id',
   'revision_window_id',
   'deck_name',
+  'card_id',
   'card_front',
   'grade',
   'grade_label',
@@ -273,73 +275,101 @@ function gradeLabel(grade: number): string {
   }
 }
 
-/** Export every review log across all cards as a CSV. */
-export async function exportReviewHistoryCsv(): Promise<string> {
-  const maps = await fetchDecksAndCards();
-  const rows: string[] = [formatRow(REVIEW_HISTORY_HEADERS, ',')];
+interface ExportReviewEntry {
+  cardId: string;
+  cardFront: string;
+  deckName: string;
+  log: ReviewLog;
+  order: number;
+}
+
+function collectSortedReviewHistory(
+  maps: Awaited<ReturnType<typeof fetchDecksAndCards>>,
+): ExportReviewEntry[] {
+  const entries: ExportReviewEntry[] = [];
+  let order = 0;
   for (const card of maps.cards) {
     const deckName = resolveDeckDisplay(card, maps).name;
     for (const log of card.history) {
-      const front = card.front.slice(0, 120).replace(/\n/g, ' ');
-      const row = [
-        String(log.timestamp),
-        log.eventId ?? '',
-        log.sessionId ?? '',
-        log.sessionKind ?? '',
-        log.revisionPlanId ?? '',
-        log.revisionWindowId ?? '',
+      entries.push({
+        cardId: card.id,
+        cardFront: card.front.slice(0, 120),
         deckName,
-        front,
-        String(log.grade),
-        gradeLabel(log.grade),
-        (log.correct ?? log.grade > 1) ? 'yes' : 'no',
-        String(log.responseTimeSec),
-        log.hintUsed ? 'yes' : 'no',
-        log.distracted ? 'yes' : 'no',
-        log.stabilityBefore?.toString() ?? '',
-        String(log.stabilityAfter),
-        log.difficultyBefore?.toString() ?? '',
-        String(log.difficultyAfter),
-        log.retrievabilityAtReview?.toString() ?? '',
-        log.fsrsWeightsFingerprint ?? '',
-      ];
-      rows.push(formatRow(row, ','));
+        log,
+        order: order++,
+      });
     }
+  }
+  entries.sort(
+    (left, right) =>
+      left.log.timestamp - right.log.timestamp ||
+      (left.log.eventId ?? '').localeCompare(right.log.eventId ?? '') ||
+      left.cardId.localeCompare(right.cardId) ||
+      left.order - right.order,
+  );
+  return entries;
+}
+
+/** Export every review log across all cards as a chronologically sorted CSV. */
+export async function exportReviewHistoryCsv(): Promise<string> {
+  const maps = await fetchDecksAndCards();
+  const rows: string[] = [formatRow(REVIEW_HISTORY_HEADERS, ',')];
+  for (const { cardId, cardFront, deckName, log } of collectSortedReviewHistory(maps)) {
+    const front = cardFront.replace(/\n/g, ' ');
+    const row = [
+      String(log.timestamp),
+      log.eventId ?? '',
+      log.sessionId ?? '',
+      log.sessionKind ?? '',
+      log.revisionPlanId ?? '',
+      log.revisionWindowId ?? '',
+      deckName,
+      cardId,
+      front,
+      String(log.grade),
+      gradeLabel(log.grade),
+      (log.correct ?? log.grade > 1) ? 'yes' : 'no',
+      String(log.responseTimeSec),
+      log.hintUsed ? 'yes' : 'no',
+      log.distracted ? 'yes' : 'no',
+      log.stabilityBefore?.toString() ?? '',
+      String(log.stabilityAfter),
+      log.difficultyBefore?.toString() ?? '',
+      String(log.difficultyAfter),
+      log.retrievabilityAtReview?.toString() ?? '',
+      log.fsrsWeightsFingerprint ?? '',
+    ];
+    rows.push(formatRow(row, ','));
   }
   return rows.join('\r\n');
 }
 
-/** Export review history as a JSON array of objects. */
+/** Export review history as a chronologically sorted JSON array of objects. */
 export async function exportReviewHistoryJson(): Promise<string> {
   const maps = await fetchDecksAndCards();
-  const items: unknown[] = [];
-  for (const card of maps.cards) {
-    const deckName = resolveDeckDisplay(card, maps).name;
-    for (const log of card.history) {
-      items.push({
-        input: log.input,
-        eventId: log.eventId,
-        sessionId: log.sessionId,
-        sessionKind: log.sessionKind,
-        revisionPlanId: log.revisionPlanId,
-        revisionWindowId: log.revisionWindowId,
-        timestamp: log.timestamp,
-        deck: deckName,
-        cardFront: card.front.slice(0, 120),
-        grade: log.grade,
-        gradeLabel: gradeLabel(log.grade),
-        correct: log.correct ?? log.grade > 1,
-        responseTimeSec: log.responseTimeSec,
-        hintUsed: log.hintUsed ?? false,
-        distracted: log.distracted,
-        stabilityBefore: log.stabilityBefore,
-        stabilityAfter: log.stabilityAfter,
-        difficultyBefore: log.difficultyBefore,
-        difficultyAfter: log.difficultyAfter,
-        retrievabilityAtReview: log.retrievabilityAtReview,
-        fsrsWeightsFingerprint: log.fsrsWeightsFingerprint,
-      });
-    }
-  }
+  const items = collectSortedReviewHistory(maps).map(({ cardId, cardFront, deckName, log }) => ({
+    input: log.input,
+    eventId: log.eventId,
+    sessionId: log.sessionId,
+    sessionKind: log.sessionKind,
+    revisionPlanId: log.revisionPlanId,
+    revisionWindowId: log.revisionWindowId,
+    timestamp: log.timestamp,
+    deck: deckName,
+    cardId,
+    cardFront,
+    grade: log.grade,
+    gradeLabel: gradeLabel(log.grade),
+    correct: log.correct ?? log.grade > 1,
+    responseTimeSec: log.responseTimeSec,
+    hintUsed: log.hintUsed ?? false,
+    distracted: log.distracted,
+    stabilityBefore: log.stabilityBefore,
+    stabilityAfter: log.stabilityAfter,
+    difficultyBefore: log.difficultyBefore,
+    difficultyAfter: log.difficultyAfter,
+    retrievabilityAtReview: log.retrievabilityAtReview,
+    fsrsWeightsFingerprint: log.fsrsWeightsFingerprint,
+  }));
   return JSON.stringify(items, null, 2);
 }
