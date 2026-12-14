@@ -23,12 +23,12 @@ type FileRecord = {
 
 const LOCALE = /(?:^|[\\/])locales[\\/][^\\/]+\.pak$/i;
 const WINDOWS_PACKAGE_BUDGET = {
-  // Course relinking and the merge editor bring the measured Windows archive to
-  // 18,329,079 bytes and its payload to 18,129,323 bytes in 749 files; the merge
-  // review change list and the runtime dependency build each add one renderer file.
-  archiveBytes: 18_345_000,
-  payloadBytes: 18_145_000,
-  payloadFileCount: 751,
+  // The Cambridge IGCSE Music studio adds three lazy renderer chunks (audio clips
+  // stay excluded from app.asar), bringing the measured Windows archive to
+  // 18,434,810 bytes and its payload to 18,233,702 bytes in 754 files.
+  archiveBytes: 18_450_000,
+  payloadBytes: 18_250_000,
+  payloadFileCount: 754,
   sourceMapBytes: 0,
   buildOnlyAssetBytes: 10_000,
   localeBytes: 1_300_000,
