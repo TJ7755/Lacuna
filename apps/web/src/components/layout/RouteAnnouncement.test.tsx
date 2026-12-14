@@ -42,3 +42,21 @@ it('names and announces onboarding', async () => {
   await waitFor(() => expect(document.title).toBe('Get started – Lacuna'));
   expect(await screen.findByRole('status')).toHaveTextContent('Get started');
 });
+
+it('names and announces Lacuna Music and its modules', async () => {
+  const { rerender } = render(<RouteAnnouncement pathname="/music" />);
+  await waitFor(() => expect(document.title).toBe('Music – Lacuna'));
+  expect(await screen.findByRole('status')).toHaveTextContent('Music');
+
+  rerender(<RouteAnnouncement pathname="/music/note-reading" />);
+  await waitFor(() => expect(document.title).toBe('Note Reading – Lacuna'));
+  expect(await screen.findByRole('status')).toHaveTextContent('Note Reading');
+
+  rerender(<RouteAnnouncement pathname="/music/unknown-module" />);
+  await waitFor(() => expect(document.title).toBe('Music – Lacuna'));
+  expect(await screen.findByRole('status')).toHaveTextContent('Music');
+
+  rerender(<RouteAnnouncement pathname="/music/note-reading/extra" />);
+  await waitFor(() => expect(document.title).toBe('Page not found – Lacuna'));
+  expect(await screen.findByRole('status')).toHaveTextContent('Page not found');
+});
