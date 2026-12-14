@@ -82,7 +82,7 @@ test('Sidebar ordering targets fit enlarged text', async ({ page }) => {
     document.documentElement.style.fontSize = '200%';
   });
   const buttons = page.locator('#settings-sidebar').getByRole('button', { name: /^Move / });
-  await expect(buttons).toHaveCount(12);
+  await expect(buttons).toHaveCount(14);
   for (const button of await buttons.all()) {
     const box = await button.boundingBox();
     const row = await button.locator('..').locator('..').boundingBox();

@@ -134,6 +134,8 @@ export function Sidebar({
           <SettingsIcon />
         ) : n.id === 'help' ? (
           <HelpIcon />
+        ) : n.id === 'music' ? (
+          <MusicIcon />
         ) : (
           <DashboardIcon />
         )
@@ -358,18 +360,11 @@ export function Sidebar({
         </nav>
       )}
 
-      {/* Footer: Music, Share, Settings and Help, then the theme toggle and collapse button */}
+      {/* Footer: Share, Settings, Help and Music, then the theme toggle and collapse button */}
       <nav
         aria-label="More"
         className={cn('flex flex-col gap-0.5 px-3 pt-2', sidebarSettings.compactMode && 'gap-0')}
       >
-        <NavItem
-          to="/music"
-          icon={<MusicIcon />}
-          label="Music"
-          collapsed={collapsed}
-          compact={sidebarSettings.compactMode}
-        />
         {visibleNav.filter((n) => FOOTER_NAV.has(n.id)).map(renderNavItem)}
       </nav>
       <div

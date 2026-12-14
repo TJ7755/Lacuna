@@ -21,6 +21,7 @@ export const DEFAULT_NAV_ITEMS: SidebarNavItem[] = [
   { id: 'analytics', label: 'Progress', visible: true },
   { id: 'settings', label: 'Settings', visible: true },
   { id: 'help', label: 'Help', visible: true },
+  { id: 'music', label: 'Music', visible: true },
 ];
 
 const DEFAULTS: SidebarSettings = {
@@ -30,7 +31,7 @@ const DEFAULTS: SidebarSettings = {
 };
 
 /** Navigation groups share their order between customisation and the sidebar. */
-export const FOOTER_NAV = new Set(['share', 'settings', 'help']);
+export const FOOTER_NAV = new Set(['share', 'settings', 'help', 'music']);
 
 const setting = createLocalSetting<SidebarSettings>({
   key: 'lacuna.sidebarSettings',

@@ -16,6 +16,7 @@ it.each([null, 'not-json'])('uses the sidebar defaults for %j', (stored) => {
     'analytics',
     'settings',
     'help',
+    'music',
   ]);
 });
 
@@ -41,6 +42,7 @@ it('keeps saved sidebar choices and restores access to Settings', () => {
     'share',
     'analytics',
     'help',
+    'music',
   ]);
   expect(result.current[0].navItems.slice(0, 3)).toEqual([
     { id: 'settings', label: 'Settings', visible: true },
