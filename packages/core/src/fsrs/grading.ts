@@ -51,16 +51,30 @@ export function emptyPerformance(deckId: string): UserPerformance {
 }
 
 /**
+ * Upper bound on a single review's response time when folded into aggregates
+ * (running performance stats, daily study time), preventing AFK tabs from
+ * distorting estimates. Matches DEFAULT_RESPONSE_TIME_COEFFICIENTS.maximumSeconds.
+ */
+export const MAX_TRACKED_RESPONSE_TIME_SEC = 120;
+
+/** Clamp a single review's response time for aggregate statistics. */
+export function clampResponseTimeSec(responseTimeSec: number): number {
+  if (!Number.isFinite(responseTimeSec) || responseTimeSec <= 0) return 0;
+  return Math.min(responseTimeSec, MAX_TRACKED_RESPONSE_TIME_SEC);
+}
+
+/**
  * Update a deck's running mean and standard deviation of correct response times,
- * using Welford's online algorithm. Only correct reviews are folded in.
- * This is a biased sample on high-failure decks because slow failures are excluded;
- * the prediction-accuracy analytics use review outcomes to make that bias visible.
+ * using Welford's online algorithm. Only correct reviews are folded in, clamped
+ * to MAX_TRACKED_RESPONSE_TIME_SEC so an idle tab cannot blow up the running
+ * estimate.
  */
 export function updatePerformance(perf: UserPerformance, responseTimeSec: number): UserPerformance {
+  const clamped = clampResponseTimeSec(responseTimeSec);
   const n = perf.totalCorrectReviews + 1;
-  const delta = responseTimeSec - perf.runningMeanResponseTime;
+  const delta = clamped - perf.runningMeanResponseTime;
   const mean = perf.runningMeanResponseTime + delta / n;
-  const delta2 = responseTimeSec - mean;
+  const delta2 = clamped - mean;
   const m2 = perf.m2 + delta * delta2;
   const variance = m2 / n;
   return {

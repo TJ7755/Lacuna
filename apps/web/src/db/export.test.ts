@@ -142,10 +142,12 @@ describe('card exporters: course/lesson naming', () => {
 
     const csv = await exportReviewHistoryCsv();
     expect(csv).toContain(
-      'timestamp,event_id,session_id,session_kind,revision_plan_id,revision_window_id',
+      'timestamp,event_id,session_id,session_kind,revision_plan_id,revision_window_id,deck_name,card_id,card_front',
     );
     expect(csv).toContain('retrievability_at_review,fsrs_weights_fingerprint');
-    expect(csv).toContain('1725123456789,event-1,session-1,revision-plan,plan-1,window-1');
+    expect(csv).toContain(
+      `1725123456789,event-1,session-1,revision-plan,plan-1,window-1,Biology,${card.id},Q`,
+    );
     expect(csv).toContain('0.75,w1:3f2a91c4');
 
     const [json] = JSON.parse(await exportReviewHistoryJson());
@@ -158,6 +160,8 @@ describe('card exporters: course/lesson naming', () => {
         revisionPlanId: 'plan-1',
         revisionWindowId: 'window-1',
         timestamp: 1_725_123_456_789,
+        cardId: card.id,
+        cardFront: 'Q',
         grade: 2,
         gradeLabel: 'Hard',
         correct: false,
@@ -167,6 +171,46 @@ describe('card exporters: course/lesson naming', () => {
         fsrsWeightsFingerprint: 'w1:3f2a91c4',
       }),
     );
+  });
+
+  it('sorts review history chronologically and disambiguates duplicate card fronts via cardId', async () => {
+    const deck = await createCourse('Biology');
+    const cardA = await createCard(deck.id, 'front_back', 'Neurone', 'Answer A');
+    const cardB = await createCard(deck.id, 'front_back', 'Neurone', 'Answer B');
+    const makeLog = (eventId: string, timestamp: number) => ({
+      eventId,
+      timestamp,
+      grade: 3 as const,
+      responseTimeSec: 3,
+      distracted: false,
+      stabilityBefore: null,
+      stabilityAfter: 2,
+      difficultyBefore: null,
+      difficultyAfter: 5,
+      retrievabilityAtReview: null,
+    });
+    const logLate = makeLog('evt-3', 3_000);
+    const logEarly = makeLog('evt-1', 1_000);
+    const logMid = makeLog('evt-2', 2_000);
+    await db.reviewHistory.bulkPut([
+      reviewHistoryEntryForCard({ ...cardA, history: [logLate] }, logLate),
+      reviewHistoryEntryForCard({ ...cardB, history: [logEarly] }, logEarly),
+      reviewHistoryEntryForCard({ ...cardA, history: [logMid] }, logMid),
+    ]);
+
+    const json = JSON.parse(await exportReviewHistoryJson()) as Array<{
+      eventId: string;
+      timestamp: number;
+      cardId: string;
+    }>;
+    expect(json.map((row) => [row.timestamp, row.eventId, row.cardId])).toEqual([
+      [1_000, 'evt-1', cardB.id],
+      [2_000, 'evt-2', cardA.id],
+      [3_000, 'evt-3', cardA.id],
+    ]);
+
+    const csvLines = (await exportReviewHistoryCsv()).split('\r\n').slice(1);
+    expect(csvLines.map((line) => line.split(',')[0])).toEqual(['1000', '2000', '3000']);
   });
 });
 

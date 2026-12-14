@@ -109,4 +109,10 @@ describe('updatePerformance', () => {
     expect(result.runningStdDevResponseTime).toBe(2);
     expect(result.totalCorrectReviews).toBe(2);
   });
+
+  it('clamps extreme idle response times at 120 seconds', () => {
+    const result = updatePerformance(emptyPerformance('deck-1'), 2008.3);
+    expect(result.runningMeanResponseTime).toBe(120);
+    expect(result.totalCorrectReviews).toBe(1);
+  });
 });

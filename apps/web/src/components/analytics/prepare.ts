@@ -2,6 +2,7 @@
 
 import { startOfDay } from '@lacuna/core/utils/datetime';
 import { isLeech } from '@lacuna/core/fsrs/leech';
+import { clampResponseTimeSec } from '@lacuna/core/fsrs/grading';
 import type { Card, Course, ReviewLog, SessionHistoryEntry } from '@lacuna/core/db/types';
 import type { ReviewHistoryEntry } from '@lacuna/core/db/reviewHistory';
 
@@ -156,7 +157,7 @@ export function studyTimeSeries(
   const counts = new Map<number, number>();
   for (const { log } of reviewsForCards(cards, reviewHistory)) {
     const day = startOfDay(log.timestamp);
-    counts.set(day, (counts.get(day) ?? 0) + log.responseTimeSec);
+    counts.set(day, (counts.get(day) ?? 0) + clampResponseTimeSec(log.responseTimeSec));
   }
   const points: StudyTimePoint[] = [];
   for (let i = days - 1; i >= 0; i--) {
