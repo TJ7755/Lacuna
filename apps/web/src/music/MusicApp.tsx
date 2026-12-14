@@ -1,8 +1,6 @@
 import { type ReactNode, useCallback, useEffect, useLayoutEffect, useRef, useState } from 'react';
 import { useNavigate, useParams } from 'react-router-dom';
-import { AnimatePresence, LazyMotion, MotionConfig, m } from 'motion/react';
-import { expandingActionSpring, motionTransition } from '../components/ui/motion';
-import { speedMultiplier } from '../state/motionSpeed';
+import { AnimatePresence, LazyMotion, MotionConfig } from 'motion/react';
 import { AppLink } from '../components/ui/AppLink';
 import { Button } from '../components/ui/Button';
 import { ModeSwitch } from './ui/ModeSwitch';
@@ -132,29 +130,25 @@ function MusicShell() {
     };
   }, [activeView]);
 
-  const returning = useRef<{ id: MusicModuleId; bounds: DOMRect } | null>(null);
-  const [landing, setLanding] = useState<{ from: DOMRect; to: DOMRect } | null>(null);
+  const returning = useRef<MusicModuleId | null>(null);
   useLayoutEffect(() => {
     const origin = returning.current;
     returning.current = null;
     if (!origin || activeView !== 'overview') return;
-    const row = main?.querySelector<HTMLElement>(`[data-module="${origin.id}"]`);
+    const row = main?.querySelector<HTMLElement>(`[data-module="${origin}"]`);
     if (!row) return;
     row.scrollIntoView({ block: 'nearest', behavior: 'instant' });
     row.focus({ preventScroll: true });
-    if (speedMultiplier()) setLanding({ from: origin.bounds, to: row.getBoundingClientRect() });
   }, [activeView, main]);
 
   const navigate = useCallback(
     (view: ActiveView) => {
-      const desk = main?.querySelector('.practice-desk');
-      if (view === 'overview' && activeView !== 'overview' && desk) {
-        returning.current = { id: activeView, bounds: desk.getBoundingClientRect() };
+      if (view === 'overview' && activeView !== 'overview') {
+        returning.current = activeView;
       }
-      setLanding(null);
       void routerNavigate(view === 'overview' ? '/music' : `/music/${view}`);
     },
-    [routerNavigate, activeView, main],
+    [routerNavigate, activeView],
   );
 
   async function startDueStudy() {
@@ -306,31 +300,6 @@ function MusicShell() {
           </MusicOverview>
         </PracticeTarget.Provider>
       </main>
-      {landing && (
-        <m.div
-          aria-hidden="true"
-          className="module-return"
-          style={{
-            left: landing.to.left,
-            top: landing.to.top,
-            width: landing.to.width,
-            height: landing.to.height,
-          }}
-          initial={{
-            x: landing.from.left - landing.to.left,
-            y: landing.from.top - landing.to.top,
-            scaleX: landing.from.width / landing.to.width,
-            scaleY: landing.from.height / landing.to.height,
-            opacity: 1,
-          }}
-          animate={{ x: 0, y: 0, scaleX: 1, scaleY: 1, opacity: 0 }}
-          transition={{
-            ...expandingActionSpring(speedMultiplier()),
-            opacity: motionTransition('local', speedMultiplier(), 'linear'),
-          }}
-          onAnimationComplete={() => setLanding(null)}
-        />
-      )}
     </div>
   );
 }
