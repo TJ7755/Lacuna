@@ -41,11 +41,11 @@ describe('Sidebar navigation ordering', () => {
       within(more)
         .getAllByRole('switch')
         .map((item) => item.getAttribute('aria-label')),
-    ).toEqual(['Show Settings', 'Show Share', 'Show Help']);
+    ).toEqual(['Show Settings', 'Show Share', 'Show Help', 'Show Music']);
     expect(
       savedNav()
-        .filter((item) => ['share', 'settings', 'help'].includes(item.id))
+        .filter((item) => ['share', 'settings', 'help', 'music'].includes(item.id))
         .map((item) => item.id),
-    ).toEqual(['settings', 'share', 'help']);
+    ).toEqual(['settings', 'share', 'help', 'music']);
   });
 });
