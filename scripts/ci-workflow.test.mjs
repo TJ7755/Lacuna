@@ -472,6 +472,49 @@ test('pull requests pass only plain changed web spec names to the browser smoke 
       '',
       'Failed Git discovery must not publish skip flags',
     );
+    // A stale event base (for example after a stacked base branch was deleted and
+    // the pull request retargeted) is not in the checkout, so fall back to the
+    // merge commit's first parent, which is the current base of the tested tree.
+    const headSha = git('rev-parse', 'HEAD');
+    git('switch', '-q', '-c', 'topic');
+    git('switch', '-q', '-c', 'mainline', base);
+    writeFileSync(join(directory, 'mainline.txt'), '');
+    git('add', 'mainline.txt');
+    git(
+      '-c',
+      'user.name=CI',
+      '-c',
+      'user.email=ci@example.invalid',
+      'commit',
+      '-q',
+      '-m',
+      'mainline',
+    );
+    git(
+      '-c',
+      'user.name=CI',
+      '-c',
+      'user.email=ci@example.invalid',
+      'merge',
+      '-q',
+      '--no-ff',
+      'topic',
+      '-m',
+      'merge',
+    );
+    const merged = spawnSync('bash', ['-e', '-o', 'pipefail', '-c', step.run], {
+      cwd: directory,
+      encoding: 'utf8',
+      env: {
+        ...process.env,
+        EVENT_NAME: 'pull_request',
+        BASE_SHA: 'missing-base',
+        HEAD_SHA: headSha,
+        GITHUB_OUTPUT: output,
+      },
+    });
+    assert.equal(merged.status, 0, merged.stderr);
+    assert.match(readFileSync(output, 'utf8'), /^web_specs=study-flip\.spec\.ts$/m);
   } finally {
     rmSync(directory, { recursive: true, force: true });
   }

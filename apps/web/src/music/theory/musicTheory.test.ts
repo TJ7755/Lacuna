@@ -9,7 +9,7 @@ import {
   intervalsForDifficulty,
   isValidIntervalQuality,
 } from './intervals';
-import { generateChordQuestion } from './chords';
+import { CHORD_QUALITIES, formatRomanNumeral, generateChordQuestion } from './chords';
 import { CADENCE_SPECS, generateCadenceQuestion } from './cadences';
 import {
   TRANSPOSING_INSTRUMENTS,
@@ -62,14 +62,22 @@ describe('music theory engines', () => {
     }
   });
 
-  it('generates triads, seventh chords and Roman numeral questions', () => {
+  it('generates triads, seventh chords, inversions, and Roman numeral questions', () => {
+    expect(CHORD_QUALITIES).toHaveLength(9);
+    expect(CHORD_QUALITIES.some((q) => q.id === 'hdim7')).toBe(true);
+    expect(formatRomanNumeral(6, 'hdim7', 1)).toBe('viiø⁷b');
+    expect(formatRomanNumeral(2, 'aug', 0)).toBe('III⁺');
+
     const triad = generateChordQuestion({ kind: 'quality', scope: 'triads' });
     expect(triad.pitches).toHaveLength(3);
+    expect(triad.inversion).toBeLessThanOrEqual(2);
     const seventh = generateChordQuestion({ kind: 'quality', scope: 'sevenths' });
     expect(seventh.pitches).toHaveLength(4);
-    const roman = generateChordQuestion({ kind: 'roman', scope: 'triads' });
+    expect(seventh.inversion).toBeLessThanOrEqual(3);
+    const roman = generateChordQuestion({ kind: 'roman', scope: 'both' });
     expect(roman.key).toBeDefined();
-    expect(roman.options).toContain(roman.answerLabel);
+    expect(roman.degree).toBeGreaterThanOrEqual(0);
+    expect(roman.degree).toBeLessThanOrEqual(6);
   });
 
   it('generates four-chord SATB cadences for every cadence type', () => {
