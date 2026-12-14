@@ -27,6 +27,7 @@ export const workbox = {
     /^\/(?:sitemap\.xml|robots\.txt|llms\.txt)$/,
   ],
   globIgnores: [
+    'audio/**',
     'films/**',
     'landing/films/**',
     'compare/**',
@@ -69,6 +70,15 @@ export const workbox = {
       options: {
         cacheName: 'font-cache',
         expiration: { maxEntries: 20, maxAgeSeconds: 60 * 60 * 24 * 365 },
+        cacheableResponse: { statuses: [0, 200] },
+      },
+    },
+    {
+      urlPattern: ({ url }: { url: URL }) => url.pathname.startsWith('/audio/'),
+      handler: 'CacheFirst' as const,
+      options: {
+        cacheName: 'music-audio-cache',
+        expiration: { maxEntries: 160, maxAgeSeconds: 60 * 60 * 24 * 365 },
         cacheableResponse: { statuses: [0, 200] },
       },
     },

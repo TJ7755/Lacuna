@@ -27,6 +27,7 @@ import {
 import { predictionAccuracySeries } from '../fsrs/calibration';
 import { CourseComparison } from '../components/analytics/CourseComparison';
 import { ReviewHeatmap } from '../components/dashboard/ReviewHeatmap';
+import { MusicSummaryCard } from '../components/dashboard/MusicSummaryCard';
 import { PillToggleGroup } from '../components/cards/PillToggleGroup';
 import { FadeInView } from '../components/ui/FadeInView';
 import { addDays } from '@lacuna/core/fsrs/heatmap';
@@ -355,6 +356,10 @@ export function Analytics() {
             cards={cards}
             reviewHistory={activeReviewHistory}
           />
+        </FadeInView>
+
+        <FadeInView y={12} className={`${CELL} lg:col-span-2`}>
+          <MusicSummaryCard variant="progress" />
         </FadeInView>
       </div>
     </div>

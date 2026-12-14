@@ -11,6 +11,7 @@ import { forecastStatus } from '../components/dashboard/forecastStatus';
 import type { ForecastLine } from '../components/dashboard/ForecastChart';
 import { useForecastChart } from '../components/dashboard/useForecastChart';
 import { WeekPanel } from '../components/dashboard/WeekPanel';
+import { MusicSummaryCard } from '../components/dashboard/MusicSummaryCard';
 import {
   leadStudyRow,
   queueState,
@@ -312,6 +313,7 @@ export function Dashboard() {
                 setCourseMenu({ course, position, trigger });
               }}
             />
+            <MusicSummaryCard variant="today" />
           </div>
         )}
       </PageLoadingBoundary>

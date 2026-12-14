@@ -1,0 +1,135 @@
+import { useCallback, useEffect, useRef, useState } from 'react';
+import { recordSkillReview } from '../store/musicDb';
+import type { MusicModuleId } from '../store/musicCourse';
+import type { PracticeMode } from './DrillShell';
+import { useTimedSprint } from './useTimedSprint';
+import { useMusicShortcuts } from './useMusicShortcuts';
+
+export interface CommonDrillProps {
+  mode: PracticeMode;
+  onModeChange: (mode: PracticeMode) => void;
+  onProgressChange: () => void;
+  modalOpen: boolean;
+  initialSkillId?: string;
+  onExit: () => void;
+}
+
+export interface DrillFeedback {
+  correct: boolean;
+  summary: string;
+  detail?: string;
+}
+
+export function useDrillSession(
+  { mode, modalOpen, onModeChange, onProgressChange, onExit }: CommonDrillProps,
+  moduleId: MusicModuleId,
+  variant: string,
+  duration: number,
+) {
+  const sprint = useTimedSprint(moduleId, variant, duration, onProgressChange);
+  const [feedback, setFeedback] = useState<DrillFeedback | null>(null);
+  const shownAt = useRef(Date.now());
+  const next = useRef<(() => void) | null>(null);
+  const pending = useRef<Promise<unknown> | null>(null);
+  const [paused, setPaused] = useState(false);
+  const active = mode === 'fsrs' || sprint.phase === 'active';
+
+  const generation = useRef(0);
+  const reset = useCallback(() => {
+    const current = ++generation.current;
+    next.current = null;
+    shownAt.current = Date.now();
+    setFeedback(null);
+    setPaused(false);
+    return () => current === generation.current;
+  }, []);
+
+  const advance = useCallback(async () => {
+    const proceed = next.current;
+    if (!proceed) return;
+    await pending.current;
+    if (next.current !== proceed) return;
+    next.current = null;
+    proceed();
+  }, []);
+
+  useEffect(
+    () => () => {
+      next.current = null;
+      generation.current++;
+    },
+    [],
+  );
+
+  useEffect(() => {
+    if (!feedback || !active || paused || modalOpen) return;
+    const delay =
+      mode === 'timed' ? (feedback.correct ? 450 : 1050) : feedback.correct ? 1500 : 4000;
+    const timer = window.setTimeout(() => void advance(), delay);
+    return () => window.clearTimeout(timer);
+  }, [active, advance, feedback, modalOpen, mode, paused]);
+
+  const answer = useCallback(
+    (id: string, result: DrillFeedback, proceed: () => void) => {
+      if (!active || next.current) return;
+      next.current = proceed;
+      setFeedback(result);
+      if (mode === 'timed') {
+        sprint.recordAnswer(result.correct);
+      } else {
+        pending.current = recordSkillReview(
+          id,
+          result.correct ? 3 : 1,
+          Date.now() - shownAt.current,
+        )
+          .then(onProgressChange)
+          .catch(() => {
+            if (next.current !== proceed) return;
+            setPaused(true);
+            setFeedback({ ...result, detail: 'Could not save this review on this device.' });
+          });
+      }
+    },
+    [active, mode, onProgressChange, sprint],
+  );
+
+  function changeMode(value: PracticeMode) {
+    if (value === mode || sprint.phase === 'active') return;
+    reset();
+    sprint.resetToReady();
+    onModeChange(value);
+  }
+
+  useMusicShortcuts(
+    (event) => {
+      if (event.key === 'Escape') {
+        event.preventDefault();
+        if (sprint.phase === 'active') sprint.end();
+        else onExit();
+      } else if (event.key.toLowerCase() === 'm') {
+        event.preventDefault();
+        changeMode(mode === 'fsrs' ? 'timed' : 'fsrs');
+      } else if (feedback && mode === 'fsrs' && event.key === 'Enter') {
+        event.preventDefault();
+        void advance();
+      } else if (feedback && mode === 'fsrs' && event.key.toLowerCase() === 'p') {
+        event.preventDefault();
+        setPaused(!paused);
+      }
+    },
+    { enabled: !modalOpen },
+  );
+
+  return {
+    sprint,
+    modalOpen,
+    active,
+    reset,
+    feedback,
+    answer,
+    changeMode,
+    advance,
+    paused,
+    setPaused,
+  };
+}

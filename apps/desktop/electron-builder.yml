@@ -10,6 +10,8 @@ files:
   - '!dist/courses/**/*.html'
   # These entry assets only serve the excluded public course pages.
   - '!dist/assets/courses-*.{css,js}'
+  # Optional Music instrument listening clips stay web-hosted so desktop installers stay lean.
+  - '!dist/audio/**'
   - '!**/*.map'
   - '!**/*.{ts,tsx,cts,mts,jsx,tsbuildinfo}'
   - '!**/{__tests__,__mocks__,test,tests,coverage,test-results,storybook}/**/*'
