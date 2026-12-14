@@ -237,7 +237,3 @@ export const MUSIC_SKILLS: readonly MusicSkillSpec[] = buildCatalogue();
 export const MUSIC_SKILLS_BY_ID: ReadonlyMap<string, MusicSkillSpec> = new Map(
   MUSIC_SKILLS.map((s) => [s.id, s]),
 );
-
-export function skillsForModule(moduleId: MusicModuleId): readonly MusicSkillSpec[] {
-  return MUSIC_SKILLS.filter((s) => s.moduleId === moduleId);
-}
