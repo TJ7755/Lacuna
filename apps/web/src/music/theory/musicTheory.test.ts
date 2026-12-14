@@ -10,6 +10,7 @@ import {
   generateTranspositionQuestion,
 } from './transposition';
 import { checkDictationNotes, generateDictationQuestion } from './dictation';
+import { generateNoteReadingQuestion, noteReadingMistakeHint, pitchClassOf } from './noteReading';
 
 describe('music theory engines', () => {
   it('computes exact spelled transposition and MIDI values', () => {
@@ -96,5 +97,38 @@ describe('music theory engines', () => {
       'both',
     );
     expect(result.every(Boolean)).toBe(true);
+  });
+
+  it('generates Note Reading questions with accidentals, key signatures, and valid spellings', () => {
+    let sawAccidental = false;
+    let sawKeySig = false;
+    let sawNaturalCancel = false;
+    const forbidden = new Set(['E♯', 'B♯', 'C♭', 'F♭']);
+
+    for (let i = 0; i < 120; i++) {
+      const easy = generateNoteReadingQuestion({ clef: 'treble', harder: false });
+      expect(easy.fifths).toBe(0);
+      expect(easy.step).toBeGreaterThanOrEqual(-3);
+      expect(easy.step).toBeLessThanOrEqual(11);
+      expect(forbidden.has(formatPitch(easy.pitch))).toBe(false);
+      expect(easy.pitchClass).toBe(pitchClassOf(easy.pitch));
+      if (easy.pitch.accidental !== 0) sawAccidental = true;
+
+      const hard = generateNoteReadingQuestion({ clef: 'bass', harder: true });
+      expect(Math.abs(hard.fifths)).toBeGreaterThanOrEqual(1);
+      expect(Math.abs(hard.fifths)).toBeLessThanOrEqual(5);
+      expect(hard.step).toBeGreaterThanOrEqual(-7);
+      expect(hard.step).toBeLessThanOrEqual(15);
+      expect(forbidden.has(formatPitch(hard.pitch))).toBe(false);
+      if (hard.fifths !== 0) sawKeySig = true;
+      if (hard.shownAccidental === 'natural') {
+        sawNaturalCancel = true;
+        expect(noteReadingMistakeHint(hard)).toBe('Natural cancels the key signature');
+      }
+    }
+
+    expect(sawAccidental).toBe(true);
+    expect(sawKeySig).toBe(true);
+    expect(sawNaturalCancel).toBe(true);
   });
 });

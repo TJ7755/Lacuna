@@ -64,7 +64,7 @@ export function useTimedSprint(
     if (Date.now() >= deadline.current) return;
     const { score, streak, answered, correctCount } = totals.current;
     totals.current = {
-      score: correct ? score + 10 + Math.min(20, streak * 2) : Math.max(0, score - 5),
+      score: correct ? score + 10 : score - 5,
       streak: correct ? streak + 1 : 0,
       answered: answered + 1,
       correctCount: correctCount + Number(correct),

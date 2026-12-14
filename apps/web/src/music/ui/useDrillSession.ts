@@ -25,9 +25,12 @@ export function useDrillSession(
   moduleId: MusicModuleId,
   variant: string,
   duration: number,
+  options?: { retryOnWrong?: boolean },
 ) {
+  const retryOnWrong = Boolean(options?.retryOnWrong);
   const sprint = useTimedSprint(moduleId, variant, duration, onProgressChange);
   const [feedback, setFeedback] = useState<DrillFeedback | null>(null);
+  const [locked, setLocked] = useState(false);
   const shownAt = useRef(Date.now());
   const next = useRef<(() => void) | null>(null);
   const pending = useRef<Promise<unknown> | null>(null);
@@ -44,6 +47,7 @@ export function useDrillSession(
     next.current = null;
     shownAt.current = Date.now();
     setFeedback(null);
+    setLocked(false);
     setPaused(false);
     return () => current === generation.current;
   }, []);
@@ -67,21 +71,29 @@ export function useDrillSession(
   );
 
   useEffect(() => {
-    if (!feedback || !active || paused || modalOpen) return;
+    if (!feedback || !locked || !active || paused || modalOpen) return;
     const delay =
       mode === 'timed' ? (feedback.correct ? 450 : 1050) : feedback.correct ? 1500 : 4000;
     const timer = window.setTimeout(() => void advance(), delay);
     return () => window.clearTimeout(timer);
-  }, [active, advance, feedback, modalOpen, mode, paused]);
+  }, [active, advance, feedback, locked, modalOpen, mode, paused]);
 
   const answer = useCallback(
     (id: string, result: DrillFeedback, proceed: () => void) => {
       if (!active || next.current) return;
-      next.current = proceed;
-      setFeedback(result);
       if (mode === 'timed') {
         sprint.recordAnswer(result.correct);
+        if (!result.correct && retryOnWrong) {
+          setFeedback(result);
+          return;
+        }
+        next.current = proceed;
+        setLocked(true);
+        setFeedback(result);
       } else {
+        next.current = proceed;
+        setLocked(true);
+        setFeedback(result);
         pending.current = recordSkillReview(
           id,
           result.correct ? 3 : 1,
@@ -95,7 +107,7 @@ export function useDrillSession(
           });
       }
     },
-    [active, mode, onProgressChange, sprint],
+    [active, mode, onProgressChange, retryOnWrong, sprint],
   );
 
   function configure() {
@@ -140,6 +152,7 @@ export function useDrillSession(
     questionIndex,
     modalOpen,
     active,
+    locked,
     reset,
     feedback,
     answer,

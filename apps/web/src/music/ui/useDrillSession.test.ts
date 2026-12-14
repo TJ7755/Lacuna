@@ -63,4 +63,36 @@ describe('music practice', () => {
     vi.useRealTimers();
     expect(await musicDb.reviews.count()).toBe(0);
   });
+
+  it('retries on wrong answers in timed sprint when retryOnWrong is enabled', async () => {
+    vi.useFakeTimers();
+    const props = {
+      mode: 'timed' as const,
+      modalOpen: false,
+      onExit: vi.fn(),
+      onModeChange: vi.fn(),
+      onProgressChange: vi.fn(),
+    };
+    const { result } = renderHook(() =>
+      useDrillSession(props, 'note-reading', 'Treble · Easier', 60, { retryOnWrong: true }),
+    );
+    const next = vi.fn();
+    act(() => result.current.start());
+    act(() =>
+      result.current.answer('note:treble:staff', { correct: false, summary: 'Try again' }, next),
+    );
+    expect(result.current.locked).toBe(false);
+    expect(result.current.sprint.score).toBe(-5);
+    await act(() => vi.advanceTimersByTimeAsync(1500));
+    expect(next).not.toHaveBeenCalled();
+
+    act(() =>
+      result.current.answer('note:treble:staff', { correct: true, summary: 'Correct' }, next),
+    );
+    expect(result.current.locked).toBe(true);
+    expect(result.current.sprint.score).toBe(5);
+    await act(() => vi.advanceTimersByTimeAsync(500));
+    expect(next).toHaveBeenCalledTimes(1);
+    vi.useRealTimers();
+  });
 });
