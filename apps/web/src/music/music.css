@@ -840,13 +840,19 @@
 .ch-ear-grid[data-cols='4'] {
   grid-template-columns: repeat(4, minmax(0, 1fr));
 }
-.practice-desk:has(.chords-board) {
+.practice-desk:has(.chords-board),
+.practice-desk:has(.cadences-board) {
   flex: 0 1 auto;
   grid-template-rows: auto 40px auto;
   padding: 14px clamp(18px, 2.8vw, 32px) 16px;
 }
-.practice-desk:has(.chords-board) .answers {
+.practice-desk:has(.chords-board) .answers,
+.practice-desk:has(.cadences-board) .answers {
   padding-block: 8px 4px;
+}
+.cadences-board {
+  max-width: 760px;
+  gap: 8px;
 }
 .chords-board {
   max-width: 100%;
@@ -990,7 +996,7 @@
 }
 
 .cadence-score {
-  max-width: clamp(440px, 58vh, 576px);
+  max-width: 720px;
 }
 .practice-desk:has([data-definitions='true']) {
   grid-template-rows: minmax(min-content, 1fr) 48px minmax(218px, auto);
