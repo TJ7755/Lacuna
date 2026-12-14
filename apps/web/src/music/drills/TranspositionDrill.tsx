@@ -1,54 +1,81 @@
-import { useCallback, useState } from 'react';
+import { useCallback, useMemo, useRef, useState } from 'react';
 import { Button } from '../../components/ui/Button';
 import { SegmentedPills } from '../../components/ui/SegmentedPills';
-import { Stave } from '../notation/Stave';
+import { TranspositionStave } from '../notation/TranspositionStave';
 import { pianoSynth } from '../audio/pianoSynth';
 import {
   TRANSPOSING_INSTRUMENTS,
-  checkTranspositionAnswer,
+  evaluateTranspositionAnswer,
+  formatFifthsLabel,
   generateTranspositionQuestion,
+  nearestStaffStepForLetter,
+  printPartNotes,
+  transpositionPlaybackEvents,
+  type TranspositionAccidental,
   type TranspositionDirection,
   type TranspositionQuestion,
+  type TranspositionSlot,
 } from '../theory/transposition';
-import {
-  formatPitch,
-  midiOf,
-  pitchFromStaffStep,
-  staffStep,
-  type Accidental,
-  type SpelledPitch,
-} from '../theory/pitch';
+import type { Letter } from '../theory/pitch';
 import { selectNextDueSkill } from '../store/musicDb';
 import { DrillShell } from '../ui/DrillShell';
 import { useMusicShortcuts } from '../ui/useMusicShortcuts';
 import { useDrillSession, type CommonDrillProps } from '../ui/useDrillSession';
 
+const ALL_INSTRUMENT_IDS = TRANSPOSING_INSTRUMENTS.map((i) => i.id);
+
+function emptySlotsFor(q: TranspositionQuestion): TranspositionSlot[] {
+  return q.rhythm.map(() => ({ step: null, acc: '' }));
+}
+
 export function TranspositionDrill(props: CommonDrillProps) {
   const { mode } = props;
   const [directionMode, setDirectionMode] = useState<'both' | TranspositionDirection>('both');
+  const [enabledInstruments, setEnabledInstruments] =
+    useState<readonly string[]>(ALL_INSTRUMENT_IDS);
   const [question, setQuestion] = useState<TranspositionQuestion>(() =>
-    generateTranspositionQuestion({ directionMode: 'both' }),
+    generateTranspositionQuestion({ directionMode: 'both', instrumentIds: ALL_INSTRUMENT_IDS }),
   );
-  const [answers, setAnswers] = useState<SpelledPitch[]>(() => [...question.sourceNotes]);
+  const [answerFifths, setAnswerFifths] = useState(0);
+  const [slots, setSlots] = useState<TranspositionSlot[]>(() => emptySlotsFor(question));
   const [cursor, setCursor] = useState(0);
-  const [results, setResults] = useState<boolean[] | null>(null);
+  const [marks, setMarks] = useState<readonly boolean[] | null>(null);
+  const [sigWrong, setSigWrong] = useState(false);
+  const [playing, setPlaying] = useState(false);
+  const playTimerRef = useRef<number | null>(null);
+  const typeAdvanceRef = useRef(false);
 
-  const session = useDrillSession(props, 'transposition', directionMode, 90);
-  const { feedback, reset, answer } = session;
+  const session = useDrillSession(props, 'transposition', directionMode, 300, {
+    retryOnWrong: true,
+  });
+  const { locked, reset, answer } = session;
 
   const loadNext = useCallback(
-    async (nextDir = directionMode, excludeId?: string) => {
+    async (nextDir = directionMode, nextInstruments = enabledInstruments, excludeId?: string) => {
       pianoSynth.stopAll();
+      if (playTimerRef.current !== null) {
+        window.clearTimeout(playTimerRef.current);
+        playTimerRef.current = null;
+      }
+      setPlaying(false);
       const isCurrent = reset();
-      setResults(null);
+      setAnswerFifths(0);
       setCursor(0);
+      setMarks(null);
+      setSigWrong(false);
+      typeAdvanceRef.current = false;
 
       let nextQ: TranspositionQuestion;
       if (mode === 'fsrs') {
         const due = await selectNextDueSkill({
           moduleId: 'transposition',
           excludeId,
-          matches: (id) => nextDir === 'both' || id.endsWith(':' + nextDir),
+          matches: (id) => {
+            const parts = id.split(':');
+            const instrId = `${parts[0]}:${parts[1]}`;
+            const dirOk = nextDir === 'both' || id.endsWith(':' + nextDir);
+            return dirOk && nextInstruments.includes(instrId);
+          },
         });
         if (!isCurrent()) return;
         if (due) {
@@ -56,259 +83,441 @@ export function TranspositionDrill(props: CommonDrillProps) {
           const instrId = `${parts[0]}:${parts[1]}`;
           const dir = (parts[2] as TranspositionDirection) ?? 'concert-to-written';
           const instr = TRANSPOSING_INSTRUMENTS.find((i) => i.id === instrId);
-          nextQ = generateTranspositionQuestion({ instrument: instr, directionMode: dir });
+          nextQ = generateTranspositionQuestion({
+            instrument: instr,
+            instrumentIds: nextInstruments,
+            directionMode: dir,
+          });
         } else {
-          nextQ = generateTranspositionQuestion({ directionMode: nextDir });
+          nextQ = generateTranspositionQuestion({
+            directionMode: nextDir,
+            instrumentIds: nextInstruments,
+          });
         }
       } else {
-        nextQ = generateTranspositionQuestion({ directionMode: nextDir });
+        nextQ = generateTranspositionQuestion({
+          directionMode: nextDir,
+          instrumentIds: nextInstruments,
+        });
       }
       setQuestion(nextQ);
-      setAnswers([...nextQ.sourceNotes]);
+      setSlots(emptySlotsFor(nextQ));
     },
-    [reset, directionMode, mode],
+    [reset, directionMode, enabledInstruments, mode],
   );
 
   const skillId = `${question.instrument.id}:${question.direction}`;
 
+  const clearMarks = useCallback(() => {
+    setMarks(null);
+    setSigWrong(false);
+  }, []);
+
+  const playMelody = useCallback(() => {
+    if (playTimerRef.current !== null) {
+      window.clearTimeout(playTimerRef.current);
+      playTimerRef.current = null;
+    }
+    const events = transpositionPlaybackEvents(question);
+    setPlaying(true);
+    pianoSynth.playSequence(events);
+    const last = events[events.length - 1];
+    const totalMs = last ? Math.ceil((last.atSec + last.durationSec) * 1000) + 80 : 400;
+    playTimerRef.current = window.setTimeout(() => {
+      playTimerRef.current = null;
+      setPlaying(false);
+    }, totalMs);
+  }, [question]);
+
+  const placeNote = useCallback(
+    (slotIndex: number, step: number) => {
+      if (locked) return;
+      typeAdvanceRef.current = false;
+      setCursor(slotIndex);
+      setSlots((prev) => prev.map((sl, i) => (i === slotIndex ? { ...sl, step } : sl)));
+      clearMarks();
+    },
+    [locked, clearMarks],
+  );
+
   const nudge = useCallback(
     (delta: number) => {
-      setAnswers((prev) =>
-        prev.map((p, i) => {
-          if (i !== cursor) return p;
-          const nextStep = Math.max(
-            -7,
-            Math.min(15, staffStep(p, question.instrument.clef) + delta),
-          );
-          return pitchFromStaffStep(nextStep, question.instrument.clef, p.accidental);
+      if (locked) return;
+      setSlots((prev) =>
+        prev.map((sl, i) => {
+          if (i !== cursor) return sl;
+          const base = sl.step === null ? 4 : sl.step;
+          return { ...sl, step: Math.max(-6, Math.min(14, base + delta)) };
         }),
       );
+      clearMarks();
     },
-    [cursor, question.instrument.clef],
+    [cursor, locked, clearMarks],
   );
 
-  const setAcc = useCallback(
-    (acc: Accidental) => {
-      setAnswers((prev) => prev.map((p, i) => (i === cursor ? { ...p, accidental: acc } : p)));
+  const toggleAcc = useCallback(
+    (acc: TranspositionAccidental) => {
+      if (locked) return;
+      setSlots((prev) =>
+        prev.map((sl, i) => {
+          if (i !== cursor || sl.step === null) return sl;
+          const nextAcc: TranspositionAccidental = acc === '' || sl.acc === acc ? '' : acc;
+          return { ...sl, acc: nextAcc };
+        }),
+      );
+      clearMarks();
     },
-    [cursor],
+    [cursor, locked, clearMarks],
   );
+
+  const typeLetter = useCallback(
+    (letter: Letter) => {
+      if (locked) return;
+      const targetIdx = typeAdvanceRef.current && cursor < slots.length - 1 ? cursor + 1 : cursor;
+      setCursor(targetIdx);
+      setSlots((prev) => {
+        const sl = prev[targetIdx];
+        let prevPlacedStep: number | null = null;
+        for (let i = targetIdx - 1; i >= 0; i--) {
+          if (prev[i]!.step !== null) {
+            prevPlacedStep = prev[i]!.step;
+            break;
+          }
+        }
+        const refStep =
+          typeAdvanceRef.current && prevPlacedStep !== null
+            ? prevPlacedStep
+            : sl && sl.step !== null
+              ? sl.step
+              : prevPlacedStep !== null
+                ? prevPlacedStep
+                : 4;
+        const nextStep = nearestStaffStepForLetter(letter, question.target.clef, refStep);
+        return prev.map((item, i) => (i === targetIdx ? { step: nextStep, acc: '' } : item));
+      });
+      typeAdvanceRef.current = true;
+      clearMarks();
+    },
+    [cursor, locked, question.target.clef, slots.length, clearMarks],
+  );
+
+  const stepFifths = useCallback(
+    (delta: number) => {
+      if (locked) return;
+      setAnswerFifths((prev) => Math.max(-7, Math.min(7, prev + delta)));
+      clearMarks();
+    },
+    [locked, clearMarks],
+  );
+
+  const allPlaced = slots.every((s) => s.step !== null);
 
   const handleCheck = useCallback(() => {
-    if (feedback) return;
-    const perNote = checkTranspositionAnswer(question.targetNotes, answers);
-    const correct = perNote.every(Boolean);
-    setResults(perNote);
+    if (locked || !allPlaced) return;
+    const result = evaluateTranspositionAnswer(question, answerFifths, slots);
+    setMarks(result.marks);
+    setSigWrong(result.sigWrong);
 
-    pianoSynth.playSequence(
-      question.targetNotes.map((p, i) => ({
-        midis: [midiOf(p)],
-        atSec: i * 0.35,
-        durationSec: 0.32,
-      })),
-    );
-
-    const expectedStr = question.targetNotes.map((p) => formatPitch(p, true)).join('  ');
-    const summary = correct ? 'Exact transposition' : `Expected: ${expectedStr}`;
+    if (result.ok) {
+      playMelody();
+    }
 
     answer(
       skillId,
       {
-        correct,
-        summary,
-        detail: `${question.instrument.name} — ${question.instrument.pitchLabel}`,
+        correct: result.ok,
+        summary: result.summary,
+        detail: result.detail,
       },
-      () => void loadNext(directionMode, skillId),
+      () => void loadNext(directionMode, enabledInstruments, skillId),
     );
-  }, [answer, answers, directionMode, feedback, loadNext, question, skillId]);
+  }, [
+    allPlaced,
+    answer,
+    answerFifths,
+    directionMode,
+    enabledInstruments,
+    loadNext,
+    locked,
+    playMelody,
+    question,
+    skillId,
+    slots,
+  ]);
+
+  const handleDirectionChange = useCallback(
+    (next: 'both' | TranspositionDirection) => {
+      setDirectionMode(next);
+      if (session.active) void loadNext(next, enabledInstruments);
+    },
+    [enabledInstruments, loadNext, session.active],
+  );
+
+  const toggleInstrument = useCallback(
+    (id: string) => {
+      setEnabledInstruments((prev) => {
+        const has = prev.includes(id);
+        if (has && prev.length <= 1) return prev;
+        const next = has ? prev.filter((x) => x !== id) : [...prev, id];
+        if (session.active) void loadNext(directionMode, next);
+        return next;
+      });
+    },
+    [directionMode, loadNext, session.active],
+  );
 
   useMusicShortcuts(
     (e) => {
-      if (!feedback) {
-        if (e.key === 'ArrowLeft') {
-          e.preventDefault();
-          setCursor((c) => Math.max(0, c - 1));
-        } else if (e.key === 'ArrowRight') {
-          e.preventDefault();
-          setCursor((c) => Math.min(answers.length - 1, c + 1));
-        } else if (e.key === 'ArrowUp') {
-          e.preventDefault();
-          nudge(1);
-        } else if (e.key === 'ArrowDown') {
-          e.preventDefault();
-          nudge(-1);
-        } else if (e.key === '#') {
-          e.preventDefault();
-          setAcc(1);
-        } else if (e.key.toLowerCase() === 'b') {
-          e.preventDefault();
-          setAcc(-1);
-        } else if (e.key.toLowerCase() === 'n') {
-          e.preventDefault();
-          setAcc(0);
-        } else if (e.key === 'Enter') {
-          e.preventDefault();
-          handleCheck();
-        }
+      if (e.code === 'Space') {
+        e.preventDefault();
+        playMelody();
+        return;
+      }
+      if (locked) return;
+      if (e.key === 'ArrowLeft') {
+        e.preventDefault();
+        typeAdvanceRef.current = false;
+        setCursor((c) => Math.max(0, c - 1));
+      } else if (e.key === 'ArrowRight') {
+        e.preventDefault();
+        typeAdvanceRef.current = false;
+        setCursor((c) => Math.min(slots.length - 1, c + 1));
+      } else if (e.key === 'ArrowUp') {
+        e.preventDefault();
+        nudge(1);
+      } else if (e.key === 'ArrowDown') {
+        e.preventDefault();
+        nudge(-1);
+      } else if (e.key === '#' || e.key === '+') {
+        e.preventDefault();
+        toggleAcc('#');
+      } else if (e.key === '-') {
+        e.preventDefault();
+        toggleAcc('b');
+      } else if (e.key === 'n' || e.key === 'N' || e.key === '=') {
+        e.preventDefault();
+        toggleAcc('n');
+      } else if (e.key === '0') {
+        e.preventDefault();
+        toggleAcc('');
+      } else if (e.key === '[') {
+        e.preventDefault();
+        stepFifths(-1);
+      } else if (e.key === ']') {
+        e.preventDefault();
+        stepFifths(1);
+      } else if (e.key === 'Enter') {
+        e.preventDefault();
+        handleCheck();
+      } else if (/^[a-g]$/i.test(e.key)) {
+        e.preventDefault();
+        typeLetter(e.key.toUpperCase() as Letter);
       }
     },
     { enabled: session.active && !session.modalOpen },
   );
 
-  const directionHeading =
-    question.direction === 'concert-to-written'
-      ? `Concert → Written for ${question.instrument.name}`
-      : `Written → Concert for ${question.instrument.name}`;
+  const givenNotes = useMemo(
+    () =>
+      printPartNotes(question.given, question.timeSig, question.rhythm).map((n) => ({
+        step: n.step,
+        acc: n.acc,
+      })),
+    [question.given, question.timeSig, question.rhythm],
+  );
+
+  const answerNotes = useMemo(
+    () =>
+      slots.map((sl, i) => ({
+        step: sl.step,
+        acc: sl.acc,
+        mark: marks ? (marks[i] ? ('good' as const) : ('bad' as const)) : null,
+      })),
+    [slots, marks],
+  );
+
+  const alignedSigCount = Math.max(
+    Math.abs(question.given.fifths),
+    Math.abs(question.target.fifths),
+    Math.abs(answerFifths),
+  );
+
+  const currentSlot = slots[cursor];
+  const canEditAcc = !locked && currentSlot?.step !== null;
+  const toWritten = question.direction === 'concert-to-written';
+  const taskLine = toWritten
+    ? 'Concert (sounding) pitch → Written pitch'
+    : `Written pitch → Concert (sounding) pitch${question.target.clef === 'bass' ? ' (bass clef)' : ''}`;
 
   return (
     <DrillShell
       title="Transposition"
-      subtitle="Transpose short melodies accurately between concert and written pitch."
+      subtitle="Transpose the two-bar melody with its key signature."
       mode={mode}
       session={session}
       onStart={() => void loadNext()}
       controls={
-        <SegmentedPills
-          value={directionMode}
-          onChange={setDirectionMode}
-          label="Direction"
-          size="sm"
-          options={[
-            { value: 'both', label: 'Both ways' },
-            { value: 'concert-to-written', label: 'To written pitch' },
-            { value: 'written-to-concert', label: 'To concert pitch' },
-          ]}
-        />
+        <div className="tr-options">
+          <SegmentedPills
+            value={directionMode}
+            onChange={handleDirectionChange}
+            label="Direction"
+            size="sm"
+            options={[
+              { value: 'both', label: 'Both ways' },
+              { value: 'concert-to-written', label: 'To written' },
+              { value: 'written-to-concert', label: 'To concert' },
+            ]}
+          />
+          <div className="tr-inst-group" role="group" aria-label="Instruments">
+            {TRANSPOSING_INSTRUMENTS.map((inst) => {
+              const active = enabledInstruments.includes(inst.id);
+              return (
+                <button
+                  key={inst.id}
+                  type="button"
+                  className="tr-inst-chip"
+                  aria-pressed={active}
+                  onClick={() => toggleInstrument(inst.id)}
+                >
+                  {inst.shortName}
+                </button>
+              );
+            })}
+          </div>
+        </div>
       }
       stage={
-        <div className="transpose-stage flex w-full max-w-xl flex-col gap-3">
-          <div className="text-center">
-            <div className="font-display text-base font-medium text-ink">{directionHeading}</div>
+        <div className="tr-stage">
+          <div className="tr-header">
+            <div className="tr-heading">
+              <span className="tr-inst-name">{question.instrument.name}</span>
+              <span className="tr-task-desc">{taskLine}</span>
+            </div>
+            <div className="audio-controls">
+              <Button
+                variant="secondary"
+                size="sm"
+                data-playing={playing ? 'true' : undefined}
+                onClick={playMelody}
+              >
+                {playing ? 'Playing' : 'Play'}
+              </Button>
+            </div>
           </div>
 
-          <div className="grid gap-2 sm:grid-cols-2">
-            <div className="px-2">
-              <div className="px-2 text-sm font-medium  text-ink-faint">
-                Given ({question.direction === 'concert-to-written' ? 'Concert' : 'Written'})
-              </div>
-              <Stave
-                clef={question.instrument.clef}
-                events={question.sourceNotes.map((p) => ({
-                  pitches: [p],
-                  beats: 1,
-                  forceAccidental: p.accidental !== 0,
-                }))}
-                width={320}
-                height={150}
-                ariaLabel="Source melody"
+          <div className="tr-staves">
+            <div className="tr-stave-row">
+              <div className="tr-stave-label">Given — {question.given.label}</div>
+              <TranspositionStave
+                clef={question.given.clef}
+                fifths={question.given.fifths}
+                alignedSigCount={alignedSigCount}
+                timeSig={question.timeSig}
+                rhythm={question.rhythm}
+                notes={givenNotes}
+                ariaLabel={`Given melody at ${question.given.label.toLowerCase()}`}
               />
             </div>
 
-            <div className="px-2">
-              <div className="px-2 text-sm font-medium  text-accent-ink">
-                Your answer ({question.direction === 'concert-to-written' ? 'Written' : 'Concert'})
-              </div>
-              <Stave
-                clef={question.instrument.clef}
-                selectedIndex={feedback ? undefined : cursor}
-                events={answers.map((p, i) => ({
-                  pitches: [p],
-                  beats: 1,
-                  forceAccidental: p.accidental !== 0,
-                  state: results
-                    ? results[i]
-                      ? 'correct'
-                      : 'wrong'
-                    : i === cursor
-                      ? 'active'
-                      : 'default',
-                }))}
-                onEventClick={feedback ? undefined : setCursor}
-                onStepClick={
-                  feedback
-                    ? undefined
-                    : (step, index) => {
-                        setAnswers((prev) =>
-                          prev.map((p, i) =>
-                            i === index
-                              ? pitchFromStaffStep(step, question.instrument.clef, p.accidental)
-                              : p,
-                          ),
-                        );
-                      }
-                }
-                width={320}
-                height={150}
-                ariaLabel="Transposed melody editor"
+            <div className="tr-stave-row">
+              <div className="tr-stave-label is-answer">Your answer — {question.target.label}</div>
+              <TranspositionStave
+                clef={question.target.clef}
+                fifths={answerFifths}
+                alignedSigCount={alignedSigCount}
+                timeSig={question.timeSig}
+                rhythm={question.rhythm}
+                notes={answerNotes}
+                sigWrong={sigWrong}
+                selectedIndex={locked ? null : cursor}
+                interactive={!locked}
+                onPlaceNote={placeNote}
+                ariaLabel={`Your answer at ${question.target.label.toLowerCase()}`}
               />
             </div>
           </div>
         </div>
       }
       answerArea={
-        <div className="flex flex-wrap items-center justify-center gap-2">
-          <Button
-            variant="secondary"
-            size="sm"
-            disabled={Boolean(feedback)}
-            onClick={() => setCursor((c) => Math.max(0, c - 1))}
-          >
-            Previous
-          </Button>
-          <Button
-            variant="secondary"
-            size="sm"
-            disabled={Boolean(feedback)}
-            onClick={() => setCursor((c) => Math.min(answers.length - 1, c + 1))}
-          >
-            Next
-          </Button>
-          <Button
-            variant="secondary"
-            size="sm"
-            disabled={Boolean(feedback)}
-            aria-label="Lower pitch"
-            onClick={() => nudge(-1)}
-          >
-            ↓
-          </Button>
-          <Button
-            variant="secondary"
-            size="sm"
-            disabled={Boolean(feedback)}
-            aria-label="Raise pitch"
-            onClick={() => nudge(1)}
-          >
-            ↑
-          </Button>
-          <Button
-            variant={answers[cursor]?.accidental === -1 ? 'primary' : 'secondary'}
-            size="sm"
-            disabled={Boolean(feedback)}
-            aria-label="Flat"
-            onClick={() => setAcc(-1)}
-          >
-            ♭
-          </Button>
-          <Button
-            variant={answers[cursor]?.accidental === 0 ? 'primary' : 'secondary'}
-            size="sm"
-            disabled={Boolean(feedback)}
-            aria-label="Natural"
-            onClick={() => setAcc(0)}
-          >
-            ♮
-          </Button>
-          <Button
-            variant={answers[cursor]?.accidental === 1 ? 'primary' : 'secondary'}
-            size="sm"
-            disabled={Boolean(feedback)}
-            aria-label="Sharp"
-            onClick={() => setAcc(1)}
-          >
-            ♯
-          </Button>
-          <Button size="sm" disabled={Boolean(feedback)} variant="primary" onClick={handleCheck}>
+        <div className="tr-toolbar">
+          <div className="tr-tool-group" role="group" aria-label="Key signature">
+            <span className="tr-tool-label">Key sig</span>
+            <Button
+              variant="secondary"
+              size="sm"
+              disabled={locked || answerFifths <= -7}
+              aria-label="Add flat or remove sharp from key signature"
+              onClick={() => stepFifths(-1)}
+            >
+              ♭
+            </Button>
+            <span className={`tr-sig-val ${sigWrong ? 'is-bad' : ''}`}>
+              {formatFifthsLabel(answerFifths)}
+            </span>
+            <Button
+              variant="secondary"
+              size="sm"
+              disabled={locked || answerFifths >= 7}
+              aria-label="Add sharp or remove flat from key signature"
+              onClick={() => stepFifths(1)}
+            >
+              ♯
+            </Button>
+          </div>
+
+          <div className="tr-tool-group" role="group" aria-label="Note pitch">
+            <Button
+              variant="secondary"
+              size="sm"
+              disabled={locked}
+              aria-label="Lower note"
+              onClick={() => nudge(-1)}
+            >
+              ↓
+            </Button>
+            <Button
+              variant="secondary"
+              size="sm"
+              disabled={locked}
+              aria-label="Raise note"
+              onClick={() => nudge(1)}
+            >
+              ↑
+            </Button>
+          </div>
+
+          <div className="tr-tool-group" role="group" aria-label="Accidental">
+            <Button
+              variant={canEditAcc && currentSlot?.acc === 'b' ? 'primary' : 'secondary'}
+              size="sm"
+              disabled={!canEditAcc}
+              aria-label="Flat"
+              onClick={() => toggleAcc('b')}
+            >
+              ♭
+            </Button>
+            <Button
+              variant={canEditAcc && currentSlot?.acc === 'n' ? 'primary' : 'secondary'}
+              size="sm"
+              disabled={!canEditAcc}
+              aria-label="Natural"
+              onClick={() => toggleAcc('n')}
+            >
+              ♮
+            </Button>
+            <Button
+              variant={canEditAcc && currentSlot?.acc === '#' ? 'primary' : 'secondary'}
+              size="sm"
+              disabled={!canEditAcc}
+              aria-label="Sharp"
+              onClick={() => toggleAcc('#')}
+            >
+              ♯
+            </Button>
+          </div>
+
+          <Button variant="primary" size="sm" disabled={locked || !allPlaced} onClick={handleCheck}>
             Check
           </Button>
         </div>

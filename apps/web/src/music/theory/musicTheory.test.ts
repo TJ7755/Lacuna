@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { formatPitch, midiOf, samePitchSpelling, staffStep, transposeSpelled } from './pitch';
+import { formatPitch, midiOf, staffStep, transposeSpelled } from './pitch';
 import { ALL_KEYS, describeFifths, scalePitches } from './keys';
 import {
   EAR_INTERVAL_SPECS,
@@ -13,8 +13,9 @@ import { CHORD_QUALITIES, formatRomanNumeral, generateChordQuestion } from './ch
 import { CADENCE_SPECS, generateCadenceQuestion } from './cadences';
 import {
   TRANSPOSING_INSTRUMENTS,
-  checkTranspositionAnswer,
+  evaluateTranspositionAnswer,
   generateTranspositionQuestion,
+  printPartNotes,
 } from './transposition';
 import { checkDictationNotes, generateDictationQuestion } from './dictation';
 import { generateNoteReadingQuestion, noteReadingMistakeHint, pitchClassOf } from './noteReading';
@@ -105,22 +106,46 @@ describe('music theory engines', () => {
     expect(modQ.pivotSummary).toContain('pivot chord:');
   });
 
-  it('transposes melodies cleanly both ways and verifies answers', () => {
-    const instr = TRANSPOSING_INSTRUMENTS.find((i) => i.id === 'tr:f-horn')!;
+  it('transposes 2-bar melodies across all 7 instruments and grades key sig + notes', () => {
+    expect(TRANSPOSING_INSTRUMENTS).toHaveLength(7);
+    const tenorSax = TRANSPOSING_INSTRUMENTS.find((i) => i.id === 'tr:bb-tenor-sax')!;
+    expect(tenorSax.concertClef).toBe('bass');
+
+    const horn = TRANSPOSING_INSTRUMENTS.find((i) => i.id === 'tr:f-horn')!;
     const q = generateTranspositionQuestion({
-      instrument: instr,
+      instrument: horn,
       directionMode: 'concert-to-written',
-      noteCount: 4,
     });
-    expect(q.sourceNotes).toHaveLength(4);
-    expect(q.targetNotes).toHaveLength(4);
-    expect(checkTranspositionAnswer(q.targetNotes, q.targetNotes)).toEqual([
-      true,
-      true,
-      true,
-      true,
-    ]);
-    expect(samePitchSpelling(q.targetNotes[0]!, q.sourceNotes[0]!)).toBe(false);
+    expect(q.given.notes.length).toBe(q.rhythm.length);
+    expect(q.target.notes.length).toBe(q.rhythm.length);
+    expect(Math.abs(q.given.fifths)).toBeLessThanOrEqual(5);
+    expect(Math.abs(q.target.fifths)).toBeLessThanOrEqual(5);
+
+    const printedTarget = printPartNotes(q.target, q.timeSig, q.rhythm);
+    const exact = evaluateTranspositionAnswer(
+      q,
+      q.target.fifths,
+      printedTarget.map((n) => ({ step: n.step, acc: n.acc })),
+    );
+    expect(exact.ok).toBe(true);
+    expect(exact.sigWrong).toBe(false);
+    expect(exact.marks.every(Boolean)).toBe(true);
+
+    const wrongSig = evaluateTranspositionAnswer(
+      q,
+      q.target.fifths === 0 ? 1 : 0,
+      printedTarget.map((n) => ({ step: n.step, acc: n.acc })),
+    );
+    expect(wrongSig.ok).toBe(false);
+    expect(wrongSig.sigWrong).toBe(true);
+
+    const octLow = evaluateTranspositionAnswer(
+      q,
+      q.target.fifths,
+      printedTarget.map((n) => ({ step: n.step - 7, acc: n.acc })),
+    );
+    expect(octLow.ok).toBe(false);
+    expect(octLow.summary).toContain('octave too low');
   });
 
   it('generates a 4-bar dictation phrase with bars 2–3 targeted', () => {
