@@ -1,28 +1,33 @@
-import { useCallback, useState } from 'react';
+import { useCallback, useMemo, useState } from 'react';
 import { Button } from '../../components/ui/Button';
 import { SegmentedPills } from '../../components/ui/SegmentedPills';
 import { Stave } from '../notation/Stave';
 import { pianoSynth } from '../audio/pianoSynth';
 import {
+  INTERVAL_NUM_LABELS,
+  INTERVAL_QUALITIES,
+  earIntervalsForDifficulty,
   generateIntervalQuestion,
+  intervalNumbersForDifficulty,
   intervalsForDifficulty,
+  invalidQualityHint,
+  isValidIntervalQuality,
+  parseAsciiPitchClass,
+  type EarIntervalSpec,
+  type IntervalNumber,
+  type IntervalQuality,
   type IntervalQuestion,
 } from '../theory/intervals';
-import {
-  formatPitch,
-  midiOf,
-  pitchFromStaffStep,
-  samePitchSpelling,
-  staffStep,
-  type Accidental,
-  type SpelledPitch,
-} from '../theory/pitch';
+import { LETTERS, formatPitch, midiOf, type Letter } from '../theory/pitch';
 import { selectNextDueSkill } from '../store/musicDb';
 import { DrillShell, ListenPrompt } from '../ui/DrillShell';
+import { SplitPianoKeys, stepSplitPianoCursor } from '../ui/Piano';
 import { useMusicShortcuts } from '../ui/useMusicShortcuts';
 import { useDrillSession, type CommonDrillProps } from '../ui/useDrillSession';
 
 type IntervalMode = 'name' | 'write' | 'ear';
+
+const EAR_COLS = 4;
 
 export function IntervalsDrill(props: CommonDrillProps) {
   const { mode } = props;
@@ -33,25 +38,41 @@ export function IntervalsDrill(props: CommonDrillProps) {
   const [question, setQuestion] = useState<IntervalQuestion>(() =>
     generateIntervalQuestion({ harder: false }),
   );
-  const [writtenUpper, setWrittenUpper] = useState<SpelledPitch>(() =>
-    pitchFromStaffStep(staffStep(question.lower, question.clef) + 2, question.clef, 0),
-  );
+
+  // Name mode state
+  const [selNum, setSelNum] = useState<IntervalNumber | undefined>(undefined);
+  const [selQual, setSelQual] = useState<IntervalQuality | undefined>(undefined);
+  const [activeRow, setActiveRow] = useState<0 | 1>(0);
+  const [wrongNums, setWrongNums] = useState<ReadonlySet<IntervalNumber>>(() => new Set());
+  const [wrongQuals, setWrongQuals] = useState<ReadonlySet<IntervalQuality>>(() => new Set());
+
+  // Write mode state
+  const [pianoCursor, setPianoCursor] = useState('F');
+  const [wrongKeys, setWrongKeys] = useState<ReadonlySet<string>>(() => new Set());
+
+  // By ear mode state
+  const earChoices = useMemo(() => earIntervalsForDifficulty(harder), [harder]);
+  const [earCursor, setEarCursor] = useState(() => Math.floor(earChoices.length / 2));
+  const [wrongEars, setWrongEars] = useState<ReadonlySet<string>>(() => new Set());
+
+  const numbers = useMemo(() => intervalNumbersForDifficulty(harder), [harder]);
 
   const session = useDrillSession(
     props,
     'intervals',
     `${taskMode} · ${harder ? 'Harder' : 'Standard'}`,
-    60,
+    120,
+    { retryOnWrong: true },
   );
-  const { feedback, reset, answer } = session;
+  const { feedback, locked, reset, answer } = session;
 
   const playInterval = useCallback((q: IntervalQuestion) => {
     const low = midiOf(q.lower);
     const high = midiOf(q.upper);
     pianoSynth.playSequence([
-      { midis: [low], atSec: 0, durationSec: 0.65 },
-      { midis: [high], atSec: 0.55, durationSec: 0.7 },
-      { midis: [low, high], atSec: 1.35, durationSec: 1.0 },
+      { midis: [low], atSec: 0, durationSec: 0.72 },
+      { midis: [high], atSec: 0.8, durationSec: 0.72 },
+      { midis: [low, high], atSec: 1.7, durationSec: 1.35 },
     ]);
   }, []);
 
@@ -59,6 +80,15 @@ export function IntervalsDrill(props: CommonDrillProps) {
     async (nextHarder = harder, nextTaskMode = taskMode, excludeId?: string) => {
       pianoSynth.stopAll();
       const isCurrent = reset();
+      setSelNum(undefined);
+      setSelQual(undefined);
+      setActiveRow(0);
+      setWrongNums(new Set());
+      setWrongQuals(new Set());
+      setPianoCursor('F');
+      setWrongKeys(new Set());
+      setWrongEars(new Set());
+      setEarCursor(Math.floor(earIntervalsForDifficulty(nextHarder).length / 2));
 
       let nextQ: IntervalQuestion;
       if (mode === 'fsrs') {
@@ -70,12 +100,18 @@ export function IntervalsDrill(props: CommonDrillProps) {
         });
         if (!isCurrent()) return;
         const forced = due ? pool.find((s) => s.id === due.skillId) : undefined;
-        nextQ = generateIntervalQuestion({ spec: forced, harder: nextHarder });
+        nextQ = generateIntervalQuestion({
+          spec: forced,
+          harder: nextHarder,
+          requireKeyboardUpper: nextTaskMode === 'write',
+        });
       } else {
-        nextQ = generateIntervalQuestion({ harder: nextHarder });
+        nextQ = generateIntervalQuestion({
+          harder: nextHarder,
+          requireKeyboardUpper: nextTaskMode === 'write',
+        });
       }
       setQuestion(nextQ);
-      setWrittenUpper(pitchFromStaffStep(staffStep(nextQ.lower, nextQ.clef) + 2, nextQ.clef, 0));
       if (nextTaskMode === 'ear') {
         playInterval(nextQ);
       }
@@ -83,13 +119,30 @@ export function IntervalsDrill(props: CommonDrillProps) {
     [reset, harder, mode, playInterval, taskMode],
   );
 
-  const finishAnswer = useCallback(
-    (correct: boolean) => {
-      playInterval(question);
-      const summary = correct
-        ? `Correct — ${question.spec.name}`
-        : `Expected ${question.spec.name}`;
-      const detail = `${formatPitch(question.lower, true)} → ${formatPitch(question.upper, true)}`;
+  const recordOutcome = useCallback(
+    (correct: boolean, wrongSummary?: string, wrongDetail?: string) => {
+      if (correct || mode === 'fsrs') {
+        playInterval(question);
+      }
+
+      if (!correct && mode === 'timed') {
+        answer(
+          question.spec.id,
+          {
+            correct: false,
+            summary: wrongSummary ?? 'Incorrect (−5) — try again',
+            detail: wrongDetail,
+          },
+          () => void loadNext(harder, taskMode, question.spec.id),
+        );
+        return;
+      }
+
+      const label = taskMode === 'ear' ? question.earSpec.name : question.spec.name;
+      const summary = correct ? `Correct — ${label}` : `Expected ${label}`;
+      const detail =
+        wrongDetail ??
+        `${formatPitch(question.lower, true)} → ${formatPitch(question.upper, true)}`;
 
       answer(
         question.spec.id,
@@ -101,76 +154,188 @@ export function IntervalsDrill(props: CommonDrillProps) {
         () => void loadNext(harder, taskMode, question.spec.id),
       );
     },
-    [answer, harder, loadNext, playInterval, question, taskMode],
+    [answer, harder, loadNext, mode, playInterval, question, taskMode],
   );
 
-  const nudgeWritten = useCallback(
-    (delta: number) => {
-      setWrittenUpper((prev) => {
-        const nextStep = Math.max(
-          staffStep(question.lower, question.clef),
-          Math.min(12, staffStep(prev, question.clef) + delta),
-        );
-        return pitchFromStaffStep(nextStep, question.clef, prev.accidental);
-      });
+  const handleCheckName = useCallback(() => {
+    if (locked || selNum === undefined || selQual === undefined) return;
+    if (selNum === question.spec.number && selQual === question.spec.quality) {
+      recordOutcome(true);
+      return;
+    }
+
+    const numWrong = selNum !== question.spec.number;
+    const qualWrong = selQual !== question.spec.quality;
+    if (mode === 'timed') {
+      if (numWrong) setWrongNums((prev) => new Set(prev).add(selNum));
+      if (qualWrong) setWrongQuals((prev) => new Set(prev).add(selQual));
+    }
+
+    let detail: string;
+    if (!isValidIntervalQuality(selNum, selQual)) {
+      detail = invalidQualityHint(selNum);
+    } else if (numWrong && qualWrong) {
+      detail = 'Both the number and quality are wrong';
+    } else if (numWrong) {
+      detail = 'The number is wrong';
+    } else {
+      detail = 'The quality is wrong';
+    }
+
+    recordOutcome(false, 'Incorrect (−5) — try again', detail);
+  }, [locked, mode, question.spec.number, question.spec.quality, recordOutcome, selNum, selQual]);
+
+  const handleWriteSelect = useCallback(
+    (chosen: string) => {
+      if (locked) return;
+      setPianoCursor(chosen);
+      if (chosen === question.upperAscii) {
+        recordOutcome(true);
+        return;
+      }
+
+      if (mode === 'timed') {
+        setWrongKeys((prev) => new Set(prev).add(chosen));
+      }
+
+      const chosenInfo = parseAsciiPitchClass(chosen);
+      const expectedInfo = parseAsciiPitchClass(question.upperAscii);
+      let hint: string | undefined;
+      if (chosenInfo.letter === expectedInfo.letter) {
+        hint = 'Right letter, wrong sharp or flat';
+      } else if (chosenInfo.pitchClass === expectedInfo.pitchClass) {
+        hint = 'Right sound, wrong letter name — count the letters';
+      }
+
+      recordOutcome(false, 'Incorrect (−5) — try again', hint);
     },
-    [question],
+    [locked, mode, question.upperAscii, recordOutcome],
   );
 
-  const setAcc = useCallback((acc: Accidental) => {
-    setWrittenUpper((prev) => ({ ...prev, accidental: acc }));
-  }, []);
+  const handleEarSelect = useCallback(
+    (spec: EarIntervalSpec, index: number) => {
+      if (locked) return;
+      setEarCursor(index);
+      if (spec.semitones === question.earSpec.semitones) {
+        recordOutcome(true);
+        return;
+      }
+      if (mode === 'timed') {
+        setWrongEars((prev) => new Set(prev).add(spec.id));
+      }
+      recordOutcome(false, 'Incorrect (−5) — try again');
+    },
+    [locked, mode, question.earSpec.semitones, recordOutcome],
+  );
 
   useMusicShortcuts(
     (e) => {
       if (e.key === ' ') {
         e.preventDefault();
-        playInterval(question);
+        if (taskMode === 'write' && !locked) {
+          pianoSynth.playNote(midiOf(question.lower), 0.7);
+        } else {
+          playInterval(question);
+        }
         return;
       }
-      if (feedback) return;
-      if (taskMode !== 'write') {
-        const index = '1234567890-=[]'.indexOf(e.key);
-        const spec = choices[index];
-        if (spec) {
-          e.preventDefault();
-          finishAnswer(matches(spec));
-        }
-      } else {
+      if (locked) return;
+
+      if (taskMode === 'name') {
         if (e.key === 'ArrowUp') {
           e.preventDefault();
-          nudgeWritten(1);
+          setActiveRow(0);
         } else if (e.key === 'ArrowDown') {
           e.preventDefault();
-          nudgeWritten(-1);
-        } else if (e.key === '#') {
-          e.preventDefault();
-          setAcc(1);
-        } else if (e.key.toLowerCase() === 'b') {
-          e.preventDefault();
-          setAcc(-1);
-        } else if (e.key.toLowerCase() === 'n') {
-          e.preventDefault();
-          setAcc(0);
+          setActiveRow(1);
+        } else if (e.key >= '1' && e.key <= '9') {
+          const idx = Number(e.key) - 1;
+          if (activeRow === 0 && idx < numbers.length) {
+            e.preventDefault();
+            setSelNum(numbers[idx]!);
+            if (selQual === undefined) setActiveRow(1);
+          } else if (activeRow === 1 && idx < INTERVAL_QUALITIES.length) {
+            e.preventDefault();
+            setSelQual(INTERVAL_QUALITIES[idx]!.id);
+          }
         } else if (e.key === 'Enter') {
           e.preventDefault();
-          finishAnswer(samePitchSpelling(writtenUpper, question.upper));
+          handleCheckName();
+        }
+      } else if (taskMode === 'write') {
+        if (e.key === 'ArrowLeft') {
+          e.preventDefault();
+          setPianoCursor((c) => stepSplitPianoCursor(c, 'left'));
+        } else if (e.key === 'ArrowRight') {
+          e.preventDefault();
+          setPianoCursor((c) => stepSplitPianoCursor(c, 'right'));
+        } else if (e.key === 'ArrowUp') {
+          e.preventDefault();
+          setPianoCursor((c) => stepSplitPianoCursor(c, 'up'));
+        } else if (e.key === 'ArrowDown') {
+          e.preventDefault();
+          setPianoCursor((c) => stepSplitPianoCursor(c, 'down'));
+        } else if (e.key === 'Enter') {
+          e.preventDefault();
+          handleWriteSelect(pianoCursor);
+        } else {
+          const upper = e.key.toUpperCase() as Letter;
+          if (LETTERS.includes(upper)) {
+            e.preventDefault();
+            handleWriteSelect(upper);
+          }
+        }
+      } else {
+        if (e.key === 'ArrowLeft') {
+          e.preventDefault();
+          setEarCursor((c) => Math.max(0, c - 1));
+        } else if (e.key === 'ArrowRight') {
+          e.preventDefault();
+          setEarCursor((c) => Math.min(earChoices.length - 1, c + 1));
+        } else if (e.key === 'ArrowUp') {
+          e.preventDefault();
+          setEarCursor((c) => (c >= EAR_COLS ? c - EAR_COLS : c));
+        } else if (e.key === 'ArrowDown') {
+          e.preventDefault();
+          setEarCursor((c) => (c + EAR_COLS < earChoices.length ? c + EAR_COLS : c));
+        } else if (e.key === 'Enter') {
+          e.preventDefault();
+          const chosen = earChoices[earCursor];
+          if (chosen) handleEarSelect(chosen, earCursor);
         }
       }
     },
-    { enabled: session.active && !session.modalOpen },
+    { enabled: session.active && !session.modalOpen && !locked },
   );
 
-  const choices = intervalsForDifficulty(harder).filter(
-    (spec) => taskMode !== 'ear' || spec.id !== 'int:d5',
-  );
-  const matches = (spec: typeof question.spec) =>
-    taskMode === 'ear' ? spec.semitones === question.spec.semitones : spec.id === question.spec.id;
+  const staveEvents = useMemo(() => {
+    const state: 'correct' | 'wrong' | 'default' = locked
+      ? feedback?.correct
+        ? 'correct'
+        : 'wrong'
+      : 'default';
+    if (taskMode === 'write' && !locked) {
+      return [{ pitches: [question.lower], beats: 4 as const }];
+    }
+    if (question.melodic) {
+      return [
+        { pitches: [question.lower], beats: 4 as const },
+        { pitches: [question.upper], beats: 4 as const, state },
+      ];
+    }
+    return [{ pitches: [question.lower, question.upper], beats: 4 as const, state }];
+  }, [feedback?.correct, locked, question.lower, question.melodic, question.upper, taskMode]);
 
   return (
     <DrillShell
       title="Intervals"
-      subtitle="Identify or write the distance between two notes."
+      subtitle={
+        taskMode === 'name'
+          ? 'Name the number and quality of this interval.'
+          : taskMode === 'write'
+            ? 'Choose the upper note that makes this interval.'
+            : 'Listen to the interval and name it.'
+      }
       mode={mode}
       session={session}
       onStart={() => void loadNext()}
@@ -189,141 +354,130 @@ export function IntervalsDrill(props: CommonDrillProps) {
           />
           <SegmentedPills
             value={harder ? 'harder' : 'standard'}
-            onChange={(v) => {
-              const isHard = v === 'harder';
-              setHarder(isHard);
-            }}
+            onChange={(v) => setHarder(v === 'harder')}
             label="Difficulty"
             size="sm"
             options={[
               { value: 'standard', label: 'Standard' },
-              { value: 'harder', label: 'Include tritone' },
+              { value: 'harder', label: 'Harder' },
             ]}
           />
         </>
       }
       audioAction={
-        <Button variant="secondary" size="sm" onClick={() => playInterval(question)}>
-          Play interval
+        <Button
+          variant="secondary"
+          size="sm"
+          onClick={() =>
+            taskMode === 'write' && !locked
+              ? pianoSynth.playNote(midiOf(question.lower), 0.7)
+              : playInterval(question)
+          }
+        >
+          {taskMode === 'write' && !locked ? 'Play lower note' : 'Play interval'}
         </Button>
       }
       stage={
-        taskMode === 'ear' && !feedback ? (
+        taskMode === 'ear' && !locked ? (
           <ListenPrompt>Which interval do you hear?</ListenPrompt>
         ) : (
           <div className="flex w-full max-w-md flex-col items-center gap-2">
             {taskMode === 'write' && (
-              <div className="font-display text-xl font-medium text-ink">
-                Write a <span className="text-accent-ink">{question.spec.name}</span> above{' '}
-                {formatPitch(question.lower)}
+              <div className="font-display text-2xl font-medium text-ink">
+                <span className="text-accent-ink">{question.spec.name}</span> above
               </div>
             )}
             <Stave
               clef={question.clef}
-              events={
-                taskMode === 'write'
-                  ? [
-                      { pitches: [question.lower], beats: 4 },
-                      {
-                        pitches: [writtenUpper],
-                        beats: 4,
-                        forceAccidental: writtenUpper.accidental !== 0,
-                        state: feedback ? (feedback.correct ? 'correct' : 'wrong') : 'active',
-                      },
-                    ]
-                  : [
-                      { pitches: [question.lower], beats: 4 },
-                      {
-                        pitches: [question.upper],
-                        beats: 4,
-                        state: feedback ? (feedback.correct ? 'correct' : 'wrong') : 'default',
-                      },
-                    ]
-              }
-              onStepClick={
-                taskMode === 'write' && !feedback
-                  ? (step) => {
-                      const clamped = Math.max(staffStep(question.lower, question.clef), step);
-                      setWrittenUpper((prev) =>
-                        pitchFromStaffStep(clamped, question.clef, prev.accidental),
-                      );
-                    }
-                  : undefined
-              }
+              height={harder ? 168 : 148}
+              events={staveEvents}
               ariaLabel="Interval stave"
             />
           </div>
         )
       }
       answerArea={
-        taskMode === 'write' ? (
-          <div className="flex flex-wrap items-center justify-center gap-2">
-            <Button
-              variant="secondary"
-              size="sm"
-              disabled={Boolean(feedback)}
-              aria-label="Lower pitch"
-              onClick={() => nudgeWritten(-1)}
-            >
-              Down
-            </Button>
-            <Button
-              variant="secondary"
-              size="sm"
-              disabled={Boolean(feedback)}
-              aria-label="Raise pitch"
-              onClick={() => nudgeWritten(1)}
-            >
-              Up
-            </Button>
-            <Button
-              variant={writtenUpper.accidental === -1 ? 'primary' : 'secondary'}
-              size="sm"
-              disabled={Boolean(feedback)}
-              aria-label="Flat"
-              onClick={() => setAcc(-1)}
-            >
-              ♭
-            </Button>
-            <Button
-              variant={writtenUpper.accidental === 0 ? 'primary' : 'secondary'}
-              size="sm"
-              disabled={Boolean(feedback)}
-              aria-label="Natural"
-              onClick={() => setAcc(0)}
-            >
-              ♮
-            </Button>
-            <Button
-              variant={writtenUpper.accidental === 1 ? 'primary' : 'secondary'}
-              size="sm"
-              disabled={Boolean(feedback)}
-              aria-label="Sharp"
-              onClick={() => setAcc(1)}
-            >
-              ♯
-            </Button>
-            <Button
-              size="sm"
-              variant="primary"
-              disabled={Boolean(feedback)}
-              onClick={() => finishAnswer(samePitchSpelling(writtenUpper, question.upper))}
-            >
-              Check
-            </Button>
+        taskMode === 'name' ? (
+          <div className="ks-board">
+            <div className="ks-row-wrap" data-active={activeRow === 0}>
+              <div className="ks-row-label">Number</div>
+              <div
+                className="ks-row"
+                data-cols={numbers.length}
+                role="group"
+                aria-label="Interval number"
+              >
+                {numbers.map((num) => (
+                  <button
+                    key={num}
+                    type="button"
+                    className="ks-acc"
+                    aria-pressed={selNum === num}
+                    data-wrong={wrongNums.has(num)}
+                    disabled={locked}
+                    onClick={() => {
+                      setActiveRow(0);
+                      setSelNum(num);
+                    }}
+                  >
+                    {INTERVAL_NUM_LABELS[num]}
+                  </button>
+                ))}
+              </div>
+            </div>
+            <div className="ks-row-wrap" data-active={activeRow === 1}>
+              <div className="ks-row-label">Quality</div>
+              <div className="ks-row" data-cols={5} role="group" aria-label="Interval quality">
+                {INTERVAL_QUALITIES.map((q) => (
+                  <button
+                    key={q.id}
+                    type="button"
+                    className="ks-acc"
+                    aria-pressed={selQual === q.id}
+                    data-wrong={wrongQuals.has(q.id)}
+                    disabled={locked}
+                    onClick={() => {
+                      setActiveRow(1);
+                      setSelQual(q.id);
+                    }}
+                  >
+                    {q.label}
+                  </button>
+                ))}
+              </div>
+            </div>
+            <div className="ks-actions">
+              <Button
+                variant="primary"
+                disabled={locked || selNum === undefined || selQual === undefined}
+                onClick={handleCheckName}
+              >
+                Check
+              </Button>
+            </div>
           </div>
+        ) : taskMode === 'write' ? (
+          <SplitPianoKeys
+            active={locked ? question.upperAscii : undefined}
+            cursor={locked ? undefined : pianoCursor}
+            wrong={wrongKeys}
+            disabled={locked}
+            onSelect={handleWriteSelect}
+          />
         ) : (
-          <div className="interval-grid mx-auto grid">
-            {choices.map((spec) => (
+          <div className="iv-ear-grid mx-auto grid">
+            {earChoices.map((spec, idx) => (
               <Button
                 key={spec.id}
-                data-correct={Boolean(feedback) && matches(spec)}
+                data-correct={locked && spec.semitones === question.earSpec.semitones}
+                data-cursor={!locked && earCursor === idx}
+                data-wrong={wrongEars.has(spec.id)}
                 variant="secondary"
                 size="sm"
-                disabled={Boolean(feedback)}
-                onClick={() => finishAnswer(matches(spec))}
+                disabled={locked}
+                onClick={() => handleEarSelect(spec, idx)}
               >
-                {taskMode === 'ear' && spec.harderOnly ? 'Tritone' : spec.shortName}
+                {spec.name}
               </Button>
             ))}
           </div>
