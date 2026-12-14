@@ -4,9 +4,9 @@
   "version": "0.0.0",
   "type": "module",
   "dependencies": {
-    "@vercel/functions": "^3.12.2",
+    "@vercel/functions": "^4.0.0",
     "zod": "4.6.7",
-    "@ai-sdk/gateway": "^4.0.163",
-    "@ai-sdk/google": "^4.0.133"
+    "@ai-sdk/gateway": "^4.0.166",
+    "@ai-sdk/google": "^4.0.138"
   }
 }
