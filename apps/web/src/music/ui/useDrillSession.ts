@@ -73,7 +73,7 @@ export function useDrillSession(
   useEffect(() => {
     if (!feedback || !locked || !active || paused || modalOpen) return;
     const delay =
-      mode === 'timed' ? (feedback.correct ? 450 : 1050) : feedback.correct ? 1500 : 4000;
+      mode === 'timed' ? (feedback.correct ? 250 : 1050) : feedback.correct ? 350 : 4000;
     const timer = window.setTimeout(() => void advance(), delay);
     return () => window.clearTimeout(timer);
   }, [active, advance, feedback, locked, modalOpen, mode, paused]);

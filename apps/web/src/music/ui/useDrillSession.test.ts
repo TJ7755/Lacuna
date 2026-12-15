@@ -92,7 +92,24 @@ describe('music practice', () => {
     );
     expect(result.current.locked).toBe(true);
     expect(result.current.sprint.score).toBe(5);
-    await act(() => vi.advanceTimersByTimeAsync(500));
+    await act(() => vi.advanceTimersByTimeAsync(200));
+    expect(next).not.toHaveBeenCalled();
+    await act(() => vi.advanceTimersByTimeAsync(60));
+    expect(next).toHaveBeenCalledTimes(1);
+    vi.useRealTimers();
+  });
+
+  it('auto-advances quickly after a correct answer in fsrs mode', async () => {
+    vi.useFakeTimers();
+    const { result } = session('fsrs');
+    const next = vi.fn();
+    act(() => result.current.start());
+    act(() =>
+      result.current.answer('term:ascending', { correct: true, summary: 'Ascending' }, next),
+    );
+    await act(() => vi.advanceTimersByTimeAsync(300));
+    expect(next).not.toHaveBeenCalled();
+    await act(() => vi.advanceTimersByTimeAsync(60));
     expect(next).toHaveBeenCalledTimes(1);
     vi.useRealTimers();
   });
