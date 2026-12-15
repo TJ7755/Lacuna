@@ -49,8 +49,8 @@ it('builds only the library and its shared presentation, without learner startup
     const scriptBytes = await Promise.all(
       scripts.map(async (file) => gzipSync(await readFile(join(directory, file))).byteLength),
     );
-    // Motion 14.14 requires 1 KB more gzip headroom than 14.10.
-    expect(scriptBytes.reduce((total, bytes) => total + bytes, 0)).toBeLessThan(131_000);
+    // Motion 15.0 requires ~4 KB more gzip headroom than 14.14 (measured 134,061 bytes).
+    expect(scriptBytes.reduce((total, bytes) => total + bytes, 0)).toBeLessThan(136_000);
     for (const name of ['InstrumentSans', 'SpaceGrotesk', 'JetBrainsMono']) {
       expect(files).toContain(`fonts/${name}-Variable.ttf`);
       expect(files).toContain(`fonts/${name}-OFL.txt`);
