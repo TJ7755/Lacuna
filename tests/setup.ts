@@ -50,6 +50,34 @@ if (happyDom) {
     cancelAnimation.call(this);
   };
 
+  // Happy DOM invokes `on*` property listeners without binding `this` to the
+  // target, unlike browsers. Motion 15 relies on `this` inside `Animation.onfinish`.
+  // Happy DOM's per-window Animation subclasses the base Animation class where
+  // the `on*` accessors live.
+  const animationProto = Object.getPrototypeOf(Animation.prototype) as object | null;
+  if (animationProto) {
+    for (const prop of ['onfinish', 'oncancel', 'onremove'] as const) {
+      const descriptor = Object.getOwnPropertyDescriptor(animationProto, prop);
+      if (descriptor?.get && descriptor?.set) {
+        const listeners = new WeakMap<
+          Animation,
+          ((this: Animation, event: Event) => unknown) | null
+        >();
+        Object.defineProperty(animationProto, prop, {
+          configurable: true,
+          enumerable: descriptor.enumerable,
+          get(this: Animation) {
+            return listeners.get(this) ?? descriptor.get!.call(this);
+          },
+          set(this: Animation, value: ((this: Animation, event: Event) => unknown) | null) {
+            listeners.set(this, value);
+            descriptor.set!.call(this, typeof value === 'function' ? value.bind(this) : value);
+          },
+        });
+      }
+    }
+  }
+
   happyDom.settings.fetch.interceptor = {
     beforeAsyncRequest: async ({ request, window: frameWindow }) => {
       if (

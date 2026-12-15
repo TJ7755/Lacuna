@@ -196,7 +196,7 @@ describe('ExamDatesSection', () => {
     view.rerender(<ExamDatesSection courseId="course-1" />);
 
     expect(screen.getByText('Second mock').closest('[style*="opacity"]')).toHaveStyle({
-      opacity: '0',
+      opacity: '0.001',
     });
     await finishRunningAnimations();
   });

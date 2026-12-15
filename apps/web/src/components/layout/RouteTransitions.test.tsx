@@ -27,13 +27,13 @@ describe('RouteTransitions', () => {
     );
     const view = render(page('/', false));
     expect(view.container.querySelector('[data-route-content="/"]')).not.toHaveStyle({
-      opacity: '0',
+      opacity: '0.001',
     });
     view.rerender(page('/', true));
-    expect(screen.getByText('late')).toHaveStyle({ opacity: '0' });
+    expect(screen.getByText('late')).toHaveStyle({ opacity: '0.001' });
     view.rerender(page('/settings', false));
     expect(view.container.querySelector('[data-route-content="/settings"]')).toHaveStyle({
-      opacity: '0',
+      opacity: '0.001',
     });
   });
 

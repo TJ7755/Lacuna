@@ -201,9 +201,9 @@ describe('RouteTransition', () => {
         <RouterProvider router={router} />
       </LazyMotion>,
     );
-    expect(view.container.querySelector('.min-h-screen')).not.toHaveStyle({ opacity: '0' });
+    expect(view.container.querySelector('.min-h-screen')).not.toHaveStyle({ opacity: '0.001' });
     fireEvent.click(screen.getByRole('button', { name: 'Show' }));
-    expect(screen.getByText('late')).toHaveStyle({ opacity: '0' });
+    expect(screen.getByText('late')).toHaveStyle({ opacity: '0.001' });
   });
 
   it('updates the title and announces consecutive route changes', async () => {

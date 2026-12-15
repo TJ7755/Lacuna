@@ -218,7 +218,7 @@ export default defineConfig({
               test(id) {
                 return (
                   /[\\/]node_modules[\\/](?:dexie|dexie-react-hooks)[\\/]/.test(id) ||
-                  /[\\/]src[\\/](?:utils[\\/]id|fsrs[\\/]grading|db[\\/](?:database|schema|reviewActivityProjection|reviewActivityRead|schemaFloor|assessmentMigration|backingDecks|schedulingUnitBuilder|reviewHistory|mutationStamp|preMigrationSnapshots))\.ts$/.test(
+                  /[\\/]src[\\/](?:utils[\\/]id|fsrs[\\/]grading|db[\\/](?:database|schema|reviewActivityProjection|reviewActivityRead|schemaFloor|assessmentMigration|backingDecks|schedulingUnitBuilder|reviewHistory|reviewHistoryRead|mutationStamp|preMigrationSnapshots))\.ts$/.test(
                     id,
                   )
                 );
@@ -250,6 +250,26 @@ export default defineConfig({
               test: /[\\/]src[\\/](?:course[\\/](?:lessonOrder|assessmentCoverage|unlock)|fsrs[\\/]examDate)\.ts$/,
             },
             {
+              name: 'datetime',
+              test: /[\\/]src[\\/](?:utils[\\/]datetime|components[\\/]ui[\\/]dateTimeCalendar)\.ts$/,
+              includeDependenciesRecursively: false,
+            },
+            {
+              name: 'occlusion-study',
+              test: /[\\/]src[\\/](?:db[\\/]occlusionGeneration\.ts|components[\\/]occlusion[\\/](?:OcclusionMaskLayer|OcclusionStudyFace)\.tsx)$/,
+              includeDependenciesRecursively: false,
+            },
+            {
+              name: 'study-feedback',
+              test: /[\\/]src[\\/](?:utils[\\/]haptic|media[\\/]audio|state[\\/]audioSettings)\.ts$/,
+              includeDependenciesRecursively: false,
+            },
+            {
+              name: 'study-card',
+              test: /[\\/]src[\\/](?:state[\\/]answerStrictness\.ts|utils[\\/](?:answerMode|cloze)\.ts|components[\\/]cards[\\/]CardContent\.tsx|pages[\\/]learn[\\/]StudyCardTransition\.tsx)$/,
+              includeDependenciesRecursively: false,
+            },
+            {
               name: 'web-runtime',
               test(id) {
                 const path = id.replaceAll('\\', '/');
@@ -266,7 +286,11 @@ export default defineConfig({
             },
             {
               name: 'landing-motion',
-              test: /[\\/](?:src[\\/](?:state[\\/]motionSpeed\.ts|components[\\/]layout[\\/]LandingTransition\.tsx)$|node_modules[\\/]framer-motion[\\/]dist[\\/]es[\\/]components[\\/]LazyMotion[\\/])/,
+              test: /[\\/](?:src[\\/](?:state[\\/]motionSpeed\.ts|components[\\/]layout[\\/]LandingTransition\.tsx)$|node_modules[\\/](?:framer-motion[\\/]dist[\\/]es[\\/](?:components[\\/](?:LazyMotion|AnimatePresence|LayoutGroup)[\\/]|value[\\/]use-transform\.mjs$|animation[\\/](?:animate[\\/]|animators[\\/]waapi[\\/]animate-style\.mjs$|hooks[\\/]use-animate-style\.mjs$))|motion-dom[\\/]dist[\\/]es[\\/]animation[\\/]animate[\\/]))/,
+            },
+            {
+              name: 'motion-animation',
+              test: /[\\/]node_modules[\\/]framer-motion[\\/]dist[\\/]es[\\/](?:motion[\\/]features[\\/](?:animation|animations\.mjs$|gestures\.mjs$|dom-animation\.mjs$)|render[\\/]dom[\\/]features-animation\.mjs$|gestures[\\/]drag[\\/]early-press\.mjs$)/,
             },
             {
               name: 'router',
