@@ -23,11 +23,10 @@ type FileRecord = {
 
 const LOCALE = /(?:^|[\\/])locales[\\/][^\\/]+\.pak$/i;
 const WINDOWS_PACKAGE_BUDGET = {
-  // Transposition parity grows its lazy renderer chunk, bringing the measured
-  // Windows archive to 18,490,225 bytes and its payload to 18,289,113 bytes
-  // in 754 files.
-  archiveBytes: 18_520_000,
-  payloadBytes: 18_320_000,
+  // Motion 15 and @modelcontextprotocol/server 2.5 grow the Windows archive to
+  // 18,545,430 bytes and its payload to 18,345,122 bytes within 754 files.
+  archiveBytes: 18_560_000,
+  payloadBytes: 18_360_000,
   payloadFileCount: 754,
   sourceMapBytes: 0,
   buildOnlyAssetBytes: 10_000,

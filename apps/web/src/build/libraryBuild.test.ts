@@ -40,6 +40,7 @@ it('builds only the library and its shared presentation, without learner startup
     expect(scripts).toEqual([
       expect.stringMatching(/^assets\/index-[\w-]+\.js$/),
       expect.stringMatching(/^assets\/motionFeatures-[\w-]+\.js$/),
+      expect.stringMatching(/^assets\/rolldown-runtime-[\w-]+\.js$/),
     ]);
     expect(files.filter((file) => /(?:worker|manifest|\.wasm$|\.lacuna$)/i.test(file))).toEqual([]);
     expect(await readFile(join(directory, 'index.html'), 'utf8')).toContain(

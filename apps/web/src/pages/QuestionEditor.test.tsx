@@ -259,7 +259,9 @@ describe('QuestionEditor', () => {
     expect(await screen.findByLabelText('Expected answer')).toBeInTheDocument();
     fireEvent.click(screen.getByRole('button', { name: 'Show working' }));
 
-    expect(screen.getByText('Working answer editor').parentElement).toHaveStyle({ opacity: '0' });
+    expect(screen.getByText('Working answer editor').parentElement).toHaveStyle({
+      opacity: '0.001',
+    });
   });
 
   it('brings the generated-family mode in through the same surface transition', async () => {
@@ -270,6 +272,6 @@ describe('QuestionEditor', () => {
     const family = screen.getByRole('heading', {
       name: 'Integer-root quadratic equations',
     }).parentElement;
-    expect(family?.parentElement).toHaveStyle({ opacity: '0' });
+    expect(family?.parentElement).toHaveStyle({ opacity: '0.001' });
   });
 });
