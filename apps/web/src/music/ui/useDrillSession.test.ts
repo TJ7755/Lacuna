@@ -23,11 +23,31 @@ function session(mode: CommonDrillProps['mode'], retry = false) {
 
 afterEach(async () => {
   cleanup();
+  vi.restoreAllMocks();
   vi.useRealTimers();
   await Promise.all(musicDb.tables.map((table) => table.clear()));
 });
 
 describe('music practice', () => {
+  it('keeps the definition and save error visible when immediate advance races a failed write', async () => {
+    vi.spyOn(musicDb.skills, 'put').mockRejectedValueOnce(new Error('Storage full'));
+    const { result } = session('fsrs');
+    const next = vi.fn();
+    act(() => result.current.start());
+    await act(async () => {
+      result.current.answer('term:ascending', { correct: true, summary: 'Got it' }, next);
+      await result.current.advance();
+    });
+    expect(next).not.toHaveBeenCalled();
+    expect(result.current.paused).toBe(true);
+    expect(result.current.feedback?.detail).toContain('Could not save');
+    expect(await musicDb.reviews.count()).toBe(0);
+    await act(async () => {
+      await result.current.advance();
+    });
+    expect(next).toHaveBeenCalledOnce();
+  });
+
   it('counts showing a term as a completed miss after a retry', async () => {
     const { result } = session('timed', true);
     const next = vi.fn();

@@ -47,6 +47,7 @@ export function useDrillSession(
   const reset = useCallback(() => {
     const current = ++generation.current;
     next.current = null;
+    pending.current = null;
     missed.current = false;
     shownAt.current = Date.now();
     setFeedback(null);
@@ -58,8 +59,9 @@ export function useDrillSession(
   const advance = useCallback(async () => {
     const proceed = next.current;
     if (!proceed) return;
-    await pending.current;
-    if (next.current !== proceed) return;
+    const save = pending.current;
+    await save;
+    if (next.current !== proceed || pending.current !== save) return;
     next.current = null;
     setQuestionIndex((index) => index + 1);
     proceed();
@@ -123,6 +125,8 @@ export function useDrillSession(
           .then(onProgressChange)
           .catch(() => {
             if (next.current !== proceed) return;
+            // Cancel advances waiting on this save. The pupil can still choose Continue.
+            pending.current = null;
             setPaused(true);
             setFeedback({ ...result, detail: 'Could not save this review on this device.' });
           });
