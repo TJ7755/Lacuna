@@ -1166,3 +1166,203 @@
 .tr-sig-val.is-bad {
   color: hsl(var(--negative));
 }
+
+.practice-desk:has(.dict-stage) {
+  grid-template-rows: auto 48px auto;
+  padding-block: 12px;
+}
+.dict-stage,
+.dict-history {
+  width: 100%;
+  text-align: center;
+  font-size: 14px;
+}
+.dict-stage .dict-overview,
+.dict-history .tr-stave-svg {
+  height: 96px;
+}
+.dict-stage .dict-edit {
+  height: 134px;
+}
+.dict-bank {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 14px;
+}
+.dict-bank .tr-stave-svg {
+  height: 78px;
+  width: auto;
+  max-width: 65%;
+}
+.dict-tools {
+  display: grid;
+  justify-items: center;
+  gap: 12px;
+  padding-top: 8px;
+}
+.dict-tools .button-control {
+  min-width: 42px;
+  padding-inline: 12px;
+}
+.dict-tools [aria-pressed='true'] {
+  background: hsl(var(--accent-ink) / 0.12);
+}
+.dict-history summary {
+  cursor: pointer;
+}
+.dict-history article {
+  padding: 16px 0;
+}
+.practice:has(.dict-stage) {
+  padding-top: 4px;
+}
+.practice:has(.dict-stage) .practice-heading {
+  margin-bottom: 4px;
+}
+.practice:has(.dict-stage) > .practice-controls {
+  margin-block: 0 6px;
+}
+.practice:has(.dict-stage) .answers {
+  padding-block: 0;
+}
+.practice:has(.dict-stage) .practice-feedback {
+  min-height: 48px;
+  position: static;
+  padding-block: 4px;
+}
+.practice:has(.dict-stage) .practice-feedback:empty {
+  min-height: 0;
+  padding: 0;
+}
+@media (max-height: 830px) {
+  .dict-stage .dict-overview {
+    height: 85px;
+  }
+  .dict-bank .tr-stave-svg {
+    height: 66px;
+  }
+  .dict-stage .dict-edit {
+    height: 120px;
+  }
+}
+
+.term-topics,
+.term-review {
+  width: 100%;
+  font-size: 14px;
+  line-height: 1.45;
+}
+.term-topics summary,
+.term-review summary {
+  cursor: pointer;
+  padding: 8px 0;
+}
+.term-topics > div {
+  display: grid;
+  gap: 12px;
+  max-height: min(44vh, 350px);
+  overflow: auto;
+  padding-right: 8px;
+}
+.term-topics section > div,
+.term-topics label {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 5px 0;
+}
+.term-topics label span {
+  margin-left: auto;
+}
+.term-topics strong {
+  margin: 0 auto 0 0;
+}
+.term-topics label {
+  cursor: pointer;
+}
+.term-topics input {
+  accent-color: hsl(var(--accent-ink));
+  width: 16px;
+  height: 16px;
+  flex-shrink: 0;
+}
+.term-topics button {
+  color: hsl(var(--accent-ink));
+  padding: 4px 6px;
+}
+.term-question {
+  width: min(100%, 680px);
+  text-align: center;
+  display: grid;
+  gap: 14px;
+  padding: 16px 0;
+}
+.term-question h2 {
+  font: 500 clamp(22px, 2.1vw, 30px)/1.3 var(--font-display);
+  text-wrap: balance;
+}
+.term-actions {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  flex-wrap: wrap;
+  gap: 12px;
+}
+.term-actions input,
+.term-question textarea {
+  padding: 12px 16px;
+  border: var(--rule);
+  border-radius: 14px;
+  background: hsl(var(--paper));
+  font-size: 17px;
+}
+.term-question textarea {
+  min-height: 104px;
+  resize: vertical;
+}
+.term-actions input {
+  width: min(100%, 360px);
+  min-height: 50px;
+}
+.term-actions p {
+  width: 100%;
+  text-align: center;
+}
+.practice-desk:has(.term-question) kbd {
+  font: 500 13px var(--font-mono);
+  opacity: 0.8;
+}
+.practice-desk:has(.term-question) .button-control {
+  gap: 12px;
+  white-space: normal;
+}
+.practice-desk:has(.term-question) [data-wrong='true'] {
+  color: hsl(var(--negative));
+  text-decoration: line-through;
+}
+.term-review details {
+  border-top: var(--rule);
+  padding-bottom: 8px;
+}
+.term-review p {
+  color: hsl(var(--ink-soft));
+  overflow-wrap: anywhere;
+}
+
+.setup-body:has(.term-topics) .sprint-cover {
+  flex-basis: 100%;
+  gap: 12px;
+}
+.practice:has(.term-question) .practice-feedback {
+  min-height: 54px;
+  position: static;
+}
+.practice:has(.term-question) .practice-heading h1 {
+  margin-right: auto;
+}
+.term-topics section > div {
+  position: sticky;
+  top: 0;
+  background: hsl(var(--surface));
+}

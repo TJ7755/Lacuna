@@ -17,7 +17,13 @@ import {
   generateTranspositionQuestion,
   printPartNotes,
 } from './transposition';
-import { checkDictationNotes, generateDictationQuestion } from './dictation';
+import {
+  markAnswer,
+  readEntries,
+  initialEntries,
+  playback,
+  generateDictationQuestion,
+} from './dictation';
 import { generateNoteReadingQuestion, noteReadingMistakeHint, pitchClassOf } from './noteReading';
 
 describe('music theory engines', () => {
@@ -150,16 +156,23 @@ describe('music theory engines', () => {
 
   it('generates a 4-bar dictation phrase with bars 2–3 targeted', () => {
     const q = generateDictationQuestion({ focus: 'both', modeFilter: 'both' });
-    expect(q.bassByBar).toHaveLength(4);
-    expect(q.targetIndices.length).toBeGreaterThan(0);
-    const expected = q.targetIndices.map((i) => q.melody[i]!);
-    const result = checkDictationNotes(
-      expected,
-      expected.map((n) => n.pitch),
-      expected.map((n) => n.beats),
-      'both',
+    expect(q.chords).toHaveLength(q.bpb === 4 ? 8 : 4);
+    expect(q.middle.length).toBeGreaterThanOrEqual(4);
+    expect(initialEntries(q)).toEqual([]);
+    expect(markAnswer(q, readEntries(q, q.middle)).correct).toBe(true);
+    expect(playback(q, q.melody, true).every((e) => e.atSec < (2 * q.bpb * 60) / 76)).toBe(true);
+  });
+
+  it('marks by onset and keeps the pitch bank independent of rhythm', () => {
+    const q = generateDictationQuestion({ focus: 'rhythm', modeFilter: 'major' });
+    expect(initialEntries(q)).toEqual([]);
+    const notes = readEntries(
+      q,
+      q.middle.map((n) => ({ dur: n.dur, step: null, acc: '' })),
     );
-    expect(result.every(Boolean)).toBe(true);
+    expect(notes.map((n) => n.midi)).toEqual(q.middle.map((n) => n.midi));
+    expect(markAnswer(q, notes.slice(1)).marked.every((n) => n.mark === 'good')).toBe(true);
+    expect(markAnswer(q, notes.slice(1)).correct).toBe(false);
   });
 
   it('generates Note Reading questions with accidentals, key signatures, and valid spellings', () => {

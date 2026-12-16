@@ -22,10 +22,13 @@ interface DrillShellProps {
   mode: PracticeMode;
   session: ReturnType<typeof useDrillSession>;
   onStart: () => void;
+  startDisabled?: boolean;
+  onFinishStudy?: () => void;
   controls: ReactNode;
   optionsKey?: string;
   stage: ReactNode;
   answerArea: ReactNode;
+  history?: ReactNode;
   audioAction?: ReactNode;
 }
 
@@ -58,10 +61,13 @@ export function DrillShell({
   controls,
   stage,
   answerArea,
+  history,
   audioAction,
   session,
   optionsKey = session.variant,
   onStart,
+  startDisabled = false,
+  onFinishStudy,
 }: DrillShellProps) {
   const { sprint, feedback, advance, paused, setPaused } = session;
   const present = useIsPresent();
@@ -89,12 +95,21 @@ export function DrillShell({
   }, [optionsKey, practising, present, onStart]);
 
   function start() {
+    if (startDisabled) return;
     session.start();
     onStart();
   }
   useMusicShortcuts(
     (event) => {
-      if (event.key !== 'Enter') return;
+      if (
+        event.key !== 'Enter' &&
+        !(
+          (session.retryForMastery || onFinishStudy) &&
+          event.key === ' ' &&
+          !(event.target instanceof Element && event.target.closest('details'))
+        )
+      )
+        return;
       event.preventDefault();
       start();
     },
@@ -127,7 +142,7 @@ export function DrillShell({
                   <dd>{sprint.score}</dd>
                 </div>
                 <div>
-                  <dt>Correct</dt>
+                  <dt>{session.retryForMastery ? 'Right first time' : 'Correct'}</dt>
                   <dd>
                     {sprint.correctCount}/{sprint.answered}
                   </dd>
@@ -141,6 +156,7 @@ export function DrillShell({
                   </dd>
                 </div>
               </dl>
+              {history}
             </div>
           )}
           {timed && (
@@ -151,7 +167,13 @@ export function DrillShell({
               <p>Correct +10, wrong −5.</p>
             </details>
           )}
-          <Button className="relative isolate" variant="primary" size="lg" onClick={start}>
+          <Button
+            className="relative isolate"
+            variant="primary"
+            size="lg"
+            disabled={startDisabled}
+            onClick={start}
+          >
             <ModuleSurface />
             <PlayIcon width={16} />
             {summary ? 'Try again' : timed ? 'Start sprint' : 'Start'}
@@ -169,6 +191,11 @@ export function DrillShell({
           <span className="sr-only">{title}. </span>
           {subtitle}
         </h1>
+        {onFinishStudy && !active && (
+          <Button variant="secondary" onClick={onFinishStudy}>
+            Finish practice
+          </Button>
+        )}
         {active ? (
           <Button onClick={sprint.end}>End sprint</Button>
         ) : (
@@ -241,7 +268,7 @@ export function DrillShell({
                 </strong>
                 {feedback.detail && <p>{feedback.detail}</p>}
               </div>
-              {!timed && (
+              {!timed && session.locked && (
                 <div className="flex shrink-0 gap-2">
                   <Button variant="ghost" onClick={() => setPaused(!paused)}>
                     {paused ? <PlayIcon /> : <PauseIcon />}
@@ -256,6 +283,7 @@ export function DrillShell({
           )}
         </AnimatePresence>
       </footer>
+      {history}
     </section>,
     main,
   );

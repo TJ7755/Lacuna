@@ -476,7 +476,7 @@ export function generateTranspositionQuestion(options: {
 
 /** Printed accidentals for a melody, respecting key signature and bar-scoped accidentals. */
 export function printPartNotes(
-  part: TranspositionPart,
+  part: Omit<TranspositionPart, 'label'>,
   timeSig: TranspositionTimeSig,
   rhythm: readonly number[],
 ): PrintedStaveNote[] {
@@ -499,7 +499,7 @@ export function printPartNotes(
 }
 
 /** Interpret a written answer stave note-by-note using its key signature and bar-scoped accidentals. */
-function readTranspositionAnswer(
+export function readTranspositionAnswer(
   fifths: number,
   slots: readonly TranspositionSlot[],
   clef: ClefId,

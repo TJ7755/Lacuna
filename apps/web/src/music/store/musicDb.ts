@@ -24,7 +24,15 @@ interface MusicReviewLog {
   retrievabilityAtReview: number | null;
 }
 
+interface SprintScore {
+  score: number;
+  answered: number;
+  correctCount: number;
+  achievedAt: number;
+}
+
 export interface MusicHighScore {
+  rounds?: SprintScore[];
   key: string;
   moduleId: MusicModuleId;
   variant: string;
@@ -315,6 +323,36 @@ export async function getOverviewStats(
     reviewedToday,
     streak,
   };
+}
+
+export async function recordSprintScore(
+  moduleId: 'dictation' | 'terms',
+  variant: string,
+  round: SprintScore,
+  db: LacunaMusicDatabase = musicDb,
+) {
+  const key = moduleId + ':' + variant;
+  return db.transaction('rw', db.highScores, async () => {
+    const previous = await db.highScores.get(key);
+    const rounds = [...(previous?.rounds ?? []), round]
+      .sort((a, b) => b.score - a.score || a.achievedAt - b.achievedAt)
+      .slice(0, 10);
+    const best = rounds[0]!;
+    await db.highScores.put({
+      key,
+      moduleId,
+      variant,
+      rounds,
+      score: best.score,
+      accuracy: best.answered ? best.correctCount / best.answered : 0,
+      achievedAt: best.achievedAt,
+    });
+    return round.score > Math.max(0, previous?.score ?? 0);
+  });
+}
+
+export async function clearSprintScores(moduleId: 'dictation' | 'terms') {
+  await musicDb.highScores.where('moduleId').equals(moduleId).delete();
 }
 
 export async function recordHighScore(

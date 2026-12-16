@@ -5,7 +5,7 @@ import { musicDb } from '../store/musicDb';
 import { stepSplitPianoCursor } from './Piano';
 import { useDrillSession, type CommonDrillProps } from './useDrillSession';
 
-function session(mode: CommonDrillProps['mode']) {
+function session(mode: CommonDrillProps['mode'], retry = false) {
   const props = {
     mode,
     modalOpen: false,
@@ -13,16 +13,77 @@ function session(mode: CommonDrillProps['mode']) {
     onModeChange: vi.fn(),
     onProgressChange: vi.fn(),
   };
-  return renderHook(() => useDrillSession(props, 'terms', 'All topics', 60));
+  return renderHook(() =>
+    useDrillSession(props, 'terms', 'All topics', 60, {
+      retryOnWrong: retry,
+      retryForMastery: retry,
+    }),
+  );
 }
 
 afterEach(async () => {
   cleanup();
+  vi.restoreAllMocks();
   vi.useRealTimers();
   await Promise.all(musicDb.tables.map((table) => table.clear()));
 });
 
 describe('music practice', () => {
+  it('keeps the definition and save error visible when immediate advance races a failed write', async () => {
+    vi.spyOn(musicDb.skills, 'put').mockRejectedValueOnce(new Error('Storage full'));
+    const { result } = session('fsrs');
+    const next = vi.fn();
+    act(() => result.current.start());
+    await act(async () => {
+      result.current.answer('term:ascending', { correct: true, summary: 'Got it' }, next);
+      await result.current.advance();
+    });
+    expect(next).not.toHaveBeenCalled();
+    expect(result.current.paused).toBe(true);
+    expect(result.current.feedback?.detail).toContain('Could not save');
+    expect(await musicDb.reviews.count()).toBe(0);
+    await act(async () => {
+      await result.current.advance();
+    });
+    expect(next).toHaveBeenCalledOnce();
+  });
+
+  it('counts showing a term as a completed miss after a retry', async () => {
+    const { result } = session('timed', true);
+    const next = vi.fn();
+    act(() => result.current.start());
+    for (const gaveUp of [false, true])
+      act(() =>
+        result.current.answer(
+          'term:ascending',
+          { correct: false, summary: 'Try again', gaveUp },
+          next,
+        ),
+      );
+    expect(result.current.sprint).toMatchObject({ score: -10, answered: 1, correctCount: 0 });
+    await act(async () => {
+      await result.current.advance();
+    });
+    expect(next).toHaveBeenCalledOnce();
+  });
+
+  it.each(['timed', 'fsrs'] as const)('counts a corrected phrase once in %s', async (mode) => {
+    const { result } = session(mode, true);
+    const next = vi.fn();
+    act(() => result.current.start());
+    for (const correct of [false, false, true]) {
+      expect(result.current.locked).toBe(false);
+      act(() => result.current.answer('term:ascending', { correct, summary: 'Answer' }, next));
+    }
+    await act(async () => {
+      await result.current.advance();
+    });
+    expect(next).toHaveBeenCalledTimes(1);
+    if (mode === 'timed')
+      expect(result.current.sprint).toMatchObject({ score: 0, correctCount: 0, answered: 1 });
+    else expect(await musicDb.reviews.toArray()).toMatchObject([{ grade: 1 }]);
+  });
+
   it.each([
     [true, 3],
     [false, 1],
