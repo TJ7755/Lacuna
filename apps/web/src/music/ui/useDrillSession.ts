@@ -25,12 +25,13 @@ export function useDrillSession(
   moduleId: MusicModuleId,
   variant: string,
   duration: number,
-  options?: { retryOnWrong?: boolean },
+  options?: { retryOnWrong?: boolean; retryForMastery?: boolean },
 ) {
   const retryOnWrong = Boolean(options?.retryOnWrong);
   const sprint = useTimedSprint(moduleId, variant, duration, onProgressChange);
   const [feedback, setFeedback] = useState<DrillFeedback | null>(null);
   const [locked, setLocked] = useState(false);
+  const missed = useRef(false);
   const shownAt = useRef(Date.now());
   const next = useRef<(() => void) | null>(null);
   const pending = useRef<Promise<unknown> | null>(null);
@@ -45,6 +46,7 @@ export function useDrillSession(
   const reset = useCallback(() => {
     const current = ++generation.current;
     next.current = null;
+    missed.current = false;
     shownAt.current = Date.now();
     setFeedback(null);
     setLocked(false);
@@ -82,8 +84,10 @@ export function useDrillSession(
     (id: string, result: DrillFeedback, proceed: () => void) => {
       if (!active || next.current) return;
       if (mode === 'timed') {
-        sprint.recordAnswer(result.correct);
+        if (options?.retryForMastery) sprint.recordAnswer(result.correct, !missed.current, true);
+        else sprint.recordAnswer(result.correct);
         if (!result.correct && retryOnWrong) {
+          missed.current = true;
           setFeedback(result);
           return;
         }
@@ -91,9 +95,21 @@ export function useDrillSession(
         setLocked(true);
         setFeedback(result);
       } else {
+        if (options?.retryForMastery && !result.correct) {
+          if (!missed.current)
+            pending.current = recordSkillReview(id, 1, Date.now() - shownAt.current)
+              .then(onProgressChange)
+              .catch(() =>
+                setFeedback({ ...result, detail: 'Could not save this review on this device.' }),
+              );
+          missed.current = true;
+          setFeedback(result);
+          return;
+        }
         next.current = proceed;
         setLocked(true);
         setFeedback(result);
+        if (missed.current) return;
         pending.current = recordSkillReview(
           id,
           result.correct ? 3 : 1,
@@ -107,7 +123,7 @@ export function useDrillSession(
           });
       }
     },
-    [active, mode, onProgressChange, retryOnWrong, sprint],
+    [active, mode, onProgressChange, retryOnWrong, sprint, options?.retryForMastery],
   );
 
   function configure() {
@@ -136,10 +152,10 @@ export function useDrillSession(
       } else if (event.key.toLowerCase() === 'm') {
         event.preventDefault();
         changeMode(mode === 'fsrs' ? 'timed' : 'fsrs');
-      } else if (feedback && mode === 'fsrs' && event.key === 'Enter') {
+      } else if (locked && feedback && mode === 'fsrs' && event.key === 'Enter') {
         event.preventDefault();
         void advance();
-      } else if (feedback && mode === 'fsrs' && event.key.toLowerCase() === 'p') {
+      } else if (locked && feedback && mode === 'fsrs' && event.key.toLowerCase() === 'p') {
         event.preventDefault();
         setPaused(!paused);
       }
@@ -155,6 +171,8 @@ export function useDrillSession(
     locked,
     reset,
     feedback,
+    retryForMastery: options?.retryForMastery,
+    clearFeedback: () => setFeedback(null),
     answer,
     start,
     variant,

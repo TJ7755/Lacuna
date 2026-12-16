@@ -11,6 +11,8 @@ interface TranspositionStaveNote {
 }
 
 export interface TranspositionStaveProps {
+  readonly bars?: { count: number; positions: number[]; highlight: number };
+  readonly pitchBank?: boolean;
   readonly clef: ClefId;
   readonly fifths: number;
   /** Shared maximum accidental count across given & answer staves so notes align vertically. */
@@ -106,6 +108,8 @@ export function TranspositionStave({
   timeSig,
   rhythm,
   notes,
+  bars,
+  pitchBank = false,
   sigWrong = false,
   selectedIndex = null,
   interactive = false,
@@ -116,10 +120,26 @@ export function TranspositionStave({
   const svgRef = useRef<SVGSVGElement | null>(null);
   const [ghost, setGhost] = useState<{ index: number; step: number } | null>(null);
 
-  const layout = useMemo(
-    () => computeLayout(timeSig, alignedSigCount, rhythm),
-    [timeSig, alignedSigCount, rhythm],
-  );
+  const layout = useMemo(() => {
+    const base = computeLayout(timeSig, alignedSigCount, rhythm);
+    if (pitchBank)
+      return {
+        ...base,
+        bars: [],
+        xs: rhythm.map((_, i) => base.tsX + 20 + i * 40),
+        width: base.tsX + 20 + rhythm.length * 40,
+      };
+    if (!bars) return base;
+    const beats = Number(timeSig[0]);
+    const left = base.tsX + 30;
+    const width = beats * 76 + 16;
+    return {
+      tsX: base.tsX,
+      width: left + width * bars.count + 6,
+      bars: Array.from({ length: bars.count }, (_, i) => left + (i + 1) * width),
+      xs: bars.positions.map((t) => left + Math.floor(t / beats) * width + 24 + (t % beats) * 76),
+    };
+  }, [timeSig, alignedSigCount, rhythm, bars, pitchBank]);
 
   const viewTop = 28;
   const viewHeight = 146;
@@ -139,11 +159,17 @@ export function TranspositionStave({
   const tsTopGlyph = BRAVURA_GLYPHS[`ts${tsTop}`]!;
   const tsBottomGlyph = BRAVURA_GLYPHS[`ts${tsBottom}`]!;
 
+  const startsPair = (i: number) =>
+    rhythm[i] === 0.5 &&
+    rhythm[i + 1] === 0.5 &&
+    (bars
+      ? Number.isInteger(bars.positions[i]) && bars.positions[i + 1] === bars.positions[i]! + 0.5
+      : isBeamStart(rhythm, i));
   // Compute stem directions, sharing stem direction for beamed quaver pairs
   const displaySteps = notes.map((n) => (n.step === null ? 4 : n.step));
   const stemUp = displaySteps.map((st) => st < 4);
   for (let i = 0; i < rhythm.length - 1; i++) {
-    if (rhythm[i] === 0.5 && rhythm[i + 1] === 0.5 && isBeamStart(rhythm, i)) {
+    if (startsPair(i)) {
       const up = (displaySteps[i]! + displaySteps[i + 1]!) / 2 < 4;
       stemUp[i] = up;
       stemUp[i + 1] = up;
@@ -158,7 +184,7 @@ export function TranspositionStave({
   }
   const stemGeoms: (StemGeom | null)[] = notes.map((n, i) => {
     const d = rhythm[i] ?? 1;
-    if (d >= 4) return null;
+    if (pitchBank || d >= 4) return null;
     const x = layout.xs[i]!;
     const y = yOf(n.step === null ? 4 : n.step);
     const headKey = d >= 2 ? 'half' : 'black';
@@ -173,7 +199,7 @@ export function TranspositionStave({
   const beams: { x1: number; x2: number; y: number; up: boolean; unset: boolean }[] = [];
   const beamed = new Set<number>();
   for (let i = 0; i < rhythm.length - 1; i++) {
-    if (rhythm[i] === 0.5 && rhythm[i + 1] === 0.5 && isBeamStart(rhythm, i) && !beamed.has(i)) {
+    if (startsPair(i) && !beamed.has(i)) {
       const a = stemGeoms[i];
       const b = stemGeoms[i + 1];
       if (a && b) {
@@ -222,7 +248,10 @@ export function TranspositionStave({
     if (!interactive || !onPlaceNote) return;
     e.preventDefault();
     const pt = pointerToSvg(e);
-    if (!pt) return;
+    if (!pt || !notes.length || (bars && pt.x < layout.tsX + 24)) {
+      setGhost(null);
+      return;
+    }
     const idx = slotAtX(pt.x);
     const step = stepAtY(pt.y);
     onPlaceNote(idx, step);
@@ -231,7 +260,10 @@ export function TranspositionStave({
   const handlePointerMove = (e: React.PointerEvent<SVGSVGElement>) => {
     if (!interactive || e.pointerType === 'touch') return;
     const pt = pointerToSvg(e);
-    if (!pt) return;
+    if (!pt || !notes.length || (bars && pt.x < layout.tsX + 24)) {
+      setGhost(null);
+      return;
+    }
     setGhost({ index: slotAtX(pt.x), step: stepAtY(pt.y) });
   };
 
@@ -252,6 +284,38 @@ export function TranspositionStave({
       onPointerMove={handlePointerMove}
       onPointerLeave={handlePointerLeave}
     >
+      {bars &&
+        layout.bars.map((end, i) => {
+          const start = layout.bars[i - 1] ?? layout.tsX + 30;
+          const empty = !bars.positions.some((t) => Math.floor(t / Number(tsTop)) === i);
+          return (
+            <g key={i}>
+              {empty && (
+                <text
+                  x={(start + end) / 2}
+                  y={yOf(4) + 6}
+                  textAnchor="middle"
+                  fontSize={32}
+                  fill="currentColor"
+                  opacity={0.5}
+                >
+                  ?
+                </text>
+              )}
+              {i === bars.highlight && (
+                <rect
+                  key={i}
+                  x={start}
+                  y={yOf(11)}
+                  width={end - start}
+                  height={98}
+                  rx={6}
+                  fill="hsl(var(--accent-ink) / .14)"
+                />
+              )}
+            </g>
+          );
+        })}
       {/* Five stave lines */}
       {[0, 2, 4, 6, 8].map((p) => (
         <line
@@ -265,7 +329,6 @@ export function TranspositionStave({
           opacity={0.48}
         />
       ))}
-
       {/* Internal barlines */}
       {layout.bars.slice(0, -1).map((bx, i) => (
         <line
@@ -279,33 +342,35 @@ export function TranspositionStave({
           opacity={0.62}
         />
       ))}
-
-      {/* Final double barline */}
-      <line
-        x1={layout.width - 7}
-        x2={layout.width - 7}
-        y1={yOf(8)}
-        y2={yOf(0)}
-        stroke="currentColor"
-        strokeWidth={1.35}
-        opacity={0.75}
-      />
-      <rect
-        x={layout.width - 4.5}
-        y={yOf(8)}
-        width={3.5}
-        height={yOf(0) - yOf(8)}
-        fill="currentColor"
-        opacity={0.85}
-      />
-
+      {!pitchBank && (
+        <>
+          <line
+            x1={layout.width - 7}
+            x2={layout.width - 7}
+            y1={yOf(8)}
+            y2={yOf(0)}
+            stroke="currentColor"
+            strokeWidth={1.35}
+            opacity={0.75}
+          />
+          {bars?.count !== 2 && (
+            <rect
+              x={layout.width - 4.5}
+              y={yOf(8)}
+              width={3.5}
+              height={yOf(0) - yOf(8)}
+              fill="currentColor"
+              opacity={0.85}
+            />
+          )}
+        </>
+      )}
       {/* Clef */}
       <path
         d={clef === 'bass' ? BRAVURA_GLYPHS.fClef!.d : BRAVURA_GLYPHS.gClef!.d}
         transform={glyphTransform(10, clef === 'bass' ? yOf(6) : yOf(2))}
         fill="currentColor"
       />
-
       {/* Key signature */}
       <g className={sigWrong ? 'tr-sig-bad' : undefined}>
         {Array.from({ length: sigCount }, (_, i) => (
@@ -317,15 +382,20 @@ export function TranspositionStave({
           />
         ))}
       </g>
-
-      {/* Time signature */}
-      <path d={tsTopGlyph.d} transform={glyphTransform(layout.tsX, yOf(6))} fill="currentColor" />
-      <path
-        d={tsBottomGlyph.d}
-        transform={glyphTransform(layout.tsX, yOf(2))}
-        fill="currentColor"
-      />
-
+      {!pitchBank && (
+        <>
+          <path
+            d={tsTopGlyph.d}
+            transform={glyphTransform(layout.tsX, yOf(6))}
+            fill="currentColor"
+          />
+          <path
+            d={tsBottomGlyph.d}
+            transform={glyphTransform(layout.tsX, yOf(2))}
+            fill="currentColor"
+          />
+        </>
+      )}{' '}
       {/* Active slot selection box */}
       {interactive &&
         selectedIndex !== null &&
@@ -353,7 +423,6 @@ export function TranspositionStave({
             />
           );
         })()}
-
       {/* Beams */}
       {beams.map((b, i) => (
         <polygon
@@ -363,7 +432,6 @@ export function TranspositionStave({
           opacity={b.unset ? 0.2 : 1}
         />
       ))}
-
       {/* Notes */}
       {notes.map((n, i) => {
         const x = layout.xs[i]!;
@@ -421,6 +489,13 @@ export function TranspositionStave({
                 fill="currentColor"
               />
             )}
+            {stem && d === 0.5 && !beamed.has(i) && (
+              <path
+                d={BRAVURA_GLYPHS[stem.up ? 'flagUp' : 'flagDown']!.d}
+                transform={glyphTransform(stem.sx, stem.end)}
+                fill="currentColor"
+              />
+            )}
             {stem && (
               <line
                 x1={stem.sx}
@@ -434,7 +509,6 @@ export function TranspositionStave({
           </g>
         );
       })}
-
       {/* Hover ghost notehead + ledger lines */}
       {interactive && ghost && ghost.index >= 0 && ghost.index < layout.xs.length && (
         <g className="tr-ghost" pointerEvents="none">

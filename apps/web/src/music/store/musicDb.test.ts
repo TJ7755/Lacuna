@@ -7,6 +7,7 @@ import {
   getHighScores,
   getOverviewStats,
   importMusicBackup,
+  recordDictationScore,
   recordHighScore,
   recordSkillReview,
   selectNextDueSkill,
@@ -29,6 +30,25 @@ afterEach(async () => {
 });
 
 describe('music FSRS-7 store', () => {
+  it('retains ten dictation rounds per task, preferring earlier ties', async () => {
+    const db = freshDb();
+    for (let i = 0; i < 12; i++)
+      await recordDictationScore(
+        'Pitch',
+        { score: 5, answered: 1, correctCount: 0, achievedAt: i },
+        db,
+      );
+    await recordDictationScore(
+      'Rhythm',
+      { score: -5, answered: 0, correctCount: 0, achievedAt: 13 },
+      db,
+    );
+    const scores = await getHighScores('dictation', db);
+    expect(scores).toHaveLength(2);
+    expect(scores[0]?.rounds?.map((r) => r.achievedAt)).toEqual([0, 1, 2, 3, 4, 5, 6, 7, 8, 9]);
+    expect(scores[1]?.accuracy).toBe(0);
+  });
+
   it('schedules reviews via FSRS-7 and surfaces overdue skills first', async () => {
     const db = freshDb();
     const now = Date.UTC(2026, 11, 14, 12, 0, 0);
