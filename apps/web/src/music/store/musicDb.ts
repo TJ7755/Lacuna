@@ -24,7 +24,7 @@ interface MusicReviewLog {
   retrievabilityAtReview: number | null;
 }
 
-interface DictationScore {
+interface SprintScore {
   score: number;
   answered: number;
   correctCount: number;
@@ -32,7 +32,7 @@ interface DictationScore {
 }
 
 export interface MusicHighScore {
-  rounds?: DictationScore[];
+  rounds?: SprintScore[];
   key: string;
   moduleId: MusicModuleId;
   variant: string;
@@ -325,12 +325,13 @@ export async function getOverviewStats(
   };
 }
 
-export async function recordDictationScore(
+export async function recordSprintScore(
+  moduleId: 'dictation' | 'terms',
   variant: string,
-  round: DictationScore,
+  round: SprintScore,
   db: LacunaMusicDatabase = musicDb,
 ) {
-  const key = 'dictation:' + variant;
+  const key = moduleId + ':' + variant;
   return db.transaction('rw', db.highScores, async () => {
     const previous = await db.highScores.get(key);
     const rounds = [...(previous?.rounds ?? []), round]
@@ -339,7 +340,7 @@ export async function recordDictationScore(
     const best = rounds[0]!;
     await db.highScores.put({
       key,
-      moduleId: 'dictation',
+      moduleId,
       variant,
       rounds,
       score: best.score,
@@ -350,8 +351,8 @@ export async function recordDictationScore(
   });
 }
 
-export async function clearDictationScores() {
-  await musicDb.highScores.where('moduleId').equals('dictation').delete();
+export async function clearSprintScores(moduleId: 'dictation' | 'terms') {
+  await musicDb.highScores.where('moduleId').equals(moduleId).delete();
 }
 
 export async function recordHighScore(

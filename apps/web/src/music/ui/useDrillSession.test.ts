@@ -28,6 +28,25 @@ afterEach(async () => {
 });
 
 describe('music practice', () => {
+  it('counts showing a term as a completed miss after a retry', async () => {
+    const { result } = session('timed', true);
+    const next = vi.fn();
+    act(() => result.current.start());
+    for (const gaveUp of [false, true])
+      act(() =>
+        result.current.answer(
+          'term:ascending',
+          { correct: false, summary: 'Try again', gaveUp },
+          next,
+        ),
+      );
+    expect(result.current.sprint).toMatchObject({ score: -10, answered: 1, correctCount: 0 });
+    await act(async () => {
+      await result.current.advance();
+    });
+    expect(next).toHaveBeenCalledOnce();
+  });
+
   it.each(['timed', 'fsrs'] as const)('counts a corrected phrase once in %s', async (mode) => {
     const { result } = session(mode, true);
     const next = vi.fn();

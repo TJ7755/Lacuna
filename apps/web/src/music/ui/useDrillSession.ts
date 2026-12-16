@@ -18,6 +18,7 @@ export interface DrillFeedback {
   correct: boolean;
   summary: string;
   detail?: string;
+  gaveUp?: boolean;
 }
 
 export function useDrillSession(
@@ -84,9 +85,13 @@ export function useDrillSession(
     (id: string, result: DrillFeedback, proceed: () => void) => {
       if (!active || next.current) return;
       if (mode === 'timed') {
-        if (options?.retryForMastery) sprint.recordAnswer(result.correct, !missed.current, true);
+        if (options?.retryForMastery)
+          sprint.recordAnswer(result.correct, {
+            firstTry: !missed.current,
+            completed: result.correct || Boolean(result.gaveUp),
+          });
         else sprint.recordAnswer(result.correct);
-        if (!result.correct && retryOnWrong) {
+        if (!result.correct && !result.gaveUp && retryOnWrong) {
           missed.current = true;
           setFeedback(result);
           return;
@@ -95,7 +100,7 @@ export function useDrillSession(
         setLocked(true);
         setFeedback(result);
       } else {
-        if (options?.retryForMastery && !result.correct) {
+        if (options?.retryForMastery && !result.correct && !result.gaveUp) {
           if (!missed.current)
             pending.current = recordSkillReview(id, 1, Date.now() - shownAt.current)
               .then(onProgressChange)
@@ -175,6 +180,7 @@ export function useDrillSession(
     clearFeedback: () => setFeedback(null),
     answer,
     start,
+    configure,
     variant,
     optionsOpen,
     setOptionsOpen,
