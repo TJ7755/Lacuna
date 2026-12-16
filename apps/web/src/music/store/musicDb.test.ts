@@ -7,7 +7,7 @@ import {
   getHighScores,
   getOverviewStats,
   importMusicBackup,
-  recordDictationScore,
+  recordSprintScore,
   recordHighScore,
   recordSkillReview,
   selectNextDueSkill,
@@ -33,12 +33,14 @@ describe('music FSRS-7 store', () => {
   it('retains ten dictation rounds per task, preferring earlier ties', async () => {
     const db = freshDb();
     for (let i = 0; i < 12; i++)
-      await recordDictationScore(
+      await recordSprintScore(
+        'dictation',
         'Pitch',
         { score: 5, answered: 1, correctCount: 0, achievedAt: i },
         db,
       );
-    await recordDictationScore(
+    await recordSprintScore(
+      'dictation',
       'Rhythm',
       { score: -5, answered: 0, correctCount: 0, achievedAt: 13 },
       db,

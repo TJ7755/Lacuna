@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
-import { recordDictationScore, recordHighScore } from '../store/musicDb';
+import { recordSprintScore, recordHighScore } from '../store/musicDb';
 import type { MusicModuleId } from '../store/musicCourse';
 import { pianoSynth } from '../audio/pianoSynth';
 import { clipPlayer } from '../audio/clipPlayer';
@@ -26,11 +26,16 @@ export function useTimedSprint(
     clipPlayer.stop();
     setPhase('summary');
     const { score, answered, correctCount } = totals.current;
-    if (score > 0 || (moduleId === 'dictation' && (answered || score))) {
-      const save =
-        moduleId === 'dictation'
-          ? recordDictationScore(variant, { score, answered, correctCount, achievedAt: Date.now() })
-          : recordHighScore(moduleId, variant, score, correctCount / answered);
+    const ranked = moduleId === 'dictation' || moduleId === 'terms';
+    if (score > 0 || (ranked && (answered || score))) {
+      const save = ranked
+        ? recordSprintScore(moduleId, variant, {
+            score,
+            answered,
+            correctCount,
+            achievedAt: Date.now(),
+          })
+        : recordHighScore(moduleId, variant, score, correctCount / answered);
       void save.then((best) => {
         if (!deadline.current) setIsNewBest(best);
         onFinished();
@@ -64,13 +69,13 @@ export function useTimedSprint(
     setPhase('ready');
   }
 
-  function recordAnswer(correct: boolean, firstTry = true, countCompleted = false) {
+  function recordAnswer(correct: boolean, { firstTry = true, completed = true } = {}) {
     if (Date.now() >= deadline.current) return;
     const { score, streak, answered, correctCount } = totals.current;
     totals.current = {
       score: correct ? score + 10 : score - 5,
       streak: correct ? streak + 1 : 0,
-      answered: answered + Number(!countCompleted || correct),
+      answered: answered + Number(completed),
       correctCount: correctCount + Number(correct && firstTry),
     };
     setStats(totals.current);

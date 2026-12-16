@@ -6,7 +6,7 @@ import { SegmentedPills } from '../../components/ui/SegmentedPills';
 import { toDateTimeLocalValue } from '../../utils/datetime';
 import { Button } from '../../components/ui/Button';
 import {
-  clearDictationScores,
+  clearSprintScores,
   exportMusicBackup,
   importMusicBackup,
   type MusicBackupPayload,
@@ -199,7 +199,7 @@ export function HighScores({
   scores: readonly MusicHighScore[];
   onChange: () => Promise<void>;
 }) {
-  const [confirmClear, setConfirmClear] = useState(false);
+  const [confirmClear, setConfirmClear] = useState<'dictation' | 'terms' | null>(null);
   return (
     <div className="px-6 py-5">
       {scores.length === 0 ? (
@@ -219,13 +219,13 @@ export function HighScores({
                 <li key={row.key} className="border-b border-line py-3">
                   <details>
                     <summary className="cursor-pointer">
-                      Dictation · {row.variant} · {row.score} points
+                      {mod?.title} · {row.variant} · {row.score} points
                     </summary>
                     <table className="mt-3 w-full text-left text-xs tabular-nums">
                       <thead>
                         <tr>
                           <th>Points</th>
-                          <th>Phrases</th>
+                          <th>{row.moduleId === 'terms' ? 'Terms' : 'Phrases'}</th>
                           <th>First try</th>
                           <th>Completed</th>
                         </tr>
@@ -269,32 +269,37 @@ export function HighScores({
               </li>
             );
           })}
-          {scores.some((s) => s.moduleId === 'dictation') && (
-            <li>
-              {confirmClear ? (
-                <>
-                  <p>Clear all Dictation scores?</p>
-                  <Button
-                    variant="secondary"
-                    onClick={async () => {
-                      await clearDictationScores();
-                      await onChange();
-                      setConfirmClear(false);
-                    }}
-                  >
-                    Clear scores
-                  </Button>
-                  <Button variant="ghost" onClick={() => setConfirmClear(false)}>
-                    Cancel
-                  </Button>
-                </>
-              ) : (
-                <Button variant="ghost" onClick={() => setConfirmClear(true)}>
-                  Clear Dictation scores
-                </Button>
-              )}
-            </li>
-          )}
+          {(['dictation', 'terms'] as const).map((id) => {
+            const label = id === 'terms' ? 'Terminology' : 'Dictation';
+            return (
+              scores.some((s) => s.moduleId === id) && (
+                <li key={id}>
+                  {confirmClear === id ? (
+                    <>
+                      <p>Clear all {label} scores?</p>
+                      <Button
+                        variant="secondary"
+                        onClick={async () => {
+                          await clearSprintScores(id);
+                          await onChange();
+                          setConfirmClear(null);
+                        }}
+                      >
+                        Clear scores
+                      </Button>
+                      <Button variant="ghost" onClick={() => setConfirmClear(null)}>
+                        Cancel
+                      </Button>
+                    </>
+                  ) : (
+                    <Button variant="ghost" onClick={() => setConfirmClear(id)}>
+                      Clear {label} scores
+                    </Button>
+                  )}
+                </li>
+              )
+            );
+          })}
         </ul>
       )}
     </div>
