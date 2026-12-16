@@ -23,10 +23,10 @@ type FileRecord = {
 
 const LOCALE = /(?:^|[\\/])locales[\\/][^\\/]+\.pak$/i;
 const WINDOWS_PACKAGE_BUDGET = {
-  // Motion 15 and @modelcontextprotocol/server 2.5 grow the Windows archive to
-  // 18,545,430 bytes and its payload to 18,345,122 bytes within 754 files.
-  archiveBytes: 18_560_000,
-  payloadBytes: 18_360_000,
+  // With Music terminology practice, Windows CI measured 18,563,181 archive
+  // bytes and 18,362,873 payload bytes across 751 files.
+  archiveBytes: 18_565_000,
+  payloadBytes: 18_365_000,
   payloadFileCount: 754,
   sourceMapBytes: 0,
   buildOnlyAssetBytes: 10_000,
