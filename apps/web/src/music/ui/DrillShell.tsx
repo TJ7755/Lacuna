@@ -26,6 +26,7 @@ interface DrillShellProps {
   optionsKey?: string;
   stage: ReactNode;
   answerArea: ReactNode;
+  history?: ReactNode;
   audioAction?: ReactNode;
 }
 
@@ -58,6 +59,7 @@ export function DrillShell({
   controls,
   stage,
   answerArea,
+  history,
   audioAction,
   session,
   optionsKey = session.variant,
@@ -94,7 +96,7 @@ export function DrillShell({
   }
   useMusicShortcuts(
     (event) => {
-      if (event.key !== 'Enter') return;
+      if (event.key !== 'Enter' && !(session.retryForMastery && event.key === ' ')) return;
       event.preventDefault();
       start();
     },
@@ -127,7 +129,7 @@ export function DrillShell({
                   <dd>{sprint.score}</dd>
                 </div>
                 <div>
-                  <dt>Correct</dt>
+                  <dt>{session.retryForMastery ? 'Right first time' : 'Correct'}</dt>
                   <dd>
                     {sprint.correctCount}/{sprint.answered}
                   </dd>
@@ -141,6 +143,7 @@ export function DrillShell({
                   </dd>
                 </div>
               </dl>
+              {history}
             </div>
           )}
           {timed && (
@@ -241,7 +244,7 @@ export function DrillShell({
                 </strong>
                 {feedback.detail && <p>{feedback.detail}</p>}
               </div>
-              {!timed && (
+              {!timed && session.locked && (
                 <div className="flex shrink-0 gap-2">
                   <Button variant="ghost" onClick={() => setPaused(!paused)}>
                     {paused ? <PlayIcon /> : <PauseIcon />}
@@ -256,6 +259,7 @@ export function DrillShell({
           )}
         </AnimatePresence>
       </footer>
+      {history}
     </section>,
     main,
   );

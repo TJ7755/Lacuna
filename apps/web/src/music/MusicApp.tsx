@@ -256,7 +256,7 @@ function MusicShell() {
             open={scoresOpen}
             onChange={setScoresOpen}
           >
-            <HighScores scores={scores} />
+            <HighScores scores={scores} onChange={refreshData} />
           </MusicTool>
           <MusicTool
             label="Course settings"

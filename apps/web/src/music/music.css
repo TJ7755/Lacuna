@@ -1166,3 +1166,83 @@
 .tr-sig-val.is-bad {
   color: hsl(var(--negative));
 }
+
+.practice-desk:has(.dict-stage) {
+  grid-template-rows: auto 48px auto;
+  padding-block: 12px;
+}
+.dict-stage,
+.dict-history {
+  width: 100%;
+  text-align: center;
+  font-size: 14px;
+}
+.dict-stage .dict-overview,
+.dict-history .tr-stave-svg {
+  height: 96px;
+}
+.dict-stage .dict-edit {
+  height: 134px;
+}
+.dict-bank {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 14px;
+}
+.dict-bank .tr-stave-svg {
+  height: 78px;
+  width: auto;
+  max-width: 65%;
+}
+.dict-tools {
+  display: grid;
+  justify-items: center;
+  gap: 12px;
+  padding-top: 8px;
+}
+.dict-tools .button-control {
+  min-width: 42px;
+  padding-inline: 12px;
+}
+.dict-tools [aria-pressed='true'] {
+  background: hsl(var(--accent-ink) / 0.12);
+}
+.dict-history summary {
+  cursor: pointer;
+}
+.dict-history article {
+  padding: 16px 0;
+}
+.practice:has(.dict-stage) {
+  padding-top: 4px;
+}
+.practice:has(.dict-stage) .practice-heading {
+  margin-bottom: 4px;
+}
+.practice:has(.dict-stage) > .practice-controls {
+  margin-block: 0 6px;
+}
+.practice:has(.dict-stage) .answers {
+  padding-block: 0;
+}
+.practice:has(.dict-stage) .practice-feedback {
+  min-height: 48px;
+  position: static;
+  padding-block: 4px;
+}
+.practice:has(.dict-stage) .practice-feedback:empty {
+  min-height: 0;
+  padding: 0;
+}
+@media (max-height: 830px) {
+  .dict-stage .dict-overview {
+    height: 85px;
+  }
+  .dict-bank .tr-stave-svg {
+    height: 66px;
+  }
+  .dict-stage .dict-edit {
+    height: 120px;
+  }
+}

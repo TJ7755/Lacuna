@@ -6,6 +6,7 @@ import { SegmentedPills } from '../../components/ui/SegmentedPills';
 import { toDateTimeLocalValue } from '../../utils/datetime';
 import { Button } from '../../components/ui/Button';
 import {
+  clearDictationScores,
   exportMusicBackup,
   importMusicBackup,
   type MusicBackupPayload,
@@ -191,7 +192,14 @@ export function CourseSettings({
   );
 }
 
-export function HighScores({ scores }: { scores: readonly MusicHighScore[] }) {
+export function HighScores({
+  scores,
+  onChange,
+}: {
+  scores: readonly MusicHighScore[];
+  onChange: () => Promise<void>;
+}) {
+  const [confirmClear, setConfirmClear] = useState(false);
   return (
     <div className="px-6 py-5">
       {scores.length === 0 ? (
@@ -206,6 +214,41 @@ export function HighScores({ scores }: { scores: readonly MusicHighScore[] }) {
         <ul className="flex flex-col gap-2">
           {scores.map((row) => {
             const mod = MUSIC_MODULES.find((m) => m.id === row.moduleId);
+            if (row.rounds)
+              return (
+                <li key={row.key} className="border-b border-line py-3">
+                  <details>
+                    <summary className="cursor-pointer">
+                      Dictation · {row.variant} · {row.score} points
+                    </summary>
+                    <table className="mt-3 w-full text-left text-xs tabular-nums">
+                      <thead>
+                        <tr>
+                          <th>Points</th>
+                          <th>Phrases</th>
+                          <th>First try</th>
+                          <th>Completed</th>
+                        </tr>
+                      </thead>
+                      <tbody>
+                        {row.rounds.map((r, i) => (
+                          <tr key={i}>
+                            <td>{r.score}</td>
+                            <td>{r.answered}</td>
+                            <td>{r.correctCount}</td>
+                            <td>
+                              {new Date(r.achievedAt).toLocaleString('en-GB', {
+                                dateStyle: 'medium',
+                                timeStyle: 'short',
+                              })}
+                            </td>
+                          </tr>
+                        ))}
+                      </tbody>
+                    </table>
+                  </details>
+                </li>
+              );
             return (
               <li
                 key={row.key}
@@ -226,6 +269,32 @@ export function HighScores({ scores }: { scores: readonly MusicHighScore[] }) {
               </li>
             );
           })}
+          {scores.some((s) => s.moduleId === 'dictation') && (
+            <li>
+              {confirmClear ? (
+                <>
+                  <p>Clear all Dictation scores?</p>
+                  <Button
+                    variant="secondary"
+                    onClick={async () => {
+                      await clearDictationScores();
+                      await onChange();
+                      setConfirmClear(false);
+                    }}
+                  >
+                    Clear scores
+                  </Button>
+                  <Button variant="ghost" onClick={() => setConfirmClear(false)}>
+                    Cancel
+                  </Button>
+                </>
+              ) : (
+                <Button variant="ghost" onClick={() => setConfirmClear(true)}>
+                  Clear Dictation scores
+                </Button>
+              )}
+            </li>
+          )}
         </ul>
       )}
     </div>

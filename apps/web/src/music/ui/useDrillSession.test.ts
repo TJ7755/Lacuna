@@ -5,7 +5,7 @@ import { musicDb } from '../store/musicDb';
 import { stepSplitPianoCursor } from './Piano';
 import { useDrillSession, type CommonDrillProps } from './useDrillSession';
 
-function session(mode: CommonDrillProps['mode']) {
+function session(mode: CommonDrillProps['mode'], retry = false) {
   const props = {
     mode,
     modalOpen: false,
@@ -13,7 +13,12 @@ function session(mode: CommonDrillProps['mode']) {
     onModeChange: vi.fn(),
     onProgressChange: vi.fn(),
   };
-  return renderHook(() => useDrillSession(props, 'terms', 'All topics', 60));
+  return renderHook(() =>
+    useDrillSession(props, 'terms', 'All topics', 60, {
+      retryOnWrong: retry,
+      retryForMastery: retry,
+    }),
+  );
 }
 
 afterEach(async () => {
@@ -23,6 +28,23 @@ afterEach(async () => {
 });
 
 describe('music practice', () => {
+  it.each(['timed', 'fsrs'] as const)('counts a corrected phrase once in %s', async (mode) => {
+    const { result } = session(mode, true);
+    const next = vi.fn();
+    act(() => result.current.start());
+    for (const correct of [false, false, true]) {
+      expect(result.current.locked).toBe(false);
+      act(() => result.current.answer('term:ascending', { correct, summary: 'Answer' }, next));
+    }
+    await act(async () => {
+      await result.current.advance();
+    });
+    expect(next).toHaveBeenCalledTimes(1);
+    if (mode === 'timed')
+      expect(result.current.sprint).toMatchObject({ score: 0, correctCount: 0, answered: 1 });
+    else expect(await musicDb.reviews.toArray()).toMatchObject([{ grade: 1 }]);
+  });
+
   it.each([
     [true, 3],
     [false, 1],
