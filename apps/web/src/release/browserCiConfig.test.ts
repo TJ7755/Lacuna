@@ -52,6 +52,8 @@ it('builds ordinary previews and serves prebuilt CI output without silently chan
         env: {
           ...process.env,
           CI: 'true',
+          // Bun parallel workers set this marker, which makes Playwright reject discovery.
+          JEST_WORKER_ID: undefined,
           LACUNA_BROWSER_PREBUILT: prebuilt,
           PLAYWRIGHT_WEB_PORT: '4399',
         },
@@ -115,6 +117,8 @@ it('partitions the complete local Chromium suite across the functional and isola
         env: {
           ...process.env,
           CI: 'true',
+          // Bun parallel workers set this marker, which makes Playwright reject discovery.
+          JEST_WORKER_ID: undefined,
           PLAYWRIGHT_JSON_OUTPUT_FILE: '',
           PLAYWRIGHT_JSON_OUTPUT_NAME: '',
         },
