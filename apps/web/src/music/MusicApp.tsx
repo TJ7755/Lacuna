@@ -185,6 +185,7 @@ function MusicShell() {
   );
 
   const commonDrillProps = {
+    scores,
     mode,
     onModeChange: setMode,
     onProgressChange: refreshData,

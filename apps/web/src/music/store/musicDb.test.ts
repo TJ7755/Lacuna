@@ -8,7 +8,6 @@ import {
   getOverviewStats,
   importMusicBackup,
   recordSprintScore,
-  recordHighScore,
   recordSkillReview,
   selectNextDueSkill,
 } from './musicDb';
@@ -116,14 +115,27 @@ describe('music FSRS-7 store', () => {
 
   it('persists high scores and supports full JSON backup/restore', async () => {
     const db = freshDb();
+    await db.highScores.put({
+      key: 'note-reading:Treble · Easier',
+      moduleId: 'note-reading',
+      variant: 'Treble · Easier',
+      score: 120,
+      accuracy: 0.92,
+      achievedAt: 1,
+    });
     expect(
-      await recordHighScore('note-reading', 'Treble · Easier', 120, 0.92, Date.now(), db),
-    ).toBe(true);
-    expect(await recordHighScore('note-reading', 'Treble · Easier', 90, 0.8, Date.now(), db)).toBe(
-      false,
-    );
-    expect((await getHighScores('note-reading', db))[0]?.score).toBe(120);
-
+      await recordSprintScore(
+        'note-reading',
+        'Treble · Easier',
+        { score: 90, answered: 12, correctCount: 9, achievedAt: 2 },
+        db,
+      ),
+    ).toBe(false);
+    expect((await getHighScores('note-reading', db))[0]).toMatchObject({
+      score: 120,
+      accuracy: 0.92,
+      rounds: [{ score: 120, legacyAccuracy: 0.92 }, { score: 90 }],
+    });
     const backup = await exportMusicBackup(db);
     const db2 = freshDb();
     await importMusicBackup(backup, db2);

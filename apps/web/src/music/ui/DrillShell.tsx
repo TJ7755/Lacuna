@@ -89,6 +89,24 @@ export function DrillShell({
       options.current?.parentElement?.scrollIntoView({ block: 'nearest', behavior: 'instant' });
   }, [practising, multiplier]);
 
+  const review =
+    history ??
+    (session.mistakes.length > 0 && (
+      <details className="sprint-mistakes">
+        <summary>Mistakes ({session.mistakes.length})</summary>
+        {session.mistakes.map((item, index) => (
+          <details key={session.mistakes.length - index}>
+            <summary>
+              {item.title} · −{5 * item.attempts}
+            </summary>
+            {!item.done && <p>Unfinished when the round ended.</p>}
+            {item.guesses.length > 0 && <p>You chose {item.guesses.join(', ')}.</p>}
+            {item.example}
+          </details>
+        ))}
+      </details>
+    ));
+
   const previousOptions = useRef(optionsKey);
   useLayoutEffect(() => {
     if (previousOptions.current === optionsKey) return;
@@ -105,11 +123,7 @@ export function DrillShell({
     (event) => {
       if (
         event.key !== 'Enter' &&
-        !(
-          (session.retryForMastery || onFinishStudy) &&
-          event.key === ' ' &&
-          !(event.target instanceof Element && event.target.closest('details'))
-        )
+        !((timed || session.retryForMastery || onFinishStudy) && event.key === ' ')
       )
         return;
       event.preventDefault();
@@ -144,7 +158,7 @@ export function DrillShell({
                   <dd>{sprint.score}</dd>
                 </div>
                 <div>
-                  <dt>{session.retryForMastery ? 'Right first time' : 'Correct'}</dt>
+                  <dt>Right first time</dt>
                   <dd>
                     {sprint.correctCount}/{sprint.answered}
                   </dd>
@@ -158,7 +172,7 @@ export function DrillShell({
                   </dd>
                 </div>
               </dl>
-              {history}
+              {review}
             </div>
           )}
           {timed && (
@@ -222,6 +236,9 @@ export function DrillShell({
             label="Time remaining"
             variant={sprint.secondsLeft <= 10 ? 'warning' : 'accent'}
           />
+          <span>
+            Best <strong>{session.best}</strong>
+          </span>
           <span>
             Score <strong>{sprint.score}</strong>
           </span>
@@ -287,7 +304,7 @@ export function DrillShell({
           )}
         </AnimatePresence>
       </footer>
-      {history}
+      {review}
     </section>,
     main,
   );

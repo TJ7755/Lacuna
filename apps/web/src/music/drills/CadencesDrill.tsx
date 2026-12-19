@@ -72,7 +72,7 @@ export function CadencesDrill(props: CommonDrillProps) {
   }, [majorDisabled, minorDisabled]);
 
   const playProgression = useCallback(
-    (q: CadenceQuestion) => {
+    (q: CadenceQuestion, highlight = true) => {
       clearPlayTimers();
       const events: ScheduledTone[] = [];
       for (let i = 0; i < q.chords.length; i++) {
@@ -93,6 +93,7 @@ export function CadencesDrill(props: CommonDrillProps) {
           gain: 0.21,
         });
 
+        if (!highlight) continue;
         const timerId = window.setTimeout(
           () => setActiveNoteIndex(i),
           Math.max(0, Math.round((atSec + 0.03) * 1000)),
@@ -193,6 +194,34 @@ export function CadencesDrill(props: CommonDrillProps) {
       skillId,
       {
         correct,
+        review: correct
+          ? undefined
+          : {
+              title:
+                question.cadence.label +
+                ' (' +
+                question.cadenceRomans +
+                ') · ' +
+                question.endKey.name,
+              guess:
+                CADENCE_SPECS.find((c) => c.id === selectedCadence)?.label +
+                ' · ' +
+                [...CADENCE_MAJOR_KEYS, ...CADENCE_MINOR_KEYS].find((k) => k.id === selectedKeyId)
+                  ?.name,
+              example: (
+                <>
+                  <CadenceMelodyStave question={question} cadenceState="correct" />
+                  <p>{modDetail}</p>
+                  <Button
+                    variant="secondary"
+                    size="sm"
+                    onClick={() => playProgression(question, false)}
+                  >
+                    Replay phrase
+                  </Button>
+                </>
+              ),
+            },
         summary,
         detail,
       },
@@ -206,6 +235,7 @@ export function CadencesDrill(props: CommonDrillProps) {
     mode,
     modeFilter,
     question,
+    playProgression,
     selectedCadence,
     selectedKeyId,
     skillId,

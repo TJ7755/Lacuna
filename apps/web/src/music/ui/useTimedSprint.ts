@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
-import { isRankedModule, recordSprintScore, recordHighScore } from '../store/musicDb';
+import { recordSprintScore } from '../store/musicDb';
 import type { MusicModuleId } from '../store/musicCourse';
 import { pianoSynth } from '../audio/pianoSynth';
 import { clipPlayer } from '../audio/clipPlayer';
@@ -21,21 +21,20 @@ export function useTimedSprint(
 
   const end = useCallback(() => {
     if (!deadline.current) return;
+    const expired = Date.now() >= deadline.current;
     deadline.current = 0;
     pianoSynth.stopAll();
     clipPlayer.stop();
+    if (expired) pianoSynth.timeUp();
     setPhase('summary');
     const { score, answered, correctCount } = totals.current;
-    const ranked = isRankedModule(moduleId);
-    if (score > 0 || (ranked && (answered || score))) {
-      const save = ranked
-        ? recordSprintScore(moduleId, variant, {
-            score,
-            answered,
-            correctCount,
-            achievedAt: Date.now(),
-          })
-        : recordHighScore(moduleId, variant, score, correctCount / answered);
+    if (answered || score) {
+      const save = recordSprintScore(moduleId, variant, {
+        score,
+        answered,
+        correctCount,
+        achievedAt: Date.now(),
+      });
       void save.then((best) => {
         if (!deadline.current) setIsNewBest(best);
         onFinished();
@@ -54,6 +53,7 @@ export function useTimedSprint(
   }, [phase, end]);
 
   function start() {
+    pianoSynth.prepare();
     totals.current = empty;
     deadline.current = Date.now() + durationSec * 1000;
     setStats(empty);
@@ -70,7 +70,7 @@ export function useTimedSprint(
   }
 
   function recordAnswer(correct: boolean, { firstTry = true, completed = true } = {}) {
-    if (Date.now() >= deadline.current) return;
+    if (Date.now() >= deadline.current) return false;
     const { score, streak, answered, correctCount } = totals.current;
     totals.current = {
       score: correct ? score + 10 : score - 5,
@@ -79,6 +79,7 @@ export function useTimedSprint(
       correctCount: correctCount + Number(correct && firstTry),
     };
     setStats(totals.current);
+    return true;
   }
 
   return {

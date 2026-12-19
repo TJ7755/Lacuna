@@ -32,6 +32,32 @@ class PianoSynth {
     return this.ctx;
   }
 
+  prepare(): void {
+    this.ensureContext();
+  }
+
+  timeUp(): void {
+    const ctx = this.ensureContext();
+    if (!ctx) return;
+    for (const offset of [0, 0.18, 0.36]) {
+      const tone = ctx.createOscillator();
+      const gain = ctx.createGain();
+      const start = ctx.currentTime + offset;
+      tone.frequency.value = 880;
+      gain.gain.setValueAtTime(0.0001, start);
+      gain.gain.exponentialRampToValueAtTime(0.25, start + 0.02);
+      gain.gain.exponentialRampToValueAtTime(0.0001, start + 0.15);
+      tone.connect(gain).connect(ctx.destination);
+      // The drill stops its playback on transition to the summary. Let this short cue finish.
+      tone.onended = () => {
+        tone.disconnect();
+        gain.disconnect();
+      };
+      tone.start(start);
+      tone.stop(start + 0.16);
+    }
+  }
+
   stopAll(): void {
     const ctx = this.ctx;
     if (!ctx) return;

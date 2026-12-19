@@ -24,6 +24,7 @@ export function useMusicShortcuts(
       const target = event.target;
       if (target instanceof HTMLElement) {
         if (target.closest('[role="dialog"]')) return;
+        if (target.closest('summary') && (event.key === 'Enter' || event.key === ' ')) return;
         if (target.matches('input, textarea, select, [contenteditable]') && event.key !== 'Escape')
           return;
         if (

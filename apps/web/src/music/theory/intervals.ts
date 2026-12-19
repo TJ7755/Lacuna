@@ -2,6 +2,7 @@ import {
   LETTERS,
   LETTER_SEMITONES,
   pickRandom,
+  pitchFromMidi,
   shuffle,
   staffStep,
   transposeSpelled,
@@ -389,12 +390,31 @@ export function generateIntervalQuestion(options: {
   spec?: IntervalSpec;
   harder?: boolean;
   clef?: ClefId;
+  byEar?: boolean;
   requireKeyboardUpper?: boolean;
   rng?: () => number;
 }): IntervalQuestion {
   const rng = options.rng ?? Math.random;
   const pool = intervalsForDifficulty(Boolean(options.harder));
   const earPool = earIntervalsForDifficulty(Boolean(options.harder));
+  if (options.byEar) {
+    // Sample sounds uniformly. Enharmonic spellings must not make a sound more likely.
+    const earSpec =
+      earPool.find((e) => e.semitones === options.spec?.semitones) ?? pickRandom(earPool, rng);
+    const spec = options.spec ?? pool.find((s) => s.id === earSpec.skillId)!;
+    const midi = 50 + Math.floor(rng() * 12);
+    const lower = pitchFromMidi(midi);
+    const upper = transposeSpelled(lower, spec.diatonic, spec.semitones);
+    return {
+      spec,
+      earSpec,
+      lower,
+      upper,
+      upperAscii: pitchAsciiName(upper),
+      melodic: true,
+      clef: midi < 57 ? 'bass' : 'treble',
+    };
+  }
 
   for (let attempt = 0; attempt < 400; attempt++) {
     const spec = options.spec ?? pickRandom(pool, rng);

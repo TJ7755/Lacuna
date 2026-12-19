@@ -32,7 +32,7 @@ interface SprintScore {
 }
 
 export interface MusicHighScore {
-  rounds?: SprintScore[];
+  rounds?: (SprintScore | { score: number; achievedAt: number; legacyAccuracy: number })[];
   key: string;
   moduleId: MusicModuleId;
   variant: string;
@@ -325,14 +325,8 @@ export async function getOverviewStats(
   };
 }
 
-export const rankedModules = ['dictation', 'terms', 'orchestral', 'world'] as const;
-type RankedModule = (typeof rankedModules)[number];
-export function isRankedModule(id: MusicModuleId): id is RankedModule {
-  return rankedModules.some((module) => module === id);
-}
-
 export async function recordSprintScore(
-  moduleId: RankedModule,
+  moduleId: MusicModuleId,
   variant: string,
   round: SprintScore,
   db: LacunaMusicDatabase = musicDb,
@@ -340,7 +334,19 @@ export async function recordSprintScore(
   const key = moduleId + ':' + variant;
   return db.transaction('rw', db.highScores, async () => {
     const previous = await db.highScores.get(key);
-    const rounds = [...(previous?.rounds ?? []), round]
+    // Older personal bests only stored a percentage, so leave their counts unknown.
+    const prior =
+      previous?.rounds ??
+      (previous
+        ? [
+            {
+              score: previous.score,
+              achievedAt: previous.achievedAt,
+              legacyAccuracy: previous.accuracy,
+            },
+          ]
+        : []);
+    const rounds = [...prior, round]
       .sort((a, b) => b.score - a.score || a.achievedAt - b.achievedAt)
       .slice(0, 10);
     const best = rounds[0]!;
@@ -350,30 +356,20 @@ export async function recordSprintScore(
       variant,
       rounds,
       score: best.score,
-      accuracy: best.answered ? best.correctCount / best.answered : 0,
+      accuracy:
+        'legacyAccuracy' in best
+          ? best.legacyAccuracy
+          : best.answered
+            ? best.correctCount / best.answered
+            : 0,
       achievedAt: best.achievedAt,
     });
     return round.score > Math.max(0, previous?.score ?? 0);
   });
 }
 
-export async function clearSprintScores(moduleId: RankedModule) {
+export async function clearSprintScores(moduleId: MusicModuleId) {
   await musicDb.highScores.where('moduleId').equals(moduleId).delete();
-}
-
-export async function recordHighScore(
-  moduleId: MusicModuleId,
-  variant: string,
-  score: number,
-  accuracy: number,
-  now = Date.now(),
-  db: LacunaMusicDatabase = musicDb,
-): Promise<boolean> {
-  const key = `${moduleId}:${variant}`;
-  const existing = await db.highScores.get(key);
-  if (existing && existing.score >= score) return false;
-  await db.highScores.put({ key, moduleId, variant, score, accuracy, achievedAt: now });
-  return true;
 }
 
 export async function getHighScores(

@@ -116,7 +116,7 @@ export function ChordsDrill(props: CommonDrillProps) {
   );
 
   const recordOutcome = useCallback(
-    (correct: boolean, wrongDetail?: string) => {
+    (correct: boolean, wrongDetail?: string, guess?: string) => {
       if (correct || mode === 'fsrs') {
         playChordSequence(question);
       }
@@ -126,6 +126,23 @@ export function ChordsDrill(props: CommonDrillProps) {
           question.quality.skillId,
           {
             correct: false,
+            review: {
+              title: chordSummary(question),
+              guess,
+              example: (
+                <>
+                  <Stave
+                    clef={question.clef}
+                    fifths={question.key?.fifths ?? 0}
+                    events={[{ pitches: question.pitches, beats: 4 }]}
+                    ariaLabel="Missed chord"
+                  />
+                  <Button variant="secondary" size="sm" onClick={() => playChordSequence(question)}>
+                    Replay chord
+                  </Button>
+                </>
+              ),
+            },
             summary: 'Incorrect (−5) — try again',
             detail: wrongDetail,
           },
@@ -197,12 +214,21 @@ export function ChordsDrill(props: CommonDrillProps) {
         ? `${wrongParts[0]![0]!.toUpperCase()}${wrongParts[0]!.slice(1)} is wrong`
         : `${wrongParts.slice(0, -1).join(', ')} and ${wrongParts.at(-1)} are wrong`;
 
-    recordOutcome(false, detail);
+    recordOutcome(
+      false,
+      detail,
+      [
+        kind === 'roman' ? ROMAN_NUMERALS[selDegree!] : selRoot,
+        typePool.find((q) => q.id === selQuality)?.label,
+        INVERSION_NAMES[selInversion!],
+      ].join(' · '),
+    );
   }, [
     canCheck,
     kind,
     locked,
     mode,
+    typePool,
     question.degree,
     question.inversion,
     question.quality.id,
@@ -225,7 +251,7 @@ export function ChordsDrill(props: CommonDrillProps) {
       if (mode === 'timed') {
         setWrongQualities((prev) => new Set(prev).add(spec.id));
       }
-      recordOutcome(false);
+      recordOutcome(false, undefined, spec.label);
     },
     [locked, mode, question.quality.id, recordOutcome],
   );

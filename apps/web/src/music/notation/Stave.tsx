@@ -19,6 +19,8 @@ export interface StaveProps {
   clef: ClefId;
   /** Number of sharps (>0) or flats (<0) in the key signature. */
   fifths?: number;
+  /** An attempted signature may mix signs or skip positions. */
+  signatureSigns?: readonly { sharp: boolean; index: number }[];
   timeSignature?: readonly [3 | 4, 4];
   events?: readonly StaveEvent[];
   /** Optional second (bass) stave for grand-stave cadences. */
@@ -87,16 +89,23 @@ function renderStaffLines(x0: number, x1: number, topLineY: number, keyPrefix: s
   });
 }
 
-function renderKeySignature(clef: ClefId, fifths: number, startX: number, topLineY: number) {
-  if (fifths === 0) return null;
-  const isSharp = fifths > 0;
-  const count = Math.min(7, Math.abs(fifths));
-  const steps = isSharp ? KEY_SIG_SHARP_STEPS[clef] : KEY_SIG_FLAT_STEPS[clef];
-  const glyph = BRAVURA_GLYPHS[isSharp ? 'sharp' : 'flat']!;
-  const spacing = isSharp ? 10.5 : 9.5;
-  return Array.from({ length: count }, (_, i) => {
-    const step = steps[i]!;
-    const x = startX + i * spacing;
+function renderKeySignature(
+  clef: ClefId,
+  fifths: number,
+  startX: number,
+  topLineY: number,
+  signs?: StaveProps['signatureSigns'],
+) {
+  const symbols =
+    signs ??
+    Array.from({ length: Math.min(7, Math.abs(fifths)) }, (_, index) => ({
+      sharp: fifths > 0,
+      index,
+    }));
+  return symbols.map(({ sharp, index }, i) => {
+    const step = (sharp ? KEY_SIG_SHARP_STEPS : KEY_SIG_FLAT_STEPS)[clef][index]!;
+    const glyph = BRAVURA_GLYPHS[sharp ? 'sharp' : 'flat']!;
+    const x = startX + i * (signs || sharp ? 10.5 : 9.5);
     const y = stepY(topLineY, step);
     return (
       <path
@@ -260,6 +269,7 @@ function renderSingleEvent(
 export function Stave({
   clef,
   fifths = 0,
+  signatureSigns,
   timeSignature,
   events = [],
   bassEvents,
@@ -282,7 +292,8 @@ export function Stave({
   const clefGlyph = BRAVURA_GLYPHS[clefSpec.glyph]!;
   const clefX = leftPad + 6;
   const keySigX = clefX + 36;
-  const keySigWidth = fifths === 0 ? 0 : Math.abs(fifths) * 10.5 + 8;
+  const signCount = signatureSigns?.length ?? Math.abs(fifths);
+  const keySigWidth = signCount ? signCount * 10.5 + 8 : 0;
   const timeSigX = keySigX + keySigWidth + 4;
   const timeSigWidth = timeSignature ? 24 : 0;
   const contentStart = timeSigX + timeSigWidth + 18;
@@ -337,7 +348,7 @@ export function Stave({
         transform={glyphTransform(clefX, stepY(topY, clefSpec.anchorStep))}
         fill="hsl(var(--ink))"
       />
-      {renderKeySignature(clef, fifths, keySigX, topY)}
+      {renderKeySignature(clef, fifths, keySigX, topY, signatureSigns)}
 
       {timeSignature && (
         <g>

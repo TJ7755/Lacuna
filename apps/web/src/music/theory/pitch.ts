@@ -89,6 +89,18 @@ function pitchDiatonic(pitch: Pick<SpelledPitch, 'letter' | 'octave'>): number {
   return diatonicIndex(pitch.letter, pitch.octave);
 }
 
+export function pitchFromMidi(midi: number): SpelledPitch {
+  const semitone = midi % 12;
+  const letter =
+    LETTERS.find((l) => LETTER_SEMITONES[l] === semitone) ??
+    LETTERS.find((l) => LETTER_SEMITONES[l] === semitone - 1)!;
+  return {
+    letter,
+    octave: Math.floor(midi / 12) - 1,
+    accidental: LETTER_SEMITONES[letter] === semitone ? 0 : 1,
+  };
+}
+
 export function midiOf(pitch: SpelledPitch): number {
   return (pitch.octave + 1) * 12 + LETTER_SEMITONES[pitch.letter] + pitch.accidental;
 }

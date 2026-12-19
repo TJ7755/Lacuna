@@ -226,6 +226,57 @@ export function TranspositionDrill(props: CommonDrillProps) {
       skillId,
       {
         correct: result.ok,
+        review: result.ok
+          ? undefined
+          : {
+              title:
+                question.instrument.name +
+                ' · ' +
+                question.given.label +
+                ' → ' +
+                question.target.label,
+              example: (
+                <>
+                  <p>Question · {question.given.label}</p>
+                  <TranspositionStave
+                    clef={question.given.clef}
+                    fifths={question.given.fifths}
+                    alignedSigCount={7}
+                    timeSig={question.timeSig}
+                    rhythm={question.rhythm}
+                    notes={printPartNotes(question.given, question.timeSig, question.rhythm)}
+                    ariaLabel="Original melody"
+                  />
+                  <p>Correct answer · {formatFifthsLabel(question.target.fifths)}</p>
+                  <TranspositionStave
+                    clef={question.target.clef}
+                    fifths={question.target.fifths}
+                    alignedSigCount={7}
+                    timeSig={question.timeSig}
+                    rhythm={question.rhythm}
+                    notes={printPartNotes(question.target, question.timeSig, question.rhythm)}
+                    ariaLabel="Correct transposition"
+                  />
+                  <p>Your first answer · {formatFifthsLabel(answerFifths)}</p>
+                  <TranspositionStave
+                    clef={question.target.clef}
+                    fifths={answerFifths}
+                    alignedSigCount={7}
+                    timeSig={question.timeSig}
+                    rhythm={question.rhythm}
+                    notes={slots.map((slot, i) => ({
+                      ...slot,
+                      mark: result.marks[i] ? 'good' : 'bad',
+                    }))}
+                    sigWrong={result.sigWrong}
+                    ariaLabel="Your first transposition"
+                  />
+                  <p>
+                    {result.summary}. {result.detail}
+                  </p>
+                </>
+              ),
+            },
         summary: result.summary,
         detail: result.detail,
       },

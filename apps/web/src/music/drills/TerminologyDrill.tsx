@@ -254,18 +254,23 @@ export function TerminologyDrill(props: CommonDrillProps) {
     },
     { enabled: session.active && !session.modalOpen && !locked },
   );
-  const review = history.length > 0 && (
+  const reviewable = !define && session.active && missed && !locked ? history.slice(1) : history;
+  const review = reviewable.length > 0 && (
     <details className="term-review">
       <summary>
-        {define ? 'To revisit' : 'Mistakes this round'} ({history.length})
+        {define ? 'To revisit' : 'Mistakes this round'} ({reviewable.length})
       </summary>
-      {history.map((r, i) => (
-        <details key={i}>
+      {reviewable.map((r, i) => (
+        <details key={reviewable.length - i}>
           <summary>
             {r.term.term}
             {timed ? ' · −' + 5 * r.attempts : ''}
           </summary>
           <p>{r.term.definition}</p>
+          <p>{IGCSE_TOPICS[r.term.topicIndex]}</p>
+          {timed && missed && !locked && i === 0 && !session.active && (
+            <p>Unfinished when the round ended.</p>
+          )}
           {r.answers.length > 0 ? (
             <p>
               Your answer{r.answers.length > 1 ? 's' : ''} — {r.answers.join(', ')}
