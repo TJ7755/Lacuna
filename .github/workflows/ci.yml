@@ -35,7 +35,7 @@ jobs:
           persist-credentials: false
       - uses: ./.github/actions/setup-node
         with:
-          node-version: '24.22.1'
+          node-version: '24.24.0'
       - run: node --test scripts/check-docs.test.mjs scripts/check-browser.test.mjs scripts/check-gaps-browser-registration.test.mjs
       - run: node scripts/check-docs.mjs
 
@@ -99,7 +99,7 @@ jobs:
           - *classify-scope
           - uses: ./.github/actions/setup-node
             with:
-              node-version: '24.22.1'
+              node-version: '24.24.0'
       - uses: ./.github/actions/setup-bun
         if: steps.scope.outputs.app != 'false' || steps.scope.outputs.sites != 'false'
         with:
@@ -136,7 +136,7 @@ jobs:
       - uses: ./.github/actions/setup-node
         if: (needs.changes.outputs.app != 'false' || needs.changes.outputs.web_tests != 'false')
         with:
-          node-version: '24.22.1'
+          node-version: '24.24.0'
       - uses: ./.github/actions/setup-bun
         if: (needs.changes.outputs.app != 'false' || needs.changes.outputs.web_tests != 'false')
         with:
@@ -163,7 +163,7 @@ jobs:
       - uses: ./.github/actions/setup-node
         if: needs.changes.outputs.lint != 'false'
         with:
-          node-version: '24.22.1'
+          node-version: '24.24.0'
       - uses: ./.github/actions/setup-bun
         with:
           cache-packages: 'false'
@@ -194,7 +194,7 @@ jobs:
           persist-credentials: false
       - uses: ./.github/actions/setup-node
         with:
-          node-version: '24.22.1'
+          node-version: '24.24.0'
       - uses: ./.github/actions/setup-bun
         with:
           cache-packages: 'false'
@@ -232,7 +232,7 @@ jobs:
           persist-credentials: false
       - uses: ./.github/actions/setup-node
         with:
-          node-version: '24.22.1'
+          node-version: '24.24.0'
       - uses: ./.github/actions/setup-bun
         with:
           cache-packages: 'false'
@@ -298,7 +298,7 @@ jobs:
       - uses: ./.github/actions/setup-node
         if: needs.changes.outputs.relay != 'false'
         with:
-          node-version: '24.22.1'
+          node-version: '24.24.0'
       - uses: ./.github/actions/setup-bun
         with:
           cache-packages: 'false'
@@ -332,7 +332,7 @@ jobs:
       - uses: ./.github/actions/setup-node
         if: needs.changes.outputs.ai_mcp != 'false'
         with:
-          node-version: '24.22.1'
+          node-version: '24.24.0'
       - uses: ./.github/actions/setup-bun
         if: needs.changes.outputs.ai_mcp != 'false'
         with:
@@ -377,7 +377,7 @@ jobs:
       - uses: ./.github/actions/setup-node
         if: (needs.changes.outputs.app != 'false' || needs.changes.outputs.sites != 'false')
         with:
-          node-version: '24.22.1'
+          node-version: '24.24.0'
       - uses: ./.github/actions/setup-bun
         if: (needs.changes.outputs.app != 'false' || needs.changes.outputs.sites != 'false')
         with:
@@ -417,7 +417,7 @@ jobs:
           persist-credentials: false
       - uses: ./.github/actions/setup-node
         with:
-          node-version: '24.22.1'
+          node-version: '24.24.0'
       - uses: ./.github/actions/setup-bun
         with:
           cache-packages: 'false'
@@ -466,7 +466,7 @@ jobs:
           persist-credentials: false
       - uses: ./.github/actions/setup-node
         with:
-          node-version: '24.22.1'
+          node-version: '24.24.0'
       - uses: ./.github/actions/setup-bun
         with:
           cache-packages: 'false'
@@ -521,7 +521,7 @@ jobs:
           persist-credentials: false
       - uses: ./.github/actions/setup-node
         with:
-          node-version: '24.22.1'
+          node-version: '24.24.0'
       - uses: ./.github/actions/setup-bun
         with:
           cache-packages: 'false'
@@ -562,7 +562,7 @@ jobs:
       - uses: ./.github/actions/setup-node
         if: &image-scope (github.event_name != 'pull_request' || steps.scope.outputs.browser_ci != 'false') && (steps.scope.outputs.app != 'false' || steps.scope.outputs.sites != 'false')
         with:
-          node-version: '24.22.1'
+          node-version: '24.24.0'
       - uses: ./.github/actions/setup-bun
         if: *image-scope
         with:
@@ -639,7 +639,7 @@ jobs:
           persist-credentials: false
       - uses: ./.github/actions/setup-node
         with:
-          node-version: '24.22.1'
+          node-version: '24.24.0'
       - uses: ./.github/actions/setup-bun
         with:
           cache-packages: 'false'
@@ -745,7 +745,7 @@ jobs:
           - *classify-scope
           - uses: ./.github/actions/setup-node
             with:
-              node-version: '24.22.1'
+              node-version: '24.24.0'
       - uses: ./.github/actions/setup-bun
         if: steps.scope.outputs.windows_native != 'false'
         with:
@@ -774,7 +774,7 @@ jobs:
           persist-credentials: false
       - uses: ./.github/actions/setup-node
         with:
-          node-version: '24.22.1'
+          node-version: '24.24.0'
       - uses: ./.github/actions/setup-bun
       - run: bun install --frozen-lockfile --filter '@lacuna/desktop'
       - run: node scripts/ci-electron-runtime.mjs win32 x64
@@ -829,7 +829,7 @@ jobs:
           persist-credentials: false
       - uses: ./.github/actions/setup-node
         with:
-          node-version: '24.22.1'
+          node-version: '24.24.0'
       - uses: ./.github/actions/setup-bun
         with:
           cache-packages: 'false'
@@ -873,7 +873,7 @@ jobs:
       - uses: ./.github/actions/setup-node
         if: steps.scope.outputs.windows_native != 'false'
         with:
-          node-version: '24.22.1'
+          node-version: '24.24.0'
       - name: Download the pinned Windows upgrade baseline
         if: steps.scope.outputs.windows_native != 'false'
         id: baseline

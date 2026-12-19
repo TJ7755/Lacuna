@@ -32,7 +32,7 @@ jobs:
           persist-credentials: false
       - uses: ./.github/actions/setup-node
         with:
-          node-version: '24.22.1'
+          node-version: '24.24.0'
       - uses: ./.github/actions/setup-bun
       - run: bun install --frozen-lockfile
       - if: runner.os == 'Linux'
@@ -73,7 +73,7 @@ jobs:
           persist-credentials: false
       - uses: ./.github/actions/setup-node
         with:
-          node-version: '24.22.1'
+          node-version: '24.24.0'
       - uses: ./.github/actions/setup-bun
       - run: bun install --frozen-lockfile
       - if: runner.os == 'Windows'
@@ -97,7 +97,7 @@ jobs:
           persist-credentials: false
       - uses: ./.github/actions/setup-node
         with:
-          node-version: '24.22.1'
+          node-version: '24.24.0'
       - uses: ./.github/actions/setup-bun
       - run: bun install --frozen-lockfile
       - run: node scripts/ci-electron-runtime.mjs darwin arm64 --packaging-tools

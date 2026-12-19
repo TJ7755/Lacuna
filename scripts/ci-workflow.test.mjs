@@ -259,7 +259,7 @@ test('browser consumers install the lockfile browser and share the production ar
   assert.deepEqual(build.steps[0], checkout);
   assert.deepEqual(build.steps[1].parallel, [
     scope,
-    { uses: './.github/actions/setup-node', with: { 'node-version': '24.22.1' } },
+    { uses: './.github/actions/setup-node', with: { 'node-version': '24.24.0' } },
   ]);
   for (const step of build.steps.slice(2)) {
     assert.equal(
@@ -831,7 +831,7 @@ test('Windows evidence is selected conservatively on PRs and pushes', () => {
   assert.deepEqual(renderer.steps[0], checkout);
   assert.deepEqual(renderer.steps[1].parallel, [
     scope,
-    { uses: './.github/actions/setup-node', with: { 'node-version': '24.22.1' } },
+    { uses: './.github/actions/setup-node', with: { 'node-version': '24.24.0' } },
   ]);
   assert.equal(upgrade.needs, undefined);
   assert.deepEqual(upgrade.steps.slice(0, 2), workflow.jobs.changes.steps);
