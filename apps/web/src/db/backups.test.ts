@@ -150,6 +150,7 @@ describe('backups', () => {
   });
 
   it('takes a backup when no restore point is fresh', async () => {
+    vi.stubGlobal('Worker', undefined);
     vi.spyOn(Date, 'now').mockReturnValue(24 * 60 * 60 * 1000 + 1);
 
     await autoBackupIfStale();

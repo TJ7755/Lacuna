@@ -1,5 +1,6 @@
 import 'fake-indexeddb/auto';
 import Dexie from 'dexie';
+import { Storage } from 'happy-dom';
 import { afterEach, beforeAll, beforeEach, expect, it, vi } from 'vitest';
 import { db } from '../db/schema';
 import { createCourse, createCourseCard } from '../db/repository';
@@ -28,7 +29,7 @@ beforeAll(async () => {
   owner = await createInsightsOwner('a separate long teacher recovery phrase', shareId);
 }, 30_000);
 beforeEach(async () => {
-  localStorage.clear();
+  vi.stubGlobal('localStorage', new Storage());
   vi.stubEnv('VITE_GAPS_REPORTING_ENABLED', 'true');
   vi.stubEnv('TZ', 'UTC');
   await Dexie.delete('lacuna.insights.outbox');
@@ -45,6 +46,7 @@ beforeEach(async () => {
 afterEach(() => {
   vi.restoreAllMocks();
   vi.unstubAllEnvs();
+  vi.unstubAllGlobals();
 });
 
 it('sends no evidence for an old toggle, a disabled build or a different imported course', async () => {

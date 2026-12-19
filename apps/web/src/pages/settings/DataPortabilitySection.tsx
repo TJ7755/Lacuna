@@ -165,7 +165,11 @@ export function DataPortabilitySection({ motionMultiplier }: { motionMultiplier:
       setPending(null);
       setConfirmReplace(false);
     } catch (error) {
-      reportError(error instanceof Error ? friendlyDbError(error).message : 'Import failed.');
+      reportError(
+        error instanceof Error || error instanceof DOMException
+          ? friendlyDbError(error).message
+          : 'Import failed.',
+      );
     } finally {
       operationRef.current = false;
       setImportMode(null);

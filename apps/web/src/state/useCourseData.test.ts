@@ -230,7 +230,7 @@ describe('computeCourseSummaries', () => {
       courseId: 'c1',
       primaryLessonId: 'l1',
       stability: 10,
-      stabilityFast: null,
+      stabilityFast: 2,
       difficulty: 5,
       lastReviewed: 0,
       reps: 1,

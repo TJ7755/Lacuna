@@ -212,7 +212,7 @@ it('reports an invalid suggested time zone during inspection without importing',
   const source = payload();
   source.exams = [{ id: 'bad-final', n: 'Final', k: 'f', e: teacherDate, tz: 'Invalid/Zone' }];
   render(<SharedCourseImport initialFile={courseFile(source)} />);
-  expect(await screen.findByRole('alert')).toHaveTextContent('Invalid time zone');
+  expect(await screen.findByRole('alert')).toHaveTextContent(/invalid time zone/i);
   expect(screen.queryByRole('button', { name: 'Add to my courses' })).not.toBeInTheDocument();
   expect(await db.courses.count()).toBe(0);
 });

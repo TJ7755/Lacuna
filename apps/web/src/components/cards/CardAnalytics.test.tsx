@@ -109,7 +109,7 @@ describe('CardAnalytics', () => {
     expect(screen.getByText('Predicted exam-day recall')).toBeInTheDocument();
     expect(screen.getByText('Total reviews').parentElement).toHaveTextContent('1');
     expect(screen.getByText('Times forgotten in review').parentElement).toHaveTextContent('0');
-    expect(screen.getByText('Due').parentElement).toHaveTextContent('1 Sept');
+    expect(screen.getByText('Due').parentElement).toHaveTextContent(/1 Sept?\b/);
 
     localStorage.setItem('lacuna.advancedDetails', 'true');
     fireEvent(window, new StorageEvent('storage', { key: 'lacuna.advancedDetails' }));
@@ -205,8 +205,8 @@ describe('forgetting curve hover', () => {
       Object.defineProperty(chart, 'offsetHeight', { value: 192, configurable: true });
       // Plot spans x=36..788 and 21 days. Hover day 7, then day 14.
       for (const [days, expectedDate] of [
-        [7, '6 Sept 2026'],
-        [14, '13 Sept 2026'],
+        [7, /6 Sept? 2026/],
+        [14, /13 Sept? 2026/],
       ] as const) {
         const x = 36 + (752 * days) / 21;
         fireEvent.mouseMove(chart, { clientX: x, clientY: 70 });

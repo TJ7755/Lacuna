@@ -33,7 +33,7 @@ describe('draft storage', () => {
   });
 
   it('does not let storage cleanup failures interrupt a successful save flow', () => {
-    const remove = vi.spyOn(Storage.prototype, 'removeItem').mockImplementationOnce(() => {
+    const remove = vi.spyOn(localStorage, 'removeItem').mockImplementationOnce(() => {
       throw new Error('Storage unavailable');
     });
 
