@@ -69,7 +69,7 @@ async function verify({ run, report }) {
   if (scope.docs) bun('docs:check');
   if (scope.app) {
     bun('typecheck');
-    test('test:ci:unit');
+    bun('test:ci:unit');
     test('test:coverage');
     test('test:coverage:recovery');
     test('test:coverage:risk');
