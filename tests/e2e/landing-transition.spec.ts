@@ -13,6 +13,14 @@ test('app-entry expansion does not rerasterise a viewport mask every frame', asy
     .getByRole('region', { name: 'Revision around your exam' })
     .getByRole('link', { name: 'Start revising' });
   await expect(cta).toBeVisible();
+  // Hover first so any in-flight or receding arrow width transition would run
+  // behind the launch overlay if not stopped on click.
+  await cta.hover();
+  await expect
+    .poll(() =>
+      cta.locator('.landing-cta-arrow').evaluate((el) => el.getBoundingClientRect().width),
+    )
+    .toBeGreaterThan(0);
   await page.evaluate(() => {
     window.addEventListener('lacuna:landing-transition', () => performance.mark('landing-begin'));
     window.addEventListener('lacuna:landing-covered', () => performance.mark('landing-covered'));
@@ -22,7 +30,11 @@ test('app-entry expansion does not rerasterise a viewport mask every frame', asy
   session.on('Tracing.dataCollected', ({ value }) => {
     for (const raw of value) {
       const event = raw as unknown as TraceEvent;
-      if (typeof event.name === 'string' && typeof event.ts === 'number' && typeof event.pid === 'number') {
+      if (
+        typeof event.name === 'string' &&
+        typeof event.ts === 'number' &&
+        typeof event.pid === 'number'
+      ) {
         events.push(event);
       }
     }

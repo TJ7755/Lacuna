@@ -290,12 +290,20 @@ describe('Electron MCP companion broker interface', () => {
     await broker.start();
     const connection = await readCompanionConnectionFile(electron.userDataPath);
     const client = await openClient(connection.endpoint);
+    const closed = new Promise<void>((resolve) => {
+      if (client.socket.destroyed) {
+        resolve();
+        return;
+      }
+      client.socket.once('close', () => resolve());
+    });
     const metadataMode =
       (await stat(companionConnectionFilePath(electron.userDataPath))).mode & 0o777;
     const socketMode =
       process.platform === 'win32' ? 0o600 : (await stat(connection.endpoint)).mode & 0o777;
 
     await broker.stop();
+    await closed;
 
     // Windows does not expose Unix permission bits; the broker applies chmod on Unix only.
     if (process.platform !== 'win32') expect(metadataMode).toBe(0o600);
