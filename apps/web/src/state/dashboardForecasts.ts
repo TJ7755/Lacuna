@@ -79,8 +79,9 @@ export function dashboardForecasts(
 }
 
 /**
- * How each active course's exam-day forecast has moved from `from` to `now`, measured
- * against the same exam as its current forecast. Courses without cards have no line.
+ * How each active course's forecast has moved from `from` to `now`: measured against
+ * its fixed exam date when it has an upcoming exam, or against a rolling four-week
+ * horizon otherwise. Courses without cards have no line.
  */
 export function dashboardForecastHistories(
   courses: readonly Course[],

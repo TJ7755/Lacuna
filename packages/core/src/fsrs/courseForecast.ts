@@ -59,6 +59,10 @@ export function courseForecast(
  * A card's memory on a past day is the stability its latest review by then recorded;
  * from its latest stored review onwards the card's own state is used, so the last
  * point equals `courseForecast(...).ifStopped` even for history that predates it.
+ *
+ * Courses with a future exam are measured against that fixed exam date across the
+ * window; courses without one use a rolling horizon (`end - now` ahead of each sample)
+ * so going without reviews decays the forecast day by day.
  */
 export function examDayHistory(
   cards: readonly Card[],
@@ -74,6 +78,8 @@ export function examDayHistory(
   const sums = new Array<number>(count).fill(0);
   const unavailable = new Array<boolean>(count).fill(false);
   const model = modelOf(course.fsrsParameters);
+  const hasExam = course.examDate !== undefined && course.examDate > now;
+  const horizonOffset = end - now;
 
   const byCard = new Map<string, ReviewHistoryEntry[]>();
   for (const entry of history) {
@@ -113,7 +119,8 @@ export function examDayHistory(
       while (index + 1 < states.length && states[index + 1].at <= times[k]) index++;
       if (index < 0) continue;
       const state = states[index];
-      const prediction = forgettingCurve(Math.max(end - state.at, 0) / MS_PER_DAY, state, model);
+      const target = hasExam ? end : times[k] + horizonOffset;
+      const prediction = forgettingCurve(Math.max(target - state.at, 0) / MS_PER_DAY, state, model);
       if (prediction === null) unavailable[k] = true;
       else sums[k] += prediction;
     }
