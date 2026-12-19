@@ -1,4 +1,5 @@
 import 'fake-indexeddb/auto';
+import Dexie from 'dexie';
 import { afterEach, describe, expect, it } from 'vitest';
 import {
   createMusicDbForTests,
@@ -29,6 +30,49 @@ afterEach(async () => {
 });
 
 describe('music FSRS-7 store', () => {
+  it('combines old key filters on upgrade and backup import without losing the task best', async () => {
+    const db = freshDb();
+    const old = new Dexie(db.name);
+    old.version(1).stores({
+      highScores: 'key, moduleId, score',
+      skills: 'id, moduleId, due, state',
+      reviews: '++id, skillId, moduleId, timestamp',
+      settings: 'id',
+    });
+    const row = (variant: string, score: number) => ({
+      key: 'key-signatures:' + variant,
+      moduleId: 'key-signatures' as const,
+      variant,
+      score,
+      accuracy: 0.8,
+      achievedAt: 2,
+    });
+    const previous = [
+      row('Write · both', 80),
+      row('Write · minor', 100),
+      row('Write · major', 90),
+      row('Name · both', 60),
+    ];
+    await old.table('highScores').bulkPut(previous);
+    old.close();
+    expect((await getHighScores('key-signatures', db)).map((r) => [r.variant, r.score])).toEqual([
+      ['Write', 100],
+      ['Name', 60],
+    ]);
+    const round = { score: 95, answered: 11, correctCount: 10, achievedAt: 3 };
+    expect(await recordSprintScore('key-signatures', 'Write', round, db)).toBe(false);
+    const backup = await exportMusicBackup(db);
+    const restored = freshDb();
+    await importMusicBackup(
+      { ...backup, highScores: [...previous, { ...row('Write', 95), rounds: [round] }] },
+      restored,
+    );
+    const rows = await getHighScores('key-signatures', restored);
+    expect(rows).toEqual(await getHighScores('key-signatures', db));
+    expect(rows[0]?.rounds?.map((r) => r.score)).toEqual([100, 95, 90, 80]);
+    expect(rows[0]?.accuracy).toBe(0.8);
+  });
+
   it('ranks the two listening boards separately and keeps first-try accuracy', async () => {
     const db = freshDb();
     for (const moduleId of ['orchestral', 'world'] as const) {

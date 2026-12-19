@@ -90,6 +90,9 @@ class LacunaMusicDatabase extends Dexie {
       highScores: 'key, moduleId, score',
       settings: 'id',
     });
+    this.version(2)
+      .stores({})
+      .upgrade((tx) => mergeKeyScores(tx.table('highScores')));
   }
 }
 
@@ -325,6 +328,55 @@ export async function getOverviewStats(
   };
 }
 
+type RankedRound = NonNullable<MusicHighScore['rounds']>[number];
+
+function pastRounds(row: MusicHighScore): RankedRound[] {
+  // Earlier personal bests stored only a percentage. Leave the counts unknown.
+  return (
+    row.rounds ?? [{ score: row.score, achievedAt: row.achievedAt, legacyAccuracy: row.accuracy }]
+  );
+}
+
+function leaderboard(
+  moduleId: MusicModuleId,
+  variant: string,
+  entries: RankedRound[],
+): MusicHighScore {
+  const rounds = entries
+    .sort((a, b) => b.score - a.score || a.achievedAt - b.achievedAt)
+    .slice(0, 10);
+  const best = rounds[0]!;
+  return {
+    key: moduleId + ':' + variant,
+    moduleId,
+    variant,
+    rounds,
+    score: best.score,
+    accuracy:
+      'legacyAccuracy' in best
+        ? best.legacyAccuracy
+        : best.answered
+          ? best.correctCount / best.answered
+          : 0,
+    achievedAt: best.achievedAt,
+  };
+}
+
+async function mergeKeyScores(table: Table<MusicHighScore, string>) {
+  const rows = await table.where('moduleId').equals('key-signatures').toArray();
+  for (const task of ['Write', 'Name']) {
+    const old = rows.filter((row) =>
+      ['both', 'major', 'minor'].some((mode) => row.variant === task + ' · ' + mode),
+    );
+    if (!old.length) continue;
+    const current = rows.find((row) => row.variant === task);
+    const rounds = old.flatMap(pastRounds);
+    if (current) rounds.push(...pastRounds(current));
+    await table.put(leaderboard('key-signatures', task, rounds));
+    await table.bulkDelete(old.map((row) => row.key));
+  }
+}
+
 export async function recordSprintScore(
   moduleId: MusicModuleId,
   variant: string,
@@ -334,36 +386,8 @@ export async function recordSprintScore(
   const key = moduleId + ':' + variant;
   return db.transaction('rw', db.highScores, async () => {
     const previous = await db.highScores.get(key);
-    // Older personal bests only stored a percentage, so leave their counts unknown.
-    const prior =
-      previous?.rounds ??
-      (previous
-        ? [
-            {
-              score: previous.score,
-              achievedAt: previous.achievedAt,
-              legacyAccuracy: previous.accuracy,
-            },
-          ]
-        : []);
-    const rounds = [...prior, round]
-      .sort((a, b) => b.score - a.score || a.achievedAt - b.achievedAt)
-      .slice(0, 10);
-    const best = rounds[0]!;
-    await db.highScores.put({
-      key,
-      moduleId,
-      variant,
-      rounds,
-      score: best.score,
-      accuracy:
-        'legacyAccuracy' in best
-          ? best.legacyAccuracy
-          : best.answered
-            ? best.correctCount / best.answered
-            : 0,
-      achievedAt: best.achievedAt,
-    });
+    const prior = previous ? pastRounds(previous) : [];
+    await db.highScores.put(leaderboard(moduleId, variant, [...prior, round]));
     return round.score > Math.max(0, previous?.score ?? 0);
   });
 }
@@ -417,5 +441,6 @@ export async function importMusicBackup(
     if (payload.skills.length) await db.skills.bulkPut(payload.skills);
     if (payload.reviews.length) await db.reviews.bulkPut(payload.reviews);
     if (payload.highScores.length) await db.highScores.bulkPut(payload.highScores);
+    await mergeKeyScores(db.highScores);
   });
 }

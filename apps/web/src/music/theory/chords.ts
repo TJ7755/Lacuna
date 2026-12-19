@@ -2,7 +2,7 @@ import {
   formatPitch,
   midiOf,
   pickRandom,
-  pitchFromMidi,
+  spellEarRoot,
   shuffle,
   staffStep,
   transposeSpelled,
@@ -314,7 +314,7 @@ export function generateChordQuestion(options: {
   if (options.kind === 'ear') {
     const quality = options.quality ?? pickRandom(pool, rng);
     const inversion = Math.floor(rng() * (quality.isSeventh ? 4 : 3)) as ChordInversion;
-    const root = pitchFromMidi(50 + Math.floor(rng() * 10));
+    const root = spellEarRoot(50 + Math.floor(rng() * 10), quality.intervals);
     const pitches = buildInvertedChord(root, quality, inversion);
     return {
       kind: 'ear',

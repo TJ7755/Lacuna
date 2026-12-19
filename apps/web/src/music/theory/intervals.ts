@@ -2,7 +2,7 @@ import {
   LETTERS,
   LETTER_SEMITONES,
   pickRandom,
-  pitchFromMidi,
+  spellEarRoot,
   shuffle,
   staffStep,
   transposeSpelled,
@@ -401,10 +401,13 @@ export function generateIntervalQuestion(options: {
     // Sample sounds uniformly. Enharmonic spellings must not make a sound more likely.
     const earSpec =
       earPool.find((e) => e.semitones === options.spec?.semitones) ?? pickRandom(earPool, rng);
-    const spec = options.spec ?? pool.find((s) => s.id === earSpec.skillId)!;
+    // Keep the due skill for scheduling, but spell the notes as the audible answer.
+    // For instance, a diminished third sounds like a major second.
+    const spelling = pool.find((s) => s.id === earSpec.skillId)!;
+    const spec = options.spec ?? spelling;
     const midi = 50 + Math.floor(rng() * 12);
-    const lower = pitchFromMidi(midi);
-    const upper = transposeSpelled(lower, spec.diatonic, spec.semitones);
+    const lower = spellEarRoot(midi, [[spelling.diatonic, spelling.semitones]]);
+    const upper = transposeSpelled(lower, spelling.diatonic, spelling.semitones);
     return {
       spec,
       earSpec,
