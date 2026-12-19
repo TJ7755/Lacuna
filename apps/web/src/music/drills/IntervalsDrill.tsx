@@ -103,11 +103,13 @@ export function IntervalsDrill(props: CommonDrillProps) {
         nextQ = generateIntervalQuestion({
           spec: forced,
           harder: nextHarder,
+          byEar: nextTaskMode === 'ear',
           requireKeyboardUpper: nextTaskMode === 'write',
         });
       } else {
         nextQ = generateIntervalQuestion({
           harder: nextHarder,
+          byEar: nextTaskMode === 'ear',
           requireKeyboardUpper: nextTaskMode === 'write',
         });
       }
@@ -120,7 +122,7 @@ export function IntervalsDrill(props: CommonDrillProps) {
   );
 
   const recordOutcome = useCallback(
-    (correct: boolean, wrongSummary?: string, wrongDetail?: string) => {
+    (correct: boolean, wrongSummary?: string, wrongDetail?: string, guess?: string) => {
       if (correct || mode === 'fsrs') {
         playInterval(question);
       }
@@ -130,6 +132,32 @@ export function IntervalsDrill(props: CommonDrillProps) {
           question.spec.id,
           {
             correct: false,
+            review: {
+              title: taskMode === 'ear' ? question.earSpec.name : question.spec.name,
+              guess,
+              example: (
+                <>
+                  <Stave
+                    clef={question.clef}
+                    events={
+                      question.melodic
+                        ? [
+                            { pitches: [question.lower], beats: 4 },
+                            { pitches: [question.upper], beats: 4 },
+                          ]
+                        : [{ pitches: [question.lower, question.upper], beats: 4 }]
+                    }
+                    ariaLabel="Correct interval"
+                  />
+                  <p>
+                    {formatPitch(question.lower, true)} → {formatPitch(question.upper, true)}
+                  </p>
+                  <Button variant="secondary" size="sm" onClick={() => playInterval(question)}>
+                    Replay interval
+                  </Button>
+                </>
+              ),
+            },
             summary: wrongSummary ?? 'Incorrect (−5) — try again',
             detail: wrongDetail,
           },
@@ -182,7 +210,12 @@ export function IntervalsDrill(props: CommonDrillProps) {
       detail = 'The quality is wrong';
     }
 
-    recordOutcome(false, 'Incorrect (−5) — try again', detail);
+    recordOutcome(
+      false,
+      'Incorrect (−5) — try again',
+      detail,
+      INTERVAL_QUALITIES.find((q) => q.id === selQual)?.label + ' ' + INTERVAL_NUM_LABELS[selNum],
+    );
   }, [locked, mode, question.spec.number, question.spec.quality, recordOutcome, selNum, selQual]);
 
   const handleWriteSelect = useCallback(
@@ -207,7 +240,7 @@ export function IntervalsDrill(props: CommonDrillProps) {
         hint = 'Right sound, wrong letter name — count the letters';
       }
 
-      recordOutcome(false, 'Incorrect (−5) — try again', hint);
+      recordOutcome(false, 'Incorrect (−5) — try again', hint, chosen);
     },
     [locked, mode, question.upperAscii, recordOutcome],
   );
@@ -223,7 +256,7 @@ export function IntervalsDrill(props: CommonDrillProps) {
       if (mode === 'timed') {
         setWrongEars((prev) => new Set(prev).add(spec.id));
       }
-      recordOutcome(false, 'Incorrect (−5) — try again');
+      recordOutcome(false, 'Incorrect (−5) — try again', undefined, spec.name);
     },
     [locked, mode, question.earSpec.semitones, recordOutcome],
   );

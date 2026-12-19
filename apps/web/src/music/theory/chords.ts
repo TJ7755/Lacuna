@@ -2,6 +2,7 @@ import {
   formatPitch,
   midiOf,
   pickRandom,
+  spellEarRoot,
   shuffle,
   staffStep,
   transposeSpelled,
@@ -310,6 +311,22 @@ export function generateChordQuestion(options: {
   const rng = options.rng ?? Math.random;
   const pool = qualitiesForScope(options.scope);
 
+  if (options.kind === 'ear') {
+    const quality = options.quality ?? pickRandom(pool, rng);
+    const inversion = Math.floor(rng() * (quality.isSeventh ? 4 : 3)) as ChordInversion;
+    const root = spellEarRoot(50 + Math.floor(rng() * 10), quality.intervals);
+    const pitches = buildInvertedChord(root, quality, inversion);
+    return {
+      kind: 'ear',
+      quality,
+      root,
+      rootAscii: asciiOf(root),
+      inversion,
+      pitches,
+      midis: pitches.map(midiOf),
+      clef: midiOf(pitches[0]!) < 57 ? 'bass' : 'treble',
+    };
+  }
   if (options.kind === 'roman') {
     const majorKeys = keysForFilter({ modeFilter: 'major', maxFifths: 4 });
     const minorKeys = keysForFilter({ modeFilter: 'minor', maxFifths: 4 });

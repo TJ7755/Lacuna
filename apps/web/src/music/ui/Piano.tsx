@@ -5,7 +5,21 @@ import { freqOfMidi, LETTERS, LETTER_SEMITONES, type Letter } from '../theory/pi
 import { useMusicShortcuts } from './useMusicShortcuts';
 
 const bindings = 'AWSEDFTGYHUJK';
-const pitches = ['C', 'C♯', 'D', 'D♯', 'E', 'F', 'F♯', 'G', 'G♯', 'A', 'A♯', 'B', 'C'];
+export const pianoPitchNames = [
+  'C',
+  'C♯',
+  'D',
+  'D♯',
+  'E',
+  'F',
+  'F♯',
+  'G',
+  'G♯',
+  'A',
+  'A♯',
+  'B',
+  'C',
+];
 const BLACK_LABELS: Readonly<Record<number, readonly [string, string]>> = {
   1: ['C♯', 'D♭'],
   3: ['D♯', 'E♭'],
@@ -220,7 +234,7 @@ export function PianoKeys({
       aria-label={drillMode ? 'Name the note' : 'Piano'}
     >
       {slots.map(({ letter, note, pc, octOffset }) => {
-        const sharp = (drillMode || note < 12) && pitches[pc + 1]?.includes('♯');
+        const sharp = (drillMode || note < 12) && pianoPitchNames[pc + 1]?.includes('♯');
         const blackNote = note + 1;
         const blackPc = pc + 1;
         const blackPair = BLACK_LABELS[blackPc];
@@ -228,8 +242,8 @@ export function PianoKeys({
         const blackTitle = drillMode
           ? blackPair
             ? `${blackPair[0]} / ${blackPair[1]}`
-            : pitches[blackPc]!
-          : pitches[blackPc]! + (octave + octOffset);
+            : pianoPitchNames[blackPc]!
+          : pianoPitchNames[blackPc]! + (octave + octOffset);
         const whiteActive =
           active !== undefined && (drillMode && octaves > 1 ? pc === active : active === note);
         const blackActive =
@@ -335,7 +349,7 @@ export function Piano({ enabled }: { enabled: boolean }) {
         <div className="speaker" />
         <div className="pitch-display" data-playing={playing}>
           <strong>
-            {pitches[note]}
+            {pianoPitchNames[note]}
             {note === 12 ? octave + 1 : octave}
           </strong>
           <svg viewBox="0 0 150 32" aria-hidden="true" preserveAspectRatio="none">

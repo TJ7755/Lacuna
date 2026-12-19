@@ -1,6 +1,7 @@
 import 'fake-indexeddb/auto';
 import { act, cleanup, renderHook, waitFor } from '@testing-library/react';
 import { afterEach, describe, expect, it, vi } from 'vitest';
+import { pianoSynth } from '../audio/pianoSynth';
 import { musicDb } from '../store/musicDb';
 import { stepSplitPianoCursor } from './Piano';
 import { useDrillSession, type CommonDrillProps } from './useDrillSession';
@@ -29,6 +30,41 @@ afterEach(async () => {
 });
 
 describe('music practice', () => {
+  it('keeps the first attempt, charges every retry and only reveals an unfinished answer at the end', async () => {
+    const { result } = session('timed', true);
+    act(() => result.current.start());
+    for (const guess of ['C', 'C', 'D']) {
+      act(() =>
+        result.current.answer(
+          'term:test',
+          { correct: false, summary: 'Try again', review: { title: 'E', guess, example: guess } },
+          vi.fn(),
+        ),
+      );
+      expect(result.current.mistakes).toHaveLength(0);
+    }
+    act(() => result.current.sprint.end());
+    expect(result.current.mistakes).toMatchObject([
+      { title: 'E', guesses: ['C', 'D'], attempts: 3, example: 'C', done: false },
+    ]);
+    expect(result.current.sprint).toMatchObject({ score: -15, answered: 0, correctCount: 0 });
+    await waitFor(async () => expect(await musicDb.highScores.count()).toBe(1));
+    act(() => result.current.start());
+    expect(result.current.mistakes).toHaveLength(0);
+  });
+  it('sounds the end cue once on expiry and stays quiet when ended early', async () => {
+    vi.useFakeTimers();
+    const cue = vi.spyOn(pianoSynth, 'timeUp');
+    const { result } = session('timed', true);
+    act(() => result.current.start());
+    act(() => result.current.sprint.end());
+    expect(cue).not.toHaveBeenCalled();
+    act(() => result.current.start());
+    await act(async () => vi.advanceTimersByTimeAsync(61000));
+    expect(cue).toHaveBeenCalledOnce();
+    expect(result.current.sprint.phase).toBe('summary');
+  });
+
   it('keeps the definition and save error visible when immediate advance races a failed write', async () => {
     vi.spyOn(musicDb.skills, 'put').mockRejectedValueOnce(new Error('Storage full'));
     const { result } = session('fsrs');
@@ -152,7 +188,7 @@ describe('music practice', () => {
       result.current.answer('note:treble:staff', { correct: true, summary: 'Correct' }, next),
     );
     expect(result.current.locked).toBe(true);
-    expect(result.current.sprint.score).toBe(5);
+    expect(result.current.sprint).toMatchObject({ score: 5, answered: 1, correctCount: 0 });
     await act(() => vi.advanceTimersByTimeAsync(200));
     expect(next).not.toHaveBeenCalled();
     await act(() => vi.advanceTimersByTimeAsync(60));

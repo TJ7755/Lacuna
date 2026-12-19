@@ -75,7 +75,7 @@ export function KeySignaturesDrill(props: CommonDrillProps) {
   const session = useDrillSession(
     props,
     'key-signatures',
-    `${taskMode === 'name' ? 'Name' : 'Write'} · ${modeFilter}`,
+    taskMode === 'name' ? 'Name' : 'Write',
     60,
     { retryOnWrong: true },
   );
@@ -114,7 +114,7 @@ export function KeySignaturesDrill(props: CommonDrillProps) {
   );
 
   const submitResult = useCallback(
-    (correct: boolean, wrongTonic?: string) => {
+    (correct: boolean, wrongTonic?: string, given: readonly string[] = []) => {
       if (!correct && mode === 'timed') {
         if (wrongTonic) {
           setWrongKeys((prev) => new Set(prev).add(wrongTonic));
@@ -123,6 +123,42 @@ export function KeySignaturesDrill(props: CommonDrillProps) {
           question.key.id,
           {
             correct: false,
+            review: {
+              title: question.key.name,
+              guess: wrongTonic
+                ? prettyAcc(wrongTonic) + ' ' + question.key.mode
+                : formatAccList(given),
+              example: (
+                <>
+                  <Stave
+                    clef={wrongTonic ? question.clef : 'treble'}
+                    fifths={question.key.fifths}
+                    ariaLabel="Correct key signature"
+                  />
+                  {!wrongTonic && (
+                    <>
+                      <p>Your first answer</p>
+                      <Stave
+                        clef="treble"
+                        signatureSigns={[...SHARPS, ...FLATS]
+                          .filter((n) => given.includes(n))
+                          .map((n) => ({
+                            sharp: n.endsWith('#'),
+                            index: (n.endsWith('#') ? SHARPS : FLATS).findIndex(
+                              (sign) => sign === n,
+                            ),
+                          }))}
+                        ariaLabel="Your first key signature"
+                      />
+                    </>
+                  )}
+                  <p>
+                    {describeFifths(question.key.fifths)} ·{' '}
+                    {formatAccList(expectedAccidentals(question.key.fifths))}
+                  </p>
+                </>
+              ),
+            },
             summary: 'Incorrect (−5) — try again',
           },
           () => void loadNext(modeFilter, includeSeven, question.key.id),
@@ -147,7 +183,7 @@ export function KeySignaturesDrill(props: CommonDrillProps) {
         () => void loadNext(modeFilter, includeSeven, question.key.id),
       );
     },
-    [answer, includeSeven, loadNext, mode, modeFilter, question.key, taskMode],
+    [answer, includeSeven, loadNext, mode, modeFilter, question, taskMode],
   );
 
   const toggleAcc = useCallback(
@@ -170,7 +206,7 @@ export function KeySignaturesDrill(props: CommonDrillProps) {
       const expected = expectedAccidentals(question.key.fifths);
       const given = forceNone ? [] : [...selectedAccs];
       const correct = given.length === expected.length && expected.every((n) => given.includes(n));
-      submitResult(correct);
+      submitResult(correct, undefined, given);
     },
     [locked, question.key.fifths, selectedAccs, submitResult],
   );

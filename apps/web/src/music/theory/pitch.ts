@@ -89,6 +89,26 @@ function pitchDiatonic(pitch: Pick<SpelledPitch, 'letter' | 'octave'>): number {
   return diatonicIndex(pitch.letter, pitch.octave);
 }
 
+// Choose the spelling after sampling so the stave never needs a double accidental.
+export function spellEarRoot(
+  midi: number,
+  intervals: readonly (readonly [number, number])[],
+): SpelledPitch {
+  for (const accidental of [0, 1, -1] as const) {
+    const natural = midi - accidental;
+    const letter = LETTERS.find((l) => LETTER_SEMITONES[l] === natural % 12);
+    if (!letter) continue;
+    const root = { letter, octave: Math.floor(natural / 12) - 1, accidental };
+    if (
+      intervals.every(
+        ([steps, semitones]) => Math.abs(transposeSpelled(root, steps, semitones).accidental) <= 1,
+      )
+    )
+      return root;
+  }
+  throw new Error('No single-accidental spelling for this question');
+}
+
 export function midiOf(pitch: SpelledPitch): number {
   return (pitch.octave + 1) * 12 + LETTER_SEMITONES[pitch.letter] + pitch.accidental;
 }

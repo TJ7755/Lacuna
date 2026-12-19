@@ -1,5 +1,5 @@
-import { useCallback, useEffect, useRef, useState } from 'react';
-import { recordSkillReview } from '../store/musicDb';
+import { type ReactNode, useCallback, useEffect, useRef, useState } from 'react';
+import { recordSkillReview, type MusicHighScore } from '../store/musicDb';
 import type { MusicModuleId } from '../store/musicCourse';
 import type { PracticeMode } from './DrillShell';
 import { useTimedSprint } from './useTimedSprint';
@@ -11,10 +11,24 @@ export interface CommonDrillProps {
   onProgressChange: () => void;
   modalOpen: boolean;
   initialSkillId?: string;
+  scores?: readonly MusicHighScore[];
   onExit: () => void;
 }
 
+interface Review {
+  title: string;
+  guess?: string;
+  example: ReactNode;
+}
+
+interface Mistake extends Review {
+  attempts: number;
+  guesses: string[];
+  done: boolean;
+}
+
 export interface DrillFeedback {
+  review?: Review;
   correct: boolean;
   summary: string;
   detail?: string;
@@ -22,7 +36,7 @@ export interface DrillFeedback {
 }
 
 export function useDrillSession(
-  { mode, modalOpen: toolOpen, onModeChange, onProgressChange, onExit }: CommonDrillProps,
+  { mode, scores, modalOpen: toolOpen, onModeChange, onProgressChange, onExit }: CommonDrillProps,
   moduleId: MusicModuleId,
   variant: string,
   duration: number,
@@ -32,6 +46,7 @@ export function useDrillSession(
   const sprint = useTimedSprint(moduleId, variant, duration, onProgressChange);
   const [feedback, setFeedback] = useState<DrillFeedback | null>(null);
   const [locked, setLocked] = useState(false);
+  const [mistakes, setMistakes] = useState<Mistake[]>([]);
   const missed = useRef(false);
   const shownAt = useRef(Date.now());
   const next = useRef<(() => void) | null>(null);
@@ -87,12 +102,29 @@ export function useDrillSession(
     (id: string, result: DrillFeedback, proceed: () => void) => {
       if (!active || next.current) return;
       if (mode === 'timed') {
-        if (options?.retryForMastery)
-          sprint.recordAnswer(result.correct, {
-            firstTry: !missed.current,
-            completed: result.correct || Boolean(result.gaveUp),
+        const firstTry = !missed.current;
+        const completed = result.correct || Boolean(result.gaveUp) || !retryOnWrong;
+        if (!sprint.recordAnswer(result.correct, { firstTry, completed })) return;
+        const review = result.review;
+        if (!result.correct && review) {
+          setMistakes((items) => {
+            const last = items[0];
+            const current =
+              firstTry || !last ? { ...review, guesses: [], attempts: 0, done: false } : last;
+            const guesses =
+              review.guess && !current.guesses.includes(review.guess)
+                ? [...current.guesses, review.guess]
+                : current.guesses;
+            return [
+              { ...current, attempts: current.attempts + 1, guesses, done: completed },
+              ...items.slice(firstTry ? 0 : 1),
+            ];
           });
-        else sprint.recordAnswer(result.correct);
+        } else if (!firstTry && completed) {
+          setMistakes((items) =>
+            items[0] ? [{ ...items[0], done: true }, ...items.slice(1)] : items,
+          );
+        }
         if (!result.correct && !result.gaveUp && retryOnWrong) {
           missed.current = true;
           setFeedback(result);
@@ -142,6 +174,7 @@ export function useDrillSession(
   }
 
   function start() {
+    setMistakes([]);
     if (mode === 'timed') sprint.start();
     else setStudying(true);
   }
@@ -180,12 +213,17 @@ export function useDrillSession(
     locked,
     reset,
     feedback,
+    mistakes: mode === 'timed' ? mistakes.filter((item) => item.done || !active) : [],
     retryForMastery: options?.retryForMastery,
     clearFeedback: () => setFeedback(null),
     answer,
     start,
     configure,
     variant,
+    best: Math.max(
+      0,
+      scores?.find((s) => s.moduleId === moduleId && s.variant === variant)?.score ?? 0,
+    ),
     optionsOpen,
     setOptionsOpen,
     advance,

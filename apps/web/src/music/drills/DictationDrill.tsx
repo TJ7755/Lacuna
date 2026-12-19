@@ -269,6 +269,8 @@ export function DictationDrill(props: CommonDrillProps) {
     },
     { enabled: session.active && !locked && !session.modalOpen },
   );
+  const reviewable =
+    session.active && !locked && mistakes[0]?.q === q ? mistakes.slice(1) : mistakes;
   const bar = playing?.q === q ? playing.bar : -1;
   return (
     <DrillShell
@@ -433,15 +435,16 @@ export function DictationDrill(props: CommonDrillProps) {
         </div>
       }
       history={
-        mistakes.length > 0 && (
+        reviewable.length > 0 && (
           <details className="dict-history">
-            <summary>Mistakes this round ({mistakes.length})</summary>
-            {mistakes.map(({ q: past, first, attempts }, i) => (
-              <article key={mistakes.length - i}>
-                <p>
+            <summary>Mistakes this round ({reviewable.length})</summary>
+            {reviewable.map(({ q: past, first, attempts }, i) => (
+              <details key={reviewable.length - i}>
+                <summary>
                   {past.key.name} · {past.timeSig} · First attempt{' '}
                   {mode === 'timed' && '(−' + 5 * attempts + ')'}
-                </p>
+                </summary>
+                {past === q && !locked && <p>Unfinished when the round ended.</p>}
                 <Score
                   q={past}
                   notes={[
@@ -464,7 +467,7 @@ export function DictationDrill(props: CommonDrillProps) {
                 <Button variant="secondary" onClick={() => play(past)}>
                   Play phrase
                 </Button>
-              </article>
+              </details>
             ))}
           </details>
         )

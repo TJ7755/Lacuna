@@ -1,4 +1,4 @@
-import { PianoKeys } from '../ui/Piano';
+import { PianoKeys, pianoPitchNames } from '../ui/Piano';
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { Button } from '../../components/ui/Button';
 import { SegmentedPills } from '../../components/ui/SegmentedPills';
@@ -121,6 +121,23 @@ export function NoteReadingDrill(props: CommonDrillProps) {
         question.skillId,
         {
           correct,
+          review: correct
+            ? undefined
+            : {
+                title: formatPitch(question.pitch, true) + ' · ' + CLEFS[question.clef].label,
+                guess: pianoPitchNames[pitchClass],
+                example: (
+                  <>
+                    <Stave
+                      clef={question.clef}
+                      fifths={question.fifths}
+                      events={[{ pitches: [question.pitch], beats: 4 }]}
+                      ariaLabel="Missed note"
+                    />
+                    <p>{noteReadingMistakeHint(question)}</p>
+                  </>
+                ),
+              },
           summary,
           detail,
         },

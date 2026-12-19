@@ -27,6 +27,56 @@ import {
 import { generateNoteReadingQuestion, noteReadingMistakeHint, pitchClassOf } from './noteReading';
 
 describe('music theory engines', () => {
+  it('gives each audible interval one equal slice of the pool across the reference register', () => {
+    for (const harder of [false, true]) {
+      const pool = earIntervalsForDifficulty(harder);
+      pool.forEach((sound, i) => {
+        for (let midi = 50; midi <= 61; midi++) {
+          const rolls = [(i + 0.5) / pool.length, (midi - 50 + 0.5) / 12];
+          const q = generateIntervalQuestion({ harder, byEar: true, rng: () => rolls.shift()! });
+          expect(q.earSpec).toEqual(sound);
+          expect(Math.abs(q.upper.accidental)).toBeLessThanOrEqual(1);
+          expect(midiOf(q.lower)).toBe(midi);
+          expect(midiOf(q.upper)).toBe(midi + sound.semitones);
+        }
+      });
+    }
+  });
+  it('retains the scheduled skill and renders every ear interval without double accidentals', () => {
+    for (const spec of INTERVAL_SPECS) {
+      for (let i = 0; i < 12; i++) {
+        const q = generateIntervalQuestion({
+          spec,
+          byEar: true,
+          harder: true,
+          rng: () => (i + 0.5) / 12,
+        });
+        expect(q.spec.id).toBe(spec.id);
+        expect(midiOf(q.upper) - midiOf(q.lower)).toBe(spec.semitones);
+        expect(Math.abs(q.upper.accidental)).toBeLessThanOrEqual(1);
+      }
+    }
+  });
+  it('plays each chord inversion above roots from D3 to B3', () => {
+    for (const quality of CHORD_QUALITIES) {
+      const count = quality.intervals.length;
+      for (let inv = 0; inv < count; inv++) {
+        for (let midi = 50; midi <= 59; midi++) {
+          const rolls = [(inv + 0.5) / count, (midi - 50 + 0.5) / 10];
+          const q = generateChordQuestion({
+            kind: 'ear',
+            scope: 'both',
+            quality,
+            rng: () => rolls.shift()!,
+          });
+          expect(q.pitches.every((p) => Math.abs(p.accidental) <= 1)).toBe(true);
+          const notes = quality.intervals.map(([, steps]) => midi + steps);
+          expect(q.midis).toEqual([...notes.slice(inv), ...notes.slice(0, inv).map((n) => n + 12)]);
+        }
+      }
+    }
+  });
+
   it('computes exact spelled transposition and MIDI values', () => {
     const c4 = { letter: 'C' as const, accidental: 0 as const, octave: 4 };
     expect(midiOf(c4)).toBe(60);

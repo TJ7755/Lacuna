@@ -6,7 +6,6 @@ import { SegmentedPills } from '../../components/ui/SegmentedPills';
 import { toDateTimeLocalValue } from '../../utils/datetime';
 import { Button } from '../../components/ui/Button';
 import {
-  rankedModules,
   clearSprintScores,
   exportMusicBackup,
   importMusicBackup,
@@ -200,7 +199,9 @@ export function HighScores({
   scores: readonly MusicHighScore[];
   onChange: () => Promise<void>;
 }) {
-  const [confirmClear, setConfirmClear] = useState<(typeof rankedModules)[number] | null>(null);
+  const [confirmClear, setConfirmClear] = useState<(typeof MUSIC_MODULES)[number]['id'] | null>(
+    null,
+  );
   return (
     <div className="px-6 py-5">
       {scores.length === 0 ? (
@@ -231,7 +232,9 @@ export function HighScores({
                               ? 'Terms'
                               : row.moduleId === 'dictation'
                                 ? 'Phrases'
-                                : 'Clips'}
+                                : row.moduleId === 'orchestral' || row.moduleId === 'world'
+                                  ? 'Clips'
+                                  : 'Questions'}
                           </th>
                           <th>First try</th>
                           <th>Completed</th>
@@ -241,8 +244,8 @@ export function HighScores({
                         {row.rounds.map((r, i) => (
                           <tr key={i}>
                             <td>{r.score}</td>
-                            <td>{r.answered}</td>
-                            <td>{r.correctCount}</td>
+                            <td>{'answered' in r ? r.answered : '—'}</td>
+                            <td>{'correctCount' in r ? r.correctCount : '—'}</td>
                             <td>
                               {new Date(r.achievedAt).toLocaleString('en-GB', {
                                 dateStyle: 'medium',
@@ -276,8 +279,7 @@ export function HighScores({
               </li>
             );
           })}
-          {rankedModules.map((id) => {
-            const label = MUSIC_MODULES.find((m) => m.id === id)?.title;
+          {MUSIC_MODULES.map(({ id, title: label }) => {
             return (
               scores.some((s) => s.moduleId === id) && (
                 <li key={id}>

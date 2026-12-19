@@ -32,7 +32,9 @@ for (const reducedMotion of ['no-preference', 'reduce'] as const) {
     await expect(bass).toHaveCount(0);
     const key = page.locator('.answers .ivory').first();
     await key.click();
-    await button('Pause').click();
+    // A correct note advances in 350 ms, sometimes before the button finishes animating.
+    await page.keyboard.press('p');
+    await expect(button('Resume')).toBeVisible();
     await settings.click();
     await page.keyboard.press('Escape');
     await expect(button('Resume')).toBeVisible();
@@ -72,3 +74,29 @@ for (const reducedMotion of ['no-preference', 'reduce'] as const) {
     await expect(button('Note Reading')).toBeVisible();
   });
 }
+
+test('a sprint keeps the first wrong signature and counts each penalty', async ({ page }) => {
+  await page.addInitScript(() => localStorage.setItem('lacuna-seeded', '1'));
+  await page.goto('/#/music/key-signatures');
+  await page.getByText('Timed', { exact: true }).click();
+  await page.getByRole('button', { name: 'Start sprint' }).click();
+  // A signature with both sharps and flats is wrong in every key.
+  const sharps = page.getByRole('group', { name: 'Sharps' });
+  await sharps.getByText('C♯').click();
+  await page.getByRole('group', { name: 'Flats' }).getByText('D♭').click();
+  const check = page.getByRole('button', { name: 'Check', exact: true });
+  await check.click();
+  await sharps.getByText('F♯').click();
+  await check.click();
+  await expect(page.getByText('Your first answer')).toHaveCount(0);
+  await page.getByRole('button', { name: 'End sprint' }).click();
+  await page.getByText('Mistakes (1)', { exact: true }).click();
+  await page.locator('.sprint-mistakes details summary').click();
+  await expect(
+    page.getByRole('img', { name: 'Your first key signature' }).locator('path[d]'),
+  ).toHaveCount(3);
+  await expect(page.getByText('Unfinished when the round ended.')).toBeVisible();
+  await page.getByRole('button', { name: 'High scores' }).click();
+  await page.getByText(/Key Signatures · Write · -10 points/).click();
+  await expect(page.getByRole('cell', { name: '-10' })).toBeVisible();
+});
