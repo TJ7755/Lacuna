@@ -40,6 +40,7 @@ export function LandingCta({
         started.current = true;
         const style = getComputedStyle(ref.current);
         const rect = ref.current.getBoundingClientRect();
+        ref.current.dataset.launching = 'true';
         beginLandingTransition(rect, {
           colour: style.backgroundColor,
           // CSS clamps a pill's radius to half its height; preserve that physical radius as it grows.

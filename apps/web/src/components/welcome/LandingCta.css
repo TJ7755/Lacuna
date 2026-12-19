@@ -33,6 +33,9 @@
   opacity: 1;
   transform: translateX(0);
 }
+.landing-cta[data-launching] .landing-cta-arrow {
+  transition: none;
+}
 @media (prefers-reduced-motion: reduce) {
   .landing-cta-arrow {
     display: none;
