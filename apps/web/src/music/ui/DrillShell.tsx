@@ -24,7 +24,8 @@ interface DrillShellProps {
   onStart: () => void;
   startDisabled?: boolean;
   onFinishStudy?: () => void;
-  controls: ReactNode;
+  controls?: ReactNode;
+  instructions?: string;
   optionsKey?: string;
   stage: ReactNode;
   answerArea: ReactNode;
@@ -59,6 +60,7 @@ export function DrillShell({
   subtitle,
   mode,
   controls,
+  instructions,
   stage,
   answerArea,
   history,
@@ -132,7 +134,7 @@ export function DrillShell({
         }
       >
         <div className="setup-body">
-          <div className="practice-controls">{controls}</div>
+          <div className="practice-controls">{instructions ?? controls}</div>
           {summary && (
             <div className="sprint-cover">
               <h2>{sprint.isNewBest ? 'New personal best' : 'Sprint complete'}</h2>
@@ -199,13 +201,15 @@ export function DrillShell({
         {active ? (
           <Button onClick={sprint.end}>End sprint</Button>
         ) : (
-          <MusicTool
-            label="Change options"
-            open={session.optionsOpen}
-            onChange={session.setOptionsOpen}
-          >
-            <div className="practice-controls drill-options">{controls}</div>
-          </MusicTool>
+          controls && (
+            <MusicTool
+              label="Change options"
+              open={session.optionsOpen}
+              onChange={session.setOptionsOpen}
+            >
+              <div className="practice-controls drill-options">{controls}</div>
+            </MusicTool>
+          )
         )}
       </header>
       {active && (

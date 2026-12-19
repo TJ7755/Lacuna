@@ -31,7 +31,7 @@ class ClipPlayer {
     this.notify(false);
   }
 
-  play(url: string): void {
+  play(url: string, onError: () => void): void {
     this.stop();
     if (typeof Audio === 'undefined') return;
     const resolvedUrl =
@@ -47,17 +47,14 @@ class ClipPlayer {
         this.notify(false);
       }
     };
-    audio.onerror = () => {
-      if (this.current === audio) {
-        this.current = null;
-        this.notify(false);
-      }
+    const fail = () => {
+      if (this.current !== audio) return;
+      this.current = null;
+      this.notify(false);
+      onError();
     };
-    void audio.play().catch(() => {
-      if (this.current === audio) {
-        this.notify(false);
-      }
-    });
+    audio.onerror = fail;
+    void audio.play().catch(fail);
   }
 }
 

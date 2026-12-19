@@ -325,8 +325,14 @@ export async function getOverviewStats(
   };
 }
 
+export const rankedModules = ['dictation', 'terms', 'orchestral', 'world'] as const;
+type RankedModule = (typeof rankedModules)[number];
+export function isRankedModule(id: MusicModuleId): id is RankedModule {
+  return rankedModules.some((module) => module === id);
+}
+
 export async function recordSprintScore(
-  moduleId: 'dictation' | 'terms',
+  moduleId: RankedModule,
   variant: string,
   round: SprintScore,
   db: LacunaMusicDatabase = musicDb,
@@ -351,7 +357,7 @@ export async function recordSprintScore(
   });
 }
 
-export async function clearSprintScores(moduleId: 'dictation' | 'terms') {
+export async function clearSprintScores(moduleId: RankedModule) {
   await musicDb.highScores.where('moduleId').equals(moduleId).delete();
 }
 
