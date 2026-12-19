@@ -22,6 +22,7 @@ import {
   sessionProgress,
   sessionServePool,
 } from '@lacuna/core/fsrs/session';
+import { startOfDay } from '@lacuna/core/utils/datetime';
 
 import { resolveAnswerMode, reviewAnswerInput } from '../../utils/resolveAnswerMode';
 import { answerCorrect, type AnswerInput, type AnswerResult } from './answerSteps';
@@ -62,6 +63,30 @@ export function emptySessionState(): SessionState {
     revision: createRevisionSessionState(),
     simple: { queue: [], mastered: new Set(), wrong: new Set(), outcomes },
   };
+}
+
+function practiceScopeKey(options: SessionRuntimeOptions): string {
+  return JSON.stringify([
+    options.courseId,
+    options.lessonId,
+    options.tagFilter,
+    options.filterParams,
+    options.requestScopeLessonIds,
+    options.requestSpecificationPointId,
+    options.requestMilestoneLessonIds,
+    options.practiceNodeKeyParam,
+    options.requestAssessmentId,
+    options.requestPlanId,
+    options.requestWindowId,
+    options.plannedRevision,
+    options.reviewSessionKind,
+    options.isSimpleMode,
+    options.introduceNewCards,
+    options.standaloneSimple,
+    options.examPractice,
+    options.catchUpPractice,
+    options.mode,
+  ]);
 }
 
 /** Owns a single session, including acknowledged writes and completion. */
@@ -179,8 +204,10 @@ export class SessionRuntime {
   };
   // Only the progress strip spans blocks. Scheduling and reports use this block's events.
   private previousReviewOutcomes: SessionCardOutcome[] = [];
+  private loadedScopeKey: string | null = null;
   private carriedUndo: {
     receipt: AnswerSnapshot;
+    loadedScopeKey: string | null;
     previousReviewOutcomes: SessionCardOutcome[];
     cards: Card[];
     ctx: SessionContext | null;
@@ -200,6 +227,7 @@ export class SessionRuntime {
 
   private captureCarriedUndo = (receipt: AnswerSnapshot) => ({
     receipt,
+    loadedScopeKey: this.loadedScopeKey,
     previousReviewOutcomes: this.previousReviewOutcomes,
     cards: this.cards,
     ctx: this.ctx,
@@ -228,6 +256,42 @@ export class SessionRuntime {
     const loadGeneration = this.generation;
     this.options = nextOptions;
     if (!(this.options.enabled ?? true)) return;
+    const nextScopeKey = practiceScopeKey(nextOptions);
+    const now = Date.now();
+    const sameScope = this.loadedScopeKey !== null && this.loadedScopeKey === nextScopeKey;
+    const serveableCards =
+      sameScope &&
+      !nextOptions.isSimpleMode &&
+      !nextOptions.plannedRevision &&
+      this.ctx !== null &&
+      this.cards.length > 0 &&
+      this.answers.dayStart === startOfDay(now)
+        ? sessionServePool(this.cards, this.ctx, now)
+        : [];
+    if (sameScope && this.ctx !== null && serveableCards.length > 0) {
+      this.previousReviewOutcomes = [
+        ...this.previousReviewOutcomes,
+        ...this.events.map<SessionCardOutcome>((event) => (event.correct ? 'correct' : 'wrong')),
+      ];
+      this.machineState = {
+        ...emptySessionState(),
+        cards: this.cards,
+        cardIds: this.cards.map((card) => card.id),
+        cooldowns: this.cooldowns,
+      };
+      this.progressBefore = sessionProgress(this.cards, this.ctx);
+      this.schedulerProgress = sessionCompletionProgress(this.cards, this.ctx, new Map());
+      this.serveableCardCount = serveableCards.length;
+      this.resetCompletion();
+      this.summary = null;
+      this.cardActions.reset();
+      this.limitOverride = false;
+      this.timeLimitOverride = false;
+      this.canUndo = this.answers.lastAnswer !== null;
+      this.sessionStartMs = this.revisionWindowStartedAt || now;
+      this.serveNext();
+      return;
+    }
     this.cancelLoad = startSessionLoad(
       this.options,
       { simpleSessionScope: this.simpleSessionScope },
@@ -243,6 +307,7 @@ export class SessionRuntime {
         },
         ready: (source, data, markLoad) => {
           if (!this.mounted || this.generation !== loadGeneration) return;
+          this.loadedScopeKey = nextScopeKey;
           this.resolvedCourseId = source.resolvedCourseId;
           this.lessonHasCompletionMembers = source.lessonHasCompletionMembers;
           this.reviewKind = source.reviewKind;
@@ -271,6 +336,7 @@ export class SessionRuntime {
             cardIds: (data.simple?.queue ?? data.cards).map((card) => card.id),
             events: data.simple?.events ?? [],
             outcomes,
+            cooldowns: sameScope ? this.cooldowns : new Map(),
             simple: {
               queue: data.simple?.queue ?? [],
               mastered: data.simple?.mastered ?? new Set(),
@@ -316,6 +382,7 @@ export class SessionRuntime {
 
   private load = () => {
     this.previousReviewOutcomes = [];
+    this.loadedScopeKey = null;
     this.carriedUndo = null;
     this.machineState = emptySessionState();
     // Restarting after disposal must not reuse the previous session.
@@ -383,6 +450,7 @@ export class SessionRuntime {
           this.publish();
         },
         ready: (source, data, markLoad) => {
+          this.loadedScopeKey = practiceScopeKey(this.options);
           const outcomes = data.simple?.outcomes ?? new Map<string, SessionCardOutcome>();
           this.machineState = {
             ...this.machineState,
@@ -1270,6 +1338,7 @@ export class SessionRuntime {
       if (this.carriedUndo && restored === this.carriedUndo.receipt) {
         const carried = this.carriedUndo;
         this.carriedUndo = null;
+        this.loadedScopeKey = carried.loadedScopeKey;
         this.machineState = {
           ...this.machineState,
           cards: carried.cards.map((card) =>

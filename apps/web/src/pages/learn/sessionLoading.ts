@@ -41,6 +41,7 @@ export function startSessionLoad(
       requestPlanId: options.requestPlanId,
       requestWindowId: options.requestWindowId,
       requestMilestoneLessonIds: options.requestMilestoneLessonIds,
+      preloadedCourseSource: options.preloadedCourseSource,
     });
     if (cancelled) return;
     if ('redirect' in source) {

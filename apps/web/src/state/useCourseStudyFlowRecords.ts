@@ -67,9 +67,20 @@ export function useCourseStudyFlowRecords(
   const result = useLiveQuery(async () => {
     const version = ++cache.version;
     if (!live) return cache.value;
+    const cached = cache.value;
+    const previousCards =
+      cached && cached.courseId === cache.courseId && refreshKey > cached.records.generation
+        ? cached.records.cards
+        : undefined;
     const value = {
       courseId: cache.courseId,
-      records: await readCourseStudyFlowRecords(cache.courseId, refreshKey, sittingStartedAt),
+      records: await readCourseStudyFlowRecords(
+        cache.courseId,
+        refreshKey,
+        sittingStartedAt,
+        'study',
+        previousCards,
+      ),
     };
     if (version === cache.version) cache.value = value;
     return value;
@@ -82,11 +93,46 @@ export const useCoursePathRecords = retainedLiveQuery((courseId) =>
   readCourseStudyFlowRecords(courseId, 0, undefined, 'path'),
 );
 
+async function hydrateStudyFlowCards(
+  rawCards: Card[],
+  previousCards?: readonly Card[],
+): Promise<Card[]> {
+  if (!previousCards || previousCards.length === 0) return hydrateCardsWithHistory(rawCards);
+  const prevById = new Map(previousCards.map((card) => [card.id, card]));
+  const changed: Card[] = [];
+  const reused = new Map<string, Card['history']>();
+  for (const card of rawCards) {
+    const prev = prevById.get(card.id);
+    if (
+      prev &&
+      card.history.length === 0 &&
+      prev.updatedAt === card.updatedAt &&
+      prev.reps === card.reps &&
+      prev.lastReviewed === card.lastReviewed &&
+      prev.state === card.state &&
+      prev.lapses === card.lapses
+    ) {
+      reused.set(card.id, prev.history);
+    } else {
+      changed.push(card);
+    }
+  }
+  if (changed.length === rawCards.length) return hydrateCardsWithHistory(rawCards);
+  const hydratedChanged = changed.length > 0 ? await hydrateCardsWithHistory(changed) : [];
+  const hydratedById = new Map(hydratedChanged.map((card) => [card.id, card]));
+  return rawCards.map((card) => {
+    const updated = hydratedById.get(card.id);
+    if (updated) return updated;
+    return { ...card, history: reused.get(card.id) ?? card.history };
+  });
+}
+
 async function readCourseStudyFlowRecords(
   courseId: string | undefined,
   refreshKey = 0,
   sittingStartedAt?: number,
   mode: 'path' | 'study' = 'study',
+  previousCards?: readonly Card[],
 ): Promise<CourseStudyFlowRecords> {
   if (!courseId) {
     return {
@@ -144,7 +190,7 @@ async function readCourseStudyFlowRecords(
   const lessonIds = lessons.map((lesson) => lesson.id);
   const [cards, links, exposures, completions, performance, reviewCounts, questionSetCount] =
     await Promise.all([
-      study ? hydrateCardsWithHistory(rawCards) : rawCards,
+      study ? hydrateStudyFlowCards(rawCards, previousCards) : rawCards,
       lessonIds.length > 0 ? db.lessonCards.where('lessonId').anyOf(lessonIds).toArray() : [],
       lessonIds.length > 0
         ? db.transaction('r', db.lessonCardExposures, async () => {

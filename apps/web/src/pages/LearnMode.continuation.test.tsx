@@ -10,6 +10,9 @@ import { ThemeProvider } from '../state/ThemeContext';
 import { AccentProvider } from '../state/AccentContext';
 import type * as MotionSpeedModule from '../state/motionSpeed';
 import type * as CourseStudyFlowModule from '../state/useCourseStudyFlow';
+import * as sessionLoadingModule from './learn/sessionLoading';
+import * as sessionPoolModule from './learn/sessionPool';
+import * as reviewHistoryReadModule from '../db/reviewHistoryRead';
 import { LearnMode } from './LearnMode';
 import { CourseStudyFlow } from './CourseStudyFlow';
 
@@ -308,5 +311,165 @@ describe('embedded report continuation', () => {
     expect(statuses()).toEqual(['wrong', 'current']);
     await answerManually();
     await waitFor(async () => expect(await db.reviewHistory.count()).toBe(2));
+  });
+
+  it('continues the same quiet practice block in memory without reloading the course and preserves Undo', async () => {
+    const startLoadSpy = vi.spyOn(sessionLoadingModule, 'startSessionLoad');
+    const courseSourceSpy = vi.spyOn(sessionPoolModule, 'loadCourseSessionSource');
+    const hydrateSpy = vi.spyOn(reviewHistoryReadModule, 'hydrateCardsWithHistory');
+    try {
+      const course = await createCourse('Exam continuation', {
+        learnFirst: false,
+        examDate: Date.now() + 7 * 86_400_000,
+      });
+      const lesson = await createLesson(course.id, 'Weimar Germany');
+      const now = Date.now();
+      await db.lessonCompletions.add({
+        lessonId: lesson.id,
+        completedAt: now - 86_400_000,
+        updatedAt: now - 86_400_000,
+      });
+      for (let i = 0; i < 25; i += 1) {
+        const card = await createLessonCard(
+          course.id,
+          lesson.id,
+          'front_back',
+          `Exam Q ${i + 1}`,
+          `A ${i + 1}`,
+        );
+        await db.cards.update(card.id, {
+          state: 2,
+          stability: 1,
+          stabilityFast: null,
+          difficulty: 5,
+          reps: 2,
+          lastReviewed: now - 86_400_000,
+          due: now + 3 * 86_400_000,
+        });
+      }
+
+      render(
+        <LazyMotion features={domAnimation}>
+          <ThemeProvider>
+            <AccentProvider>
+              <ToastProvider>
+                <MemoryRouter initialEntries={[`/course/${course.id}/study`]}>
+                  <Routes>
+                    <Route path="/course/:courseId/study" element={<CourseStudyFlow />} />
+                  </Routes>
+                </MemoryRouter>
+              </ToastProvider>
+            </AccentProvider>
+          </ThemeProvider>
+        </LazyMotion>,
+      );
+
+      await waitFor(() => expect(document.querySelector('[data-study-card-id]')).toBeTruthy());
+
+      const answerNext = async () => {
+        const before = document
+          .querySelector('[data-study-card-id]')
+          ?.getAttribute('data-study-card-id');
+        await answerManually();
+        await waitFor(() => {
+          const after = document
+            .querySelector('[data-study-card-id]')
+            ?.getAttribute('data-study-card-id');
+          expect(after).toBeTruthy();
+          expect(after).not.toBe(before);
+        });
+        return before!;
+      };
+
+      // Cross the first block boundary (assessment -> curricular) and second (curricular -> curricular).
+      let card20Id = '';
+      for (let i = 1; i <= 19; i += 1) await answerNext();
+      const loadsBeforeCard20 = startLoadSpy.mock.calls.length;
+      hydrateSpy.mockClear();
+      card20Id = await answerNext();
+
+      // Same-scope continuation runs synchronously in memory without startSessionLoad.
+      expect(startLoadSpy.mock.calls.length).toBe(loadsBeforeCard20);
+      // CourseStudyFlow's preloaded course source avoids any duplicate loadCourseSessionSource scan.
+      expect(courseSourceSpy).not.toHaveBeenCalled();
+      // Step-boundary refresh hydrates only the changed cards, not all 25 cards.
+      expect(hydrateSpy.mock.calls.every((call) => call[0].length <= 10)).toBe(true);
+      expect(await db.reviewHistory.count()).toBe(20);
+
+      // Undo on card 21 still restores card 20 across the in-memory block boundary.
+      fireEvent.click(screen.getByRole('button', { name: 'Undo last answer' }));
+      await waitFor(() =>
+        expect(document.querySelector('[data-study-card-id]')).toHaveAttribute(
+          'data-study-card-id',
+          card20Id,
+        ),
+      );
+      await waitFor(async () => expect(await db.reviewHistory.count()).toBe(19));
+    } finally {
+      startLoadSpy.mockRestore();
+      courseSourceSpy.mockRestore();
+      hydrateSpy.mockRestore();
+    }
+  });
+
+  it('admits a card that becomes due while answering the initial quiet due-review pool', async () => {
+    const course = await createCourse('Newly due', { learnFirst: false });
+    const lesson = await createLesson(course.id, 'Lesson 1');
+    const now = Date.now();
+    const first = await createLessonCard(course.id, lesson.id, 'front_back', 'Due now', 'A1');
+    const second = await createLessonCard(course.id, lesson.id, 'front_back', 'Due later', 'A2');
+    await db.cards.update(first.id, {
+      state: 2,
+      stability: 0.5,
+      stabilityFast: null,
+      difficulty: 5,
+      reps: 3,
+      lastReviewed: now - 86_400_000,
+      due: now - 1000,
+    });
+    await db.cards.update(second.id, {
+      state: 2,
+      stability: 0.5,
+      stabilityFast: null,
+      difficulty: 5,
+      reps: 3,
+      lastReviewed: now - 86_400_000,
+      due: now + 60_000,
+    });
+
+    render(
+      <LazyMotion features={domAnimation}>
+        <ThemeProvider>
+          <AccentProvider>
+            <ToastProvider>
+              <MemoryRouter initialEntries={[`/course/${course.id}/study`]}>
+                <Routes>
+                  <Route path="/course/:courseId/study" element={<CourseStudyFlow />} />
+                </Routes>
+              </MemoryRouter>
+            </ToastProvider>
+          </AccentProvider>
+        </ThemeProvider>
+      </LazyMotion>,
+    );
+
+    await waitFor(() =>
+      expect(document.querySelector('[data-study-card-id]')).toHaveAttribute(
+        'data-study-card-id',
+        first.id,
+      ),
+    );
+
+    // Second card becomes due before the first card is answered.
+    await db.cards.update(second.id, { due: Date.now() - 1000, updatedAt: Date.now() + 1 });
+
+    await answerManually();
+
+    await waitFor(() =>
+      expect(document.querySelector('[data-study-card-id]')).toHaveAttribute(
+        'data-study-card-id',
+        second.id,
+      ),
+    );
   });
 });

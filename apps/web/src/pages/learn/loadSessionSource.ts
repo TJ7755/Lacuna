@@ -2,7 +2,7 @@ import { db } from '../../db/schema';
 import { getCourse } from '../../db/read';
 import { getSchedulingUnit } from '../../db/backingDecks';
 import { refreshRevisionPlan, startRevisionWindow } from '../../db/revisionPlanRepository';
-import type { Card, Lesson, RevisionPlan, SchedulerConfig } from '@lacuna/core/db/types';
+import type { Card, Course, Lesson, RevisionPlan, SchedulerConfig } from '@lacuna/core/db/types';
 import {
   countsForDirectLessonCompletion,
   directLessonStudyPool,
@@ -27,7 +27,7 @@ import {
   resolveCourseSessionSelection,
   prepareCourseSessionPool,
 } from './sessionPool';
-import type { CoursePoolRequest } from './sessionPool';
+import type { CoursePoolRequest, CourseSessionSource } from './sessionPool';
 import { savedSimpleSessionQueueIds } from './simpleSessionPersistence';
 
 type SessionSchedulingConfig = SchedulerConfig & {
@@ -43,6 +43,7 @@ export interface SessionSourceRequest extends CoursePoolRequest {
   requestWindowId: string | undefined;
   plannedRevision: boolean;
   requestMilestoneLessonIds: string[] | undefined;
+  preloadedCourseSource?: { course: Course; source: CourseSessionSource };
 }
 
 export interface LoadedSessionSource {
@@ -88,6 +89,7 @@ export async function loadSessionSource(
     requestPlanId,
     requestWindowId,
     requestMilestoneLessonIds,
+    preloadedCourseSource,
   } = request;
   const result: Omit<LoadedSessionSource, 'units' | 'sessionUnits' | 'cards'> = {
     resolvedCourseId: null,
@@ -208,7 +210,11 @@ export async function loadSessionSource(
     firstStudyLessonId = standaloneSimple ? undefined : lessonId;
     firstStudyLessonName = lesson.name;
   } else if (courseId) {
-    const course = await getCourse(courseId);
+    const canReusePreloaded =
+      !standaloneSimple &&
+      preloadedCourseSource !== undefined &&
+      preloadedCourseSource.course.id === courseId;
+    const course = canReusePreloaded ? preloadedCourseSource.course : await getCourse(courseId);
     if (!course) {
       return { redirect: '/' };
     }
@@ -222,7 +228,9 @@ export async function loadSessionSource(
       examPractice,
       catchUpPractice,
     };
-    const source = await loadCourseSessionSource(courseId, standaloneSimple, plannedRevision);
+    const source = canReusePreloaded
+      ? preloadedCourseSource.source
+      : await loadCourseSessionSource(courseId, standaloneSimple, plannedRevision);
     const { allCards, courseLinks, courseExposures } = source;
     const selection = resolveCourseSessionSelection(course, source, poolRequest);
     const { practiceNode, selectedAssessment } = selection;

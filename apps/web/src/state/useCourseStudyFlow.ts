@@ -16,8 +16,30 @@ import {
   type StudyFlowDecision,
   type StudyFlowStep,
 } from '../course/studyFlowPlanner';
-import type { Card, Course } from '@lacuna/core/db/types';
+import type {
+  Card,
+  Course,
+  CourseAssessment,
+  Lesson,
+  LessonCardExposure,
+  LessonCardLink,
+  PracticeNode,
+} from '@lacuna/core/db/types';
+import type { Concept } from '@lacuna/core/questions/types';
 import { buildStudyProgress, type StudyProgress } from '../course/studyProgress';
+
+export interface PreloadedCourseSource {
+  course: Course;
+  source: {
+    allCards: Card[];
+    courseLessons: Lesson[];
+    examDates: CourseAssessment[];
+    manualNodes: PracticeNode[];
+    courseLinks: LessonCardLink[];
+    courseExposures: LessonCardExposure[];
+    concepts: Concept[];
+  };
+}
 
 interface CourseStudyFlowData {
   course: Course;
@@ -29,6 +51,8 @@ interface CourseStudyFlowData {
   /** The course's mean seconds per review, for time estimates. */
   meanReviewSeconds: number;
   progress?: StudyProgress;
+  /** Already-loaded course records so embedded LearnMode avoids a duplicate IndexedDB scan. */
+  courseSource?: PreloadedCourseSource;
 }
 
 /** Loads one authoritative course snapshot for both preview and conductor decisions. */
@@ -174,6 +198,18 @@ export function useCourseStudyFlow(
       generation: records.generation,
       lessonCardsById,
       meanReviewSeconds,
+      courseSource: {
+        course: records.course,
+        source: {
+          allCards: records.cards,
+          courseLessons: records.lessons,
+          examDates: records.assessments,
+          manualNodes: records.practiceNodes,
+          courseLinks: records.links,
+          courseExposures: records.exposures,
+          concepts: records.concepts ?? [],
+        },
+      },
       progress: buildStudyProgress({
         course: records.course,
         lessons: records.lessons,

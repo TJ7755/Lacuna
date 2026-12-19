@@ -34,6 +34,7 @@ import {
   resolveLearnSessionRequest,
   type LearnSessionRequest,
 } from '../course/learnSessionRequest';
+import type { PreloadedCourseSource } from '../state/useCourseStudyFlow';
 import { SessionExitGuard } from '../components/learn/SessionExitGuard';
 import type { NavigationGuardHandle } from '../components/ui/NavigationGuard';
 
@@ -46,6 +47,8 @@ interface LearnModeProps {
   quietCardPractice?: boolean;
   /** Monotonic step counter from CourseStudyFlow for in-place practice continuation. */
   stepSerial?: number;
+  /** Already-loaded course records from CourseStudyFlow to avoid redundant IndexedDB scans. */
+  preloadedCourseSource?: PreloadedCourseSource;
   pauseAtReviewCheckpoint?: boolean;
   studyHeading?: string;
   /** Emits only after progression writes have completed, so the caller can safely re-plan. */
@@ -72,6 +75,7 @@ function LearnSession({
   request,
   quietCardPractice,
   stepSerial,
+  preloadedCourseSource,
   pauseAtReviewCheckpoint,
   studyHeading,
   onStepFinished,
@@ -167,6 +171,7 @@ function LearnSession({
     ...sessionOptions,
     quietCardPractice,
     stepSerial,
+    preloadedCourseSource,
     pauseAtReviewCheckpoint,
     answerStrictness,
     sessionId,
