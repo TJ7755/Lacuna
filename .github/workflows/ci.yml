@@ -183,6 +183,10 @@ jobs:
   test-unit:
     needs: changes
     if: needs.changes.outputs.app != 'false'
+    strategy:
+      fail-fast: true
+      matrix:
+        shard: [1, 2]
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
@@ -196,14 +200,14 @@ jobs:
           cache-packages: 'false'
       - run: bun install --frozen-lockfile
 
-      - run: bun run test:ci:unit -- --bail=1 --reporter=junit --reporter-outfile=test-results/unit.xml
+      - run: bun run test:ci:unit -- --bail=1 --shard=${{ matrix.shard }}/${{ strategy.job-total }} --reporter=junit --reporter-outfile=test-results/unit.xml
         env:
           LACUNA_CI_SEPARATE_COVERAGE: 'true'
       - name: Preserve unit timings and failures
         if: always()
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
-          name: unit-results
+          name: unit-results-${{ matrix.shard }}
           path: test-results/
           if-no-files-found: ignore
           retention-days: 7
