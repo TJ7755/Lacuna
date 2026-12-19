@@ -6,6 +6,7 @@ import { SegmentedPills } from '../../components/ui/SegmentedPills';
 import { toDateTimeLocalValue } from '../../utils/datetime';
 import { Button } from '../../components/ui/Button';
 import {
+  rankedModules,
   clearSprintScores,
   exportMusicBackup,
   importMusicBackup,
@@ -199,7 +200,7 @@ export function HighScores({
   scores: readonly MusicHighScore[];
   onChange: () => Promise<void>;
 }) {
-  const [confirmClear, setConfirmClear] = useState<'dictation' | 'terms' | null>(null);
+  const [confirmClear, setConfirmClear] = useState<(typeof rankedModules)[number] | null>(null);
   return (
     <div className="px-6 py-5">
       {scores.length === 0 ? (
@@ -225,7 +226,13 @@ export function HighScores({
                       <thead>
                         <tr>
                           <th>Points</th>
-                          <th>{row.moduleId === 'terms' ? 'Terms' : 'Phrases'}</th>
+                          <th>
+                            {row.moduleId === 'terms'
+                              ? 'Terms'
+                              : row.moduleId === 'dictation'
+                                ? 'Phrases'
+                                : 'Clips'}
+                          </th>
                           <th>First try</th>
                           <th>Completed</th>
                         </tr>
@@ -269,8 +276,8 @@ export function HighScores({
               </li>
             );
           })}
-          {(['dictation', 'terms'] as const).map((id) => {
-            const label = id === 'terms' ? 'Terminology' : 'Dictation';
+          {rankedModules.map((id) => {
+            const label = MUSIC_MODULES.find((m) => m.id === id)?.title;
             return (
               scores.some((s) => s.moduleId === id) && (
                 <li key={id}>

@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
-import { recordSprintScore, recordHighScore } from '../store/musicDb';
+import { isRankedModule, recordSprintScore, recordHighScore } from '../store/musicDb';
 import type { MusicModuleId } from '../store/musicCourse';
 import { pianoSynth } from '../audio/pianoSynth';
 import { clipPlayer } from '../audio/clipPlayer';
@@ -26,7 +26,7 @@ export function useTimedSprint(
     clipPlayer.stop();
     setPhase('summary');
     const { score, answered, correctCount } = totals.current;
-    const ranked = moduleId === 'dictation' || moduleId === 'terms';
+    const ranked = isRankedModule(moduleId);
     if (score > 0 || (ranked && (answered || score))) {
       const save = ranked
         ? recordSprintScore(moduleId, variant, {

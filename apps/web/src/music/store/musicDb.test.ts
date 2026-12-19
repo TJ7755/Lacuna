@@ -30,6 +30,31 @@ afterEach(async () => {
 });
 
 describe('music FSRS-7 store', () => {
+  it('ranks the two listening boards separately and keeps first-try accuracy', async () => {
+    const db = freshDb();
+    for (const moduleId of ['orchestral', 'world'] as const) {
+      for (let i = 0; i < 12; i++)
+        await recordSprintScore(
+          moduleId,
+          'All instruments',
+          {
+            score: i * 5 + (moduleId === 'world' ? 5 : 0),
+            answered: 4,
+            correctCount: 3,
+            achievedAt: i,
+          },
+          db,
+        );
+    }
+    for (const moduleId of ['orchestral', 'world'] as const) {
+      const scores = await getHighScores(moduleId, db);
+      expect(scores).toHaveLength(1);
+      expect(scores[0]?.rounds).toHaveLength(10);
+      expect(scores[0]?.score).toBe(moduleId === 'world' ? 60 : 55);
+      expect(scores[0]?.accuracy).toBe(0.75);
+    }
+  });
+
   it('retains ten dictation rounds per task, preferring earlier ties', async () => {
     const db = freshDb();
     for (let i = 0; i < 12; i++)
