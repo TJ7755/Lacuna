@@ -31,7 +31,7 @@ export function quickChecks(paths) {
         !path.startsWith('tooling/lacuna-ai-mcp/'),
     );
     if (lintPaths.length)
-      add('bun', ['x', '--no-install', 'eslint', '--max-warnings=0', '--', ...lintPaths]);
+      add('bun', ['lint', '--no-script', '--type-aware', '--max-warnings=0', '--', ...lintPaths]);
     for (const script of new Set(owners.flatMap((owner) => owner.typechecks ?? []))) bun(script);
     if (deleted) bun('test:ci:unit', '.', ['--', '--maxWorkers=1']);
     else {

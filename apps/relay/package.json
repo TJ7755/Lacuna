@@ -5,8 +5,8 @@
   "type": "module",
   "description": "Lacuna sync relay: opaque ciphertext over Vercel Blob.",
   "scripts": {
-    "typecheck": "bun check",
-    "lint": "eslint src api tests scripts --ext .ts,.mjs",
+    "typecheck": "bun check -i",
+    "lint": "bun lint --no-script --type-aware src api tests scripts eslint.config.mjs --max-warnings=0",
     "test": "vitest run"
   },
   "engines": {
@@ -28,5 +28,5 @@
     "vite": "^8.4.2",
     "vitest": "5.1.2"
   },
-  "packageManager": "bun@1.4.5"
+  "packageManager": "bun@1.5.0"
 }

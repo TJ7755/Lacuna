@@ -516,7 +516,9 @@ describe('POSIX PATH executable fixtures', { skip: process.platform === 'win32' 
         script,
       );
     }
-    const lint = result.report.plan.find(({ args }) => args.includes('eslint'));
+    const lint = result.report.plan.find(
+      ({ args }) => args[0] === 'lint' && args.includes('--no-script'),
+    );
     assert.ok(lint.args.includes('apps/web/src/course/new.ts'));
     assert.ok(!lint.args.includes('apps/ai/server/deleted.ts'));
     assert.equal(result.report.commands.length, 1);

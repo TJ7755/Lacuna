@@ -32,7 +32,12 @@ describe('web typechecking', () => {
       const sources = ['apps/web/src/probe.ts', 'vite.config.ts', 'tests/e2e/probe.ts'];
       for (const source of sources) write(source, 'export const probe: number = "invalid";\n');
       write('outside.ts', 'export const excluded: number = "invalid";\n');
-      const before = readdirSync(directory, { recursive: true }).sort();
+      const files = () =>
+        readdirSync(directory, { recursive: true, withFileTypes: true })
+          .filter((entry) => entry.isFile())
+          .map((entry) => join(entry.parentPath, entry.name))
+          .sort();
+      const before = files();
       const check = () =>
         spawnSync(
           'bun',
@@ -55,15 +60,19 @@ describe('web typechecking', () => {
       for (const source of sources) {
         expect(invalid.stdout.replaceAll('\\', '/')).toContain(`${source}(1,14): error TS2322`);
       }
-      expect(readdirSync(directory, { recursive: true }).sort()).toEqual(before);
+      const expected = [
+        ...before,
+        ...['app', 'node', 'release-tooling'].map((name) =>
+          join(directory, 'node_modules/.cache/typescript', name + '.bun-check.tsbuildinfo'),
+        ),
+      ].sort();
+      expect(files()).toEqual(expected);
       for (const source of sources) write(source, 'export const probe: number = 1;\n');
       const valid = check();
       expect(valid.error).toBeUndefined();
       expect(valid.status).toBe(0);
       expect(diagnostics(valid.stdout)).toEqual([]);
-      expect(readdirSync(directory, { recursive: true }).some((file) => /\.jsx?$/.test(file))).toBe(
-        false,
-      );
+      expect(files()).toEqual(expected);
     } finally {
       rmSync(directory, { recursive: true, force: true });
     }
