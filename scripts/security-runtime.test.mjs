@@ -73,7 +73,7 @@ test('every Bun workflow uses the security guard and manifests share its pin', (
           step.uses === './.github/actions/setup-node' ||
           step.uses?.startsWith('actions/setup-node@')
         ) {
-          assert.equal(step.with['node-version'], '24.22.1', file);
+          assert.equal(step.with['node-version'], '24.24.0', file);
         }
       }
     }
@@ -122,7 +122,7 @@ test('CI rejects a changed Node archive before publishing its executable path', 
         '--import',
         `data:text/javascript,${encodeURIComponent(mock)}`,
         'scripts/ci-node-runtime.mjs',
-        '24.22.1',
+        '24.24.0',
       ],
       {
         env: { ...process.env, GITHUB_PATH: output, RUNNER_TEMP: directory },

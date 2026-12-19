@@ -26,7 +26,7 @@ jobs:
           persist-credentials: false
       - uses: ./.github/actions/setup-node
         with:
-          node-version: '24.22.1'
+          node-version: '24.24.0'
       - uses: ./.github/actions/setup-bun
         with:
           cache-packages: 'false'
@@ -43,7 +43,7 @@ jobs:
           persist-credentials: false
       - uses: ./.github/actions/setup-node
         with:
-          node-version: '24.22.1'
+          node-version: '24.24.0'
       - uses: ./.github/actions/setup-bun
         with:
           cache-packages: 'false'
