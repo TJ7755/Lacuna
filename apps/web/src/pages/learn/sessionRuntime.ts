@@ -258,15 +258,17 @@ export class SessionRuntime {
     if (!(this.options.enabled ?? true)) return;
     const nextScopeKey = practiceScopeKey(nextOptions);
     const now = Date.now();
-    if (
-      this.loadedScopeKey !== null &&
-      this.loadedScopeKey === nextScopeKey &&
+    const sameScope = this.loadedScopeKey !== null && this.loadedScopeKey === nextScopeKey;
+    const serveableCards =
+      sameScope &&
       !nextOptions.isSimpleMode &&
       !nextOptions.plannedRevision &&
       this.ctx !== null &&
       this.cards.length > 0 &&
       this.answers.dayStart === startOfDay(now)
-    ) {
+        ? sessionServePool(this.cards, this.ctx, now)
+        : [];
+    if (sameScope && this.ctx !== null && serveableCards.length > 0) {
       this.previousReviewOutcomes = [
         ...this.previousReviewOutcomes,
         ...this.events.map<SessionCardOutcome>((event) => (event.correct ? 'correct' : 'wrong')),
@@ -279,7 +281,7 @@ export class SessionRuntime {
       };
       this.progressBefore = sessionProgress(this.cards, this.ctx);
       this.schedulerProgress = sessionCompletionProgress(this.cards, this.ctx, new Map());
-      this.serveableCardCount = sessionServePool(this.cards, this.ctx).length;
+      this.serveableCardCount = serveableCards.length;
       this.resetCompletion();
       this.summary = null;
       this.cardActions.reset();
@@ -334,6 +336,7 @@ export class SessionRuntime {
             cardIds: (data.simple?.queue ?? data.cards).map((card) => card.id),
             events: data.simple?.events ?? [],
             outcomes,
+            cooldowns: sameScope ? this.cooldowns : new Map(),
             simple: {
               queue: data.simple?.queue ?? [],
               mastered: data.simple?.mastered ?? new Set(),

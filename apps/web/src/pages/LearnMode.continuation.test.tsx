@@ -411,4 +411,65 @@ describe('embedded report continuation', () => {
       hydrateSpy.mockRestore();
     }
   });
+
+  it('admits a card that becomes due while answering the initial quiet due-review pool', async () => {
+    const course = await createCourse('Newly due', { learnFirst: false });
+    const lesson = await createLesson(course.id, 'Lesson 1');
+    const now = Date.now();
+    const first = await createLessonCard(course.id, lesson.id, 'front_back', 'Due now', 'A1');
+    const second = await createLessonCard(course.id, lesson.id, 'front_back', 'Due later', 'A2');
+    await db.cards.update(first.id, {
+      state: 2,
+      stability: 0.5,
+      stabilityFast: null,
+      difficulty: 5,
+      reps: 3,
+      lastReviewed: now - 86_400_000,
+      due: now - 1000,
+    });
+    await db.cards.update(second.id, {
+      state: 2,
+      stability: 0.5,
+      stabilityFast: null,
+      difficulty: 5,
+      reps: 3,
+      lastReviewed: now - 86_400_000,
+      due: now + 60_000,
+    });
+
+    render(
+      <LazyMotion features={domAnimation}>
+        <ThemeProvider>
+          <AccentProvider>
+            <ToastProvider>
+              <MemoryRouter initialEntries={[`/course/${course.id}/study`]}>
+                <Routes>
+                  <Route path="/course/:courseId/study" element={<CourseStudyFlow />} />
+                </Routes>
+              </MemoryRouter>
+            </ToastProvider>
+          </AccentProvider>
+        </ThemeProvider>
+      </LazyMotion>,
+    );
+
+    await waitFor(() =>
+      expect(document.querySelector('[data-study-card-id]')).toHaveAttribute(
+        'data-study-card-id',
+        first.id,
+      ),
+    );
+
+    // Second card becomes due before the first card is answered.
+    await db.cards.update(second.id, { due: Date.now() - 1000, updatedAt: Date.now() + 1 });
+
+    await answerManually();
+
+    await waitFor(() =>
+      expect(document.querySelector('[data-study-card-id]')).toHaveAttribute(
+        'data-study-card-id',
+        second.id,
+      ),
+    );
+  });
 });
