@@ -183,10 +183,6 @@ jobs:
   test-unit:
     needs: changes
     if: needs.changes.outputs.app != 'false'
-    strategy:
-      fail-fast: true
-      matrix:
-        shard: [1, 2, 3, 4, 5]
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
@@ -200,17 +196,15 @@ jobs:
           cache-packages: 'false'
       - run: bun install --frozen-lockfile
 
-      # Each shard spends most of its time importing modules and creating DOM
-      # environments, so use every runner core rather than the one-worker local default.
-      - run: bun run test:ci:unit -- --bail=1 --shard=${{ matrix.shard }}/${{ strategy.job-total }} --maxWorkers=100% --reporter=default --reporter=json --outputFile=test-results/unit.json
+      - run: bun run test:ci:unit -- --bail=1 --reporter=junit --reporter-outfile=test-results/unit.xml
         env:
           LACUNA_CI_SEPARATE_COVERAGE: 'true'
       - name: Preserve unit timings and failures
         if: always()
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
-          name: unit-results-${{ matrix.shard }}
-          path: test-results/unit.json
+          name: unit-results
+          path: test-results/
           if-no-files-found: ignore
           retention-days: 7
 

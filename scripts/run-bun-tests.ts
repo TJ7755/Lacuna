@@ -1,10 +1,12 @@
-import { mkdtempSync, rmSync, statSync, writeFileSync } from 'node:fs';
+import { mkdirSync, mkdtempSync, rmSync, statSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import path from 'node:path';
+import recoveryConfig from '../tests/config/vitest.recovery.config.ts';
+import riskConfig from '../tests/config/vitest.risk.config.ts';
 
 const ROOT = path.resolve(import.meta.dir, '..');
 
-// Mirrors the project split in tests/config/vitest.config.ts.
+// Mirrors the project split and coverage exclusions in tests/config/vitest.config.ts.
 const NODE_PATTERNS = [
   'packages/mcp-runtime/src/**/*.test.ts',
   'apps/web/src/fsrs/**/*.test.ts',
@@ -18,6 +20,17 @@ const BROWSER_STORAGE_FILES = new Set([
   'apps/web/src/course/localLessonOrder.test.ts',
   'apps/web/src/fsrs/optimise.persistence.test.ts',
 ]);
+
+const CRITICAL_NODE_PATTERNS = [
+  'apps/web/src/course/path*.test.ts',
+  'apps/web/src/course/unlock.test.ts',
+  'apps/web/src/fsrs/session*.test.ts',
+];
+
+const CRITICAL_BROWSER_PATTERNS = [
+  'apps/web/src/pages/learn/practiceQueue.test.tsx',
+  'apps/web/src/db/lineageDiff.test.ts',
+];
 
 const BROWSER_PATTERNS = ['apps/web/src/**/*.test.ts', 'apps/web/src/**/*.test.tsx'];
 
@@ -103,12 +116,43 @@ function parseArgs(argv: string[]) {
   return { filters: filters.map(normaliseFilter), passthrough, explicitParallel, passWithNoTests };
 }
 
+function suffixFilePath(filePath: string, suffix: string): string {
+  const parsed = path.parse(filePath);
+  return path.join(parsed.dir, `${parsed.name}-${suffix}${parsed.ext}`);
+}
+
+function prepareSuitePassthrough(
+  passthrough: string[],
+  label: string,
+  multipleSuites: boolean,
+): string[] {
+  const out: string[] = [];
+  for (let i = 0; i < passthrough.length; i++) {
+    const arg = passthrough[i]!;
+    if (arg.startsWith('--reporter-outfile=')) {
+      const rawPath = arg.slice('--reporter-outfile='.length);
+      const target = multipleSuites ? suffixFilePath(rawPath, label) : rawPath;
+      mkdirSync(path.dirname(path.resolve(ROOT, target)), { recursive: true });
+      out.push(`--reporter-outfile=${target}`);
+    } else if (arg === '--reporter-outfile' && i + 1 < passthrough.length) {
+      const rawPath = passthrough[++i]!;
+      const target = multipleSuites ? suffixFilePath(rawPath, label) : rawPath;
+      mkdirSync(path.dirname(path.resolve(ROOT, target)), { recursive: true });
+      out.push(arg, target);
+    } else {
+      out.push(arg);
+    }
+  }
+  return out;
+}
+
 function runSuite(
   label: string,
   files: string[],
   extraArgs: string[],
   passthrough: string[],
   explicitParallel: boolean,
+  multipleSuites: boolean,
   tempDir: string,
 ): number {
   if (files.length === 0) return 0;
@@ -116,8 +160,9 @@ function runSuite(
   writeFileSync(listFile, `${files.join('\n')}\n`, 'utf8');
 
   const modeArgs = explicitParallel ? [] : files.length > 1 ? ['--parallel'] : ['--isolate'];
+  const suitePassthrough = prepareSuitePassthrough(passthrough, label, multipleSuites);
   const result = Bun.spawnSync(
-    ['bun', 'test', ...modeArgs, ...extraArgs, `--files-from=${listFile}`, ...passthrough],
+    ['bun', 'test', ...modeArgs, ...extraArgs, `--files-from=${listFile}`, ...suitePassthrough],
     { cwd: ROOT, stdin: 'inherit', stdout: 'inherit', stderr: 'inherit' },
   );
   return result.exitCode ?? 1;
@@ -126,12 +171,27 @@ function runSuite(
 const { filters, passthrough, explicitParallel, passWithNoTests } = parseArgs(
   process.argv.slice(2),
 );
+const separateCoverage = process.env.LACUNA_CI_SEPARATE_COVERAGE === 'true';
 
 const allNode = collectFiles(NODE_PATTERNS);
 for (const storageFile of BROWSER_STORAGE_FILES) allNode.delete(storageFile);
+if (separateCoverage) {
+  for (const file of collectFiles(CRITICAL_NODE_PATTERNS)) allNode.delete(file);
+}
 
 const allBrowser = collectFiles(BROWSER_PATTERNS);
-for (const nodeFile of allNode) allBrowser.delete(nodeFile);
+for (const nodeFile of collectFiles(NODE_PATTERNS)) {
+  if (!BROWSER_STORAGE_FILES.has(nodeFile)) allBrowser.delete(nodeFile);
+}
+if (separateCoverage) {
+  const coverageOwnedBrowser = collectFiles([
+    ...CRITICAL_BROWSER_PATTERNS,
+    ...(riskConfig.test?.include ?? []),
+    ...(recoveryConfig.test?.include ?? []),
+    'apps/web/src/release/browserCiConfig.test.ts',
+  ]);
+  for (const file of coverageOwnedBrowser) allBrowser.delete(file);
+}
 
 const nodeFiles = [...allNode].filter((f) => matchesAny(f, filters)).sort();
 const browserFiles = [...allBrowser].filter((f) => matchesAny(f, filters)).sort();
@@ -142,9 +202,18 @@ if (nodeFiles.length === 0 && browserFiles.length === 0) {
   process.exit(1);
 }
 
+const multipleSuites = nodeFiles.length > 0 && browserFiles.length > 0;
 const tempDir = mkdtempSync(path.join(tmpdir(), 'lacuna-bun-tests-'));
 try {
-  const nodeCode = runSuite('node', nodeFiles, [], passthrough, explicitParallel, tempDir);
+  const nodeCode = runSuite(
+    'node',
+    nodeFiles,
+    [],
+    passthrough,
+    explicitParallel,
+    multipleSuites,
+    tempDir,
+  );
   if (nodeCode !== 0) process.exit(nodeCode);
 
   const browserCode = runSuite(
@@ -153,6 +222,7 @@ try {
     ['--environment=happy-dom', '--preload', './tests/setup.ts'],
     passthrough,
     explicitParallel,
+    multipleSuites,
     tempDir,
   );
   process.exit(browserCode);

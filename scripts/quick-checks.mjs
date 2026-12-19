@@ -22,7 +22,7 @@ export function quickChecks(paths) {
   if (broad) {
     bun('lint');
     bun('typecheck');
-    bun('test:ci:unit', '.', ['--', '--maxWorkers=1']);
+    bun('test:ci:unit');
   } else {
     const lintPaths = surviving.filter(
       (path) =>
@@ -33,7 +33,7 @@ export function quickChecks(paths) {
     if (lintPaths.length)
       add('bun', ['lint', '--no-script', '--type-aware', '--max-warnings=0', '--', ...lintPaths]);
     for (const script of new Set(owners.flatMap((owner) => owner.typechecks ?? []))) bun(script);
-    if (deleted) bun('test:ci:unit', '.', ['--', '--maxWorkers=1']);
+    if (deleted) bun('test:ci:unit');
     else {
       const related = surviving.filter((path) => code.test(path) && ownerFor(path).related);
       if (related.length)
