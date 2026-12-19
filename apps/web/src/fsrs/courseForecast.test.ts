@@ -210,6 +210,35 @@ describe('examDayHistory', () => {
     expect(afterLapse!).toBeLessThan(afterSuccess!);
   });
 
+  it('keeps an exam-date course flat between reviews against the fixed exam date', () => {
+    const card = reviewedCard('a', 5, 10);
+    const points = examDayHistory([card], [], course, end, from, NOW, 19);
+    const afterReview = points.filter((point) => point.at >= NOW - 10 * MS_PER_DAY);
+    expect(afterReview.length).toBeGreaterThan(2);
+    for (const point of afterReview) {
+      expect(point.recall).toBeCloseTo(afterReview[0].recall as number, 12);
+    }
+  });
+
+  it('uses a rolling four-week horizon for examless and past-exam courses so recall decays without reviews', () => {
+    for (const steadyCourse of [makeCourse(), makeCourse({ examDate: NOW - MS_PER_DAY })]) {
+      const card = reviewedCard('a', 5, 10);
+      const forecast = courseForecast([card], steadyCourse, NOW);
+      const points = examDayHistory([card], [], steadyCourse, forecast.end, from, NOW, 19);
+      const afterReview = points.filter((point) => point.at >= NOW - 10 * MS_PER_DAY);
+      expect(afterReview.length).toBeGreaterThan(2);
+      for (let i = 1; i < afterReview.length; i++) {
+        expect(afterReview[i].recall!).toBeLessThan(afterReview[i - 1].recall!);
+      }
+      // Each sample matches the 28-day rolling forecast evaluated at that instant.
+      expect(afterReview[0].recall).toBeCloseTo(
+        courseForecast([card], makeCourse(), afterReview[0].at).ifStopped as number,
+        12,
+      );
+      expect(points[points.length - 1].recall).toBeCloseTo(forecast.ifStopped as number, 12);
+    }
+  });
+
   it('traces 5,000 cards with ten reviews each quickly', () => {
     const cards = Array.from({ length: 5000 }, (_, i) => reviewedCard(`c${i}`, 10, 1));
     const history = cards.flatMap((card) =>
