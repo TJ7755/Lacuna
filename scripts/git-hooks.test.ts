@@ -32,7 +32,22 @@ beforeEach(() => {
   chmodSync(join(directory, '.githooks/pre-commit'), 0o755);
   copyFileSync('scripts/install-git-hooks.mjs', join(directory, 'scripts/install-git-hooks.mjs'));
   copyFileSync('.prettierrc', join(directory, '.prettierrc'));
-  write('package.json', JSON.stringify({ scripts: { 'format:staged': scripts['format:staged'] } }));
+  write(
+    'package.json',
+    JSON.stringify({
+      scripts: {
+        'format:staged': scripts['format:staged'],
+        'lint:staged': scripts['lint:staged'],
+      },
+    }),
+  );
+  write(
+    'eslint.config.mjs',
+    "export default [{ files: ['**/*.ts'], rules: { eqeqeq: 'error' } }];",
+  );
+  mkdirSync(join(directory, 'apps/relay'), { recursive: true });
+  write('apps/relay/index.ts', 'export const relay = true;\n');
+  write('apps/relay/package.json', JSON.stringify({ scripts: { lint: 'bun lint --no-script' } }));
   expect(git('init', '-q').status).toBe(0);
   git('config', 'user.email', 'hooks@example.invalid');
   git('config', 'user.name', 'Hook test');
@@ -72,6 +87,15 @@ it('allows formatted partial staging without committing the unstaged changes', (
   expect(result.status, result.stderr).toBe(0);
   expect(git('show', 'HEAD:partial.ts').stdout).toBe('export const staged = 1;\n');
   expect(read('partial.ts')).toBe('export const staged = 1;\nexport const unstaged=2');
+});
+
+it('rejects a staged lint violation even when the working copy fixes it', () => {
+  write('invalid.ts', 'export const same = a == b;\n');
+  git('add', 'invalid.ts');
+  write('invalid.ts', 'export const same = a === b;\n');
+  const result = git('commit', '-qm', 'Invalid equality');
+  expect(result.status).not.toBe(0);
+  expect(result.stdout + result.stderr).toContain('eqeqeq');
 });
 
 it('rejects syntax errors instead of committing them', () => {

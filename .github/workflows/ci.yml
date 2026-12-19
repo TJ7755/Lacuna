@@ -170,7 +170,7 @@ jobs:
         if: needs.changes.outputs.lint != 'false'
       - run: bun install --frozen-lockfile
         if: needs.changes.outputs.lint != 'false'
-      - run: bun run lint:source --concurrency=2
+      - run: bun run lint:source
         if: needs.changes.outputs.lint != 'false'
         env:
           LACUNA_CI_LINT: 'true'
