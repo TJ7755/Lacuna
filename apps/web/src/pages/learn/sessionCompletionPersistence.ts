@@ -59,6 +59,15 @@ export async function persistSessionCompletion(
   windowId: string | undefined,
   read: () => CompletionState,
 ) {
+  const initial = read();
+  const needsRevision = Boolean(initial.revisionPlan && windowId);
+  const needsPractice = Boolean(initial.practice);
+  const needsRatchet = Boolean(
+    !initial.revisionPlan && initial.ratchetCourseId && nextSummary.reachedGoal,
+  );
+  if (!needsRevision && !needsPractice && !needsRatchet) {
+    return { deliveredSummary: nextSummary, completedPlan: initial.revisionPlan };
+  }
   return db.transaction(
     'rw',
     [

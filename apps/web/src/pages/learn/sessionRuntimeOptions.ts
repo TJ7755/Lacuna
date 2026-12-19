@@ -3,6 +3,7 @@ import type { ReviewSessionKind } from '@lacuna/core/db/types';
 import type { SessionSummary } from '../../course/sessionSummary';
 import type { AnswerInputPreference } from '../../state/answerInput';
 import type { AnswerStrictness } from '../../state/answerStrictness';
+import type { PreloadedCourseSource } from '../../state/useCourseStudyFlow';
 import type { LearnModeType } from './types';
 
 export interface SessionRuntimeParams {
@@ -10,6 +11,8 @@ export interface SessionRuntimeParams {
   quietCardPractice?: boolean;
   /** Monotonic step counter from CourseStudyFlow so repeated practice steps reload in place. */
   stepSerial?: number;
+  /** Already-loaded course records from CourseStudyFlow to avoid redundant IndexedDB scans. */
+  preloadedCourseSource?: PreloadedCourseSource;
   courseId: string | undefined;
   lessonId: string | undefined;
   sessionId: string | undefined;

@@ -93,6 +93,10 @@ export class SessionAnswers {
   get submitting() {
     return this.writePending;
   }
+
+  get dayStart() {
+    return this.reviewsDayStart;
+  }
   private pendingReviewEventId: string | null = null;
   private reviewsByDeck = new Map<string, number>();
   private reviewsDayStart = 0;

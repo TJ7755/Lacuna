@@ -13,7 +13,7 @@ import {
 } from 'react';
 import { useParams, useSearchParams } from 'react-router-dom';
 import { PomodoroProvider, usePomodoroFlowContext } from '../hooks/PomodoroContext';
-import { useCourseStudyFlow } from '../state/useCourseStudyFlow';
+import { useCourseStudyFlow, type PreloadedCourseSource } from '../state/useCourseStudyFlow';
 import {
   clearActiveStudyFlow,
   readActiveStudyFlow,
@@ -179,6 +179,7 @@ function CourseStudyFlowInner() {
     heading?: string;
     ids?: string[];
     milestoneIds?: string[];
+    courseSource?: PreloadedCourseSource;
   }>({
     step: null,
     generation: 0,
@@ -209,6 +210,7 @@ function CourseStudyFlowInner() {
         displayStep?.kind === 'practice' && displayStep.mode === 'curricular'
           ? [...(flow?.snapshot.practiceByKey.get(displayStep.nodeKey)?.scopeLessonIds ?? [])]
           : undefined,
+      courseSource: flow && flow.generation === stepGeneration ? flow.courseSource : undefined,
     };
   }
   const committedScopeLessonIds = frozenScopeRef.current.ids;
@@ -468,6 +470,7 @@ function CourseStudyFlowInner() {
         request={request}
         quietCardPractice={isQuietPractice}
         stepSerial={frozenScopeRef.current.serial}
+        preloadedCourseSource={frozenScopeRef.current.courseSource}
         pauseAtReviewCheckpoint={
           // Due reviews retain priority while the same pool has work. Other practice
           // steps return to the planner to reconsider lessons, questions and Catch-up.
