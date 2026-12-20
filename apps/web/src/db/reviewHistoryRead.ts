@@ -112,6 +112,46 @@ export async function listReviewHistoryForCards(
     );
   }
   const canonical = await db.transaction('r', db.reviewHistory, async () => {
+    if (cardIds.size > 64) {
+      const firstCourseId = cards[0]?.courseId;
+      const singleCourseId =
+        firstCourseId && cards.every((card) => card.courseId === firstCourseId)
+          ? firstCourseId
+          : undefined;
+      if (singleCourseId) {
+        const courseEntries = await db.reviewHistory
+          .where('courseId')
+          .equals(singleCourseId)
+          .toArray();
+        const matched: ReviewHistoryEntry[] = [];
+        const countsByCard = new Map<string, number>();
+        for (const entry of courseEntries) {
+          if (!cardIds.has(entry.cardId)) continue;
+          matched.push(entry);
+          countsByCard.set(entry.cardId, (countsByCard.get(entry.cardId) ?? 0) + 1);
+        }
+        const missingCardIds: string[] = [];
+        for (const card of cards) {
+          const found = countsByCard.get(card.id) ?? 0;
+          if (
+            (card.reps > 0 && found < card.reps) ||
+            (card.lapses > 0 && found < card.reps + card.lapses) ||
+            (card.lastReviewed !== null && found === 0)
+          ) {
+            missingCardIds.push(card.id);
+          }
+        }
+        if (missingCardIds.length === 0) return matched;
+        const extra = await Promise.all(
+          missingCardIds.sort().map((id) => db.reviewHistory.where('cardId').equals(id).toArray()),
+        );
+        const byId = new Map(matched.map((entry) => [entry.id, entry]));
+        for (const list of extra) {
+          for (const entry of list) byId.set(entry.id, entry);
+        }
+        return [...byId.values()];
+      }
+    }
     if (cardIds.size > 256) {
       const total = await db.reviewHistory.count();
       if (total === 0) return [];
