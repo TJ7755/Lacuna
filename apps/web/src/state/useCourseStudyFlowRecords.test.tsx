@@ -180,3 +180,36 @@ it('hands off an unchanged course snapshot synchronously across StudySheet to Co
     cardReads.mockRestore();
   }
 });
+
+it('does not leak sitting-scoped snapshots back into StudySheet or across midnight', async () => {
+  const day = 86_400_000;
+  const beforeMidnight = new Date(2027, 5, 1, 23, 59, 0).getTime();
+  const afterMidnight = beforeMidnight + 2 * 60_000;
+  const nowSpy = vi.spyOn(Date, 'now').mockReturnValue(beforeMidnight);
+  try {
+    const course = await createCourse('Boundaries');
+    await createCourseCard(course.id, 'front_back', 'Q', 'A');
+
+    // A sitting-scoped snapshot (with sittingStartedAt) must not seed StudySheet (undefined).
+    const sitting = renderHook(() => useCourseStudyFlowRecords(course.id, 0, true, beforeMidnight));
+    await waitFor(() => expect(sitting.result.current?.cards).toHaveLength(1));
+    sitting.unmount();
+
+    const sheet = renderHook(() => useCourseStudyFlowRecords(course.id));
+    expect(sheet.result.current).toBeUndefined();
+    await waitFor(() => expect(sheet.result.current?.cards).toHaveLength(1));
+    sheet.unmount();
+
+    // Crossing local midnight invalidates a previously retained StudySheet snapshot.
+    nowSpy.mockReturnValue(afterMidnight + day * 0);
+    const nextDaySheet = renderHook(() => useCourseStudyFlowRecords(course.id));
+    try {
+      expect(nextDaySheet.result.current).toBeUndefined();
+      await waitFor(() => expect(nextDaySheet.result.current?.cards).toHaveLength(1));
+    } finally {
+      nextDaySheet.unmount();
+    }
+  } finally {
+    nowSpy.mockRestore();
+  }
+});

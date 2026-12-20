@@ -5,6 +5,7 @@ import { useExamClock } from './useExamClock';
 import { db } from '../db/schema';
 import { replacementLifecycle } from '../db/replacementLifecycle';
 import type { Concept } from '@lacuna/core/questions/types';
+import { startOfDay } from '@lacuna/core/utils/datetime';
 import { dailyReviewCounts, hydrateCardsWithHistory } from '../db/reviewHistoryRead';
 import { performanceForCourseBackingDecks } from '../db/backingDecks';
 import { finalAssessmentForCourse, hydrateCourse } from '../db/assessmentMigration';
@@ -50,7 +51,13 @@ const RETAINED_STUDY_FLOW_TTL_MS = 5 * 60_000;
 const RETAINED_STUDY_FLOW_LIMIT = 4;
 const retainedStudyFlowRecords = new Map<
   string,
-  { records: CourseStudyFlowRecords; epoch: number; cachedAt: number }
+  {
+    records: CourseStudyFlowRecords;
+    epoch: number;
+    dayStart: number;
+    sittingStartedAt: number | undefined;
+    cachedAt: number;
+  }
 >();
 let studyFlowMutationEpoch = 0;
 const studyFlowMutationListeners = new Set<() => void>();
@@ -74,17 +81,31 @@ Dexie.on('storagemutated', () => {
 
 function readFreshRetainedStudyFlow(
   courseId: string | undefined,
+  sittingStartedAt: number | undefined,
 ): CourseStudyFlowRecords | undefined {
   if (!courseId) return undefined;
   const entry = retainedStudyFlowRecords.get(courseId);
   if (!entry) return undefined;
+  const now = Date.now();
+  const todayStart = startOfDay(now);
   if (
     entry.epoch !== studyFlowMutationEpoch ||
-    Date.now() - entry.cachedAt > RETAINED_STUDY_FLOW_TTL_MS
+    entry.dayStart !== todayStart ||
+    now - entry.cachedAt > RETAINED_STUDY_FLOW_TTL_MS
   ) {
     retainedStudyFlowRecords.delete(courseId);
     return undefined;
   }
+  // A sitting-scoped snapshot suppresses questions practised in that sitting and
+  // must never leak into StudySheet (no sitting) or a different sitting. A
+  // StudySheet snapshot (no sitting) can still hand off to a brand-new sitting
+  // starting at or after the snapshot when no database mutations occurred.
+  const sittingMatches =
+    entry.sittingStartedAt === sittingStartedAt ||
+    (entry.sittingStartedAt === undefined &&
+      sittingStartedAt !== undefined &&
+      sittingStartedAt >= entry.cachedAt);
+  if (!sittingMatches) return undefined;
   return entry.records;
 }
 
@@ -92,10 +113,18 @@ function storeRetainedStudyFlow(
   courseId: string | undefined,
   records: CourseStudyFlowRecords,
   epoch: number,
+  sittingStartedAt: number | undefined,
 ): void {
   if (!courseId || epoch !== studyFlowMutationEpoch) return;
+  const now = Date.now();
   retainedStudyFlowRecords.delete(courseId);
-  retainedStudyFlowRecords.set(courseId, { records, epoch, cachedAt: Date.now() });
+  retainedStudyFlowRecords.set(courseId, {
+    records,
+    epoch,
+    dayStart: startOfDay(now),
+    sittingStartedAt,
+    cachedAt: now,
+  });
   while (retainedStudyFlowRecords.size > RETAINED_STUDY_FLOW_LIMIT) {
     const oldestKey = retainedStudyFlowRecords.keys().next().value;
     if (oldestKey === undefined) break;
@@ -112,7 +141,8 @@ export function useCourseStudyFlowRecords(
 ) {
   const clock = useExamClock([]);
   const cache = useMemo(() => {
-    const retained = refreshKey === 0 ? readFreshRetainedStudyFlow(courseId) : undefined;
+    const retained =
+      refreshKey === 0 ? readFreshRetainedStudyFlow(courseId, sittingStartedAt) : undefined;
     const initial = retained ? { courseId, records: { ...retained, generation: 0 } } : undefined;
     return {
       courseId,
@@ -120,6 +150,9 @@ export function useCourseStudyFlowRecords(
         { courseId: string | undefined; records: CourseStudyFlowRecords } | undefined,
       version: 0,
       retainedEpoch: retained ? studyFlowMutationEpoch : -1,
+      retainedClock: clock,
+      retainedDayStart: startOfDay(Date.now()),
+      retainedSittingStartedAt: sittingStartedAt,
       seededFromRetained: Boolean(retained),
     };
     // Only seed from the retained module cache when the course changes.
@@ -130,7 +163,12 @@ export function useCourseStudyFlowRecords(
   const live = enabled || cache.value === undefined;
   const [revalidationTick, setRevalidationTick] = useState(0);
   const usingRetained =
-    live && cache.seededFromRetained && cache.retainedEpoch === studyFlowMutationEpoch;
+    live &&
+    cache.seededFromRetained &&
+    cache.retainedEpoch === studyFlowMutationEpoch &&
+    cache.retainedClock === clock &&
+    cache.retainedDayStart === startOfDay(Date.now()) &&
+    cache.retainedSittingStartedAt === sittingStartedAt;
   useEffect(() => {
     if (!usingRetained) return;
     const notify = () => setRevalidationTick((tick) => tick + 1);
@@ -149,7 +187,10 @@ export function useCourseStudyFlowRecords(
         cache.seededFromRetained &&
         cached.courseId === cache.courseId &&
         refreshKey === cached.records.generation &&
-        cache.retainedEpoch === studyFlowMutationEpoch
+        cache.retainedEpoch === studyFlowMutationEpoch &&
+        cache.retainedClock === clock &&
+        cache.retainedDayStart === startOfDay(Date.now()) &&
+        cache.retainedSittingStartedAt === sittingStartedAt
       ) {
         return cached;
       }
@@ -169,8 +210,11 @@ export function useCourseStudyFlowRecords(
       if (version === cache.version) {
         cache.value = value;
         cache.retainedEpoch = startEpoch;
+        cache.retainedClock = clock;
+        cache.retainedDayStart = startOfDay(Date.now());
+        cache.retainedSittingStartedAt = sittingStartedAt;
         cache.seededFromRetained = false;
-        storeRetainedStudyFlow(cache.courseId, records, startEpoch);
+        storeRetainedStudyFlow(cache.courseId, records, startEpoch, sittingStartedAt);
       }
       return value;
     },
