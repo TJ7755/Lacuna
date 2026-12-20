@@ -1,6 +1,6 @@
 import 'fake-indexeddb/auto';
 import { renderHook, waitFor } from '@testing-library/react';
-import { beforeEach, expect, it } from 'vitest';
+import { beforeEach, expect, it, vi } from 'vitest';
 import { createCourse, createCourseCard } from '../db/repository';
 import { createLesson } from '../db/lessonRepository';
 import { db } from '../db/schema';
@@ -150,5 +150,33 @@ it('keeps question planning in the active study conductor for a populated course
     expect(result.current?.cards[0].history.map((entry) => entry.timestamp)).toEqual([100]);
   } finally {
     unmount();
+  }
+});
+
+it('hands off an unchanged course snapshot synchronously across StudySheet to CourseStudyFlow and revalidates on mutation', async () => {
+  const course = await createCourse('Chemistry');
+  const card = await createCourseCard(course.id, 'front_back', 'Atom', 'Smallest unit');
+  const cardReads = vi.spyOn(db.cards, 'where');
+  try {
+    const sheet = renderHook(() => useCourseStudyFlowRecords(course.id));
+    await waitFor(() => expect(sheet.result.current?.cards).toHaveLength(1));
+    const readsAfterSheet = cardReads.mock.calls.length;
+    sheet.unmount();
+
+    // Mounting CourseStudyFlow immediately after StudySheet reuses the proven-fresh snapshot on frame 1.
+    const flow = renderHook(() => useCourseStudyFlowRecords(course.id));
+    try {
+      expect(flow.result.current?.cards.map((entry) => entry.id)).toEqual([card.id]);
+      expect(flow.result.current?.generation).toBe(0);
+      expect(cardReads.mock.calls.length).toBe(readsAfterSheet);
+
+      // A database mutation invalidates the retained snapshot and triggers live revalidation.
+      await db.cards.update(card.id, { front: 'Updated atom' });
+      await waitFor(() => expect(flow.result.current?.cards[0].front).toBe('Updated atom'));
+    } finally {
+      flow.unmount();
+    }
+  } finally {
+    cardReads.mockRestore();
   }
 });

@@ -1,11 +1,13 @@
+import Dexie from 'dexie';
 import { useCourseDataClock } from './useExamClock';
-import { createContext, useContext, useMemo, type ReactNode } from 'react';
+import { createContext, useContext, useEffect, useMemo, useRef, type ReactNode } from 'react';
 import { useLiveQuery } from 'dexie-react-hooks';
 import { finalAssessmentForCourse, hydrateCourse } from '../db/assessmentMigration';
 import { performanceForCards } from '../db/backingDecks';
 import { readReviewActivity } from '../db/reviewActivityRead';
 import type { ReviewActivity } from '@lacuna/core/fsrs/heatmap';
 import { db } from '../db/schema';
+import { replacementLifecycle } from '../db/replacementLifecycle';
 import type { Card, Course, Lesson } from '@lacuna/core/db/types';
 import {
   buildDeckSecondsMap,
@@ -45,6 +47,47 @@ interface ShellCourseData {
 // null means a missing owner; undefined is an owner's initial loading state.
 const ShellCourseDataContext = createContext<ShellCourseData | undefined | null>(null);
 
+const RETAINED_SHELL_TTL_MS = 5 * 60_000;
+let retainedShellData: { value: ShellCourseData; cachedAt: number } | undefined;
+
+function clearRetainedShellData(): void {
+  retainedShellData = undefined;
+}
+
+db.on('close', clearRetainedShellData);
+replacementLifecycle.register({
+  invalidate: clearRetainedShellData,
+  quiesce() {},
+  clear: clearRetainedShellData,
+});
+Dexie.on('storagemutated', (changedParts) => {
+  const coursesDeleted = changedParts[`idb://${db.name}/courses/:dels`] as
+    { from?: unknown } | undefined;
+  if (
+    coursesDeleted &&
+    (coursesDeleted.from === -Infinity || coursesDeleted.from === Dexie.minKey)
+  ) {
+    clearRetainedShellData();
+  }
+});
+
+function readRetainedShellData(): ShellCourseData | undefined {
+  if (!retainedShellData) return undefined;
+  if (Date.now() - retainedShellData.cachedAt > RETAINED_SHELL_TTL_MS) {
+    retainedShellData = undefined;
+    return undefined;
+  }
+  return retainedShellData.value;
+}
+
+function storeRetainedShellData(next: ShellCourseData): void {
+  const previousDashboard = retainedShellData?.value.dashboard;
+  retainedShellData = {
+    value: next.dashboard ? next : { ...next, dashboard: previousDashboard },
+    cachedAt: Date.now(),
+  };
+}
+
 export function ShellCourseDataProvider({
   includeDashboard = false,
   children,
@@ -53,6 +96,10 @@ export function ShellCourseDataProvider({
   children: ReactNode;
 }) {
   const [clock, setClockBoundaries] = useCourseDataClock();
+  const retainedRef = useRef<ShellCourseData | undefined>(undefined);
+  if (retainedRef.current === undefined) {
+    retainedRef.current = readRetainedShellData();
+  }
   // Route changes only toggle the dashboard supplement. Keep the shared library
   // snapshot alive so Today navigation never reloads every Card and its text.
   const data = useLiveQuery(async () => {
@@ -243,12 +290,28 @@ export function ShellCourseDataProvider({
   // must not recompute the sidebar after the route has already left Today.
   const activeDashboard = includeDashboard ? dashboard : undefined;
   const value = useMemo<ShellCourseData | undefined>(() => {
-    if (!data) return undefined;
-    // Retain a complete published snapshot while an updated supplement resolves.
-    // Its sidebar and dashboard must refer to the same set of Cards.
     if (activeDashboard) return activeDashboard;
-    return { sidebar: data.sidebarAt(Date.now()) };
-  }, [data, activeDashboard]);
+    const retained = retainedRef.current;
+    if (includeDashboard && retained?.dashboard) return retained;
+    if (data) return { sidebar: data.sidebarAt(Date.now()) };
+    if (retained) return includeDashboard ? retained : { sidebar: retained.sidebar };
+    return undefined;
+  }, [data, activeDashboard, includeDashboard]);
+
+  useEffect(() => {
+    if (!value) return;
+    if (activeDashboard) {
+      retainedRef.current = activeDashboard;
+      storeRetainedShellData(activeDashboard);
+    } else if (data && !includeDashboard) {
+      const merged: ShellCourseData = {
+        sidebar: value.sidebar,
+        dashboard: retainedRef.current?.dashboard,
+      };
+      retainedRef.current = merged;
+      storeRetainedShellData(merged);
+    }
+  }, [value, activeDashboard, data, includeDashboard]);
 
   return (
     <ShellCourseDataContext.Provider value={value}>{children}</ShellCourseDataContext.Provider>

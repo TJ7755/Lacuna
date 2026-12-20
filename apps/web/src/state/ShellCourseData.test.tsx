@@ -378,3 +378,53 @@ it('recomputes Today summaries when explicit lesson links place cards under a ch
     clock.mockRestore();
   }
 });
+
+it('retains the last Today and sidebar snapshot across AppShell unmount and revalidates live', async () => {
+  const course = await createCourse('Physics');
+  await createCourseCard(course.id, 'front_back', 'Force', 'Mass times acceleration');
+  let sidebar: ReturnType<typeof useSidebarData>;
+  let dashboard: ReturnType<typeof useCourseDashboardData>;
+  function Consumer() {
+    sidebar = useSidebarData();
+    dashboard = useCourseDashboardData();
+    return null;
+  }
+
+  const first = render(
+    <ShellCourseDataProvider includeDashboard>
+      <Consumer />
+    </ShellCourseDataProvider>,
+  );
+  await waitFor(() => expect(dashboard?.courses.map((c) => c.name)).toEqual(['Physics']));
+  expect(sidebar?.courses.map((c) => c.name)).toEqual(['Physics']);
+  first.unmount();
+
+  await db.courses.update(course.id, { name: 'Astrophysics' });
+
+  const returnToToday = render(
+    <ShellCourseDataProvider includeDashboard>
+      <Consumer />
+    </ShellCourseDataProvider>,
+  );
+  try {
+    // Returning from full-screen Study renders the retained snapshot on frame 1 without blanking.
+    expect(sidebar?.courses.map((c) => c.name)).toEqual(['Physics']);
+    expect(dashboard?.courses.map((c) => c.name)).toEqual(['Physics']);
+    await waitFor(() => expect(dashboard?.courses.map((c) => c.name)).toEqual(['Astrophysics']));
+    expect(sidebar?.courses.map((c) => c.name)).toEqual(['Astrophysics']);
+  } finally {
+    returnToToday.unmount();
+  }
+
+  const outsideToday = render(
+    <ShellCourseDataProvider includeDashboard={false}>
+      <Consumer />
+    </ShellCourseDataProvider>,
+  );
+  try {
+    expect(sidebar?.courses.map((c) => c.name)).toEqual(['Astrophysics']);
+    expect(dashboard).toBeUndefined();
+  } finally {
+    outsideToday.unmount();
+  }
+});

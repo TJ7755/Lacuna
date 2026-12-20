@@ -1,7 +1,9 @@
+import Dexie from 'dexie';
 import { useLiveQuery } from 'dexie-react-hooks';
-import { useMemo } from 'react';
+import { useEffect, useMemo, useState } from 'react';
 import { useExamClock } from './useExamClock';
 import { db } from '../db/schema';
+import { replacementLifecycle } from '../db/replacementLifecycle';
 import type { Concept } from '@lacuna/core/questions/types';
 import { dailyReviewCounts, hydrateCardsWithHistory } from '../db/reviewHistoryRead';
 import { performanceForCourseBackingDecks } from '../db/backingDecks';
@@ -44,6 +46,63 @@ interface CourseStudyFlowRecords {
   generation: number;
 }
 
+const RETAINED_STUDY_FLOW_TTL_MS = 5 * 60_000;
+const RETAINED_STUDY_FLOW_LIMIT = 4;
+const retainedStudyFlowRecords = new Map<
+  string,
+  { records: CourseStudyFlowRecords; epoch: number; cachedAt: number }
+>();
+let studyFlowMutationEpoch = 0;
+const studyFlowMutationListeners = new Set<() => void>();
+
+function clearRetainedStudyFlowRecords(): void {
+  retainedStudyFlowRecords.clear();
+  studyFlowMutationEpoch += 1;
+  studyFlowMutationListeners.forEach((notify) => notify());
+}
+
+db.on('close', clearRetainedStudyFlowRecords);
+replacementLifecycle.register({
+  invalidate: clearRetainedStudyFlowRecords,
+  quiesce() {},
+  clear: clearRetainedStudyFlowRecords,
+});
+Dexie.on('storagemutated', () => {
+  studyFlowMutationEpoch += 1;
+  studyFlowMutationListeners.forEach((notify) => notify());
+});
+
+function readFreshRetainedStudyFlow(
+  courseId: string | undefined,
+): CourseStudyFlowRecords | undefined {
+  if (!courseId) return undefined;
+  const entry = retainedStudyFlowRecords.get(courseId);
+  if (!entry) return undefined;
+  if (
+    entry.epoch !== studyFlowMutationEpoch ||
+    Date.now() - entry.cachedAt > RETAINED_STUDY_FLOW_TTL_MS
+  ) {
+    retainedStudyFlowRecords.delete(courseId);
+    return undefined;
+  }
+  return entry.records;
+}
+
+function storeRetainedStudyFlow(
+  courseId: string | undefined,
+  records: CourseStudyFlowRecords,
+  epoch: number,
+): void {
+  if (!courseId || epoch !== studyFlowMutationEpoch) return;
+  retainedStudyFlowRecords.delete(courseId);
+  retainedStudyFlowRecords.set(courseId, { records, epoch, cachedAt: Date.now() });
+  while (retainedStudyFlowRecords.size > RETAINED_STUDY_FLOW_LIMIT) {
+    const oldestKey = retainedStudyFlowRecords.keys().next().value;
+    if (oldestKey === undefined) break;
+    retainedStudyFlowRecords.delete(oldestKey);
+  }
+}
+
 /** Shared course reads for the path preview and the active study conductor. */
 export function useCourseStudyFlowRecords(
   courseId: string | undefined,
@@ -52,39 +111,72 @@ export function useCourseStudyFlowRecords(
   sittingStartedAt?: number,
 ) {
   const clock = useExamClock([]);
-  const cache = useMemo(
-    () => ({
+  const cache = useMemo(() => {
+    const retained = refreshKey === 0 ? readFreshRetainedStudyFlow(courseId) : undefined;
+    const initial = retained ? { courseId, records: { ...retained, generation: 0 } } : undefined;
+    return {
       courseId,
-      value: undefined as
+      value: initial as
         { courseId: string | undefined; records: CourseStudyFlowRecords } | undefined,
       version: 0,
-    }),
-    [courseId],
-  );
+      retainedEpoch: retained ? studyFlowMutationEpoch : -1,
+      seededFromRetained: Boolean(retained),
+    };
+    // Only seed from the retained module cache when the course changes.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [courseId]);
   // URL-seeded steps still need an initial snapshot. Once committed, stop observing
   // review writes until the conductor requests fresh planning at the step boundary.
   const live = enabled || cache.value === undefined;
-  const result = useLiveQuery(async () => {
-    const version = ++cache.version;
-    if (!live) return cache.value;
-    const cached = cache.value;
-    const previousCards =
-      cached && cached.courseId === cache.courseId && refreshKey > cached.records.generation
-        ? cached.records.cards
-        : undefined;
-    const value = {
-      courseId: cache.courseId,
-      records: await readCourseStudyFlowRecords(
+  const [revalidationTick, setRevalidationTick] = useState(0);
+  const usingRetained =
+    live && cache.seededFromRetained && cache.retainedEpoch === studyFlowMutationEpoch;
+  useEffect(() => {
+    if (!usingRetained) return;
+    const notify = () => setRevalidationTick((tick) => tick + 1);
+    studyFlowMutationListeners.add(notify);
+    return () => {
+      studyFlowMutationListeners.delete(notify);
+    };
+  }, [usingRetained]);
+  const result = useLiveQuery(
+    async () => {
+      const version = ++cache.version;
+      if (!live) return cache.value;
+      const cached = cache.value;
+      if (
+        cached &&
+        cache.seededFromRetained &&
+        cached.courseId === cache.courseId &&
+        refreshKey === cached.records.generation &&
+        cache.retainedEpoch === studyFlowMutationEpoch
+      ) {
+        return cached;
+      }
+      const startEpoch = studyFlowMutationEpoch;
+      const previousCards =
+        cached && cached.courseId === cache.courseId && refreshKey > cached.records.generation
+          ? cached.records.cards
+          : undefined;
+      const records = await readCourseStudyFlowRecords(
         cache.courseId,
         refreshKey,
         sittingStartedAt,
         'study',
         previousCards,
-      ),
-    };
-    if (version === cache.version) cache.value = value;
-    return value;
-  }, [cache, refreshKey, live, sittingStartedAt, clock]);
+      );
+      const value = { courseId: cache.courseId, records };
+      if (version === cache.version) {
+        cache.value = value;
+        cache.retainedEpoch = startEpoch;
+        cache.seededFromRetained = false;
+        storeRetainedStudyFlow(cache.courseId, records, startEpoch);
+      }
+      return value;
+    },
+    [cache, refreshKey, live, sittingStartedAt, clock, revalidationTick],
+    cache.value,
+  );
   return result?.courseId === courseId ? result?.records : undefined;
 }
 

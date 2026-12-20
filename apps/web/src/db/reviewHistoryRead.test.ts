@@ -1,5 +1,5 @@
 import 'fake-indexeddb/auto';
-import { beforeEach, describe, expect, it } from 'vitest';
+import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { db } from './schema';
 import { createCard, createCourseCard, createCourse } from './repository';
 import { addDays } from '@lacuna/core/fsrs/heatmap';
@@ -342,5 +342,51 @@ describe('review-history read adapter', () => {
       [cards[1].id, 100],
       [cards[260].id, 300],
     ]);
+  });
+
+  it('uses one courseId index query for large single-course card sets when history matches', async () => {
+    const course = await createCourse('Indexed course');
+    const cards = Array.from({ length: 80 }, (_, index) => ({
+      id: `indexed-card-${index}`,
+      conceptId: `indexed-concept-${index}`,
+      deckId: course.id,
+      schedulingUnitId: course.id,
+      courseId: course.id,
+      type: 'front_back' as const,
+      front: `Q${index}`,
+      back: 'A',
+      stability: 5,
+      stabilityFast: 4,
+      difficulty: 5,
+      lastReviewed: 100 + index,
+      reps: 1,
+      lapses: 0,
+      state: 2 as const,
+      due: 200 + index,
+      scheduledDays: 1,
+      learningSteps: 0,
+      history: [],
+      createdAt: 1,
+      updatedAt: 1,
+      suspended: false,
+      buriedUntil: null,
+    }));
+    await db.reviewHistory.bulkAdd(
+      cards.map((card, index) => ({
+        ...review(100 + index, `ev-${index}`),
+        id: `rev-${index}`,
+        cardId: card.id,
+        courseId: course.id,
+      })),
+    );
+    const whereSpy = vi.spyOn(db.reviewHistory, 'where');
+    try {
+      const entries = await listReviewHistoryForCards(cards);
+      expect(entries).toHaveLength(80);
+      expect(whereSpy).toHaveBeenCalledTimes(1);
+      expect(whereSpy).toHaveBeenCalledWith('courseId');
+    } finally {
+      whereSpy.mockRestore();
+    }
   });
 });
