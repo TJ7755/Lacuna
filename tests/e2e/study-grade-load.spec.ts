@@ -176,6 +176,7 @@ interface CourseReadProbe {
   at: number;
   courseReads: number;
   historyReads: number;
+  courseHistoryReads: number;
 }
 
 interface KeyboardGradeSample {
@@ -241,13 +242,15 @@ test('rapid keyboard grades avoid a blank study area and background course hydra
       if (tx.mode === 'readonly') {
         let probe = probes.get(tx);
         if (!probe) {
-          probe = { at: performance.now(), courseReads: 0, historyReads: 0 };
+          probe = { at: performance.now(), courseReads: 0, historyReads: 0, courseHistoryReads: 0 };
           probes.set(tx, probe);
           window.courseReadProbe.push(probe);
         }
         if (this.objectStore.name === 'cards' && this.name === 'courseId') probe.courseReads += 1;
         if (this.objectStore.name === 'reviewHistory' && this.name === 'cardId')
           probe.historyReads += 1;
+        if (this.objectStore.name === 'reviewHistory' && this.name === 'courseId')
+          probe.courseHistoryReads += 1;
       }
       return getAll.apply(this, args);
     };
@@ -272,8 +275,8 @@ test('rapid keyboard grades avoid a blank study area and background course hydra
     'Course-read probe is active',
   ).toBe(true);
   expect(
-    entryReads.some((probe) => probe.historyReads >= 1000),
-    'History fan-out probe is active',
+    entryReads.some((probe) => probe.courseHistoryReads > 0),
+    'Course history probe is active',
   ).toBe(true);
   const began = await page.evaluate(() => performance.now());
   const samples: (KeyboardGradeSample & { grade: number })[] = [];
@@ -394,8 +397,8 @@ test('rapid keyboard grades avoid a blank study area and background course hydra
     'At most one daily trajectory projection read, never repeated course reloads',
   ).toBeLessThanOrEqual(1);
   expect(
-    reads.filter((probe) => probe.historyReads >= 1000),
-    'No readonly full-course history fan-out during repeated grades',
+    reads.filter((probe) => probe.historyReads >= 1000 || probe.courseHistoryReads > 0),
+    'No readonly full-course history reads during repeated grades',
   ).toEqual([]);
   for (const sample of samples) {
     expect(
