@@ -1,4 +1,7 @@
 import assert from 'node:assert/strict';
+import { chmodSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs';
+import { tmpdir } from 'node:os';
+import { delimiter, join } from 'node:path';
 import { test } from 'node:test';
 import { nightlyVersion, matchesReleaseVersion } from './nightly-release.mjs';
 
@@ -93,4 +96,29 @@ test('skips a superseded checkout and the first scheduled night', () => {
     main(scenario.options);
     assert(!scenario.calls.some((args) => args.includes('POST')));
   }
+});
+
+test('reads a release list larger than the default child-process buffer', (t) => {
+  const directory = mkdtempSync(join(tmpdir(), 'nightly-release-'));
+  const path = process.env.PATH;
+  t.after(() => {
+    process.env.PATH = path;
+    rmSync(directory, { recursive: true });
+  });
+  const command = join(directory, 'gh');
+  writeFileSync(
+    command,
+    `#!${process.execPath}
+process.stdout.write(JSON.stringify([[{
+  draft: false,
+  tag_name: 'v0.2.18',
+  published_at: '2026-11-01',
+  body: 'x'.repeat(2 * 1024 * 1024),
+}]]));
+`,
+  );
+  chmodSync(command, 0o755);
+  process.env.PATH = `${directory}${delimiter}${path}`;
+  // An undefined override selects the real child-process default.
+  assert.doesNotThrow(() => main({ ...fixture().options, gh: undefined }));
 });

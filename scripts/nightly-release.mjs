@@ -28,7 +28,9 @@ export function matchesReleaseVersion(source, version) {
 
 export function main({
   git = (...args) => execFileSync('git', args, { encoding: 'utf8' }).trim(),
-  gh = (...args) => execFileSync('gh', args, { encoding: 'utf8' }).trim(),
+  // The paginated release list outgrows Node's 1 MiB default as releases accumulate.
+  gh = (...args) =>
+    execFileSync('gh', args, { encoding: 'utf8', maxBuffer: 64 * 1024 * 1024 }).trim(),
   repository = process.env.GITHUB_REPOSITORY,
   runId = process.env.GITHUB_RUN_ID,
   timestamp = Math.floor(Date.now() / 1000),
