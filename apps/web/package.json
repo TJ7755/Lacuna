@@ -33,7 +33,7 @@
     "rehype-raw": "^7.0.0",
     "rehype-sanitize": "^6.0.0",
     "mermaid": "^12.4.1",
-    "dompurify": "^3.5.1",
+    "dompurify": "^3.5.2",
     "@lacuna/mcp-runtime": "workspace:*"
   },
   "devDependencies": {
