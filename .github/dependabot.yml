@@ -16,6 +16,10 @@ updates:
         dependency-type: production
         exclude-patterns:
           - electron-updater
+        # Major versions get their own pull requests, so one cannot block the rest.
+        update-types:
+          - minor
+          - patch
       root-test-and-build-tooling:
         dependency-type: development
         exclude-patterns:
