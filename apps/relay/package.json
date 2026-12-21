@@ -13,7 +13,7 @@
     "node": "^22.24.0 || ^24.24.0 || >=26.15.1"
   },
   "dependencies": {
-    "@vercel/blob": "^2.9.0",
+    "@vercel/blob": "^3.0.0",
     "@lacuna/protocol": "workspace:*"
   },
   "devDependencies": {
