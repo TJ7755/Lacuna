@@ -214,11 +214,12 @@ export default defineConfig({
               includeDependenciesRecursively: false,
             },
             {
+              // Rolldown 1.5 splits these eager modules into extra Study requests unless grouped.
               name: 'database',
               test(id) {
                 return (
                   /[\\/]node_modules[\\/](?:dexie|dexie-react-hooks)[\\/]/.test(id) ||
-                  /[\\/]src[\\/](?:utils[\\/]id|fsrs[\\/]grading|db[\\/](?:database|schema|reviewActivityProjection|reviewActivityRead|schemaFloor|assessmentMigration|backingDecks|schedulingUnitBuilder|reviewHistory|reviewHistoryRead|mutationStamp|preMigrationSnapshots))\.ts$/.test(
+                  /[\\/]src[\\/](?:utils[\\/](?:drafts|id)|fsrs[\\/]grading|db[\\/](?:assets|database|questionSchemaUpgrades|schema|reviewActivityProjection|reviewActivityRead|schemaFloor|assessmentMigration|backingDecks|schedulingUnitBuilder|reviewHistory|reviewHistoryRead|mutationStamp|preMigrationSnapshots))\.ts$/.test(
                     id,
                   )
                 );
