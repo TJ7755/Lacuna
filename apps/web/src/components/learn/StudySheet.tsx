@@ -304,9 +304,7 @@ function NothingToStudy({
   }
   if (decision.kind === 'blocked') {
     if (decision.reason === 'archived') {
-      return (
-        <p className="py-1 text-sm text-ink-soft">This course is archived. Restore it to study.</p>
-      );
+      return <p className="py-1 text-sm text-ink-soft">Course archived. Restore it to study.</p>;
     }
     const lessons = snapshot.nodes.flatMap((node) => (node.nodeType === 'lesson' ? [node] : []));
     const next = lessons.find((node) => node.status === 'locked');
@@ -330,7 +328,7 @@ function NothingToStudy({
             {` is locked. ${hint ?? 'It unlocks once earlier work is complete'}.`}
           </>
         ) : (
-          'The next lesson is locked until earlier work is complete.'
+          'Next lesson locked until earlier work is complete.'
         )}
       </p>
     );

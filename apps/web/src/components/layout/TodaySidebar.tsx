@@ -115,7 +115,7 @@ export function TodaySidebar({
         className="today-row"
         data-current={pathname === '/analytics' || undefined}
         aria-current={pathname === '/analytics' ? 'page' : undefined}
-        aria-label="Progress in every course"
+        aria-label="All courses’ progress"
       >
         {pathname === '/analytics' && place}
         <h2>Today</h2>

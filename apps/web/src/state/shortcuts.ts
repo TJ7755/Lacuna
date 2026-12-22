@@ -16,9 +16,9 @@ export const SHORTCUT_GROUPS: ShortcutGroup[] = [
   {
     title: 'Anywhere',
     shortcuts: [
-      { keys: ['Ctrl/Cmd', 'K'], description: 'Open quick search, even while typing' },
-      { keys: ['/'], description: 'Open quick search' },
-      { keys: ['?'], description: 'Show this help' },
+      { keys: ['Ctrl/Cmd', 'K'], description: 'Quick search while typing' },
+      { keys: ['/'], description: 'Quick search' },
+      { keys: ['?'], description: 'Show shortcuts' },
       { keys: ['Ctrl/Cmd', ','], description: 'Open Settings (desktop app)' },
     ],
   },
@@ -32,7 +32,7 @@ export const SHORTCUT_GROUPS: ShortcutGroup[] = [
       { keys: ['Q'], description: 'Questions' },
       { keys: ['C'], description: 'Cards' },
       { keys: ['P'], description: 'Progress' },
-      { keys: ['A'], description: 'Progress in every course' },
+      { keys: ['A'], description: 'All courses’ progress' },
       { keys: ['+'], description: 'Add course' },
       { keys: [','], description: 'Settings' },
     ],

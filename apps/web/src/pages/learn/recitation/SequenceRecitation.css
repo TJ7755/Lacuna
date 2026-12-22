@@ -1,0 +1,139 @@
+/* A line you cannot see is a bar as long as its words, and it opens into them. */
+.study-recitation {
+  display: flex;
+  flex-direction: column;
+  min-height: 0;
+}
+.verse-lead {
+  flex: none;
+  padding-top: clamp(16px, 6vh, 60px);
+  font-size: 0.9375rem;
+  color: hsl(var(--ink-soft));
+}
+.verses {
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  min-height: 0;
+  margin-inline: -20px;
+  padding: 10px 20px 16px;
+  overflow: hidden auto;
+  overscroll-behavior: contain;
+}
+.verses > li {
+  flex: none;
+}
+.verse {
+  position: relative;
+  display: block;
+  max-width: calc(100% + 20px);
+  min-height: 44px;
+  margin-left: -10px;
+  padding: 6px 10px;
+  border-radius: 12px;
+  text-align: left;
+  font:
+    500 1.4375rem/1.35 'Instrument Sans',
+    sans-serif;
+  letter-spacing: -0.01em;
+}
+.verse .prose-lacuna {
+  cursor: inherit;
+  line-height: inherit;
+}
+.verse-words {
+  display: block;
+  clip-path: inset(0);
+  transition:
+    clip-path calc(0.34s * var(--study-motion, 1)) cubic-bezier(0.4, 0, 0.2, 1),
+    color 0.16s;
+}
+.verse::before {
+  content: '';
+  position: absolute;
+  inset: calc(50% - 7px) 10px;
+  border-radius: 6px;
+  background: hsl(var(--ink) / 0.22);
+  transform: scaleX(0);
+  transform-origin: right;
+  transition: transform calc(0.34s * var(--study-motion, 1)) cubic-bezier(0.4, 0, 0.2, 1);
+}
+.verse[data-hidden]::before {
+  transform: none;
+}
+.verse[data-hidden] .verse-words {
+  clip-path: inset(0 100% 0 0);
+}
+/* What was written is replaced by the line itself, from the first word on. */
+.verse[data-written] .verse-words {
+  animation: verse-open calc(0.34s * var(--study-motion, 1)) cubic-bezier(0.4, 0, 0.2, 1);
+}
+@keyframes verse-open {
+  from {
+    clip-path: inset(0 100% 0 0);
+  }
+}
+.verse:not(:disabled) {
+  transition: background 0.16s;
+}
+.verse:not(:disabled):hover {
+  background: hsl(var(--ink) / 0.05);
+}
+.verse[data-miss] .verse-words {
+  color: hsl(var(--ink-faint));
+  text-decoration: line-through 2px hsl(var(--negative));
+}
+.verse-wrote {
+  display: block;
+  margin-top: 2px;
+  font-size: 0.9375rem;
+  font-weight: 400;
+  letter-spacing: 0;
+  color: hsl(var(--ink-faint));
+  white-space: pre-wrap;
+}
+.verse-field {
+  width: calc(100% + 20px);
+  margin-block: 3px;
+  resize: none;
+  color: hsl(var(--ink));
+  background: hsl(var(--ink) / 0.07);
+  outline: none;
+  field-sizing: content;
+  transition: background 0.16s;
+}
+.verse-field:focus {
+  background: hsl(var(--ink) / 0.11);
+}
+.verse-cue {
+  margin: 10px 0 6px;
+  font-size: 1.0625rem;
+  line-height: 1.45;
+  color: hsl(var(--ink-soft));
+}
+.verse-cue b {
+  font-weight: 600;
+  color: hsl(var(--ink));
+}
+.verse-action {
+  display: flex;
+  flex: none;
+  justify-content: center;
+  padding-top: 16px;
+}
+@media (max-width: 639px) {
+  .verse-lead {
+    padding-top: 24px;
+  }
+  .verse {
+    font-size: 1.25rem;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .verse *,
+  .verse,
+  .verse::before {
+    animation: none !important;
+    transition: none !important;
+  }
+}

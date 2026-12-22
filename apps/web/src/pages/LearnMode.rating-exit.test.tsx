@@ -96,7 +96,7 @@ it('saves an accepted rating when Exit interrupts its departure', async () => {
   const { lesson, cardId, cardIds } = await startSession();
   rateAndExit();
   const dialog = await screen.findByRole('dialog', { name: 'Leave this session?' });
-  await waitFor(() => expect(dialog).toHaveTextContent('1 of 2 Cards answered.'));
+  await waitFor(() => expect(dialog).toHaveTextContent('1 of 2 cards answered.'));
   expect(await db.reviewHistory.where('cardId').equals(cardId).count()).toBe(1);
   expect(await db.lessonCardExposures.get([lesson.id, cardId])).toBeDefined();
   expect(loadSimpleSession({ kind: 'lesson', lessonId: lesson.id }, cardIds)?.outcomes).toEqual(
@@ -121,7 +121,7 @@ it('retains the pending save through Stay and another grade before a confirmed e
   try {
     rateAndExit();
     const firstDialog = await screen.findByRole('dialog', { name: 'Leave this session?' });
-    expect(firstDialog).toHaveTextContent('Saving your answer…');
+    expect(firstDialog).toHaveTextContent('Wait until your answer is saved.');
     expect(firstDialog).not.toHaveTextContent('Your progress is saved');
     fireEvent.click(within(firstDialog).getByRole('button', { name: 'Stay' }));
     await waitFor(() => expect(screen.queryByRole('dialog')).not.toBeInTheDocument());
@@ -130,7 +130,7 @@ it('retains the pending save through Stay and another grade before a confirmed e
     await act(async () => {
       fireEvent.click(within(dialog).getByRole('button', { name: 'Leave' }));
     });
-    expect(dialog).toHaveTextContent('Saving your answer…');
+    expect(dialog).toHaveTextContent('Wait until your answer is saved.');
     expect(screen.queryByText('Left session')).not.toBeInTheDocument();
     expect(await db.reviewHistory.count()).toBe(0);
   } finally {
@@ -246,7 +246,7 @@ it('makes an unsuccessful save explicit and lets Stay retry the same answer', as
   );
   rateAndExit();
   const dialog = await screen.findByRole('dialog', { name: 'Leave this session?' });
-  await waitFor(() => expect(dialog).toHaveTextContent('Your last answer was not saved.'));
+  await waitFor(() => expect(dialog).toHaveTextContent('Your last answer wasn’t saved.'));
   expect(dialog).not.toHaveTextContent('Your progress is saved');
   expect(await db.reviewHistory.count()).toBe(0);
   fireEvent.click(within(dialog).getByRole('button', { name: 'Stay' }));
@@ -254,6 +254,6 @@ it('makes an unsuccessful save explicit and lets Stay retry the same answer', as
   fireEvent.click(await screen.findByRole('button', { name: 'Yes' }));
   await waitFor(async () => expect(await db.reviewHistory.count()).toBe(1));
   fireEvent.click(screen.getByRole('button', { name: 'Exit' }));
-  expect(await screen.findByRole('dialog')).toHaveTextContent('1 of 2 Cards answered.');
+  expect(await screen.findByRole('dialog')).toHaveTextContent('1 of 2 cards answered.');
   expect(await db.reviewHistory.count()).toBe(1);
 });

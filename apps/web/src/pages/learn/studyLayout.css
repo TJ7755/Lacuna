@@ -101,12 +101,6 @@
   min-height: 0;
 }
 
-.study-session .study-recitation > ol {
-  min-height: 0;
-  overflow-y: auto;
-  overscroll-behavior: contain;
-}
-
 .study-session .study-recitation > div:last-child {
   flex-shrink: 0;
   anchor-name: --study-actions;

@@ -104,6 +104,7 @@ const NavigationGuardCore = forwardRef<NavigationGuardHandle, NavigationGuardCor
     const [confirming, setConfirming] = useState(false);
     const [explicitAttempt, setExplicitAttempt] = useState(false);
     const [anchor, setAnchor] = useState<HTMLElement>();
+    const [opensLeft, setOpensLeft] = useState(false);
     const blocked = blocker?.state === 'blocked' || explicitAttempt;
     const anchored = explicitAttempt && Boolean(anchor?.isConnected);
     // Callers must restore focusable content before the closed prompt exposes it.
@@ -164,6 +165,11 @@ const NavigationGuardCore = forwardRef<NavigationGuardHandle, NavigationGuardCor
           }
           onAttemptRef.current?.('navigation');
           setAnchor(triggerAnchor);
+          if (triggerAnchor) {
+            // Open towards the middle of the window, keeping the button's outer edge.
+            const { left, right } = triggerAnchor.getBoundingClientRect();
+            setOpensLeft(left + right > window.innerWidth);
+          }
           setExplicitAttempt(true);
         },
       }),
@@ -247,7 +253,7 @@ const NavigationGuardCore = forwardRef<NavigationGuardHandle, NavigationGuardCor
       return !modal && button ? (
         <ExpandingActionPanel
           anchor={button}
-          align="start"
+          align={opensLeft ? 'end' : 'start'}
           width={352}
           label={title}
           describedBy={messageId}

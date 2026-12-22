@@ -12,7 +12,7 @@ beforeEach(() => localStorage.removeItem(key));
 
 it('saves what each course in the list shows', () => {
   render(<SidebarSection />);
-  fireEvent.click(screen.getByRole('switch', { name: 'Show cards due' }));
+  fireEvent.click(screen.getByRole('switch', { name: 'Show due cards' }));
   fireEvent.click(screen.getByRole('switch', { name: 'Show bars' }));
   expect(JSON.parse(localStorage.getItem(key)!)).toEqual({
     showDueCounts: false,

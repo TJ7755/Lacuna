@@ -25,7 +25,7 @@ vi.mock('../../state/shortcuts', () => ({
     {
       title: 'Navigation',
       shortcuts: [
-        { description: 'Show this help', keys: ['?'] },
+        { description: 'Show shortcuts', keys: ['?'] },
         { description: 'Open search', keys: ['/'] },
       ],
     },

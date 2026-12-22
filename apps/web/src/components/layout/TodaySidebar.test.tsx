@@ -64,7 +64,7 @@ beforeEach(() => {
 
 it('lists today’s courses in the order given, with the time and cards due', () => {
   show('/course/biology/study');
-  expect(screen.getByRole('link', { name: 'Progress in every course' })).toHaveTextContent('4 min');
+  expect(screen.getByRole('link', { name: 'All courses’ progress' })).toHaveTextContent('4 min');
   const courses = within(screen.getByRole('list')).getAllByRole('link');
   expect(courses.map((link) => link.getAttribute('aria-label'))).toEqual([
     'Physics, 6 due',
@@ -115,7 +115,7 @@ it('archives a course from its menu and can undo it', async () => {
   fireEvent.click(await screen.findByRole('button', { name: /^archive/i }));
   await waitFor(() => expect(updateCourse).toHaveBeenCalledWith('biology', { archived: true }));
   await waitFor(() =>
-    expect(screen.getByRole('link', { name: 'Progress in every course' })).toHaveFocus(),
+    expect(screen.getByRole('link', { name: 'All courses’ progress' })).toHaveFocus(),
   );
   fireEvent.click(await screen.findByRole('button', { name: 'Undo' }));
   await waitFor(() => expect(updateCourse).toHaveBeenCalledWith('biology', { archived: false }));

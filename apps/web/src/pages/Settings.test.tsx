@@ -212,7 +212,7 @@ describe('Settings', () => {
   it('keeps the controls accessible under their respective sections', async () => {
     renderSettings();
     await openSection('Layout');
-    for (const name of ['Show cards due', 'Show bars']) {
+    for (const name of ['Show due cards', 'Show bars']) {
       expect(screen.getByRole('switch', { name })).toBeInTheDocument();
     }
     expect(

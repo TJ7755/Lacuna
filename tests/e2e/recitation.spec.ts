@@ -48,13 +48,13 @@ test('learns a poem by cumulative recitation', async ({ page }, testInfo) => {
   await page.getByRole('button', { name: 'Study Poems' }).click();
   await chooseScheduledStudy(page);
   const continueButton = page.getByRole('button', { name: 'Continue', exact: true });
-  const reciteButton = page.getByRole('button', { name: 'Recite', exact: true });
+  const reciteButton = page.getByRole('button', { name: 'Hide it', exact: true });
   await expect(continueButton.or(reciteButton)).toBeVisible();
   if (await continueButton.isVisible()) await continueButton.click();
 
-  await expect(page.getByRole('button', { name: 'Recite', exact: true })).toBeVisible();
+  await expect(page.getByRole('button', { name: 'Hide it', exact: true })).toBeVisible();
   await expect(page.getByText('Because I could not stop for Death')).toBeVisible();
-  await page.getByRole('button', { name: 'Recite', exact: true }).click();
+  await page.getByRole('button', { name: 'Hide it', exact: true }).click();
   await expect(page.getByText('Because I could not stop for Death')).toHaveCount(0);
   await page.getByRole('textbox', { name: 'line 1' }).fill('Because I could not stop for death');
   // Matching text still needs a manual mark.
@@ -63,7 +63,7 @@ test('learns a poem by cumulative recitation', async ({ page }, testInfo) => {
   await page.getByRole('button', { name: 'All correct' }).click();
 
   await expect(page.getByText('He kindly stopped for me')).toBeVisible();
-  await page.getByRole('button', { name: 'Recite', exact: true }).click();
+  await page.getByRole('button', { name: 'Hide it', exact: true }).click();
   await page.getByRole('textbox', { name: 'line 1' }).fill('Because I could not stop for Death');
   await page.keyboard.press('Enter');
   await page.getByRole('textbox', { name: 'line 2' }).fill('He stopped for me');
@@ -91,12 +91,12 @@ test('learns a poem by cumulative recitation', async ({ page }, testInfo) => {
   await page.screenshot({
     path: process.env.RECITATION_SHOTS ? `${process.env.RECITATION_SHOTS}/check.png` : undefined,
   });
-  await page.getByRole('button', { name: 'Try again' }).click();
+  await page.getByRole('button', { name: /^Retry/ }).click();
   await expect(page.getByRole('textbox', { name: 'line 2' })).toBeVisible();
   await page.getByRole('textbox', { name: 'line 1' }).fill('Because I could not stop for Death');
   await page.getByRole('textbox', { name: 'line 2' }).fill('He kindly stopped for me');
   await page.keyboard.press('Enter');
   await page.getByRole('button', { name: 'All correct' }).click();
 
-  await expect(page.getByRole('button', { name: 'Recite', exact: true })).toHaveCount(0);
+  await expect(page.getByRole('button', { name: 'Hide it', exact: true })).toHaveCount(0);
 });

@@ -1,3 +1,6 @@
+export const loadAddCourse = () =>
+  import('../pages/AddCourse').then((module) => ({ default: module.AddCourse }));
+
 export const loadSettings = () =>
   import('../pages/Settings').then((module) => ({ default: module.Settings }));
 

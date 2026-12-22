@@ -382,13 +382,7 @@ function CourseStudyFlowInner({ onRest }: { onRest: () => void }) {
   }, [courseId, pomodoro]);
 
   if (!courseId || flow === null) {
-    return (
-      <StudyFlowMessage
-        title="Course not found"
-        detail="It may have been deleted."
-        onExit={() => void navigate('/')}
-      />
-    );
+    return <StudyFlowMessage title="Course not found" onExit={() => void navigate('/')} />;
   }
 
   const frame = (children: ReactNode) => (
@@ -534,13 +528,13 @@ function CourseStudyFlowInner({ onRest }: { onRest: () => void }) {
           title={
             decision?.kind === 'blocked'
               ? locked
-                ? 'The next lesson is locked'
-                : 'This course is archived'
+                ? 'Next lesson locked'
+                : 'Course archived'
               : empty
                 ? 'No lessons yet'
                 : 'Nothing due'
           }
-          detail={decision?.kind === 'waiting' ? 'Some cards need more practice later.' : undefined}
+          detail={decision?.kind === 'waiting' ? 'More cards are due later.' : undefined}
         >
           {empty || locked ? (
             <Button

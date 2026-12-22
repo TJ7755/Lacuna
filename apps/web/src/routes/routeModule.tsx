@@ -2,7 +2,8 @@ import { lazy, useState, type ComponentType } from 'react';
 import { recoverFromChunkFailure } from '../pwa/staleChunkRecovery';
 import { claimRouteImportFailure } from '../pwa/routeImportFailures';
 
-type RouteModule = { default: ComponentType; preload?: (key: string) => Promise<void> };
+// eslint-disable-next-line @typescript-eslint/no-explicit-any -- as React.lazy itself accepts
+type RouteModule = { default: ComponentType<any>; preload?: (key: string) => Promise<void> };
 export type RouteLoader = () => Promise<RouteModule>;
 
 const pendingModules = new WeakMap<RouteLoader, Promise<RouteModule>>();
@@ -62,7 +63,9 @@ function recoverRouteImport(error: unknown): Promise<never> {
   });
 }
 
-export function lazyRouteModule(loader: RouteLoader): ComponentType {
+export function lazyRouteModule<Props extends object = object>(
+  loader: () => Promise<RouteModule & { default: ComponentType<Props> }>,
+): ComponentType<Props> {
   // Recover on navigation, never on speculative hover/focus prefetches. Catching
   // here covers Vite's production preload rejection as well as dev imports.
   const LazyComponent = lazy(() => {
@@ -73,7 +76,7 @@ export function lazyRouteModule(loader: RouteLoader): ComponentType {
     }
     return loadRouteModule(loader).catch(recoverRouteImport);
   });
-  return function RouteModuleComponent() {
+  return function RouteModuleComponent(props: Props) {
     // A fulfilled import alone still suspends React.lazy on its first render.
     // Render an already-prefetched module directly, avoiding React 19's fallback
     // delay. Keep the choice stable for this mount so cold loads retain state.
@@ -81,6 +84,6 @@ export function lazyRouteModule(loader: RouteLoader): ComponentType {
       const loaded = loadedModules.get(loader);
       return loaded?.default ?? LazyComponent;
     });
-    return <Component />;
+    return <Component {...props} />;
   };
 }

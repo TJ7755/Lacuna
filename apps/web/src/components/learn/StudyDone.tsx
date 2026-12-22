@@ -88,10 +88,10 @@ export function StudyDone({
         : completedStep.kind === 'practice'
           ? completedStep.mode === 'recurring'
             ? 'Done for today'
-            : 'Practice done'
+            : 'Practice complete'
           : completedStep.kind === 'lesson'
             ? `${completedStep.label} done`
-            : 'Question done';
+            : 'Question complete';
   const detail = [
     resultText(summary),
     cards?.revision?.replanExplanation && `Plan updated: ${cards.revision.replanExplanation}.`,

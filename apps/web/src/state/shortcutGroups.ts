@@ -43,7 +43,7 @@ export function shortcutGroups(bindings: ShortcutBindings) {
     shortcuts: group.shortcuts.map((s) => {
       // Replace hardcoded keys with custom bindings for the Learn actions.
       const description = s.description.toLowerCase();
-      if (description.includes('show this help')) {
+      if (description.includes('show shortcuts')) {
         return { ...s, keys: [formatBinding(bindings.help)] };
       }
       if (description.includes('show the answer')) {

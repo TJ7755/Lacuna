@@ -10,6 +10,16 @@ If a new screen shows cards, start by asking where their bars come from and wher
 
 This is the direction for new and redesigned screens. Some existing screens do not follow it yet.
 
+## Moves already in the app
+
+- **A course is its cards.** Each course in the sidebar and the Study page show the same bars in the same order. Height is how likely the card is to be remembered.
+- **An answer becomes its bar.** The words lift off the page, condense, and land in the strip. The next question is already live. Undo brings the words back out of the bar.
+- **A typed answer rises from its box** to where it is read and marked. The marks are drawn on the learner's own words.
+- **A hidden line is a bar as long as its words.** Checking opens the bar into them.
+- **Search grows out of its button** and goes back into it.
+- **The chosen course and section glide.** One pill moves between them. It never disappears from one and appears in another.
+- **Starting work puts the sidebar away.** The page itself does not move.
+
 ## Rules
 
 1. **Motion says what happened.** A question condenses into its own bar because that card is what changed. If you cannot say what a movement tells the learner, leave it out.
@@ -59,5 +69,11 @@ Check light and dark, a short window, reduced motion and fast repeated key press
 - Shared timing and springs: `apps/web/src/components/ui/motion.ts`
 - Liquid grades: `apps/web/src/pages/learn/FlowGradeControls.tsx`
 - Press feedback: `apps/web/src/components/ui/pressFeedback.ts`
+- Card strips: `apps/web/src/components/course/CardStrip.tsx`
+- Words becoming a bar, and Undo: `apps/web/src/pages/learn/StudyWordsTransition.tsx`
+- Typed answers: `apps/web/src/pages/learn/typedAnswerMotion.ts`
+- Lines learnt by heart: `apps/web/src/pages/learn/recitation/SequenceRecitation.css`
+- Search: `apps/web/src/components/search/CommandPalette.tsx`
+- Sidebar: `apps/web/src/components/layout/TodaySidebar.tsx`
 
 Update this file when the way Lacuna moves changes.

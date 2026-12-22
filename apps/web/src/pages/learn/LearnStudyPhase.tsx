@@ -500,7 +500,7 @@ export function LearnStudyPhase({
         )}
 
         {frame && awaitingUndo && (
-          <StudyNote title="That was the last one">
+          <StudyNote title="Last card done">
             <Button
               variant="primary"
               size="lg"

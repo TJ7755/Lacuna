@@ -35,7 +35,7 @@ describe('SessionExitGuard', () => {
 
     const dialog = await screen.findByRole('dialog', { name: 'Leave this session?' });
     expect(dialog).toHaveTextContent(
-      '3 of 10 Questions answered. Your recorded answers are safe, but the current Question will be abandoned.',
+      '3 of 10 questions answered. You’ll lose only your current answer.',
     );
     expect(screen.getByRole('button', { name: 'Stay' })).toHaveFocus();
     fireEvent.click(screen.getByRole('button', { name: 'Stay' }));

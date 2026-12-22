@@ -1,4 +1,5 @@
 import { forwardRef } from 'react';
+import { countOf } from '../../utils/plural';
 import {
   NavigationGuard,
   type NavigationGuardHandle,
@@ -22,20 +23,18 @@ export const SessionExitGuard = forwardRef<NavigationGuardHandle, SessionExitGua
     { itemName, answeredCount, totalCount, resumable, answerSaveStatus, ...guardProps },
     ref,
   ) {
-    const itemLabel = totalCount === 1 ? itemName : `${itemName}s`;
+    const itemLabel = countOf(totalCount, itemName.toLowerCase());
     const consequence = resumable
-      ? 'Your progress is saved, so you can pick up where you left off.'
-      : `Your recorded answers are safe, but ${
-          itemName === 'Question'
-            ? 'the current Question will be abandoned.'
-            : 'this session will end.'
-        }`;
+      ? 'You can continue later.'
+      : itemName === 'Question'
+        ? 'You’ll lose only your current answer.'
+        : 'Your answers are saved, but this session will end.';
     const message =
       answerSaveStatus === 'saving'
-        ? 'Saving your answer… Please wait before leaving.'
+        ? 'Wait until your answer is saved.'
         : answerSaveStatus === 'failed'
-          ? 'Your last answer was not saved. Leave without it, or Stay to try again.'
-          : `${answeredCount} of ${totalCount} ${itemLabel} answered. ${consequence}`;
+          ? 'Your last answer wasn’t saved. Stay to retry or leave without it.'
+          : `${answeredCount} of ${itemLabel} answered. ${consequence}`;
     return (
       <NavigationGuard
         ref={ref}

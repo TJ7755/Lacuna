@@ -117,7 +117,7 @@ describe('HelpPage', () => {
     expect(region).toHaveAttribute('tabindex', '0');
     expect(region).toHaveClass('overflow-x-auto');
     expect(within(region).getByText('j')).toBeInTheDocument();
-    expect(within(region).getByText('Open quick search')).toBeInTheDocument();
+    expect(within(region).getByText('Quick search')).toBeInTheDocument();
     localStorage.removeItem('lacuna-shortcut-bindings');
   });
 });

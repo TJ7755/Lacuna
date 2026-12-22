@@ -2,13 +2,18 @@ import { useEffect, useRef, useState } from 'react';
 import { Navigate, useLocation, useNavigate, useNavigation } from 'react-router-dom';
 import { leadRow } from '../components/dashboard/queueState';
 import { useToday } from '../components/dashboard/useTodayRows';
-import { ImportSurface } from '../components/import/ImportSurface';
-import { Button } from '../components/ui/Button';
 import { PageLoading } from '../components/ui/PageLoadingBoundary';
 import { finishOnboarding, onboardingPending } from '../onboarding/onboardingState';
+import { loadAddCourse } from '../routes/loaders';
+import { lazyRouteModule } from '../routes/routeModule';
 import { useSidebarData } from '../state/ShellCourseData';
-import { AddCourse } from './AddCourse';
-import './AddCourse.css';
+
+// Its codes, catalogue and sharing would otherwise load with every launch.
+const AddCourse = lazyRouteModule(loadAddCourse);
+// Not in loaders, which the import steps themselves use.
+const ImportPage = lazyRouteModule(() =>
+  import('./ImportPage').then((module) => ({ default: module.ImportPage })),
+);
 
 /** Home opens the most urgent course. With none, or when asked, it adds one. */
 export function Dashboard() {
@@ -25,7 +30,6 @@ export function Dashboard() {
   const destination = navigation.location?.pathname ?? pathname;
   const params = new URLSearchParams(search);
   const [file, setFile] = useState<File>();
-  const [busy, setBusy] = useState(false);
 
   // A retained source or exiting page is not an arrival: first-run navigation may
   // still be opening onboarding, whose chosen target must survive that hand-off.
@@ -39,22 +43,7 @@ export function Dashboard() {
       setFile(undefined);
       void navigate('/?add=1', { replace: true });
     };
-    return (
-      <div className="add-course" data-import="">
-        <header>
-          <h1>Import</h1>
-          <Button variant="ghost" onClick={close} disabled={busy}>
-            Back
-          </Button>
-        </header>
-        <ImportSurface
-          startWithClass={params.has('join')}
-          file={file}
-          onClose={close}
-          onBusyChange={setBusy}
-        />
-      </div>
-    );
+    return <ImportPage startWithClass={params.has('join')} file={file} onClose={close} />;
   }
   if (!today || !courses) return <PageLoading />;
 

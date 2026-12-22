@@ -227,6 +227,12 @@ export default defineConfig({
               includeDependenciesRecursively: false,
             },
             {
+              // The sidebar needs these at launch and study pages share them.
+              name: 'shell-data',
+              test: /[\\/]src[\\/](?:state|course|db|fsrs)[\\/](?:ShellCourseData\.tsx|(?:practiceDefaults|lessonViewMode|lessonViewModeMigration|colour|courseForecast|dashboardForecasts|courseRepository|coursePublication|courseSnapshot|assessmentValidation|dbErrors|cardReviewHistory|courseBars|replacementLifecycle)\.ts)$/,
+              includeDependenciesRecursively: false,
+            },
+            {
               name: 'study-entrance',
               test: /[\\/]src[\\/]components[\\/]learn[\\/](?:StudyEntrance|StudyFlowMessage)\.tsx$/,
               includeDependenciesRecursively: false,

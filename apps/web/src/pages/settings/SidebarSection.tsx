@@ -11,14 +11,14 @@ export function SidebarSection() {
       <div className={cn('mb-5', SETTINGS_HEADING_ROW_CLASS)}>
         <MenuIcon width={18} height={18} />
         <SettingsSectionHeading className="font-display text-xl font-semibold tracking-tight">
-          Courses list
+          Course list
         </SettingsSectionHeading>
       </div>
-      <SettingRow label="Show cards due">
+      <SettingRow label="Show due cards">
         <PillSwitch
           checked={sidebarSettings.showDueCounts}
           onChange={(checked) => setSidebarSettings({ showDueCounts: checked })}
-          ariaLabel="Show cards due"
+          ariaLabel="Show due cards"
         />
       </SettingRow>
       <SettingRow label="Show bars">

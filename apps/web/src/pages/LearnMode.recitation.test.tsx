@@ -72,7 +72,7 @@ describe('LearnMode recitation', () => {
       await act(async () => resolveLineMap(lineMap));
       await continueFromNotes();
       // Lesson teaching learns lines-mode sequences by cumulative recitation.
-      expect(await screen.findByRole('button', { name: /^recite$/i })).toBeInTheDocument();
+      expect(await screen.findByRole('button', { name: /^hide it$/i })).toBeInTheDocument();
       expect(screen.getByText('Where are you?')).toBeInTheDocument();
       expect(queryStudyFaceText('Next item?')).toBeUndefined();
     } finally {
@@ -109,7 +109,7 @@ describe('LearnMode recitation', () => {
     );
 
     await continueFromNotes();
-    fireEvent.click(await screen.findByRole('button', { name: /^recite$/i }));
+    fireEvent.click(await screen.findByRole('button', { name: /^hide it$/i }));
     fireEvent.change(await screen.findByRole('textbox', { name: 'line 1' }), {
       target: { value: 'Where is it?' },
     });
@@ -124,8 +124,8 @@ describe('LearnMode recitation', () => {
       'aria-pressed',
       'true',
     );
-    // Try again sends the chunk back to recall with line 1 still unlocked.
-    fireEvent.click(screen.getByRole('button', { name: /^try again$/i }));
+    // Retrying sends the chunk back to recall with line 1 still unlocked.
+    fireEvent.click(screen.getByRole('button', { name: /^retry 1 missed line$/i }));
     fireEvent.change(await screen.findByRole('textbox', { name: 'line 1' }), {
       target: { value: 'Where are you?' },
     });
@@ -140,7 +140,7 @@ describe('LearnMode recitation', () => {
         pip.getAttribute('data-session-card-status'),
       );
     await waitFor(() => expect(pips()).toEqual(['correct', 'current']));
-    fireEvent.click(screen.getByRole('button', { name: /^recite$/i }));
+    fireEvent.click(screen.getByRole('button', { name: /^hide it$/i }));
     await waitFor(() => expect(pips()).toEqual(['correct', 'current']));
     expect(screen.getByRole('progressbar', { name: 'Session progress' })).toHaveAttribute(
       'aria-valuenow',
@@ -276,7 +276,7 @@ describe('LearnMode recitation', () => {
 
     const first = study();
     await continueFromNotes();
-    fireEvent.click(await screen.findByRole('button', { name: /^recite$/i }));
+    fireEvent.click(await screen.findByRole('button', { name: /^hide it$/i }));
     fireEvent.change(await screen.findByRole('textbox', { name: 'line 1' }), {
       target: { value: 'Because I could not stop for Death' },
     });

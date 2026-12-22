@@ -333,7 +333,7 @@ describe('StudySheet', () => {
   it('says an archived course must be restored rather than calling it locked', () => {
     Object.assign(mockFlows.chem, { decision: { kind: 'blocked', reason: 'archived' } });
     renderSheet('chem');
-    expect(screen.getByText('This course is archived. Restore it to study.')).toBeInTheDocument();
+    expect(screen.getByText('Course archived. Restore it to study.')).toBeInTheDocument();
   });
 
   it("crossfades from the course picker to that course's options", async () => {

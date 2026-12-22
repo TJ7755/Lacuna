@@ -10,6 +10,7 @@ import {
   useRef,
   useState,
   type ComponentProps,
+  type ComponentType,
 } from 'react';
 import { createPortal } from 'react-dom';
 import { useLocation, useNavigate, useOutlet } from 'react-router-dom';
@@ -30,7 +31,6 @@ import { RouteTransitions } from './RouteTransitions';
 import { ErrorBoundary } from './ErrorBoundary';
 import { OverlayLoadBoundary } from './OverlayLoadBoundary';
 import { QuickSearchPending } from './QuickSearchPending';
-import type { StudySheet as StudySheetComponent } from '../learn/StudySheet';
 import { StudySheetProvider, useStudySheetState } from '../learn/StudySheetContext';
 import { CourseSectionBar } from '../course/CourseSectionBar';
 import { courseIdFromPath, ownsPageFrame } from '../course/courseSections';
@@ -46,22 +46,31 @@ import { FinalExamLifecycleController } from '../course/FinalExamLifecycleContro
 import { listShareImports } from '../../shareLinks/linkStore';
 import { keyMatches, loadBindings } from '../../state/shortcutBindings';
 
-const CommandPalette = lazy(() =>
-  import('../search/CommandPalette').then((module) => ({ default: module.CommandPalette })),
+/**
+ * A lazy overlay that can be warmed. Once warm, it resolves synchronously, so opening it
+ * never shows the fallback.
+ */
+// eslint-disable-next-line @typescript-eslint/no-explicit-any -- as React.lazy itself accepts
+function warmable<T extends ComponentType<any>>(load: () => Promise<T>) {
+  let warm: T | undefined;
+  const warmUp = () => load().then((component) => (warm = component));
+  const Overlay = lazy(() => {
+    const component = warm;
+    if (!component) return warmUp().then((loaded) => ({ default: loaded }));
+    const ready = {
+      then: (resolve: (module: { default: T }) => void) => resolve({ default: component }),
+    };
+    return ready as unknown as Promise<{ default: T }>;
+  });
+  return [Overlay, warmUp] as const;
+}
+
+const [CommandPalette, loadCommandPalette] = warmable(() =>
+  import('../search/CommandPalette').then((module) => module.CommandPalette),
 );
-let warmStudySheet: typeof StudySheetComponent | undefined;
-const loadStudySheet = () =>
-  import('../learn/StudySheet').then(({ StudySheet }) => (warmStudySheet = StudySheet));
-// Once warmed, the module resolves synchronously so the first press never shows the fallback.
-const StudySheet = lazy(() => {
-  const component = warmStudySheet;
-  if (!component) return loadStudySheet().then((loaded) => ({ default: loaded }));
-  const ready = {
-    then: (resolve: (module: { default: typeof component }) => void) =>
-      resolve({ default: component }),
-  };
-  return ready as unknown as Promise<{ default: typeof component }>;
-});
+const [StudySheet, loadStudySheet] = warmable(() =>
+  import('../learn/StudySheet').then((module) => module.StudySheet),
+);
 const KeyHints = lazy(() =>
   import('../ui/KeyHints').then(({ KeyHints }) => ({ default: KeyHints })),
 );
@@ -85,7 +94,12 @@ function AppShellLayout() {
   );
   const navigationCourses = useNavigationCourses();
   const backgroundCalculationsEnabled = useContext(BackgroundCalculationsEnabled);
-  const [immersive, setImmersive] = useState(false);
+  const [immersiveRequests, setImmersiveRequests] = useState(0);
+  const immersive = immersiveRequests > 0;
+  const askImmersive = useCallback(() => {
+    setImmersiveRequests((count) => count + 1);
+    return () => setImmersiveRequests((count) => count - 1);
+  }, []);
   const [mobileOpen, setMobileOpen] = useState(false);
   const [paletteOpen, setPaletteOpen] = useState(false);
   const [hintsOpen, setHintsOpen] = useState(false);
@@ -99,12 +113,12 @@ function AppShellLayout() {
           .map((course) => `/course/${course.id}/study`)
       : [],
   );
-  // Warm the Study preview so a first press opens it straight away, not on a loading label.
+  // Warm search and the Study preview so a first press opens them, not a loading label.
   useEffect(
     () =>
-      scheduleIdlePrefetch(['study'], () => {
-        void loadStudySheet().catch(() => {
-          // Speculative failures leave Study's own load free to retry.
+      scheduleIdlePrefetch(['search', 'study'], (overlay) => {
+        void (overlay === 'search' ? loadCommandPalette() : loadStudySheet()).catch(() => {
+          // Speculative failures leave the overlay's own load free to retry.
         });
       }),
     [],
@@ -410,7 +424,7 @@ function AppShellLayout() {
                 value={backgroundCalculationsEnabled && !paletteOpen}
               >
                 <StudySheetProvider value={studySheet.value}>
-                  <ImmersiveContext.Provider value={setImmersive}>
+                  <ImmersiveContext.Provider value={askImmersive}>
                     <RouteTransitions
                       pathname={location.pathname}
                       direction={sectionDirection}

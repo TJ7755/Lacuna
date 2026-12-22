@@ -1,7 +1,9 @@
 import type { RefObject } from 'react';
 import { useFocusTrap } from '../../hooks/useFocusTrap';
-import { DialogHeader, DialogPanel } from '../ui/DialogPanel';
+import { ModalBackdrop } from '../ui/ModalBackdrop';
+import '../search/CommandPalette.css';
 
+/** Search's own empty field, in its own place, until its code arrives. */
 export function QuickSearchPending({
   onClose,
   returnFocusTarget,
@@ -17,12 +19,12 @@ export function QuickSearchPending({
   }
 
   return (
-    <DialogPanel
-      label="Quick search"
-      trapRef={trapRef}
-      className="mt-0 max-w-xl"
-      overlayClassName="pt-[max(12vh,env(safe-area-inset-top))]"
-      onBackdropClick={close}
+    <div
+      ref={trapRef}
+      role="dialog"
+      aria-modal="true"
+      aria-label="Quick search"
+      className="fixed inset-0 z-50 flex items-start justify-center pl-[max(1rem,env(safe-area-inset-left))] pr-[max(1rem,env(safe-area-inset-right))] pt-[max(16dvh,env(safe-area-inset-top))]"
       onKeyDown={(event) => {
         if (event.key !== 'Escape') return;
         event.preventDefault();
@@ -30,20 +32,20 @@ export function QuickSearchPending({
         close();
       }}
     >
-      <DialogHeader title="Quick search" closeLabel="Close quick search" onClose={close} />
-      <div role="status" aria-label="Loading quick search" className="flex justify-center p-6">
-        <svg
-          aria-hidden="true"
-          className="size-6 text-ink-faint motion-safe:animate-spin"
-          viewBox="0 0 24 24"
-          fill="none"
-          stroke="currentColor"
-          strokeWidth="2"
+      <ModalBackdrop shade={30} onClick={close} />
+      <div className="relative w-full max-w-[520px]">
+        <div aria-hidden="true" className="palette-skin" />
+        <div
+          role="status"
+          aria-label="Loading quick search"
+          className="relative rounded-[26px] p-2 text-[1.1875rem] text-ink-faint"
         >
-          <circle cx="12" cy="12" r="9" opacity="0.25" />
-          <path d="M12 3a9 9 0 0 1 9 9" strokeLinecap="round" />
-        </svg>
+          <p className="px-3.5 pb-3.5 pt-2.5">Search…</p>
+        </div>
+        <button type="button" className="sr-only" onClick={close}>
+          Close quick search
+        </button>
       </div>
-    </DialogPanel>
+    </div>
   );
 }

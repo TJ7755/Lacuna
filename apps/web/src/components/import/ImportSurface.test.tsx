@@ -34,7 +34,7 @@ it('shows the import steps once they have loaded', async () => {
 it('offers a failed load again', async () => {
   loading.load.mockRejectedValueOnce(new Error('Offline')).mockResolvedValue({ default: Panel });
   await setup();
-  expect(await screen.findByRole('alert')).toHaveTextContent('Could not load import');
+  expect(await screen.findByRole('alert')).toHaveTextContent('Couldn’t open the importer');
   fireEvent.click(screen.getByRole('button', { name: 'Retry' }));
   expect(await screen.findByRole('region', { name: 'Import sources' })).toBeVisible();
   expect(loading.load).toHaveBeenCalledTimes(2);

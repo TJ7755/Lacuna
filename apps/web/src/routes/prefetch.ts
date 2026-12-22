@@ -1,4 +1,5 @@
 import {
+  loadAddCourse,
   loadCardEditor,
   loadSequenceEditor,
   loadOcclusionEditor,
@@ -99,6 +100,8 @@ const COURSE_PREFETCH_LOADERS: Array<{
 
 function prefetchTarget(path: string): { loader: RouteLoader; dataKey?: string } | undefined {
   const normalised = path.split('?')[0].split('#')[0].replace(/\/$/, '') || '/';
+  if (normalised === '/' && /[?&]add=1\b/.test(path)) return { loader: loadAddCourse };
+  if (normalised === '/' && /[?&](?:import|join)=/.test(path)) return { loader: loadImportPanel };
   if (/^\/gaps\/[^/]+$/.test(normalised)) return { loader: loadPupilClassPage };
   if (/^\/s\/[^/]+$/.test(normalised)) return { loader: loadShareLinkPage };
   if (/^\/lesson\/[^/]+\/learn$/.test(normalised)) return { loader: loadLearnMode };

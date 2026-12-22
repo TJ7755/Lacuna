@@ -72,20 +72,20 @@ describe('Home', () => {
     expect(document.querySelector('output')).toHaveTextContent('/course/due/study');
   });
 
-  it('adds a course when there are none, or when asked', () => {
+  it('adds a course when there are none, or when asked', async () => {
     page.today = { rows: [], minutes: 0, studied: false };
     const view = render(element('/'));
-    expect(screen.getByRole('heading', { name: 'Add course' })).toBeInTheDocument();
+    expect(await screen.findByRole('heading', { name: 'Add course' })).toBeInTheDocument();
     view.unmount();
     page.today = { rows: [row('due', 'study')], minutes: 1, studied: false };
     render(element('/?add=1'));
-    expect(screen.getByRole('heading', { name: 'Add course' })).toBeInTheDocument();
+    expect(await screen.findByRole('heading', { name: 'Add course' })).toBeInTheDocument();
   });
 
-  it('opens Import from its link', () => {
+  it('opens Import from its link', async () => {
     page.today = { rows: [row('due', 'study')], minutes: 1, studied: false };
     render(element('/?import=1'));
-    expect(screen.getByRole('heading', { name: 'Import' })).toBeInTheDocument();
+    expect(await screen.findByRole('heading', { name: 'Import' })).toBeInTheDocument();
   });
 
   it('ends a pending onboarding only on arrival', () => {

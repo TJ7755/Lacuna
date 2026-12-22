@@ -6,8 +6,8 @@ describe('SHORTCUT_GROUPS', () => {
     const anywhere = SHORTCUT_GROUPS.find((group) => group.title === 'Anywhere');
     expect(anywhere?.shortcuts).toEqual(
       expect.arrayContaining([
-        { keys: ['Ctrl/Cmd', 'K'], description: 'Open quick search, even while typing' },
-        { keys: ['/'], description: 'Open quick search' },
+        { keys: ['Ctrl/Cmd', 'K'], description: 'Quick search while typing' },
+        { keys: ['/'], description: 'Quick search' },
       ]),
     );
   });

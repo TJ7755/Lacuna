@@ -50,7 +50,7 @@ export function ImportSurface({
   if (!failed) return <PageLoading />;
   return (
     <div className="grid justify-items-start gap-3">
-      <p role="alert">Could not load import.</p>
+      <p role="alert">Couldn’t open the importer.</p>
       <Button
         onClick={() => {
           setFailed(false);

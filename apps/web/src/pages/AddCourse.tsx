@@ -148,7 +148,7 @@ export function AddCourse({
             .map((course) => ({
               id: course.id,
               name: course.name,
-              detail: 'Restore archived course',
+              detail: 'Restore course',
               run: () => void restore(course),
             })),
           ...LIBRARY.filter((course) =>
@@ -169,7 +169,7 @@ export function AddCourse({
         ? {
             id: 'own',
             name: `Open ${own.name}`,
-            detail: 'Already in your courses',
+            detail: 'Already added',
             run: () => void navigate(`/course/${own.id}/study`),
           }
         : {

@@ -38,7 +38,7 @@ it('presents only the new line, then hides it once the learner recites', async (
   expect(screen.queryByText('Beta line')).not.toBeInTheDocument();
   expect(screen.queryByText('Gamma line')).not.toBeInTheDocument();
 
-  fireEvent.click(screen.getByRole('button', { name: 'Recite' }));
+  fireEvent.click(screen.getByRole('button', { name: 'Hide it' }));
 
   expect(screen.getByRole('textbox', { name: 'line 1' })).toBeInTheDocument();
   expect(screen.queryByText('Alpha line')).not.toBeInTheDocument();
@@ -46,7 +46,7 @@ it('presents only the new line, then hides it once the learner recites', async (
 
 it('waits for manual marking even when every typed line matches', async () => {
   const { onCheck } = renderRecitation();
-  fireEvent.click(await screen.findByRole('button', { name: 'Recite' }));
+  fireEvent.click(await screen.findByRole('button', { name: 'Hide it' }));
   fireEvent.change(screen.getByRole('textbox', { name: 'line 1' }), {
     target: { value: 'alpha line' },
   });
@@ -63,12 +63,12 @@ it('waits for manual marking even when every typed line matches', async () => {
     }),
   );
   expect(await screen.findByText('Beta line')).toBeInTheDocument();
-  expect(screen.getByRole('button', { name: 'Recite' })).toBeInTheDocument();
+  expect(screen.getByRole('button', { name: 'Hide it' })).toBeInTheDocument();
 });
 
 it('lets the learner mark a mistyped line without an automatic verdict', async () => {
   const { onCheck } = renderRecitation();
-  fireEvent.click(await screen.findByRole('button', { name: 'Recite' }));
+  fireEvent.click(await screen.findByRole('button', { name: 'Hide it' }));
   fireEvent.change(screen.getByRole('textbox', { name: 'line 1' }), {
     target: { value: 'Alpha lime' },
   });
@@ -76,7 +76,7 @@ it('lets the learner mark a mistyped line without an automatic verdict', async (
 
   const toggle = await screen.findByRole('button', { name: 'line 1: correct' });
   expect(toggle).toHaveAttribute('aria-pressed', 'false');
-  expect(screen.queryByRole('button', { name: 'Try again' })).not.toBeInTheDocument();
+  expect(screen.queryByRole('button', { name: /^Retry/ })).not.toBeInTheDocument();
   expect(onCheck).not.toHaveBeenCalled();
   fireEvent.click(toggle);
   expect(toggle).toHaveAttribute('aria-pressed', 'true');
@@ -84,7 +84,7 @@ it('lets the learner mark a mistyped line without an automatic verdict', async (
   expect(toggle).toHaveAttribute('aria-pressed', 'false');
   expect(screen.getByRole('button', { name: 'All correct' })).toBeInTheDocument();
   fireEvent.click(toggle);
-  fireEvent.click(screen.getByRole('button', { name: 'Try again' }));
+  fireEvent.click(screen.getByRole('button', { name: /^Retry/ }));
 
   await waitFor(() => expect(onCheck).toHaveBeenCalledTimes(1));
   expect(onCheck).toHaveBeenCalledWith(
@@ -102,7 +102,7 @@ it('reports both lines of a completed chunk as mastered', async () => {
   const { onCheck } = renderRecitation();
 
   // Chunk 1, line 1.
-  fireEvent.click(await screen.findByRole('button', { name: 'Recite' }));
+  fireEvent.click(await screen.findByRole('button', { name: 'Hide it' }));
   fireEvent.change(screen.getByRole('textbox', { name: 'line 1' }), {
     target: { value: 'Alpha line' },
   });
@@ -112,7 +112,7 @@ it('reports both lines of a completed chunk as mastered', async () => {
   expect(await screen.findByText('Beta line')).toBeInTheDocument();
 
   // Chunk 1, both lines recited from memory.
-  fireEvent.click(screen.getByRole('button', { name: 'Recite' }));
+  fireEvent.click(screen.getByRole('button', { name: 'Hide it' }));
   fireEvent.change(screen.getByRole('textbox', { name: 'line 1' }), {
     target: { value: 'Alpha line' },
   });
@@ -134,7 +134,7 @@ it('reports both lines of a completed chunk as mastered', async () => {
 it('recalls without textboxes when Settings choose reciting aloud', async () => {
   localStorage.setItem('lacuna.recitationInput', 'aloud');
   renderRecitation();
-  fireEvent.click(await screen.findByRole('button', { name: 'Recite' }));
+  fireEvent.click(await screen.findByRole('button', { name: 'Hide it' }));
 
   expect(screen.queryByRole('textbox')).not.toBeInTheDocument();
   expect(screen.getByText('Line 1')).toBeInTheDocument();
@@ -144,7 +144,7 @@ it('recalls without textboxes when Settings choose reciting aloud', async () => 
 
 it('ignores Enter while an input method is composing', async () => {
   renderRecitation();
-  fireEvent.click(await screen.findByRole('button', { name: 'Recite' }));
+  fireEvent.click(await screen.findByRole('button', { name: 'Hide it' }));
   const box = screen.getByRole('textbox', { name: 'line 1' });
   fireEvent.keyDown(box, { key: 'Enter', isComposing: true });
   expect(screen.getByRole('button', { name: 'Check' })).toBeInTheDocument();
@@ -163,14 +163,14 @@ it('reports the lines in focus as the recitation moves on', async () => {
     />,
   );
   expect(onFocusLines).toHaveBeenLastCalledWith(['line-0']);
-  fireEvent.click(await screen.findByRole('button', { name: 'Recite' }));
+  fireEvent.click(await screen.findByRole('button', { name: 'Hide it' }));
   fireEvent.change(screen.getByRole('textbox', { name: 'line 1' }), {
     target: { value: 'Alpha line' },
   });
   fireEvent.click(screen.getByRole('button', { name: 'Check' }));
   fireEvent.click(screen.getByRole('button', { name: 'All correct' }));
   await waitFor(() => expect(onFocusLines).toHaveBeenLastCalledWith(['line-1']));
-  fireEvent.click(screen.getByRole('button', { name: 'Recite' }));
+  fireEvent.click(screen.getByRole('button', { name: 'Hide it' }));
   expect(onFocusLines).toHaveBeenLastCalledWith(['line-0', 'line-1']);
 });
 
@@ -184,7 +184,7 @@ it('keeps the sequence title and position available only to screen readers', asy
 
 it('marks a missed line by its number and shows only answers that differ', async () => {
   renderRecitation();
-  fireEvent.click(await screen.findByRole('button', { name: 'Recite' }));
+  fireEvent.click(await screen.findByRole('button', { name: 'Hide it' }));
   fireEvent.change(screen.getByRole('textbox', { name: 'line 1' }), {
     target: { value: 'Alpha lime' },
   });
@@ -200,7 +200,7 @@ it('marks a missed line by its number and shows only answers that differ', async
 
 it('hides a typed answer that matches apart from case and punctuation', async () => {
   renderRecitation();
-  fireEvent.click(await screen.findByRole('button', { name: 'Recite' }));
+  fireEvent.click(await screen.findByRole('button', { name: 'Hide it' }));
   fireEvent.change(screen.getByRole('textbox', { name: 'line 1' }), {
     target: { value: 'alpha line.' },
   });
@@ -214,7 +214,7 @@ it('brings the focused answer into view when recall begins', async () => {
   HTMLElement.prototype.scrollIntoView = scroll;
   try {
     renderRecitation();
-    fireEvent.click(await screen.findByRole('button', { name: 'Recite' }));
+    fireEvent.click(await screen.findByRole('button', { name: 'Hide it' }));
     const answer = screen.getByRole('textbox', { name: 'line 1' });
     await waitFor(() => expect(answer).toHaveFocus());
     expect(scroll.mock.contexts).toContain(answer);
@@ -246,7 +246,7 @@ it('shows the learner their new script line before reciting when another speaker
   expect(screen.getByText('Leading cue')).toBeInTheDocument();
   expect(screen.queryByText('Following cue')).not.toBeInTheDocument();
   expect(onFocusLines).toHaveBeenLastCalledWith(['mine']);
-  fireEvent.click(screen.getByRole('button', { name: 'Recite' }));
+  fireEvent.click(screen.getByRole('button', { name: 'Hide it' }));
   expect(screen.queryByText('My new line')).not.toBeInTheDocument();
   expect(screen.getAllByRole('textbox')).toHaveLength(1);
 });
