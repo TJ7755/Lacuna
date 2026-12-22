@@ -255,7 +255,11 @@ function emptyGeneration(value: string): boolean {
   return trimmed === '' || trimmed === '""';
 }
 
-function normaliseGeneration(value: string): string {
+/**
+ * Compressing a response turns its strong ETag into a weak one, so a download
+ * and the upload it follows can label the same generation differently.
+ */
+export function normaliseGeneration(value: string): string {
   let trimmed = value.trim();
   if (trimmed.startsWith('W/')) trimmed = trimmed.slice(2).trim();
   if (trimmed.startsWith('"') && trimmed.endsWith('"') && trimmed.length >= 2) return trimmed;
