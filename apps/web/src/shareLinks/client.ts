@@ -1,7 +1,7 @@
 import { createRelayClient, shareRoutes as relayRoutes } from '@lacuna/protocol/relay/index';
 import { z } from 'zod';
 import { decodeSharePayload, SHARE_PAYLOAD_MAX_BYTES } from './payloadCodec';
-import { normaliseRelayUrl } from '../sync/relay';
+import { normaliseGeneration, normaliseRelayUrl } from '../sync/relay';
 import { DEFAULT_RELAY_URL } from '../sync/pairingConfig';
 import { SHARE_ID_RE } from './shareId';
 
@@ -233,6 +233,17 @@ export async function verifyShareOwner(options: VerifyShareOwnerOptions): Promis
   }
 }
 
+function requireGeneration(response: Response, operation: ShareLinkOperation): string {
+  const generation = normaliseGeneration(response.headers.get('ETag') ?? '');
+  if (generation === '' || generation === '""') {
+    throw new ShareLinkError('The share link service gave an unreadable response.', {
+      operation,
+      status: response.status,
+    });
+  }
+  return generation;
+}
+
 export interface PutShareBytesOptions {
   relayUrl: string;
   shareId: string;
@@ -275,13 +286,7 @@ export async function putShareBytes(
   );
   if (response.status === 412) throw new StaleShareGenerationError();
   if (!response.ok) throw await shareHttpError('publish', response);
-  const generation = response.headers.get('ETag');
-  if (!generation || generation.trim() === '' || generation.trim() === '""') {
-    throw new ShareLinkError('The share link service gave an unreadable response.', {
-      operation: 'publish',
-      status: response.status,
-    });
-  }
+  const generation = requireGeneration(response, 'publish');
   return { generation };
 }
 
@@ -315,13 +320,7 @@ export async function getShareBytes(
   );
   if (response.status === 404) return null;
   if (!response.ok) throw await shareHttpError('fetch', response);
-  const generation = response.headers.get('ETag');
-  if (!generation || generation.trim() === '' || generation.trim() === '""') {
-    throw new ShareLinkError('The share link service gave an unreadable response.', {
-      operation: 'fetch',
-      status: response.status,
-    });
-  }
+  const generation = requireGeneration(response, 'fetch');
   const limit = options.slot === 'payload' ? SHARE_PAYLOAD_MAX_BYTES : 8 * 1024;
   const reader = response.body?.getReader();
   if (!reader)

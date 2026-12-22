@@ -294,6 +294,56 @@ it('preserves a competing payload when its generation wins the race', async () =
   ).rejects.toThrow(/Revision conflict/);
 });
 
+/** The hosted relay compresses downloads, which turns their strong ETags into weak ones. */
+function weakenDownloads(fetchImpl: typeof fetch): typeof fetch {
+  return (async (url: string | URL | Request, init?: RequestInit) => {
+    const response = await fetchImpl(url, init);
+    const etag = response.headers.get('ETag');
+    if (init?.method === 'GET' && etag) response.headers.set('ETag', `W/${etag}`);
+    return response;
+  }) as typeof fetch;
+}
+
+it('publishes and updates in one attempt when downloads carry weak ETags', async () => {
+  const f = await fixture();
+  const fetchImpl = weakenDownloads(f.fetchImpl);
+  expect(
+    await runPublication([...f.args, '--approved-sha256', f.hash], {}, fetchImpl),
+  ).toMatchObject({ status: 'published', revision: 1 });
+  const next = artefact(2);
+  await writeFile(f.input, next);
+  const approved = createHash('sha256').update(next).digest('hex');
+  expect(
+    await runPublication([...f.args, '--approved-sha256', approved], {}, fetchImpl),
+  ).toMatchObject({ status: 'published', revision: 2 });
+});
+
+it('still stops before the manifest when another writer replaces the uploaded payload', async () => {
+  const f = await fixture();
+  const competitor = artefact(2);
+  let raced = false;
+  const fetchImpl = weakenDownloads((async (url: string | URL | Request, init?: RequestInit) => {
+    const response = await f.fetchImpl(url, init);
+    if (!raced && init?.method === 'PUT' && String(url).endsWith('/payload')) {
+      raced = true;
+      const replaced = await f.fetchImpl(url, {
+        ...init,
+        headers: { ...(init.headers as object), 'If-Match': response.headers.get('ETag')! },
+        body: new Blob([competitor]),
+      });
+      expect(replaced.status).toBe(204);
+    }
+    return response;
+  }) as typeof fetch);
+  await expect(
+    runPublication([...f.args, '--approved-sha256', f.hash], {}, fetchImpl),
+  ).rejects.toThrow(/manifest upload.*HTTP 412/);
+  expect(await getShareBytes({ ...f, slot: 'meta' })).toBeNull();
+  expect(Buffer.from((await getShareBytes({ ...f, slot: 'payload' }))!.bytes).toString()).toBe(
+    competitor,
+  );
+});
+
 it('repairs only the manifest after an interrupted higher revision', async () => {
   const f = await fixture();
   await runPublication([...f.args, '--approved-sha256', f.hash], {}, f.fetchImpl);
