@@ -73,6 +73,7 @@ function practiceScopeKey(options: SessionRuntimeOptions): string {
     options.filterParams,
     options.requestScopeLessonIds,
     options.requestSpecificationPointId,
+    options.requestCardIds,
     options.requestMilestoneLessonIds,
     options.practiceNodeKeyParam,
     options.requestAssessmentId,

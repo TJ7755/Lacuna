@@ -112,3 +112,49 @@ it.each([10, 11])(
     }
   },
 );
+
+it('studies only the cards a request names', async () => {
+  const course = await createCourse('Chosen cards', { examDate: NOW + 30 * DAY });
+  const lesson = await createLesson(course.id, 'Facts');
+  const ids: string[] = [];
+  for (let index = 0; index < 5; index += 1) {
+    const card = await createLessonCard(
+      course.id,
+      lesson.id,
+      'front_back',
+      `Question ${index}`,
+      'Answer',
+    );
+    await db.cards.update(card.id, {
+      state: 2,
+      stability: 1,
+      difficulty: 5,
+      lastReviewed: NOW - DAY,
+      due: NOW - 1,
+      reps: 5,
+    });
+    ids.push(card.id);
+  }
+  const chosen = [ids[1], ids[3]];
+  const params = sessionParams({
+    courseId: course.id,
+    examPractice: true,
+    requestCardIds: chosen,
+    requestReviewLimit: 10,
+  });
+  const session = renderHook(() => useLearnSession(params));
+  try {
+    await waitFor(() => expect(session.result.current.phase).toBe('question'));
+    for (let index = 0; index < chosen.length; index += 1) {
+      act(() => session.result.current.reveal());
+      await act(async () => {
+        await session.result.current.answer(3);
+      });
+    }
+    await waitFor(() => expect(session.result.current.phase).toBe('finished'));
+    const answered = await db.reviewHistory.toArray();
+    expect(answered.map((entry) => entry.cardId).sort()).toEqual([...chosen].sort());
+  } finally {
+    session.unmount();
+  }
+});

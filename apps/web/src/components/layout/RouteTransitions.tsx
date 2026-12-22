@@ -1,7 +1,7 @@
 import { forwardRef, useCallback, useEffect, useLayoutEffect, useRef, type ReactNode } from 'react';
 import { AnimatePresence, m as motion, useIsPresent } from 'motion/react';
 import { CourseSectionNavigation } from '../course/CourseSectionNavigation';
-import { headedCourseId, ownsPageFrame } from '../course/courseSections';
+import { drawsOwnColumn, headedCourseId, ownsPageFrame } from '../course/courseSections';
 
 /** How far a course tab drifts as it fades in: a nudge that says which way, not a full slide. */
 const TAB_DRIFT_PX = 24;
@@ -39,16 +39,17 @@ export function RouteTransitions({
   }, []);
   const framed = ownsPageFrame(pathname);
   const headed = headedCourseId(pathname);
+  const column = drawsOwnColumn(pathname);
   return (
-    <div className={framed ? 'h-full' : headed ? 'course-page' : 'min-h-full'}>
+    <div className={framed ? 'h-full' : column ? 'course-page' : 'min-h-full'}>
       {headed && <CourseSectionNavigation key={headed} courseId={headed} pathname={pathname} />}
       {/* The persistent chrome stays outside this clipped viewport. The departing page
           leaves at once, so popLayout never shows two pages at the same time.
           AnimatePresence supplies the latest direction to the departing page too. */}
       <div
-        data-course-content={headed ? '' : undefined}
+        data-course-content={column ? '' : undefined}
         className={
-          framed ? 'relative h-full' : headed ? 'relative overflow-x-clip' : 'relative min-h-full'
+          framed ? 'relative h-full' : column ? 'relative overflow-x-clip' : 'relative min-h-full'
         }
       >
         <AnimatePresence custom={direction} mode="popLayout">

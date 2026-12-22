@@ -108,6 +108,8 @@ function CourseStudyFlowInner({ onRest }: { onRest: () => void }) {
         }
       : null;
   });
+  // Progress can ask for particular cards. Whatever follows them is planned as usual.
+  const chosenCards = searchParams.get('cards');
   const entryPracticeNodeKey = searchParams.get('practiceNode');
   const quietStudy = !entryAssessmentId && !entryPracticeNodeKey && !searchParams.has('review');
   // Opening a course shows its next question at rest. A chosen session begins at once.
@@ -264,11 +266,22 @@ function CourseStudyFlowInner({ onRest }: { onRest: () => void }) {
         scopeLessonIds: committedScopeLessonIds,
         milestoneLessonIds: committedMilestoneLessonIds,
         mode: displayStep.mode,
+        cardIds:
+          displayStep === EXAM_PRACTICE_STEP && previousStep === null && chosenCards
+            ? chosenCards.split(',')
+            : undefined,
         reviewLimit: STUDY_REVIEW_BLOCK_SIZE,
       };
     }
     return null;
-  }, [committedMilestoneLessonIds, committedScopeLessonIds, courseId, displayStep]);
+  }, [
+    chosenCards,
+    committedMilestoneLessonIds,
+    committedScopeLessonIds,
+    courseId,
+    displayStep,
+    previousStep,
+  ]);
 
   const handleStepFinished = useCallback(
     (summary: SessionSummary) => {

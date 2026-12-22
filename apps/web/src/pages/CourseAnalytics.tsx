@@ -1,3 +1,4 @@
+import { ProgressPage } from '../components/progress/ProgressPage';
 import { MissingRecord } from '../components/course/MissingRecord';
 // Course-scoped analytics page.
 // Route: /course/:courseId/analytics
@@ -12,10 +13,8 @@ import { CourseAnalytics as CourseAnalyticsCharts } from '../components/analytic
 import { useCourseQuestionData } from '../components/questions/useQuestionData';
 import { useMotionSpeed, speedMultiplier } from '../state/motionSpeed';
 import { buildQuestionAnalytics } from '../questions/analytics';
-import { Rise } from '../components/analytics/Arrival';
 import { CourseForecastCard } from '../components/analytics/CourseForecastCard';
 import { ProgressOverview, ProgressScopeSelect } from '../components/analytics/ProgressOverview';
-import { LessonStrip } from '../components/analytics/LessonStrip';
 import { QuestionsOverview } from '../components/analytics/QuestionsOverview';
 import { AnimatedDisclosure } from '../components/ui/AnimatedDisclosure';
 import { ChartIcon, ChevronDownIcon } from '../components/ui/icons';
@@ -93,6 +92,14 @@ export function CourseAnalytics() {
     return buildQuestionAnalytics(scoped.questions, scoped.attempts);
   }, [questionData, progress]);
   const questionEvidence = useQuestionEvidence(courseId, progress?.report.conceptIds);
+  const scopeCardIds = useMemo(
+    () => new Set(progress?.report.cards.map((card) => card.id)),
+    [progress],
+  );
+  const sources = useMemo(
+    () => (records?.course ? [{ ...records, course: records.course }] : []),
+    [records],
+  );
   const scopeSelect = useRef<HTMLSelectElement>(null);
 
   if (records !== undefined && !course) {
@@ -134,25 +141,41 @@ export function CourseAnalytics() {
         ? report.forecast.sharedDate
         : undefined;
 
+  const scope = report.assessment && {
+    assessmentId: report.assessment.id,
+    cardIds: scopeCardIds,
+    date: report.assessment.examDate,
+  };
+  const papers = report.forecast.kind === 'applicable' ? report.forecast.papers : [];
+  const openPaper = (id: string) => {
+    selectScope(id);
+    // The paper table leaves with the whole-course scope; keep focus on the scope.
+    scopeSelect.current?.focus();
+  };
+
   return (
-    <div className="course-column course-body gap-4 pb-12 md:gap-6">
-      <Rise index={0}>
-        <h2 className="sr-only">Progress</h2>
-        <ProgressScopeSelect
-          report={report}
-          assessments={assessments}
-          now={progress.now}
-          onScopeChange={selectScope}
-          selectRef={scopeSelect}
-        />
-      </Rise>
+    <div className="course-column course-body">
+      <h2 className="sr-only">Progress</h2>
+      <ProgressPage
+        sources={sources}
+        history={reviewHistory}
+        now={progress.now}
+        single
+        scope={scope}
+        onWhole={() => selectScope(undefined)}
+      >
+        <div className="flex flex-col gap-8">
+          <ProgressScopeSelect
+            report={report}
+            assessments={assessments}
+            now={progress.now}
+            onScopeChange={selectScope}
+            selectRef={scopeSelect}
+          />
+          <ProgressOverview course={course} report={report} activity={activity} />
+        </div>
 
-      <Rise index={1}>
-        <ProgressOverview course={course} report={report} activity={activity} />
-      </Rise>
-
-      {chartDate !== undefined ? (
-        <Rise index={2}>
+        {chartDate !== undefined ? (
           <CourseForecastCard
             course={{ ...course, examDate: chartDate }}
             lessons={records.lessons}
@@ -160,55 +183,35 @@ export function CourseAnalytics() {
             history={reviewHistory}
             multiplier={m}
           />
-        </Rise>
-      ) : (
-        report.forecast.kind === 'applicable' &&
-        report.forecast.papers.length > 1 && (
-          <Rise index={2}>
+        ) : (
+          papers.length > 1 && (
             <PaperForecastCard
-              papers={report.forecast.papers}
+              papers={papers}
               objectiveLabel={progressHeading(course)}
               timeZone={report.timeZone}
-              onSelect={(id) => {
-                selectScope(id);
-                // The paper table leaves with the whole-course scope; keep focus on the scope.
-                scopeSelect.current?.focus();
-              }}
+              onSelect={openPaper}
             />
-          </Rise>
-        )
-      )}
+          )
+        )}
 
-      {report.laterPapers.length > 0 && (
-        <PaperForecastCard
-          papers={report.laterPapers}
-          informational
-          objectiveLabel={progressHeading(course)}
-          timeZone={report.timeZone}
-          onSelect={(id) => {
-            selectScope(id);
-            scopeSelect.current?.focus();
-          }}
+        {report.laterPapers.length > 0 && (
+          <PaperForecastCard
+            papers={report.laterPapers}
+            informational
+            objectiveLabel={progressHeading(course)}
+            timeZone={report.timeZone}
+            onSelect={openPaper}
+          />
+        )}
+
+        <SpecificationProgress
+          key={course.id}
+          input={{ ...records, course, assessmentId, now: progress.now }}
+          practice={conceptPractice}
         />
-      )}
 
-      {report.lessons.length > 0 && (
-        <Rise index={3}>
-          <LessonStrip lessons={report.lessons} />
-        </Rise>
-      )}
-
-      <SpecificationProgress
-        key={course.id}
-        input={{ ...records, course, assessmentId, now: progress.now }}
-        practice={conceptPractice}
-      />
-
-      <Rise index={4}>
         <QuestionsOverview analytics={questionAnalytics} evidence={questionEvidence} />
-      </Rise>
 
-      <Rise index={5}>
         <CardCharts>
           <CourseAnalyticsCharts
             course={course}
@@ -217,7 +220,7 @@ export function CourseAnalytics() {
             reviewHistory={reviewHistory}
           />
         </CardCharts>
-      </Rise>
+      </ProgressPage>
     </div>
   );
 }

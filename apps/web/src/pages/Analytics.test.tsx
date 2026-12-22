@@ -28,6 +28,11 @@ vi.mock('../state/useCourseData', () => ({
   useCourseDashboardData: () => undefined,
 }));
 
+vi.mock('../state/useProgressSources', () => {
+  const none: never[] = [];
+  return { useProgressSources: () => none };
+});
+
 vi.mock('../components/analytics/useChartColours', () => ({
   useChartColours: () => ({
     accent: '#000',
@@ -111,7 +116,7 @@ describe('Analytics', () => {
       averagePredictedRetrievability: 0.8,
     }));
     try {
-      render(<Analytics />);
+      render(<Analytics />, { wrapper: MemoryRouter });
       const chart = screen.getByRole('region', { name: 'Predicted exam-day recall' });
       expect(chart).toHaveAttribute('data-rows', '30');
       fireEvent.click(screen.getByRole('button', { name: '7 days' }));
@@ -128,7 +133,7 @@ describe('Analytics', () => {
       { timestamp: Date.now(), deckId: 'd', courseId: 'c', averagePredictedRetrievability: 0.73 },
     ];
     try {
-      render(<Analytics />);
+      render(<Analytics />, { wrapper: MemoryRouter });
       const chart = screen.getByRole('region', { name: 'Predicted exam-day recall' });
       expect(chart).toHaveTextContent(
         /Predicted 73% on .+\. Study on another day to see a trend\./,
@@ -141,7 +146,7 @@ describe('Analytics', () => {
   });
 
   it('leads with the headline figures and a period switch that defaults to 30 days', () => {
-    render(<Analytics />);
+    render(<Analytics />, { wrapper: MemoryRouter });
 
     const summary = screen.getByRole('region', { name: 'Summary' });
     for (const label of ['Reviews', 'Study time', 'Recall', 'Cards']) {

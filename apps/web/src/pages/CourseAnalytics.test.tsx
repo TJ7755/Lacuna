@@ -276,12 +276,12 @@ describe('CourseAnalytics', () => {
     );
 
     const whole = screen.getByRole('region', { name: 'Whole course' });
-    expect(within(whole).getByRole('img', { name: 'Cards: 3' })).toBeInTheDocument();
+    expect(within(whole).getByRole('region', { name: 'Summary' })).toHaveTextContent(/Cards\d*3/);
     expect(whole).toHaveTextContent('Reviewed at least once:2');
     expect(whole).toHaveTextContent('Each card is measured at its next test or paper.');
     // Cards target two dates, so no single exam-day line is drawn; each paper gets a row.
     expect(screen.queryByText('Exam-day forecast')).not.toBeInTheDocument();
-    expect(screen.queryByRole('button', { name: /Revise for/ })).not.toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: 'Study for this exam' })).not.toBeInTheDocument();
     const papers = screen.getByRole('region', { name: 'Forecast by paper' });
     expect(within(papers).getAllByRole('row')).toHaveLength(3);
 
@@ -304,7 +304,7 @@ describe('CourseAnalytics', () => {
       scoped.compareDocumentPosition(questions) & Node.DOCUMENT_POSITION_FOLLOWING,
     ).toBeTruthy();
 
-    fireEvent.click(within(scoped).getByRole('button', { name: 'Revise for Topic test' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Study for this exam' }));
     expect(screen.getByText('Study opened')).toBeInTheDocument();
   });
 
@@ -333,6 +333,6 @@ describe('CourseAnalytics', () => {
 
     expectAppDestination(screen.getByRole('link', { name: 'Archived courses' }), '/archived');
     expect(screen.queryByText('Course tabs')).not.toBeInTheDocument();
-    expect(screen.queryByRole('button', { name: 'Study' })).not.toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: /^Study/ })).not.toBeInTheDocument();
   });
 });

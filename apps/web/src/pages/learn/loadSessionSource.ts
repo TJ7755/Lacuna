@@ -37,6 +37,7 @@ type SessionSchedulingConfig = SchedulerConfig & {
 
 export interface SessionSourceRequest extends CoursePoolRequest {
   requestSpecificationPointId: string | undefined;
+  requestCardIds?: string[];
   lessonId: string | undefined;
   courseId: string | undefined;
   requestPlanId: string | undefined;
@@ -79,6 +80,7 @@ export async function loadSessionSource(
     courseId,
     standaloneSimple,
     requestScopeLessonIds,
+    requestCardIds,
     requestSpecificationPointId,
     practiceNodeKeyParam,
     requestAssessmentId,
@@ -277,7 +279,8 @@ export async function loadSessionSource(
             { ...poolRequest, requestSpecificationPointId },
             activeRevisionPlan,
           );
-    cards = prepared.cards;
+    const chosen = requestCardIds && new Set(requestCardIds);
+    cards = chosen ? prepared.cards.filter((card) => chosen.has(card.id)) : prepared.cards;
     const { examDateContext } = prepared;
     const schedulingUnit = (await getSchedulingUnit(course.id)) ?? course;
     const practiceConfig: SessionSchedulingConfig = {

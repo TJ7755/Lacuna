@@ -1,13 +1,13 @@
-import { PAGE_FRAME } from '../components/course/coursePageLayout';
+import { ProgressPage } from '../components/progress/ProgressPage';
 import { PageLoading } from '../components/ui/PageLoadingBoundary';
 import { useMemo, useState } from 'react';
 import { AppLink as Link } from '../components/ui/AppLink';
 import { useAllCards, useAllReviewHistory, useAllSessionHistory } from '../state/useData';
+import { useProgressSources } from '../state/useProgressSources';
 import { useCourses } from '../state/useCourseData';
 import { useMotionSpeed, speedMultiplier } from '../state/motionSpeed';
 import { useAdvancedDetails } from '../state/advancedDetails';
 import { ChartCard } from '../components/analytics/ChartCard';
-import { Rise } from '../components/analytics/Arrival';
 import { KpiRow } from '../components/analytics/KpiRow';
 import { AreaTrend, Columns, HorizontalBars } from '../components/analytics/charts';
 import { PredictionAccuracyCard, WorkloadForecastCard } from '../components/analytics/SeriesCards';
@@ -108,6 +108,9 @@ export function Analytics() {
     [reviewHistory, activeCourseIds],
   );
 
+  const records = useProgressSources(activeCourses, cards);
+  const chart = useMemo(() => records && { sources: records, now: Date.now() }, [records]);
+
   const forecast = useMemo(() => forecastSeries(cards), [cards]);
   const studyTime = useMemo(
     () => studyTimeSeries(cards, days, Date.now(), activeReviewHistory),
@@ -144,7 +147,8 @@ export function Analytics() {
     courses === undefined ||
     allCards === undefined ||
     reviewHistory === undefined ||
-    history === undefined
+    history === undefined ||
+    chart === undefined
   ) {
     return (
       <div role="status" aria-busy="true" aria-label="Loading analytics">
@@ -154,217 +158,221 @@ export function Analytics() {
   }
 
   return (
-    <div className={`${PAGE_FRAME} flex flex-col gap-4 pb-10 pt-6 md:gap-6 md:pt-8`}>
-      <Rise index={0} className="mb-4 flex flex-wrap items-start justify-between gap-4 md:mb-2">
-        <h1 className="font-display text-4xl font-semibold tracking-tight md:text-[44px]">
-          Progress
-        </h1>
-        <PillToggleGroup label="Period" value={period} onChange={setPeriod} options={PERIODS} />
-      </Rise>
+    <div className="course-column course-body">
+      <header className="course-head">
+        <h1>All courses</h1>
+      </header>
+      <ProgressPage
+        sources={chart.sources}
+        history={activeReviewHistory}
+        now={chart.now}
+        single={false}
+      >
+        <div className="flex flex-col gap-8">
+          <div className="flex">
+            <PillToggleGroup label="Period" value={period} onChange={setPeriod} options={PERIODS} />
+          </div>
+          <KpiRow
+            label="Summary"
+            multiplier={m}
+            items={[
+              { label: 'Reviews', value: volume.reduce((sum, point) => sum + point.reviews, 0) },
+              {
+                label: 'Study time',
+                value: totalStudyMinutes(studyTime),
+                unit: 'min',
+              },
+              { label: 'Recall', value: overallRecall(retention), unit: '%' },
+              { label: 'Cards', value: cards.length },
+            ]}
+          />
+        </div>
 
-      <ForecastSection />
+        <ForecastSection />
 
-      <Rise index={1}>
-        <KpiRow
-          label="Summary"
-          multiplier={m}
-          items={[
-            { label: 'Reviews', value: volume.reduce((sum, point) => sum + point.reviews, 0) },
-            {
-              label: 'Study time',
-              value: totalStudyMinutes(studyTime),
-              unit: 'min',
-            },
-            { label: 'Recall', value: overallRecall(retention), unit: '%' },
-            { label: 'Cards', value: cards.length },
-          ]}
-        />
-      </Rise>
-
-      <Rise index={2}>
         <ReviewHeatmap cards={cards} activity={activity} days={days} />
-      </Rise>
 
-      <div className="grid gap-4 md:gap-6 lg:grid-cols-2">
-        <FadeInView y={12} className={CELL}>
-          <ChartCard
-            title="Predicted exam-day recall"
-            data={{
-              columns: ['Date', 'Predicted recall (%)', 'Courses'],
-              rows: trajectory.map((point) => [
-                point.label,
-                point.retrievability,
-                point.courses ?? 1,
-              ]),
-            }}
-            emptyDrawing="prediction"
-            empty={trajectory.length < 2}
-            emptyMessage={
-              trajectory.length === 1
-                ? `Predicted ${trajectory[0].retrievability}% on ${trajectory[0].label}. Study on another day to see a trend.`
-                : 'Complete reviews to plot a trajectory.'
-            }
-          >
-            <AreaTrend
-              data={trajectory}
-              xKey="label"
-              yKey="retrievability"
-              name="Predicted"
-              colour={c.accent}
-              domain={[0, 100]}
-              format={(value) => `${value}%`}
-              tickFormat={(value) => `${value}%`}
-            />
-          </ChartCard>
-        </FadeInView>
-
-        <FadeInView y={12} className={CELL}>
-          <WorkloadForecastCard forecast={forecast} hasCards={cards.length > 0} />
-        </FadeInView>
-
-        <FadeInView y={12} className={CELL}>
-          <ChartCard
-            title="Review volume"
-            data={{
-              columns: ['Date', 'Reviews'],
-              rows: volume.map((point) => [point.label, point.reviews]),
-            }}
-            emptyDrawing="activity"
-            empty={!hasReviews}
-            emptyMessage="Complete a review to see activity."
-          >
-            <Columns
-              data={volume}
-              xKey="label"
-              yKey="reviews"
-              name="Reviews"
-              colour={c.positive}
-              xInterval={xInterval}
-            />
-          </ChartCard>
-        </FadeInView>
-
-        <FadeInView y={12} className={CELL}>
-          <ChartCard
-            title="Study time"
-            data={{
-              columns: ['Date', 'Minutes'],
-              rows: studyTime.map((point) => [point.label, Math.round(point.minutes * 10) / 10]),
-            }}
-            emptyDrawing="time"
-            empty={!hasReviews}
-            emptyMessage="Complete a review to see study time."
-          >
-            <AreaTrend
-              data={studyTime}
-              xKey="label"
-              yKey="minutes"
-              name="Time"
-              colour={c.accent}
-              format={(value) => `${Math.round(Number(value) * 10) / 10} min`}
-              xInterval={xInterval}
-            />
-          </ChartCard>
-        </FadeInView>
-
-        <FadeInView y={12} className={CELL}>
-          <ChartCard
-            title="Observed recall by card age"
-            data={{
-              columns: ['Card age', 'Observed recall (%)', 'Reviews'],
-              rows: retention.map((point) => [point.ageLabel, point.retention, point.count]),
-            }}
-            emptyDrawing="recall"
-            empty={!hasReviews}
-            emptyMessage="Complete a review to see recall."
-          >
-            <Columns
-              data={retention}
-              xKey="ageLabel"
-              yKey="retention"
-              name="Observed recall"
-              colour={c.accent}
-              domain={[0, 100]}
-              xInterval={0}
-              format={(value, row) => `${value}% (n=${row.count ?? 0})`}
-              tickFormat={(value) => `${value}%`}
-            />
-          </ChartCard>
-        </FadeInView>
-
-        {advancedDetails && (
-          <FadeInView y={12} className={CELL}>
-            <PredictionAccuracyCard prediction={prediction} />
-          </FadeInView>
-        )}
-
-        {advancedDetails && (
+        <div className="grid gap-4 md:gap-6 lg:grid-cols-2">
           <FadeInView y={12} className={CELL}>
             <ChartCard
-              title="Stability profile"
-              description="Days until recall falls to 90%"
+              title="Predicted exam-day recall"
               data={{
-                columns: ['Stability', 'Cards'],
-                rows: profile.map((point) => [point.range, point.count]),
+                columns: ['Date', 'Predicted recall (%)', 'Courses'],
+                rows: trajectory.map((point) => [
+                  point.label,
+                  point.retrievability,
+                  point.courses ?? 1,
+                ]),
               }}
-              emptyDrawing="stability"
-              empty={cards.length === 0}
-              emptyMessage="Add cards to see stability."
+              emptyDrawing="prediction"
+              empty={trajectory.length < 2}
+              emptyMessage={
+                trajectory.length === 1
+                  ? `Predicted ${trajectory[0].retrievability}% on ${trajectory[0].label}. Study on another day to see a trend.`
+                  : 'Complete reviews to plot a trajectory.'
+              }
             >
-              <Columns
-                data={profile}
-                xKey="range"
-                yKey="count"
-                name="Cards"
+              <AreaTrend
+                data={trajectory}
+                xKey="label"
+                yKey="retrievability"
+                name="Predicted"
                 colour={c.accent}
-                xInterval={0}
-                muted={(row) => row.range === 'New'}
+                domain={[0, 100]}
+                format={(value) => `${value}%`}
+                tickFormat={(value) => `${value}%`}
               />
             </ChartCard>
           </FadeInView>
-        )}
 
-        <FadeInView y={12} className={CELL}>
-          <ChartCard
-            title={advancedDetails ? 'Leech count by course' : 'Cards you often miss by course'}
-            action={
-              <Link
-                to="/search?filter=leech"
-                className="-ml-3 inline-flex min-h-11 items-center rounded-full px-3 text-ink-soft hover:bg-ink/[0.05] hover:text-ink focus-visible:outline-2 focus-visible:outline-accent"
+          <FadeInView y={12} className={CELL}>
+            <WorkloadForecastCard forecast={forecast} hasCards={cards.length > 0} />
+          </FadeInView>
+
+          <FadeInView y={12} className={CELL}>
+            <ChartCard
+              title="Review volume"
+              data={{
+                columns: ['Date', 'Reviews'],
+                rows: volume.map((point) => [point.label, point.reviews]),
+              }}
+              emptyDrawing="activity"
+              empty={!hasReviews}
+              emptyMessage="Complete a review to see activity."
+            >
+              <Columns
+                data={volume}
+                xKey="label"
+                yKey="reviews"
+                name="Reviews"
+                colour={c.positive}
+                xInterval={xInterval}
+              />
+            </ChartCard>
+          </FadeInView>
+
+          <FadeInView y={12} className={CELL}>
+            <ChartCard
+              title="Study time"
+              data={{
+                columns: ['Date', 'Minutes'],
+                rows: studyTime.map((point) => [point.label, Math.round(point.minutes * 10) / 10]),
+              }}
+              emptyDrawing="time"
+              empty={!hasReviews}
+              emptyMessage="Complete a review to see study time."
+            >
+              <AreaTrend
+                data={studyTime}
+                xKey="label"
+                yKey="minutes"
+                name="Time"
+                colour={c.accent}
+                format={(value) => `${Math.round(Number(value) * 10) / 10} min`}
+                xInterval={xInterval}
+              />
+            </ChartCard>
+          </FadeInView>
+
+          <FadeInView y={12} className={CELL}>
+            <ChartCard
+              title="Observed recall by card age"
+              data={{
+                columns: ['Card age', 'Observed recall (%)', 'Reviews'],
+                rows: retention.map((point) => [point.ageLabel, point.retention, point.count]),
+              }}
+              emptyDrawing="recall"
+              empty={!hasReviews}
+              emptyMessage="Complete a review to see recall."
+            >
+              <Columns
+                data={retention}
+                xKey="ageLabel"
+                yKey="retention"
+                name="Observed recall"
+                colour={c.accent}
+                domain={[0, 100]}
+                xInterval={0}
+                format={(value, row) => `${value}% (n=${row.count ?? 0})`}
+                tickFormat={(value) => `${value}%`}
+              />
+            </ChartCard>
+          </FadeInView>
+
+          {advancedDetails && (
+            <FadeInView y={12} className={CELL}>
+              <PredictionAccuracyCard prediction={prediction} />
+            </FadeInView>
+          )}
+
+          {advancedDetails && (
+            <FadeInView y={12} className={CELL}>
+              <ChartCard
+                title="Stability profile"
+                description="Days until recall falls to 90%"
+                data={{
+                  columns: ['Stability', 'Cards'],
+                  rows: profile.map((point) => [point.range, point.count]),
+                }}
+                emptyDrawing="stability"
+                empty={cards.length === 0}
+                emptyMessage="Add cards to see stability."
               >
-                {advancedDetails ? 'Show leech cards' : 'Show cards you often miss'}
-              </Link>
-            }
-            data={{
-              columns: ['Course', advancedDetails ? 'Leeches' : 'Cards you often miss'],
-              rows: leeches.map((point) => [point.name, point.count]),
-            }}
-            emptyDrawing="leech"
-            empty={leeches.length === 0}
-            emptyMessage={advancedDetails ? 'No leech cards.' : 'No cards you often miss.'}
-          >
-            <HorizontalBars
-              data={leeches}
-              nameKey="name"
-              valueKey="count"
-              name={advancedDetails ? 'Leeches' : 'Cards you often miss'}
-              colour={c.accent}
+                <Columns
+                  data={profile}
+                  xKey="range"
+                  yKey="count"
+                  name="Cards"
+                  colour={c.accent}
+                  xInterval={0}
+                  muted={(row) => row.range === 'New'}
+                />
+              </ChartCard>
+            </FadeInView>
+          )}
+
+          <FadeInView y={12} className={CELL}>
+            <ChartCard
+              title={advancedDetails ? 'Leech count by course' : 'Cards you often miss by course'}
+              action={
+                <Link
+                  to="/search?filter=leech"
+                  className="-ml-3 inline-flex min-h-11 items-center rounded-full px-3 text-ink-soft hover:bg-ink/[0.05] hover:text-ink focus-visible:outline-2 focus-visible:outline-accent"
+                >
+                  {advancedDetails ? 'Show leech cards' : 'Show cards you often miss'}
+                </Link>
+              }
+              data={{
+                columns: ['Course', advancedDetails ? 'Leeches' : 'Cards you often miss'],
+                rows: leeches.map((point) => [point.name, point.count]),
+              }}
+              emptyDrawing="leech"
+              empty={leeches.length === 0}
+              emptyMessage={advancedDetails ? 'No leech cards.' : 'No cards you often miss.'}
+            >
+              <HorizontalBars
+                data={leeches}
+                nameKey="name"
+                valueKey="count"
+                name={advancedDetails ? 'Leeches' : 'Cards you often miss'}
+                colour={c.accent}
+              />
+            </ChartCard>
+          </FadeInView>
+
+          <FadeInView y={12} className={`${CELL} lg:col-span-2`}>
+            <CourseComparison
+              courses={activeCourses}
+              cards={cards}
+              reviewHistory={activeReviewHistory}
             />
-          </ChartCard>
-        </FadeInView>
+          </FadeInView>
 
-        <FadeInView y={12} className={`${CELL} lg:col-span-2`}>
-          <CourseComparison
-            courses={activeCourses}
-            cards={cards}
-            reviewHistory={activeReviewHistory}
-          />
-        </FadeInView>
-
-        <FadeInView y={12} className={`${CELL} lg:col-span-2`}>
-          <MusicSummaryCard />
-        </FadeInView>
-      </div>
+          <FadeInView y={12} className={`${CELL} lg:col-span-2`}>
+            <MusicSummaryCard />
+          </FadeInView>
+        </div>
+      </ProgressPage>
     </div>
   );
 }

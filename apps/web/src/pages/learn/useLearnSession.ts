@@ -33,6 +33,7 @@ export function useLearnSession(params: UseLearnSessionParams) {
     params.filterParams,
     params.requestScopeLessonIds,
     params.requestSpecificationPointId,
+    params.requestCardIds,
     params.requestMilestoneLessonIds,
     params.requestReviewLimit,
     params.practiceNodeKeyParam,

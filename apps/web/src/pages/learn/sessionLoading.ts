@@ -32,6 +32,7 @@ export function startSessionLoad(
       standaloneSimple: options.standaloneSimple ?? false,
       requestScopeLessonIds: options.requestScopeLessonIds,
       requestSpecificationPointId: options.requestSpecificationPointId,
+      requestCardIds: options.requestCardIds,
       practiceNodeKeyParam: options.practiceNodeKeyParam,
       requestAssessmentId: options.requestAssessmentId,
       filterParams: options.filterParams,

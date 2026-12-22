@@ -49,6 +49,15 @@ it.each([
   },
 );
 
+it('passes on the cards a request names', () => {
+  const cardIds = ['b', 'a'];
+  expect(
+    resolve({ request: { kind: 'practice', courseId: 'course', mode: 'exam', cardIds } })
+      .requestCardIds,
+  ).toEqual(cardIds);
+  expect(resolve().requestCardIds).toBeUndefined();
+});
+
 it.each(['exam', 'catch-up'] as const)(
   'keeps %s scheduled without implying a due-only filter',
   (mode) => {

@@ -70,6 +70,8 @@ Check light and dark, a short window, reduced motion and fast repeated key press
 - Liquid grades: `apps/web/src/pages/learn/FlowGradeControls.tsx`
 - Press feedback: `apps/web/src/components/ui/pressFeedback.ts`
 - Card strips: `apps/web/src/components/course/CardStrip.tsx`
+- The Progress chart: `apps/web/src/components/progress/useBars.ts` moves the bars and `plan.ts`
+  beside it says where each one goes
 - Words becoming a bar, and Undo: `apps/web/src/pages/learn/StudyWordsTransition.tsx`
 - Typed answers: `apps/web/src/pages/learn/typedAnswerMotion.ts`
 - Lines learnt by heart: `apps/web/src/pages/learn/recitation/SequenceRecitation.css`

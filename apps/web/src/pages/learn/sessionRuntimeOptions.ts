@@ -22,6 +22,8 @@ export interface SessionRuntimeParams {
   filterParams: CardFilter[];
   requestScopeLessonIds: string[] | undefined;
   requestSpecificationPointId?: string;
+  /** Only these cards, out of those the request already offers. */
+  requestCardIds?: string[];
   /** Fixed lesson prefix of a curricular node's milestone; undefined records no milestone. */
   requestMilestoneLessonIds?: string[];
   requestReviewLimit?: number;

@@ -1,32 +1,15 @@
-import { useId, type ReactNode, type Ref } from 'react';
-import { useNavigate } from 'react-router-dom';
+import { useId, type Ref } from 'react';
 import type { CourseProgressReport } from '../../course/courseProgress';
 import type { Course, CourseAssessment } from '@lacuna/core/db/types';
 import { progressHeading } from '../../fsrs/progressHeading';
 import { formatDate } from '../../utils/datetime';
 import { countOf } from '../../utils/plural';
-import { useStudySheet } from '../learn/StudySheetContext';
-import { Button } from '../ui/Button';
 import { cn } from '../ui/cn';
-import {
-  ArrowRightIcon,
-  BookIcon,
-  CalendarIcon,
-  CardsIcon,
-  CheckIcon,
-  ClockIcon,
-  FlagIcon,
-  FlameIcon,
-  RestoreIcon,
-  SparklesIcon,
-} from '../ui/icons';
-import { MiniRing } from '../ui/MiniRing';
-import { SECTION_CARD_SURFACE_CLASS } from '../ui/SectionCard';
+import { BookIcon, CalendarIcon, CheckIcon, SparklesIcon } from '../ui/icons';
 import { Select } from '../ui/Select';
+import { speedMultiplier, useMotionSpeed } from '../../state/motionSpeed';
 import { InfoPopover } from './InfoPopover';
-
-const percent = (value: number) => `${Math.round(value * 100)}%`;
-const CARD = `${SECTION_CARD_SURFACE_CLASS} p-5`;
+import { KpiRow, type Kpi } from './KpiRow';
 
 // The report's calendar-day count, phrased as `relativeExam` would. Importing that helper
 // here moves it into a shared first-load chunk.
@@ -79,39 +62,6 @@ export function ProgressScopeSelect({
         ))}
       </Select>
     </div>
-  );
-}
-
-/** One figure behind an icon; the label is its accessible name and tooltip. */
-function Stat({
-  icon,
-  value,
-  unit,
-  label,
-  tone,
-}: {
-  icon: ReactNode;
-  value: number | string;
-  unit?: string;
-  label: string;
-  tone?: 'warning';
-}) {
-  const name = `${label}: ${value}${unit ? ` ${unit}` : ''}`;
-  return (
-    <span role="img" aria-label={name} title={name} className="flex items-center gap-2">
-      <span
-        className={cn(
-          'grid size-9 shrink-0 place-items-center rounded-full',
-          tone === 'warning' ? 'bg-warning/15 text-warning' : 'bg-ink/5 text-ink-soft',
-        )}
-      >
-        {icon}
-      </span>
-      <span className="font-display text-2xl font-semibold tabular-nums">
-        {value}
-        {unit && <span className="ml-1 text-sm font-normal text-ink-soft">{unit}</span>}
-      </span>
-    </span>
   );
 }
 
@@ -184,8 +134,7 @@ export function ProgressOverview({
   activity: { reviews: number; minutes: number } | null;
 }) {
   const titleId = useId();
-  const navigate = useNavigate();
-  const { openStudySheet } = useStudySheet();
+  const [speed] = useMotionSpeed();
   const { assessment, forecast, study, cardCount, excluded } = report;
   const notReviewed = study.taughtNotReviewed + study.notStarted;
 
@@ -253,107 +202,41 @@ export function ProgressOverview({
             .filter(Boolean)
             .join(', ') + '.';
 
-  const recallName = `${progressHeading(course)}: ${
-    recall.figure === null ? 'no forecast' : percent(recall.figure)
-  }`;
-  const revise = forecast.kind === 'assessment' && assessment && cardCount > 0;
+  const items: Kpi[] = [
+    {
+      label: progressHeading(course),
+      value: recall.figure === null ? null : Math.round(recall.figure * 100),
+      unit: '%',
+    },
+    { label: 'Due', value: report.dueCards },
+    { label: 'Cards', value: cardCount },
+    ...(recall.days === undefined ? [] : [{ label: 'Days left', value: recall.days }]),
+    ...(activity
+      ? [
+          { label: 'Reviews, 30 days', value: activity.reviews },
+          { label: 'Study time, 30 days', value: activity.minutes, unit: 'min' },
+        ]
+      : []),
+  ];
 
   return (
-    <section aria-labelledby={titleId} className="flex flex-col gap-4 sm:flex-row">
-      <h2 id={titleId} className="sr-only">
-        {assessment?.name ?? 'Whole course'}
-      </h2>
-
-      <div className={cn(CARD, 'flex items-center gap-5')}>
-        <span role="img" aria-label={recallName} title={recallName} className="relative grid">
-          <MiniRing value={recall.figure ?? 0} size={132} strokeWidth={12} />
-          <span className="absolute inset-0 grid place-items-center font-display text-3xl font-semibold tabular-nums">
-            {recall.figure === null ? '–' : percent(recall.figure)}
-          </span>
-        </span>
-        <div className="flex flex-col gap-3">
-          {recall.days !== undefined && (
-            <Stat
-              icon={<CalendarIcon width={18} height={18} />}
-              value={recall.days}
-              unit="d"
-              label={`Days until ${assessment?.name ?? 'the assessment'}`}
-            />
+    <section aria-labelledby={titleId} className="flex flex-col gap-8">
+      <div className="flex items-center gap-2">
+        <h2 id={titleId}>{assessment?.name ?? 'Whole course'}</h2>
+        <InfoPopover label="About recall">
+          <p className="text-sm text-ink">{recall.detail}</p>
+          {recall.figure !== null && (
+            <p>
+              Cards not yet reviewed count as forgotten. This is predicted recall, not a mark or
+              grade.
+            </p>
           )}
-          <Stat
-            icon={<RestoreIcon width={18} height={18} />}
-            value={report.dueCards}
-            label="Due for review"
-            tone={report.dueCards > 0 ? 'warning' : undefined}
-          />
-        </div>
+          <p>{next}</p>
+          {excludedNote.length > 0 && <p>Not counted: {excludedNote.join(', ')}.</p>}
+        </InfoPopover>
       </div>
-
-      <div className={cn(CARD, 'flex flex-col justify-between gap-4 sm:flex-1')}>
-        <div className="flex items-start justify-between gap-4">
-          <div className="flex flex-wrap gap-x-6 gap-y-3">
-            <Stat icon={<CardsIcon width={18} height={18} />} value={cardCount} label="Cards" />
-            {activity && (
-              <>
-                <Stat
-                  icon={<FlameIcon width={18} height={18} />}
-                  value={activity.reviews}
-                  label="Reviews, 30 days"
-                />
-                <Stat
-                  icon={<ClockIcon width={18} height={18} />}
-                  value={activity.minutes}
-                  unit="min"
-                  label="Study time, 30 days"
-                />
-              </>
-            )}
-          </div>
-          <div className="flex shrink-0 items-center gap-2">
-            <InfoPopover label="About recall">
-              <p className="text-sm text-ink">{recall.detail}</p>
-              {recall.figure !== null && (
-                <p>
-                  Cards not yet reviewed count as forgotten. This is predicted recall, not a mark or
-                  grade.
-                </p>
-              )}
-              <p>{next}</p>
-              {excludedNote.length > 0 && <p>Not counted: {excludedNote.join(', ')}.</p>}
-            </InfoPopover>
-            {!course.archived && revise && (
-              <button
-                type="button"
-                aria-label={`Revise for ${assessment.name}`}
-                title={`Revise for ${assessment.name}`}
-                onClick={() =>
-                  void navigate(
-                    `/course/${course.id}/study?assessmentId=${encodeURIComponent(assessment.id)}`,
-                  )
-                }
-                className="grid size-12 place-items-center rounded-full bg-ink/5 text-ink hover:bg-ink/10"
-              >
-                <FlagIcon width={20} height={20} />
-              </button>
-            )}
-            {!course.archived && (
-              // The shared Study pill, so the session preview grows from the shape it expects.
-              <Button
-                data-study-trigger={course.id}
-                hoverScale={false}
-                pressScale={false}
-                variant="primary"
-                size="lg"
-                onClick={(event) => openStudySheet(course.id, { anchor: event.currentTarget })}
-              >
-                Study
-                <ArrowRightIcon />
-              </Button>
-            )}
-          </div>
-        </div>
-        <StudyBar study={study} cardCount={cardCount} />
-      </div>
+      <KpiRow label="Summary" items={items} multiplier={speedMultiplier(speed)} />
+      <StudyBar study={study} cardCount={cardCount} />
     </section>
   );
 }

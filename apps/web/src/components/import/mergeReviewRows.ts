@@ -1,3 +1,4 @@
+import { plainText } from '../../utils/plainText';
 import type { Card, ItemPayload, Lesson, Note, PendingMergeReview } from '@lacuna/core/db/types';
 import type {
   CardUpdate,
@@ -28,18 +29,6 @@ export interface ReviewRowModel {
   status: 'Update' | 'Removal' | 'Conflict';
   fields: ReviewField[];
   conflictRemoval?: boolean;
-}
-
-/** Text label for the change list. The comparison renders the original Markdown. */
-function toPlainLine(md: string): string {
-  return md
-    .replace(/!\[[^\]]*\]\([^)]*\)/g, '')
-    .replace(/\[([^\]]*)\]\([^)]*\)/g, '$1')
-    .replace(/`{1,3}([^`]*)`{1,3}/g, '$1')
-    .replace(/\$\$?([^$]*)\$\$?/g, '$1')
-    .replace(/[*_~#>]+/g, '')
-    .replace(/\s+/g, ' ')
-    .trim();
 }
 
 function field(label: string, before = '', after = '', markdown = false): ReviewField {
@@ -261,7 +250,7 @@ export function buildMergeReviewRows(
         ? (lessonMap.get(entityId)?.name ?? 'Untitled lesson')
         : kind === 'note'
           ? (noteMap.get(entityId)?.name ?? 'Untitled note')
-          : toPlainLine(cardMap.get(entityId)?.front ?? '') || 'Untitled card',
+          : plainText(cardMap.get(entityId)?.front ?? '') || 'Untitled card',
   });
   const fieldsFor = (kind: MergeReviewItemKind, id: string) =>
     kind === 'lesson'

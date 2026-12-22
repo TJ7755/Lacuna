@@ -57,6 +57,11 @@ export function headedCourseId(pathname: string): string | null {
   return matchCourseSection(pathname)?.courseId ?? LESSON_ROUTE.exec(pathname)?.[1] ?? null;
 }
 
+/** Pages with a column and a heading of their own, whatever they are about. */
+export function drawsOwnColumn(pathname: string): boolean {
+  return pathname === '/analytics' || headedCourseId(pathname) !== null;
+}
+
 const COURSE_ROOT = /^\/course\/([^/]+)/;
 
 /** The course a route belongs to, including its deeper pages. Null anywhere else. */

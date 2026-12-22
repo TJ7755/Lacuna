@@ -1,4 +1,5 @@
 import { CountUp } from '../ui/Celebration';
+import { cn } from '../ui/cn';
 
 export interface Kpi {
   label: string;
@@ -6,6 +7,13 @@ export interface Kpi {
   value: number | null;
   unit?: string;
 }
+
+/** Columns that leave no figure alone on a line. */
+const COLUMNS: Record<number, string> = {
+  3: 'lg:grid-cols-3',
+  5: 'lg:grid-cols-5',
+  6: 'lg:grid-cols-3',
+};
 
 /** The headline row: a few big figures in the display face, each with a short label. */
 export function KpiRow({
@@ -18,7 +26,10 @@ export function KpiRow({
   label: string;
 }) {
   return (
-    <section aria-label={label} className="grid grid-cols-2 gap-3 md:gap-4 lg:grid-cols-4">
+    <section
+      aria-label={label}
+      className={cn('grid grid-cols-2 gap-3 md:gap-4', COLUMNS[items.length] ?? 'lg:grid-cols-4')}
+    >
       {items.map((item) => (
         <div
           key={item.label}

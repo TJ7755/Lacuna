@@ -26,6 +26,8 @@ export type LearnSessionRequest =
       reviewLimit?: number;
       /** Additional authored boundary; it can only narrow ordinary practice eligibility. */
       specificationPointId?: string;
+      /** Only these cards, out of those the mode already offers. */
+      cardIds?: string[];
       mode: 'curricular' | 'recurring' | 'exam' | 'catch-up';
       assessmentId?: never;
     }
@@ -84,6 +86,8 @@ export function resolveLearnSessionRequest({
     request?.kind === 'practice' && request.mode !== 'assessment'
       ? request.scopeLessonIds
       : undefined;
+  const requestCardIds =
+    request?.kind === 'practice' && request.mode !== 'assessment' ? request.cardIds : undefined;
   const requestMilestoneLessonIds =
     request?.kind === 'practice' && request.mode === 'curricular'
       ? request.milestoneLessonIds
@@ -140,6 +144,7 @@ export function resolveLearnSessionRequest({
     tagFilter,
     filterParams,
     requestScopeLessonIds,
+    requestCardIds,
     requestSpecificationPointId:
       request?.kind === 'practice' ? request.specificationPointId : undefined,
     requestMilestoneLessonIds,

@@ -39,6 +39,7 @@ export function SegmentedPills<T extends string>({
   animateLayout = false,
   semantics = 'radio',
   size = 'md',
+  stack = true,
   onMore,
   moreLabel,
 }: {
@@ -55,6 +56,8 @@ export function SegmentedPills<T extends string>({
   animateLayout?: boolean;
   semantics?: 'radio' | 'pressed';
   size?: 'sm' | 'md';
+  /** False keeps cramped options on one line, for a parent that scrolls. */
+  stack?: boolean;
   onMore?: () => void;
   moreLabel?: string;
 }) {
@@ -68,7 +71,8 @@ export function SegmentedPills<T extends string>({
       ? selected
       : options.findIndex((option) => !option.disabled);
   const track = useRef<HTMLDivElement>(null);
-  const stacked = useStackWhenCramped(track, buttons, options.length + Number(Boolean(onMore)));
+  const cramped = useStackWhenCramped(track, buttons, options.length + Number(Boolean(onMore)));
+  const stacked = stack && cramped;
 
   function choose(index: number) {
     onChange(options[index].value);
@@ -117,7 +121,7 @@ export function SegmentedPills<T extends string>({
       ref={track}
       data-stacked={stacked || undefined}
       className={cn(
-        'max-w-full px-1',
+        stack ? 'max-w-full px-1' : 'px-1',
         animateLayout ? 'relative' : 'bg-ink/[0.06]',
         stacked ? 'flex w-full flex-col rounded-[1.375rem]' : 'inline-flex rounded-full',
         className,
