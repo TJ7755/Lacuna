@@ -2,6 +2,8 @@
 
 Hi! Welcome to Lacuna. Agent written PRs welcome.
 
+Read [the motion guidelines](docs/spec/motion.md) before adding or changing an animation.
+
 ## Local checks
 
 Use the Bun revision pinned in `.bun-version`. Run `bun run setup` to verify it and install dependencies.
