@@ -27,6 +27,7 @@ import { db } from '../../db/schema';
 import type { CourseAssessment } from '@lacuna/core/db/types';
 import { speedMultiplier, useMotionSpeed } from '../../state/motionSpeed';
 import { useCourseAssessments, useCourseCards, useLessons } from '../../state/useCourseData';
+import { countOf } from '../../utils/plural';
 import { formatDateTime } from '../../utils/datetime';
 import { CoursePaperDates } from '../../components/course/CoursePaperDates';
 import { useAssessmentSpecification } from '../../state/useAssessmentSpecification';
@@ -142,7 +143,7 @@ export function ExamDatesSection({ courseId, timeZone, editFinalOnMount }: ExamD
   }
 
   return (
-    <div className="flex flex-col gap-3">
+    <div className="flex flex-col">
       {loaded && course && <CoursePaperDates course={course} assessments={assessments} />}
       <AnimatePresence initial={false} mode="popLayout">
         {loaded &&
@@ -163,31 +164,27 @@ export function ExamDatesSection({ courseId, timeZone, editFinalOnMount }: ExamD
                 animate={motionMultiplier > 0 ? { opacity: 1, y: 0 } : undefined}
                 exit={motionMultiplier > 0 ? { opacity: 0, y: -4 } : undefined}
                 transition={motionTransition('feedback', motionMultiplier)}
-                className="flex items-start justify-between gap-3 rounded-2xl bg-ink/[0.03] px-4 py-3"
+                data-setting-row=""
+                className="setting-row"
               >
-                <div className="min-w-0">
-                  <div className="flex items-center gap-2 text-sm text-ink">
-                    <span>{assessment.name}</span>
-                    {assessment.kind === 'final' && (
-                      <span className="rounded-lg bg-accent-soft px-2 py-0.5 text-[0.65rem] text-accent-ink">
-                        Final
-                      </span>
-                    )}
-                  </div>
-                  <div className="mt-0.5 text-xs text-ink-faint">
+                <div className="setting-name">
+                  {assessment.name}
+                  {assessment.kind === 'final' && !/final/i.test(assessment.name) && (
+                    <span className="setting-aside"> (final)</span>
+                  )}
+                </div>
+                <div className="setting-control">
+                  <span className="setting-aside min-w-0 flex-1">
                     {assessment.examDate === undefined
                       ? 'Steady retention'
                       : formatDateTime(assessment.examDate, assessment.timeZone ?? timeZone)}
                     {', '}
-                    {resolved.coveredLessons.length} lesson
-                    {resolved.coveredLessons.length === 1 ? '' : 's'}, {resolved.cards.length} card
-                    {resolved.cards.length === 1 ? '' : 's'}
-                  </div>
-                  {resolved.validation.needsAuthorConfirmation && (
-                    <div className="mt-1 text-xs text-negative">Needs author review</div>
-                  )}
-                </div>
-                <div className="flex shrink-0 gap-1">
+                    {countOf(resolved.coveredLessons.length, 'lesson')},{' '}
+                    {countOf(resolved.cards.length, 'card')}
+                    {resolved.validation.needsAuthorConfirmation && (
+                      <span className="text-negative"> Needs author review</span>
+                    )}
+                  </span>
                   {confirmDeleteId === assessment.id ? (
                     <ConfirmInline
                       message="Delete?"
@@ -237,7 +234,7 @@ export function ExamDatesSection({ courseId, timeZone, editFinalOnMount }: ExamD
                 if (panel) editorPanels.current.set(editingId, panel);
                 else editorPanels.current.delete(editingId);
               }}
-              className="flex flex-col gap-4 rounded-2xl bg-ink/[0.04] px-4 py-4"
+              className="flex flex-col gap-4 py-2"
             >
               <AssessmentEditor
                 courseId={courseId}

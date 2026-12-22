@@ -1,5 +1,6 @@
 import { InlineSettingsDisclosure } from './InlineSettingsDisclosure';
-import { Input, fieldLabelClassName } from '../../components/ui/Field';
+import { SettingField, SettingRow } from './SettingsUi';
+import { Input } from '../../components/ui/Field';
 import { Toggle } from '../../components/ui/Toggle';
 import { useAdvancedDetails } from '../../state/advancedDetails';
 
@@ -47,73 +48,61 @@ export function PracticeSettingsSection({
 }: PracticeSettingsSectionProps) {
   const [showAdvancedDetails] = useAdvancedDetails();
   return (
-    <div className="flex flex-col gap-6">
-      <div className="flex items-center justify-between gap-4">
-        <span className="text-sm font-semibold text-ink">Auto-practice</span>
+    <>
+      <SettingRow label="Auto-practice">
         <Toggle checked={autoPractice} onChange={onAutoPracticeChange} ariaLabel="Auto-practice" />
-      </div>
-
+      </SettingRow>
       {showAdvancedDetails && (
         <InlineSettingsDisclosure
-          className="group ml-3 sm:ml-4"
-          headerClassName="flex min-h-11 items-center justify-between gap-4 rounded-lg outline-none focus-visible:ring-2 focus-visible:ring-accent-ink"
-          header={<span className="text-sm font-semibold text-ink">Advanced practice timing</span>}
+          headerClassName="setting-more"
+          header={<span>Advanced practice timing</span>}
         >
-          <div className="mt-4 flex flex-col gap-4 rounded-2xl bg-ink/[0.03] p-4">
-            <label className={fieldLabelClassName}>
-              Backlog before revision period (min)
-              <Input
-                type="number"
-                aria-label="Backlog before revision period (min)"
-                min={0}
-                inputMode="numeric"
-                value={practiceThresholdMinutesFar}
-                onChange={(e) => onPracticeThresholdMinutesFarChange(e.target.value)}
-                onBlur={onPracticeThresholdMinutesFarBlur}
-              />
-            </label>
-
-            <label className={fieldLabelClassName}>
-              Backlog during revision period (min)
-              <Input
-                type="number"
-                aria-label="Backlog during revision period (min)"
-                min={0}
-                inputMode="numeric"
-                value={practiceThresholdMinutesNear}
-                onChange={(e) => onPracticeThresholdMinutesNearChange(e.target.value)}
-                onBlur={onPracticeThresholdMinutesNearBlur}
-              />
-            </label>
-
-            <label className={fieldLabelClassName}>
-              Revision period (days before exam)
-              <Input
-                type="number"
-                aria-label="Revision period (days before exam)"
-                min={0}
-                inputMode="numeric"
-                value={practiceUrgentWindowDays}
-                onChange={(e) => onPracticeUrgentWindowDaysChange(e.target.value)}
-                onBlur={onPracticeUrgentWindowDaysBlur}
-              />
-            </label>
-
-            <label className={fieldLabelClassName}>
-              Maximum lesson gap
-              <Input
-                type="number"
-                aria-label="Maximum lesson gap for automatic practice"
-                min={1}
-                inputMode="numeric"
-                value={practiceMaxGap}
-                onChange={(e) => onPracticeMaxGapChange(e.target.value)}
-                onBlur={onPracticeMaxGapBlur}
-              />
-            </label>
-          </div>
+          <SettingField label="Backlog before revision period (min)">
+            <Input
+              type="number"
+              aria-label="Backlog before revision period (min)"
+              min={0}
+              inputMode="numeric"
+              value={practiceThresholdMinutesFar}
+              onChange={(e) => onPracticeThresholdMinutesFarChange(e.target.value)}
+              onBlur={onPracticeThresholdMinutesFarBlur}
+            />
+          </SettingField>
+          <SettingField label="Backlog during revision period (min)">
+            <Input
+              type="number"
+              aria-label="Backlog during revision period (min)"
+              min={0}
+              inputMode="numeric"
+              value={practiceThresholdMinutesNear}
+              onChange={(e) => onPracticeThresholdMinutesNearChange(e.target.value)}
+              onBlur={onPracticeThresholdMinutesNearBlur}
+            />
+          </SettingField>
+          <SettingField label="Revision period (days before exam)">
+            <Input
+              type="number"
+              aria-label="Revision period (days before exam)"
+              min={0}
+              inputMode="numeric"
+              value={practiceUrgentWindowDays}
+              onChange={(e) => onPracticeUrgentWindowDaysChange(e.target.value)}
+              onBlur={onPracticeUrgentWindowDaysBlur}
+            />
+          </SettingField>
+          <SettingField label="Maximum lesson gap">
+            <Input
+              type="number"
+              aria-label="Maximum lesson gap for automatic practice"
+              min={1}
+              inputMode="numeric"
+              value={practiceMaxGap}
+              onChange={(e) => onPracticeMaxGapChange(e.target.value)}
+              onBlur={onPracticeMaxGapBlur}
+            />
+          </SettingField>
         </InlineSettingsDisclosure>
       )}
-    </div>
+    </>
   );
 }

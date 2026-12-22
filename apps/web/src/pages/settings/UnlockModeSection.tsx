@@ -1,7 +1,7 @@
 import { useId } from 'react';
 import { DateTimePicker } from '../../components/ui/DateTimePicker';
 import type { UnlockMode } from '@lacuna/core/db/types';
-import { SegmentedPills } from '../../components/ui/SegmentedPills';
+import { SegmentedPills, SettingRow } from './SettingsUi';
 import { NumberField } from './NumberField';
 
 const MODES: readonly { value: UnlockMode; label: string; description: string }[] = [
@@ -52,23 +52,24 @@ export function UnlockModeSection({
   const descriptionId = useId();
   const selected = MODES.find((mode) => mode.value === unlockMode) ?? MODES[0];
   return (
-    <div>
-      <h3 className="font-semibold text-ink">Lesson unlocking</h3>
-      <SegmentedPills
-        label="Lesson unlocking"
-        size="sm"
-        value={unlockMode}
-        options={OPTIONS}
-        onChange={onUnlockModeChange}
-        describedBy={descriptionId}
-        className="mt-3 w-fit max-w-full"
-      />
-      <p id={descriptionId} className="mt-2 text-sm text-ink-soft">
-        {selected.description}
-      </p>
+    <>
+      <SettingRow label="Lesson unlocking" className="setting-row-tall">
+        <SegmentedPills
+          label="Lesson unlocking"
+          size="sm"
+          value={unlockMode}
+          options={OPTIONS}
+          onChange={onUnlockModeChange}
+          describedBy={descriptionId}
+          className="w-fit max-w-full"
+        />
+        <p id={descriptionId} className="setting-aside basis-full">
+          {selected.description}
+        </p>
+      </SettingRow>
 
       {unlockMode === 'linear' && (
-        <div className="mt-4 grid gap-4 sm:grid-cols-2">
+        <div className="setting-under grid gap-4 pt-2 sm:grid-cols-2">
           <DateTimePicker
             value={linearCadence.anchorDate}
             onChange={onAnchorDateChange}
@@ -84,6 +85,6 @@ export function UnlockModeSection({
           />
         </div>
       )}
-    </div>
+    </>
   );
 }

@@ -49,12 +49,11 @@ describe('McpSection', () => {
     render(<McpSection />);
     expect(screen.getByRole('status')).toHaveTextContent('Reading MCP status…');
     expect(screen.queryByText('Stopped')).not.toBeInTheDocument();
-    expect(screen.queryByText('0 tools')).not.toBeInTheDocument();
-    expect(screen.queryByText('Surface v0')).not.toBeInTheDocument();
-    expect(screen.queryByText('No MCP clients connected.')).not.toBeInTheDocument();
+    expect(screen.queryByText(/tools/)).not.toBeInTheDocument();
+    expect(screen.queryByText('None connected')).not.toBeInTheDocument();
     await act(async () => finish({ running: false, toolCount: 0, toolSurfaceVersion: 2 }));
     expect(screen.getByRole('status')).toHaveTextContent('Stopped');
-    expect(screen.getByText('0 tools')).toBeInTheDocument();
+    expect(screen.getByText('0 tools, surface v2')).toBeInTheDocument();
   });
 
   it('keeps a read failure visible and retries instead of asserting there are no clients', async () => {
@@ -62,7 +61,7 @@ describe('McpSection', () => {
     render(<McpSection />);
     await screen.findByText('MCP status unavailable.');
     expect(screen.queryByText('Stopped')).not.toBeInTheDocument();
-    expect(screen.queryByText('No MCP clients connected.')).not.toBeInTheDocument();
+    expect(screen.queryByText('None connected')).not.toBeInTheDocument();
     fireEvent.click(screen.getByRole('button', { name: 'Retry MCP status' }));
     expect(await screen.findByText('Running')).toBeInTheDocument();
     expect(getStatus).toHaveBeenCalledTimes(2);
@@ -120,7 +119,7 @@ describe('McpSection', () => {
     });
     render(<McpSection />);
     await screen.findByText('Study assistant');
-    const biologyRow = screen.getByText('Biology').closest('div.flex.flex-wrap')!;
+    const biologyRow = screen.getByText('Biology').closest('.setting-row')!;
     fireEvent.click(withinRow(biologyRow, 'Edit'));
     expect(
       screen.getByText(
@@ -147,7 +146,7 @@ describe('McpSection', () => {
   it('shows server status and current per-course grants', async () => {
     render(<McpSection />);
     expect(await screen.findByText('Running')).toBeInTheDocument();
-    expect(screen.getByText('33 tools')).toBeInTheDocument();
+    expect(screen.getByText('33 tools, surface v1')).toBeInTheDocument();
     expect(screen.getByText('Biology')).toBeInTheDocument();
     expect(screen.getByText('Edit access')).toBeInTheDocument();
   });
@@ -155,7 +154,7 @@ describe('McpSection', () => {
   it('grants and revokes access through the narrow Electron API', async () => {
     render(<McpSection />);
     await screen.findByText('Edit access');
-    const biologyRow = screen.getByText('Biology').closest('div.flex.flex-wrap')!;
+    const biologyRow = screen.getByText('Biology').closest('.setting-row')!;
     fireEvent.click(withinRow(biologyRow, 'Delete'));
     expect(grant).not.toHaveBeenCalled();
     expect(
@@ -175,7 +174,7 @@ describe('McpSection', () => {
     ]);
     render(<McpSection />);
     await screen.findByText('Delete access');
-    const biologyRow = screen.getByText('Biology').closest('div.flex.flex-wrap')!;
+    const biologyRow = screen.getByText('Biology').closest('.setting-row')!;
     fireEvent.click(withinRow(biologyRow, 'Limit to edit'));
     await waitFor(() => expect(grant).toHaveBeenCalledWith('course-1', 'write', 'Biology'));
   });
@@ -187,7 +186,7 @@ describe('McpSection', () => {
     getGrants.mockResolvedValue([{ courseId, scope: 'destructive', grantedAt: 1 }]);
     render(<McpSection />);
     await screen.findByText('Delete access');
-    const courseRow = screen.getByText(name).closest('div.flex.flex-wrap')!;
+    const courseRow = screen.getByText(name).closest('.setting-row')!;
     fireEvent.click(withinRow(courseRow, 'Limit to edit'));
     await waitFor(() => expect(grant).toHaveBeenCalledWith(courseId, 'write', name.slice(0, 500)));
     fireEvent.click(withinRow(courseRow, 'Revoke'));
@@ -198,7 +197,7 @@ describe('McpSection', () => {
     render(<McpSection />);
     await screen.findByText('Edit access');
     getStatus.mockRejectedValueOnce(new Error('IPC unavailable'));
-    const biologyRow = screen.getByText('Biology').closest('div.flex.flex-wrap')!;
+    const biologyRow = screen.getByText('Biology').closest('.setting-row')!;
     fireEvent.click(withinRow(biologyRow, 'Delete'));
     fireEvent.click(screen.getByRole('button', { name: 'Allow' }));
     await screen.findByText('MCP status unavailable.');

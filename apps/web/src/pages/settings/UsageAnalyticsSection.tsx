@@ -4,8 +4,7 @@ import {
   useUsagePreference,
   useUsagePrivacyBlocked,
 } from '../../usage/preference';
-import { SettingsSectionHeading } from './SettingsSectionHeading';
-import { PillSwitch, SettingRow, SettingsCard } from './SettingsUi';
+import { PillSwitch, SettingRow, SettingsGroup } from './SettingsUi';
 
 export function UsageAnalyticsSection() {
   if (!usageAnalyticsAvailable()) return null;
@@ -18,31 +17,22 @@ function UsageAnalyticsSetting() {
   const unavailable = preference === 'unavailable';
 
   return (
-    <SettingsCard id="settings-usage-analytics">
-      <SettingRow
-        label={
-          <div data-usage-private="">
-            <SettingsSectionHeading className="font-display text-xl text-ink">
-              Usage analytics
-            </SettingsSectionHeading>
-            {privacyBlocked ? (
-              <p className="mt-1 text-sm font-normal text-ink-soft">Off by browser preference</p>
-            ) : unavailable ? (
-              <p className="mt-1 text-sm font-normal text-ink-soft">Browser storage unavailable</p>
-            ) : null}
-          </div>
-        }
-        className="py-0"
-      >
-        <div data-usage-private="">
+    <SettingsGroup id="settings-usage-analytics">
+      <div data-usage-private="">
+        <SettingRow label="Share usage figures">
           <PillSwitch
             checked={preference === 'on' && !privacyBlocked}
             onChange={saveUsagePreference}
-            ariaLabel="Usage analytics"
+            ariaLabel="Share usage figures"
             disabled={privacyBlocked || unavailable}
           />
-        </div>
-      </SettingRow>
-    </SettingsCard>
+          {(privacyBlocked || unavailable) && (
+            <span className="setting-aside">
+              {privacyBlocked ? 'Off by browser preference' : 'Browser storage unavailable'}
+            </span>
+          )}
+        </SettingRow>
+      </div>
+    </SettingsGroup>
   );
 }

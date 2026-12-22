@@ -1,7 +1,6 @@
 import { useState } from 'react';
 import { useToast } from '../../components/ui/Toast';
 import { Button } from '../../components/ui/Button';
-import { CheckIcon } from '../../components/ui/icons';
 import {
   JEV_CONSENT_VERSION,
   JEV_PROVIDER,
@@ -14,9 +13,7 @@ import {
 import { formatRelativeTime } from '../../utils/datetime';
 import { JevConsentDialog } from './JevConsentDialog';
 import { InlineSettingsDisclosure } from './InlineSettingsDisclosure';
-import { SettingsSectionHeading } from './SettingsSectionHeading';
-import { PillSwitch, SETTINGS_HEADING_ROW_CLASS, SettingRow, SettingsCard } from './SettingsUi';
-import { cn } from '../../components/ui/cn';
+import { PillSwitch, SettingRow, SettingsGroup } from './SettingsUi';
 
 const PAUSE_MESSAGES: Record<JevPauseReason, string> = {
   offline: 'Paused while offline.',
@@ -56,43 +53,29 @@ export function JevSection() {
   const message = on ? jevStatusMessage(status) : null;
 
   return (
-    <SettingsCard id="settings-jev">
-      <div className={cn('mb-1', SETTINGS_HEADING_ROW_CLASS)}>
-        <CheckIcon width={18} height={18} />
-        <SettingsSectionHeading className="font-display text-xl font-semibold tracking-tight">
-          Automatic marking
-        </SettingsSectionHeading>
-      </div>
-      <p className="mb-5 text-sm leading-6 text-ink-soft">
-        Experimental beta. Check its marks and undo any mistakes.
-      </p>
-
-      <SettingRow
-        className="items-start"
-        label={
-          <>
-            Mark my answers automatically
-            <span className="mt-1 block text-sm font-normal leading-6 text-ink-soft">
-              {on
-                ? `Sends study text to ${JEV_PROVIDER.name} in the ${JEV_PROVIDER.region}.`
-                : 'Nothing is sent until you accept the consent warning.'}
-            </span>
-          </>
-        }
-      >
+    <SettingsGroup id="settings-jev">
+      <SettingRow label="AI marking">
         <PillSwitch
           checked={on}
           onChange={(checked) => (checked ? setConsentOpen(true) : jev.disable())}
-          ariaLabel="Mark my answers automatically"
+          ariaLabel="AI marking"
         />
+        {message && (
+          <span role="status" className="setting-aside">
+            {message.label} {message.detail}
+          </span>
+        )}
       </SettingRow>
 
       <InlineSettingsDisclosure
-        className="mt-5 border-t border-line pt-4"
-        headerClassName="flex min-h-11 cursor-pointer items-center justify-between gap-4 rounded-lg outline-none focus-visible:ring-2 focus-visible:ring-accent-ink"
-        header={<span className="text-sm font-medium text-ink">How it works</span>}
+        className="setting-under"
+        headerClassName="setting-more"
+        header="How it works"
       >
-        <ul className="mt-3 list-disc space-y-2 pl-5 text-sm text-ink-soft">
+        <ul className="list-disc space-y-2 pb-3 pl-5 text-sm text-ink-soft">
+          <li>
+            When on, sends study text to {JEV_PROVIDER.name} in the {JEV_PROVIDER.region}.
+          </li>
           <li>
             Jev is an experimental public beta for marking typed flashcard answers and written
             practice answers, using the decision model from {JEV_PROVIDER.name}. Its accuracy is
@@ -111,17 +94,13 @@ export function JevSection() {
         </ul>
       </InlineSettingsDisclosure>
 
-      {message && (
-        <p role="status" className="mt-3 min-h-[2lh] text-sm text-ink-faint">
-          {message.label}
-          {message.detail && <span className="block">{message.detail}</span>}
-        </p>
-      )}
-
       {on && (
-        <div className="mt-4">
+        <SettingRow label="Quota ID">
           <Button
             type="button"
+            variant="secondary"
+            size="sm"
+            aria-label="Copy quota ID"
             onClick={async () => {
               let id: string | null;
               try {
@@ -150,17 +129,17 @@ export function JevSection() {
               }
             }}
           >
-            Copy quota ID
+            Copy
           </Button>
           {quotaId && (
             <code
               aria-label="Quota ID"
-              className="mt-2 block select-text break-all text-xs text-ink-soft"
+              className="block select-text break-all text-xs text-ink-soft"
             >
               {quotaId}
             </code>
           )}
-        </div>
+        </SettingRow>
       )}
 
       <JevConsentDialog
@@ -171,6 +150,6 @@ export function JevSection() {
           setConsentOpen(false);
         }}
       />
-    </SettingsCard>
+    </SettingsGroup>
   );
 }

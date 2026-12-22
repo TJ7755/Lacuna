@@ -37,10 +37,7 @@ export function SyncDetails({ state }: { state: SyncState }) {
   const encrypted = formatBytes(state.lastSnapshotBytes);
   const plaintext = formatBytes(state.lastSnapshotPlaintextBytes);
   return (
-    <InlineSettingsDisclosure
-      header="End-to-end encrypted"
-      headerClassName="flex min-h-11 items-center justify-between gap-3 rounded-lg text-sm text-ink-soft outline-none focus-visible:ring-2 focus-visible:ring-accent-ink"
-    >
+    <InlineSettingsDisclosure header="End-to-end encrypted" headerClassName="setting-more">
       <div className="space-y-2 pb-3 pt-1 text-sm text-ink-soft">
         <p>Export a backup for a separate copy.</p>
         <div className="flex flex-wrap gap-x-5 gap-y-1 break-all text-xs">

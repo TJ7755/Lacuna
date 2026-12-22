@@ -150,18 +150,16 @@ describe('BackupsSection', () => {
     fireEvent.click(await screen.findByRole('button', { name: 'Delete' }));
     expect(mockDeleteBackup).not.toHaveBeenCalled();
     expect(
-      screen.getByText('Delete this restore point from Lacuna? Mirrored files are not removed.'),
+      screen.getByText('Delete this restore point from Lacuna? Copies in your folder will stay.'),
     ).toBeInTheDocument();
     expect(screen.getByRole('status')).toHaveTextContent(
-      'Delete this restore point from Lacuna? Mirrored files are not removed.',
+      'Delete this restore point from Lacuna? Copies in your folder will stay.',
     );
     expect(screen.getByRole('button', { name: 'Delete restore point' })).toHaveFocus();
 
     fireEvent.click(screen.getByRole('button', { name: 'Delete restore point' }));
     await waitFor(() => expect(mockDeleteBackup).toHaveBeenCalledWith(7));
-    await waitFor(() =>
-      expect(screen.getByRole('button', { name: 'Save restore point' })).toHaveFocus(),
-    );
+    await waitFor(() => expect(screen.getByRole('button', { name: 'Back up now' })).toHaveFocus());
   });
 
   it('keeps confirmation open and reports a failed restore-point deletion', async () => {
@@ -175,7 +173,7 @@ describe('BackupsSection', () => {
       expect(mockNotify).toHaveBeenCalledWith('IndexedDB refused the delete.', 'negative'),
     );
     expect(
-      screen.getByText('Delete this restore point from Lacuna? Mirrored files are not removed.'),
+      screen.getByText('Delete this restore point from Lacuna? Copies in your folder will stay.'),
     ).toBeInTheDocument();
   });
 
@@ -204,8 +202,7 @@ describe('BackupsSection', () => {
 
     render(<BackupsSection />);
 
-    await screen.findByText('Storage is not persisted');
-    fireEvent.click(screen.getByRole('button', { name: 'Request persistence' }));
+    fireEvent.click(await screen.findByRole('button', { name: 'Protect' }));
 
     await waitFor(() =>
       expect(mockNotify).toHaveBeenCalledWith('Persistent storage was denied.', 'negative', {
@@ -251,17 +248,15 @@ describe('BackupsSection', () => {
 
     render(<BackupsSection />);
 
-    expect(
-      await screen.findByRole('heading', { name: 'Everything lives on this device' }),
-    ).toBeInTheDocument();
+    expect(await screen.findByRole('heading', { name: 'Restore points' })).toBeInTheDocument();
     expect(mockCheckPersistentStorage).not.toHaveBeenCalled();
-    expect(screen.queryByRole('button', { name: 'Request persistence' })).not.toBeInTheDocument();
+    expect(screen.queryByText('Browser storage')).not.toBeInTheDocument();
   });
 
   it('forces a restore point when Back up is pressed and confirms with a tick', async () => {
     render(<BackupsSection />);
 
-    fireEvent.click(await screen.findByRole('button', { name: 'Save restore point' }));
+    fireEvent.click(await screen.findByRole('button', { name: 'Back up now' }));
 
     await waitFor(() =>
       expect(mockTakeAutoBackup).toHaveBeenCalledWith(true, expect.any(Function)),
@@ -270,8 +265,8 @@ describe('BackupsSection', () => {
   });
 
   it.each([
-    ['permission-denied', 'Folder permission needed. Choose the folder again.'],
-    ['failed', 'Folder copy failed. Your restore point is saved.'],
+    ['permission-denied', 'Choose the folder again to resume copying.'],
+    ['failed', 'Copy failed. Your restore point is safe.'],
   ] as const)(
     'keeps the local receipt separate when folder copying is %s',
     async (state, message) => {
@@ -282,13 +277,13 @@ describe('BackupsSection', () => {
       });
       render(<BackupsSection />);
 
-      expect(await screen.findByText('Folder copy (Backups)')).toBeInTheDocument();
-      fireEvent.click(screen.getByRole('button', { name: 'Save restore point' }));
+      expect(await screen.findByRole('button', { name: 'Backups' })).toBeInTheDocument();
+      fireEvent.click(screen.getByRole('button', { name: 'Back up now' }));
 
       expect(await screen.findByRole('alert')).toHaveTextContent(message);
       expect(await screen.findByText('Restore point saved just now')).toBeInTheDocument();
       expect(screen.queryByText(/^Copied /)).not.toBeInTheDocument();
-      expect(screen.getByRole('button', { name: 'Choose folder' })).toBeEnabled();
+      expect(screen.getByRole('button', { name: 'Backups' })).toBeEnabled();
     },
   );
 
@@ -300,9 +295,9 @@ describe('BackupsSection', () => {
     });
     render(<BackupsSection />);
 
-    await screen.findByText('Folder copy (Backups)');
+    await screen.findByRole('button', { name: 'Backups' });
     expect(screen.queryByText(/^Copied /)).not.toBeInTheDocument();
-    fireEvent.click(screen.getByRole('button', { name: 'Save restore point' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Back up now' }));
 
     expect(await screen.findByRole('status')).toHaveTextContent(/^Copied /);
     expect(screen.getByRole('status')).toHaveTextContent('6 November 2026');
@@ -319,17 +314,13 @@ describe('BackupsSection', () => {
         }),
     );
     render(<BackupsSection />);
-    await screen.findByText('Folder copy (Backups)');
+    await screen.findByRole('button', { name: 'Backups' });
 
-    fireEvent.click(screen.getByRole('button', { name: 'Save restore point' }));
-    await waitFor(() =>
-      expect(screen.getByRole('button', { name: 'Choose folder' })).toBeDisabled(),
-    );
-    expect(screen.getByRole('button', { name: 'Stop mirroring' })).toBeDisabled();
+    fireEvent.click(screen.getByRole('button', { name: 'Back up now' }));
+    await waitFor(() => expect(screen.getByRole('button', { name: 'Backups' })).toBeDisabled());
+    expect(screen.getByRole('button', { name: 'Stop' })).toBeDisabled();
     finish();
-    await waitFor(() =>
-      expect(screen.getByRole('button', { name: 'Choose folder' })).toBeEnabled(),
-    );
+    await waitFor(() => expect(screen.getByRole('button', { name: 'Backups' })).toBeEnabled());
   });
 
   it('reports a failed folder selection inline while ignoring cancellation', async () => {
@@ -358,9 +349,7 @@ describe('BackupsSection', () => {
     };
     render(<BackupsSection />);
 
-    expect(await screen.findByLabelText('3 questions')).toHaveTextContent('3');
-    expect(screen.getByLabelText('1 lesson')).toHaveTextContent('1');
-    expect(screen.getByLabelText('2 cards')).toHaveTextContent('2');
+    expect(await screen.findByText('1 lesson, 2 cards, 3 questions')).toBeInTheDocument();
   });
 
   it('shows a stale backup in warning colour and a recent one as backed up', async () => {
@@ -368,11 +357,14 @@ describe('BackupsSection', () => {
       { id: 7, createdAt: Date.now() - 20 * 24 * 60 * 60 * 1000, deckCount: 1, cardCount: 2 },
     ];
     const view = render(<BackupsSection />);
-    expect(await screen.findByText(/^Last restore point /)).toHaveClass('text-warning-fg');
+    const stale = (text: string, element: Element | null) =>
+      text.startsWith('Last restore point ') && !!element?.classList.contains('text-warning-fg');
+    expect(await screen.findByText(stale)).toBeVisible();
 
     mockBackups = [{ id: 8, createdAt: Date.now() - 60 * 60 * 1000, deckCount: 1, cardCount: 2 }];
     view.rerender(<BackupsSection />);
-    expect(await screen.findByText(/^Restore point saved /)).toHaveClass('text-positive');
+    expect(await screen.findByText(/^Restore point saved /)).toBeInTheDocument();
+    expect(screen.queryByText(stale)).not.toBeInTheDocument();
   });
 
   it('shows a negative notice when the backup folder cannot be read', async () => {

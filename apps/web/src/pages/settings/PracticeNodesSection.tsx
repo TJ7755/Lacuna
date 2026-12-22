@@ -38,13 +38,10 @@ export function PracticeNodesSection({ courseId }: PracticeNodesSectionProps) {
       )}
 
       {manualNodes?.map((node) => (
-        <div
-          key={node.id}
-          className="flex items-start justify-between gap-3 rounded-2xl bg-ink/[0.03] px-4 py-3"
-        >
+        <div key={node.id} className="py-2">
           <div className="min-w-0">
-            <div className="text-sm text-ink">{node.name}</div>
-            <div className="mt-0.5 text-xs text-ink-faint">
+            <div className="text-ink">{node.name}</div>
+            <div className="mt-0.5 text-sm text-ink-soft">
               {describePosition(node.position)}
               {node.lessonIds && node.lessonIds.length > 0
                 ? `, ${countOf(node.lessonIds.length, 'lesson')}`

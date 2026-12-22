@@ -4,14 +4,7 @@ import { AnimatedDisclosure } from '../../components/ui/AnimatedDisclosure';
 import { Button } from '../../components/ui/Button';
 import { ConfirmInlineSwap } from '../../components/ui/ConfirmInline';
 import { useToast } from '../../components/ui/Toast';
-import {
-  ClockIcon,
-  QrCodeIcon,
-  RefreshIcon,
-  ShareIcon,
-  TrashIcon,
-  UnlockIcon,
-} from '../../components/ui/icons';
+import { QrCodeIcon, RefreshIcon, TrashIcon, UnlockIcon } from '../../components/ui/icons';
 import { readSyncState } from '../../db/mutationStamp';
 import type { SyncState } from '@lacuna/core/db/types';
 import { readRememberedCredentials } from '../../sync/credentials';
@@ -19,8 +12,7 @@ import { allowRelayConnect } from '../../sync/csp';
 import { loadSyncPairing } from '../../sync/loaders';
 import type { PairingPayload, PairingSession } from '../../sync/pairing';
 import { validateRecoveryPassphrase } from '../../sync/pairingConfig';
-import { SettingsSectionHeading } from './SettingsSectionHeading';
-import { SettingsCard } from './SettingsUi';
+import { SettingRow, SettingsGroup } from './SettingsUi';
 import { SyncField } from './SyncField';
 import type { SyncPairingBusy, SyncPairingMode } from './SyncPairingFlow';
 import { SyncPairingModal, loadSyncPairingFlow } from './SyncPairingModal';
@@ -288,25 +280,11 @@ export function SyncSection() {
   const pairingBusy: SyncPairingBusy = busy === 'setup' || busy === 'join' ? busy : null;
 
   return (
-    <SettingsCard id="settings-sync">
-      <div className="flex flex-wrap items-center gap-x-3 gap-y-2">
-        <span
-          aria-hidden="true"
-          className="grid h-10 w-10 shrink-0 place-items-center rounded-full bg-accent-soft text-accent-ink"
-        >
-          <ShareIcon width={18} height={18} />
-        </span>
-        <div className="min-w-0 flex-1">
-          <SettingsSectionHeading className="font-display text-lg font-semibold tracking-tight">
-            Another device
-          </SettingsSectionHeading>
-        </div>
+    <SettingsGroup id="settings-sync">
+      <SettingRow label="Sync devices">
         {readState === 'loading' ? (
-          <span role="status" className="text-sm text-ink-faint">
-            <span className="invisible" aria-hidden="true">
-              Reading sync status…
-            </span>
-            <span className="sr-only">Reading sync status…</span>
+          <span role="status" className="sr-only">
+            Reading sync status…
           </span>
         ) : readState === 'error' ? (
           <div className="flex items-center gap-2">
@@ -335,29 +313,25 @@ export function SyncSection() {
           >
             Pair
           </Button>
-        ) : null}
-      </div>
-
-      {readState === 'ready' && syncState && (
-        <div className="mt-3 flex flex-col gap-5">
-          <StatusPanel state={syncState} />
-          <div className="flex flex-wrap items-center gap-2">
+        ) : (
+          <>
             <Button
               id="sync-now"
               aria-busy={busy === 'sync'}
-              variant="primary"
+              variant="secondary"
+              size="sm"
               onClick={() => void handleSync()}
               onPointerEnter={preparePairingActions}
               onFocus={preparePairingActions}
               onPointerDown={preparePairingActions}
               disabled={busy !== null}
             >
-              <ClockIcon width={18} height={18} />
               Sync now
             </Button>
             <Button
               id="sync-show-qr"
-              variant="secondary"
+              variant="ghost"
+              size="sm"
               onClick={() => void handleRevealQr()}
               onPointerEnter={prepareQr}
               onFocus={prepareQr}
@@ -365,7 +339,7 @@ export function SyncSection() {
               disabled={busy !== null}
             >
               <QrCodeIcon width={18} height={18} />
-              Show pairing QR
+              Show QR code
             </Button>
             {unlocked && (
               <Button
@@ -380,10 +354,15 @@ export function SyncSection() {
                 <UnlockIcon width={18} height={18} />
               </Button>
             )}
-          </div>
+          </>
+        )}
+      </SettingRow>
 
+      {readState === 'ready' && syncState && (
+        <div className="setting-under flex flex-col gap-4">
+          <StatusPanel state={syncState} />
           {!unlocked && (
-            <div className="rounded-2xl bg-paper p-4">
+            <div className="max-w-sm">
               <SyncField
                 id="sync-action-passphrase"
                 label="Recovery passphrase"
@@ -423,7 +402,7 @@ export function SyncSection() {
               </AnimatedDisclosure>
             )}
 
-            <div className="flex min-w-0 flex-col gap-3 border-t border-line pt-3">
+            <div className="flex min-w-0 flex-col">
               <SyncDetails state={syncState} />
               <ConfirmInlineSwap
                 active={confirmUnpair || confirmDelete}
@@ -480,7 +459,7 @@ export function SyncSection() {
         beginSetup={beginSetup}
         beginJoin={beginJoin}
       />
-    </SettingsCard>
+    </SettingsGroup>
   );
 }
 

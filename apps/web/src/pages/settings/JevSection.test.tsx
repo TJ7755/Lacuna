@@ -24,7 +24,7 @@ vi.mock('../../jev', async (importOriginal) => ({
   }),
 }));
 
-const toggle = () => screen.getByRole('switch', { name: 'Mark my answers automatically' });
+const toggle = () => screen.getByRole('switch', { name: 'AI marking' });
 
 describe('JevSection', () => {
   beforeEach(() => {
@@ -73,27 +73,6 @@ describe('JevSection', () => {
     expect(toggle()).toHaveAttribute('aria-checked', 'false');
   });
 
-  it('keeps one short line on the card with state-dependent sending text', () => {
-    const { rerender } = render(<JevSection />, { wrapper: ToastProvider });
-    expect(
-      screen.getByText('Experimental beta. Check its marks and undo any mistakes.'),
-    ).toBeInTheDocument();
-    expect(
-      screen.getByText('Nothing is sent until you accept the consent warning.'),
-    ).toBeInTheDocument();
-    state.settings = { enabled: true, acceptedConsentVersion: JEV_CONSENT_VERSION };
-    rerender(<JevSection />);
-    expect(
-      screen.getByText('Experimental beta. Check its marks and undo any mistakes.'),
-    ).toBeInTheDocument();
-    expect(
-      screen.getByText('Sends study text to TypeSafe AI in the United States.'),
-    ).toBeInTheDocument();
-    expect(
-      screen.queryByText('Nothing is sent until you accept the consent warning.'),
-    ).not.toBeInTheDocument();
-  });
-
   it('keeps marking detail reachable in the How it works disclosure', () => {
     render(<JevSection />, { wrapper: ToastProvider });
     const disclosure = screen.getByRole('button', { name: 'How it works' });
@@ -104,6 +83,7 @@ describe('JevSection', () => {
     fireEvent.click(disclosure);
     expect(disclosure).toHaveAttribute('aria-expanded', 'true');
     for (const pattern of [
+      /sends study text to TypeSafe AI in the United States/,
       /still being evaluated/,
       /100 Jev requests per installation each UTC day/,
       /lesson text to choose multiple-choice options, and authored techniques/,

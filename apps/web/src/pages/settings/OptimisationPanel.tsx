@@ -14,7 +14,6 @@ import { optimiseEnabledForDeck, useAutoOptimiseDefault } from '../../state/opti
 import type { Card, FsrsParameters } from '@lacuna/core/db/types';
 import type { ReviewHistoryEntry } from '@lacuna/core/db/reviewHistory';
 import { SettingsSectionHeading } from './SettingsSectionHeading';
-import { SettingsCard } from './SettingsUi';
 
 /** Minimal shape an optimisable entity (deck or course) must provide. */
 interface OptimisableEntity {
@@ -133,22 +132,17 @@ export function OptimisationPanel({
   }
 
   return (
-    <SettingsCard>
-      {/* Headed like its sibling cards, without an eyebrow label above the heading. */}
-      <SettingsSectionHeading
-        level={headingLevel}
-        className="font-display text-2xl font-semibold tracking-tight"
-      >
+    <div className="mt-5">
+      <SettingsSectionHeading level={headingLevel} className="course-settings-heading">
         Scheduling optimisation
       </SettingsSectionHeading>
 
       <InlineSettingsDisclosure
-        className="group"
         label="Scheduling optimisation"
-        headerClassName="mt-1 flex min-h-11 cursor-pointer items-center justify-between gap-4 rounded-lg outline-none focus-visible:ring-2 focus-visible:ring-accent-ink"
-        header={<span className="text-sm text-ink-soft">{enabled ? 'On' : 'Off'}</span>}
+        headerClassName="setting-more"
+        header={<span>{enabled ? 'On' : 'Off'}</span>}
       >
-        <div className="mt-5 border-t border-line pt-5">
+        <div className="pt-2">
           <div className="flex items-center justify-between gap-3">
             <Toggle
               checked={enabled}
@@ -157,7 +151,7 @@ export function OptimisationPanel({
             />
           </div>
 
-          <div className="mt-4 border-t border-line pt-4">
+          <div className="mt-4">
             <AnimatePresence mode="wait">
               {!enoughData ? (
                 <motion.p
@@ -269,7 +263,7 @@ export function OptimisationPanel({
           </div>
 
           {hasCustomWeights && (
-            <div className="mt-4 border-t border-line pt-4">
+            <div className="mt-4">
               <Button variant="ghost" size="sm" onClick={resetToDefaults}>
                 Reset to defaults
               </Button>
@@ -277,6 +271,6 @@ export function OptimisationPanel({
           )}
         </div>
       </InlineSettingsDisclosure>
-    </SettingsCard>
+    </div>
   );
 }

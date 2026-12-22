@@ -53,10 +53,10 @@ export function CourseSettingsDisclosure({
           aria-expanded={open}
           aria-controls={id}
           onClick={() => setOpen(!open)}
-          className="flex min-h-11 w-full scale-100! items-center gap-4 rounded-2xl px-3.5 py-4 text-left transition-colors hover:bg-ink/[0.045] active:bg-ink/[0.07]"
+          className="course-disclosure flex w-full scale-100! items-center rounded-2xl px-3.5 text-left transition-colors hover:bg-ink/[0.045] active:bg-ink/[0.07]"
         >
-          <span className="min-w-0 flex-1 font-semibold text-ink">{title}</span>
-          <span className="hidden max-w-[55%] text-right text-[15px] font-normal text-ink-soft sm:block">
+          <span className="min-w-0 flex-1 text-ink sm:w-[232px] sm:flex-none sm:pr-4">{title}</span>
+          <span className="setting-aside hidden min-w-0 font-normal flex-1 pr-4 sm:block">
             {summary}
           </span>
           {/* The chevron path has 4.5px of air each side; the margin puts its tip on the content edge. */}

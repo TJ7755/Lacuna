@@ -59,7 +59,7 @@ export function headedCourseId(pathname: string): string | null {
 
 /** Pages with a column and a heading of their own, whatever they are about. */
 export function drawsOwnColumn(pathname: string): boolean {
-  return pathname === '/analytics' || headedCourseId(pathname) !== null;
+  return pathname === '/analytics' || pathname === '/settings' || headedCourseId(pathname) !== null;
 }
 
 const COURSE_ROOT = /^\/course\/([^/]+)/;

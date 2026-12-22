@@ -1,4 +1,4 @@
-import { SegmentedPills } from '../../pages/settings/SettingsUi';
+import { SegmentedPills } from '../ui/SegmentedPills';
 import { useId, useState } from 'react';
 import { ConfirmInline } from '../ui/ConfirmInline';
 import { makeId } from '../../db/schema';

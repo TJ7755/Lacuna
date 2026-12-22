@@ -1,24 +1,14 @@
-import { WebLink } from '../../components/ui/WebLink';
-import { useEffect, useRef, useState } from 'react';
+import { useEffect, useRef, useState, type ReactNode } from 'react';
 import { AnimatePresence, m as motion } from 'motion/react';
 import type { BackupSnapshot } from '@lacuna/core/db/types';
 import { InlineSettingsDisclosure } from './InlineSettingsDisclosure';
-import { BackupHero } from './BackupHero';
+import { CourseFoot } from '../../components/course/CourseFoot';
+import { BackupButton } from './BackupButton';
+import { backupStatus } from './backupStatus';
 import { SettingsModal } from './SettingsModal';
-import { SettingsSectionHeading } from './SettingsSectionHeading';
-import { SETTINGS_HEADING_ROW_CLASS, SettingsCard } from './SettingsUi';
+import { SettingRow, SettingsGroup } from './SettingsUi';
 import { Button } from '../../components/ui/Button';
-import { cn } from '../../components/ui/cn';
 import { ConfirmInline } from '../../components/ui/ConfirmInline';
-import {
-  AlertIcon,
-  BookIcon,
-  CardsIcon,
-  CheckIcon,
-  FileTextIcon,
-  FolderIcon,
-  RestoreIcon,
-} from '../../components/ui/icons';
 import { motionTransition } from '../../components/ui/motion';
 import { useToast } from '../../components/ui/Toast';
 import {
@@ -37,7 +27,8 @@ import { useBackups } from '../../state/useData';
 import { speedMultiplier, useMotionSpeed } from '../../state/motionSpeed';
 import { formatDateTime } from '../../utils/datetime';
 
-export function BackupsSection() {
+/** Restore points and the button that saves one, with the rest of the learner's data between. */
+export function BackupsSection({ children }: { children?: ReactNode }) {
   const { notify } = useToast();
   const backups = useBackups();
   const [motionSpeed] = useMotionSpeed();
@@ -129,7 +120,7 @@ export function BackupsSection() {
       await deleteBackup(id);
       setConfirmDelete(null);
       backupNowButton.current?.focus();
-      notify('Restore point deleted from Lacuna. Mirrored files were not removed.', 'neutral');
+      notify('Restore point deleted from Lacuna. Folder copies were not removed.', 'neutral');
     } catch (error) {
       notify(
         error instanceof Error ? error.message : 'Could not delete the restore point.',
@@ -177,227 +168,83 @@ export function BackupsSection() {
         animate={{ opacity: 1, y: 0 }}
         exit={motionMultiplier > 0 ? { opacity: 0, y: -4 } : undefined}
         transition={motionTransition('feedback', motionMultiplier)}
-        className="flex flex-wrap items-center justify-between gap-x-3 gap-y-1 rounded-2xl bg-paper px-3 py-2"
+        data-setting-row=""
+        className="setting-row"
       >
-        <div className="min-w-0">
-          <div className="text-sm font-semibold text-ink">{formatDateTime(backup.createdAt)}</div>
-          <div className="mt-1 flex flex-wrap gap-x-3 gap-y-1 text-xs text-ink-soft">
-            {(
-              [
-                [BookIcon, backup.deckCount, 'lesson'],
-                [CardsIcon, backup.cardCount, 'card'],
-                [FileTextIcon, questionCount, 'question'],
-              ] as const
-            ).map(([Icon, count, noun]) => {
-              const label = `${count} ${noun}${count === 1 ? '' : 's'}`;
-              return (
-                <span
-                  key={noun}
-                  aria-label={label}
-                  title={label}
-                  className="inline-flex items-center gap-1"
-                >
-                  <Icon width={14} height={14} />
-                  {count}
-                </span>
-              );
-            })}
-          </div>
-        </div>
-        {confirmDelete === backup.id ? (
-          <ConfirmInline
-            message="Delete this restore point from Lacuna? Mirrored files are not removed."
-            confirmLabel="Delete restore point"
-            announce
-            focusOnMount="confirm"
-            onCancel={() => {
-              if (backup.id === null || backup.id === undefined) return;
-              deleteFocusReturn.current = backup.id;
-              setConfirmDelete(null);
-            }}
-            onConfirm={() => {
-              if (backup.id === null || backup.id === undefined) return;
-              void handleDelete(backup.id);
-            }}
-          />
-        ) : (
-          <div className="flex items-center gap-2">
-            <Button
-              ref={(button) => {
-                if (backup.id === null || backup.id === undefined || !button) return;
-                const id = backup.id;
-                deleteButtons.current.set(id, button);
-                return () => {
-                  if (deleteButtons.current.get(id) === button) deleteButtons.current.delete(id);
-                };
-              }}
-              variant="ghost"
-              size="sm"
-              onClick={() =>
-                setConfirmDelete(backup.id !== null && backup.id !== undefined ? backup.id : null)
-              }
-            >
-              Delete
-            </Button>
-            <Button
-              variant="secondary"
-              size="sm"
-              onClick={() => {
+        <div className="setting-name">{formatDateTime(backup.createdAt)}</div>
+        <div className="setting-control">
+          {confirmDelete === backup.id ? (
+            <ConfirmInline
+              message="Delete this restore point from Lacuna? Copies in your folder will stay."
+              confirmLabel="Delete restore point"
+              announce
+              focusOnMount="confirm"
+              onCancel={() => {
                 if (backup.id === null || backup.id === undefined) return;
+                deleteFocusReturn.current = backup.id;
                 setConfirmDelete(null);
-                setRestoreTarget({ id: backup.id, at: backup.createdAt });
               }}
-            >
-              Restore
-            </Button>
-          </div>
-        )}
+              onConfirm={() => {
+                if (backup.id === null || backup.id === undefined) return;
+                void handleDelete(backup.id);
+              }}
+            />
+          ) : (
+            <>
+              <Button
+                variant="secondary"
+                size="sm"
+                onClick={() => {
+                  if (backup.id === null || backup.id === undefined) return;
+                  setConfirmDelete(null);
+                  setRestoreTarget({ id: backup.id, at: backup.createdAt });
+                }}
+              >
+                Restore
+              </Button>
+              <Button
+                ref={(button) => {
+                  if (backup.id === null || backup.id === undefined || !button) return;
+                  const id = backup.id;
+                  deleteButtons.current.set(id, button);
+                  return () => {
+                    if (deleteButtons.current.get(id) === button) deleteButtons.current.delete(id);
+                  };
+                }}
+                variant="ghost"
+                size="sm"
+                onClick={() =>
+                  setConfirmDelete(backup.id !== null && backup.id !== undefined ? backup.id : null)
+                }
+              >
+                Delete
+              </Button>
+              <span className="setting-aside">
+                {[
+                  countOf(backup.deckCount, 'lesson'),
+                  countOf(backup.cardCount, 'card'),
+                  countOf(questionCount, 'question'),
+                ].join(', ')}
+              </span>
+            </>
+          )}
+        </div>
       </motion.li>
     );
   }
 
-  const subtleRow = 'rounded-2xl bg-paper px-4 py-3';
+  const status = backupStatus(lastAt);
 
   return (
     <>
-      <BackupHero ref={backupNowButton} lastAt={lastAt} onBackUp={handleBackupNow}>
-        {supportsPersistenceRequest && persistence && (
-          <div className={subtleRow}>
-            <div className="flex flex-wrap items-center justify-between gap-3">
-              <div className="min-w-0">
-                <div className="text-sm font-semibold text-ink">
-                  {persistence.persisted ? 'Storage is persisted' : 'Storage is not persisted'}
-                </div>
-                <p
-                  className="text-xs text-ink-soft"
-                  role={persistence.supported && !persistence.persisted ? 'note' : undefined}
-                  aria-label={
-                    persistence.supported && !persistence.persisted ? 'Browser storage' : undefined
-                  }
-                >
-                  {persistence.supported ? (
-                    <>
-                      {persistence.persisted ? (
-                        'Protected from storage pressure.'
-                      ) : (
-                        <>
-                          This browser may clear Lacuna’s data. Use{' '}
-                          <WebLink
-                            className="text-accent-ink underline"
-                            href="#/settings#settings-backups"
-                          >
-                            Backups
-                          </WebLink>{' '}
-                          or{' '}
-                          <WebLink
-                            className="text-accent-ink underline"
-                            href="#/settings#settings-sync"
-                          >
-                            Device sync
-                          </WebLink>
-                          .
-                        </>
-                      )}
-                      {persistence.usage !== null &&
-                        persistence.usage !== undefined &&
-                        persistence.quota !== null &&
-                        persistence.quota !== undefined && (
-                          <>
-                            {' '}
-                            Using {Math.round(persistence.usage / 1024 / 1024)} MB of{' '}
-                            {Math.round(persistence.quota / 1024 / 1024)} MB.
-                          </>
-                        )}
-                    </>
-                  ) : (
-                    'This browser does not support persistent storage.'
-                  )}
-                </p>
-              </div>
-              {persistence.supported && !persistence.persisted && (
-                <Button variant="secondary" size="sm" onClick={handleRequestPersistence}>
-                  Request persistence
-                </Button>
-              )}
-            </div>
-          </div>
-        )}
-
-        {mirrorSupported ? (
-          <div className={subtleRow}>
-            <div className="flex flex-wrap items-center justify-between gap-3">
-              <div className="min-w-0">
-                <div className="flex items-center gap-2 text-sm font-semibold text-ink">
-                  <FolderIcon width={16} height={16} />
-                  Folder copy ({folder ?? 'Not configured'})
-                </div>
-                {mirror?.state === 'saved' ? (
-                  <p role="status" className="mt-1 flex items-center gap-1.5 text-xs text-positive">
-                    <CheckIcon width={14} height={14} />
-                    Copied {formatDateTime(mirror.at)}
-                  </p>
-                ) : mirror?.state === 'failed' || mirror?.state === 'permission-denied' ? (
-                  <p
-                    role="alert"
-                    className="mt-1 flex items-center gap-1.5 text-xs text-warning-fg"
-                  >
-                    <AlertIcon width={14} height={14} />
-                    {mirror.state === 'permission-denied'
-                      ? 'Folder permission needed. Choose the folder again.'
-                      : 'Folder copy failed. Your restore point is saved.'}
-                  </p>
-                ) : (
-                  <p className="text-xs text-ink-soft">Survives clearing browser data.</p>
-                )}
-                {folderError && (
-                  <p role="alert" className="mt-1 text-xs text-negative">
-                    {folderError}
-                  </p>
-                )}
-              </div>
-              <div className="flex flex-wrap gap-2">
-                <Button
-                  variant="secondary"
-                  size="sm"
-                  disabled={saving}
-                  onClick={handleChooseFolder}
-                >
-                  Choose folder
-                </Button>
-                {folder && (
-                  <Button
-                    variant="ghost"
-                    size="sm"
-                    disabled={saving}
-                    onClick={async () => {
-                      await clearBackupFolder();
-                      setFolder(null);
-                      setMirror(null);
-                      setFolderError(null);
-                      notify('Folder mirroring stopped.', 'neutral');
-                    }}
-                  >
-                    Stop mirroring
-                  </Button>
-                )}
-              </div>
-            </div>
-          </div>
-        ) : (
-          <p className="text-xs text-ink-faint">
-            Restore points stay in this browser. Export all data for a separate copy.
-          </p>
-        )}
-      </BackupHero>
-
-      <SettingsCard>
-        <div className={cn('mb-4', SETTINGS_HEADING_ROW_CLASS)}>
-          <RestoreIcon width={18} height={18} />
-          <SettingsSectionHeading className="font-display text-xl font-semibold tracking-tight">
-            Restore points
-          </SettingsSectionHeading>
-        </div>
-
+      <SettingsGroup
+        id="settings-backups"
+        name="Restore points"
+        aside={
+          backups &&
+          status.tone === 'stale' && <span className="text-warning-fg">{status.label}</span>
+        }
+      >
         <AnimatePresence initial={false} mode="popLayout">
           {!backups || backups.length === 0 ? (
             <motion.p
@@ -406,7 +253,7 @@ export function BackupsSection() {
               animate={{ opacity: 1 }}
               exit={motionMultiplier > 0 ? { opacity: 0 } : undefined}
               transition={motionTransition('feedback', motionMultiplier)}
-              className="text-sm text-ink-faint"
+              className="setting-aside flex min-h-11 items-center"
             >
               No restore points yet.
             </motion.p>
@@ -417,7 +264,6 @@ export function BackupsSection() {
               animate={{ opacity: 1, y: 0 }}
               exit={motionMultiplier > 0 ? { opacity: 0, y: -4 } : undefined}
               transition={motionTransition('feedback', motionMultiplier)}
-              className="flex flex-col gap-2"
             >
               <AnimatePresence initial={false} mode="popLayout" propagate>
                 {backups.slice(0, 3).map(renderRestorePoint)}
@@ -427,19 +273,89 @@ export function BackupsSection() {
         </AnimatePresence>
         {backups && backups.length > 3 && (
           <InlineSettingsDisclosure
-            className="mt-2"
             header="More"
             label="More restore points"
-            headerClassName="flex min-h-11 items-center justify-between gap-3 rounded-lg text-sm font-semibold text-ink-soft outline-none focus-visible:ring-2 focus-visible:ring-accent-ink"
+            headerClassName="setting-more"
           >
-            <ul className="flex flex-col gap-2 pt-2">
+            <ul>
               <AnimatePresence initial={false} mode="popLayout" propagate>
                 {backups.slice(3).map(renderRestorePoint)}
               </AnimatePresence>
             </ul>
           </InlineSettingsDisclosure>
         )}
-      </SettingsCard>
+      </SettingsGroup>
+
+      <SettingsGroup>
+        {mirrorSupported && (
+          <SettingRow label="Folder copies">
+            <Button variant="secondary" size="sm" disabled={saving} onClick={handleChooseFolder}>
+              {folder ?? 'Choose folder'}
+            </Button>
+            {folder && (
+              <Button
+                variant="ghost"
+                size="sm"
+                disabled={saving}
+                onClick={async () => {
+                  await clearBackupFolder();
+                  setFolder(null);
+                  setMirror(null);
+                  setFolderError(null);
+                  notify('Folder copies stopped.', 'neutral');
+                }}
+              >
+                Stop
+              </Button>
+            )}
+            {mirror?.state === 'saved' ? (
+              <span role="status" className="setting-aside">
+                Copied {formatDateTime(mirror.at)}
+              </span>
+            ) : mirror?.state === 'failed' || mirror?.state === 'permission-denied' ? (
+              <span role="alert" className="text-warning-fg">
+                {mirror.state === 'permission-denied'
+                  ? 'Choose the folder again to resume copying.'
+                  : 'Copy failed. Your restore point is safe.'}
+              </span>
+            ) : null}
+            {folderError && (
+              <span role="alert" className="text-negative">
+                {folderError}
+              </span>
+            )}
+          </SettingRow>
+        )}
+        {supportsPersistenceRequest && persistence && (
+          <SettingRow label="Browser storage">
+            {persistence.supported && !persistence.persisted && (
+              <Button variant="secondary" size="sm" onClick={handleRequestPersistence}>
+                Protect
+              </Button>
+            )}
+            <span
+              className="setting-aside"
+              role={persistence.supported && !persistence.persisted ? 'note' : undefined}
+              aria-label={
+                persistence.supported && !persistence.persisted ? 'Browser storage' : undefined
+              }
+            >
+              {!persistence.supported
+                ? 'Your browser may delete your data. Export a backup.'
+                : persistence.persisted
+                  ? 'Protected'
+                  : 'Your browser may delete your data.'}
+              {usageText(persistence)}
+            </span>
+          </SettingRow>
+        )}
+      </SettingsGroup>
+
+      {children}
+
+      <CourseFoot>
+        <BackupButton ref={backupNowButton} lastAt={lastAt} onBackUp={handleBackupNow} />
+      </CourseFoot>
 
       <SettingsModal
         open={restoreTarget !== null}
@@ -476,4 +392,18 @@ export function BackupsSection() {
       </SettingsModal>
     </>
   );
+}
+
+function countOf(count: number, noun: string) {
+  return `${count} ${noun}${count === 1 ? '' : 's'}`;
+}
+
+function usageText({ usage, quota }: StoragePersistenceState) {
+  if (usage === null || usage === undefined || quota === null || quota === undefined) return null;
+  return ` ${formatSize(usage)} of ${formatSize(quota)} used.`;
+}
+
+function formatSize(bytes: number) {
+  const megabytes = bytes / 1024 / 1024;
+  return megabytes >= 1024 ? `${Math.round(megabytes / 1024)} GB` : `${Math.ceil(megabytes)} MB`;
 }

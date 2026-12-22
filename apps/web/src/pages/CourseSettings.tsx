@@ -1,6 +1,6 @@
 import { MissingRecord } from '../components/course/MissingRecord';
 import { PillToggleGroup } from '../components/cards/PillToggleGroup';
-import { Input, fieldLabelClassName } from '../components/ui/Field';
+import { Input } from '../components/ui/Field';
 import { canEditLessons, resolveLessonViewMode } from '../course/lessonViewMode';
 import './courseSettings.css';
 import { PageLoading } from '../components/ui/PageLoadingBoundary';
@@ -9,6 +9,7 @@ import { useNavigate, useParams, useSearchParams } from 'react-router-dom';
 import { useCourse, useCourseCards, useCourseReviewHistory } from '../state/useCourseData';
 import {
   PillSwitch,
+  SettingField,
   SettingRow,
   SettingsArrivalProvider,
   SettingsCard,
@@ -37,6 +38,7 @@ import { LinkCourseSection } from './settings/LinkCourseSection';
 import { AppLink } from '../components/ui/AppLink';
 import { buttonClassName } from '../components/ui/Button';
 
+import { walkSettingRows } from './settings/walkSettingRows';
 import { useCourseSettingsForm } from './settings/useCourseSettingsForm';
 import { CourseSettingsArchive } from './settings/CourseSettingsArchive';
 import { CourseSettingsDisclosure } from './settings/CourseSettingsDisclosure';
@@ -107,7 +109,7 @@ export function CourseSettings() {
   }
 
   return (
-    <div className="course-column course-body course-settings">
+    <div className="course-column course-body course-settings" onKeyDownCapture={walkSettingRows}>
       <h2 className="sr-only">Course settings</h2>
       <SettingsArrivalProvider>
         <div className="course-settings-main">
@@ -161,8 +163,6 @@ export function CourseSettings() {
           {showAdvancedDetails && (
             <SettingsCard className="min-w-0">
               <TargetRecallCard
-                compact
-                headingLevel={2}
                 retention={retention}
                 onChange={setRetention}
                 onCommit={(value) => {
@@ -181,40 +181,36 @@ export function CourseSettings() {
               'Name, exam board and specification'
             }
           >
-            <div className="flex flex-col gap-5">
-              <label className={fieldLabelClassName}>
-                Course name
+            <div className="flex flex-col gap-2">
+              <SettingField label="Course name">
                 <Input value={name} onChange={(e) => setName(e.target.value)} onBlur={commitName} />
-              </label>
+              </SettingField>
               <CourseSpecificationSection key={course.id} course={course} />
-              <div className="grid gap-5 sm:grid-cols-2">
-                <label className={fieldLabelClassName}>
-                  Exam board
+              <div>
+                <SettingField label="Exam board">
                   <Input
                     value={examBoard}
                     onChange={(e) => setExamBoard(e.target.value)}
                     onBlur={commitExamBoard}
                   />
-                </label>
-                <label className={fieldLabelClassName}>
-                  Specification
+                </SettingField>
+                <SettingField label="Specification">
                   <Input
                     value={specification}
                     onChange={(e) => setSpecification(e.target.value)}
                     onBlur={commitSpecification}
                   />
-                </label>
+                </SettingField>
               </div>
               {!course.archived && course.distributedCopy?.locked !== true && (
-                <div className="flex flex-wrap items-center justify-between gap-4 border-t border-line pt-5">
-                  <h3 className="text-sm font-medium text-ink">Merge courses</h3>
+                <SettingRow label="Merge courses">
                   <AppLink
                     to={`/course/${course.id}/merge`}
-                    className={buttonClassName('secondary')}
+                    className={buttonClassName('secondary', 'sm')}
                   >
                     Open merge editor
                   </AppLink>
-                </div>
+                </SettingRow>
               )}
             </div>
           </CourseSettingsDisclosure>
@@ -228,30 +224,32 @@ export function CourseSettings() {
                   : 'Semi-linear progression'
             }
           >
-            <div className="flex flex-col divide-y divide-line [&>*]:py-6 [&>*:first-child]:pt-0 [&>*:last-child]:pb-0">
-              <CourseEntrySection courseId={course.id} />
-              <UnlockModeSection
-                unlockMode={unlockMode}
-                onUnlockModeChange={(mode) => {
-                  setUnlockMode(mode);
-                  commitCourse({ unlockMode: mode });
-                }}
-                linearCadence={linearCadence}
-                onAnchorDateChange={(ms) => {
-                  const next = { ...linearCadence, anchorDate: ms };
-                  setLinearCadence(next);
-                  commitLinearCadence(next);
-                }}
-                onIntervalDaysCommit={(days) => {
-                  const next = { ...linearCadence, intervalDays: days };
-                  setLinearCadence(next);
-                  commitLinearCadence(next);
-                }}
-                timeZone={timeZone}
-              />
+            <div className="flex flex-col gap-5">
+              <div>
+                <CourseEntrySection courseId={course.id} />
+                <UnlockModeSection
+                  unlockMode={unlockMode}
+                  onUnlockModeChange={(mode) => {
+                    setUnlockMode(mode);
+                    commitCourse({ unlockMode: mode });
+                  }}
+                  linearCadence={linearCadence}
+                  onAnchorDateChange={(ms) => {
+                    const next = { ...linearCadence, anchorDate: ms };
+                    setLinearCadence(next);
+                    commitLinearCadence(next);
+                  }}
+                  onIntervalDaysCommit={(days) => {
+                    const next = { ...linearCadence, intervalDays: days };
+                    setLinearCadence(next);
+                    commitLinearCadence(next);
+                  }}
+                  timeZone={timeZone}
+                />
+              </div>
               <LessonManagementSection courseId={course.id} />
               <div>
-                <h3 className="mb-1 font-semibold text-ink">Practice nodes</h3>
+                <h3 className="course-settings-heading mb-1">Practice nodes</h3>
                 <PracticeNodesSection courseId={course.id} />
               </div>
             </div>
@@ -321,19 +319,17 @@ export function CourseSettings() {
               title="Advanced scheduling"
               summary="Learning, intervals and optimisation"
             >
-              <div className="mb-5">
-                <SettingRow label="Learn first">
-                  <PillSwitch
-                    checked={learnFirst}
-                    onChange={(checked) => {
-                      setLearnFirst(checked);
-                      commitCourse({ learnFirst: checked });
-                    }}
-                    ariaLabel="Learn first"
-                  />
-                </SettingRow>
-              </div>
-              <SchedulingFieldsSection {...schedulingFields} section="advanced" />{' '}
+              <SettingRow label="Learn first">
+                <PillSwitch
+                  checked={learnFirst}
+                  onChange={(checked) => {
+                    setLearnFirst(checked);
+                    commitCourse({ learnFirst: checked });
+                  }}
+                  ariaLabel="Learn first"
+                />
+              </SettingRow>
+              <SchedulingFieldsSection {...schedulingFields} section="advanced" />
               <OptimisationPanel
                 entity={course}
                 cards={cards ?? []}
@@ -382,24 +378,16 @@ export function CourseSettings() {
             </CourseSettingsDisclosure>
           )}
         </div>
-        <div className="mt-8">
-          <div id="course-settings-danger" className="scroll-mt-24">
-            <SettingsCard>
-              {!course.archived && <CourseSettingsArchive embedded course={course} />}
-              <div className={!course.archived ? 'mt-5 border-t border-line pt-5' : undefined}>
-                <DangerZoneSection
-                  embedded
-                  entityLabel="course"
-                  entityName={course.name}
-                  description="Deleting this course removes all of its lessons, notes and card assignments."
-                  snapshot={() => snapshotCourse(course.id)}
-                  onDelete={() => deleteCourse(course.id)}
-                  onRestore={(snap) => restoreCourse(snap as CourseSnapshot)}
-                  onDeleted={() => navigate('/')}
-                />
-              </div>
-            </SettingsCard>
-          </div>
+        <div id="course-settings-danger" className="mt-8 scroll-mt-24">
+          {!course.archived && <CourseSettingsArchive course={course} />}
+          <DangerZoneSection
+            entityLabel="course"
+            entityName={course.name}
+            snapshot={() => snapshotCourse(course.id)}
+            onDelete={() => deleteCourse(course.id)}
+            onRestore={(snap) => restoreCourse(snap as CourseSnapshot)}
+            onDeleted={() => navigate('/')}
+          />
         </div>
       </SettingsArrivalProvider>
     </div>

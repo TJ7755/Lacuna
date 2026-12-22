@@ -173,7 +173,7 @@ describe('CourseSettings', () => {
   it('hides scheduler internals in the plain view without changing course settings', () => {
     localStorage.setItem('lacuna.advancedDetails', 'false');
     const plain = renderPage();
-    expect(screen.queryByLabelText('Target retention')).not.toBeInTheDocument();
+    expect(screen.queryByLabelText('Target recall')).not.toBeInTheDocument();
     expect(screen.queryByRole('button', { name: /^Advanced scheduling/ })).not.toBeInTheDocument();
     expect(screen.getByLabelText(/New cards per day/)).toBeInTheDocument();
     expect(screen.getByRole('heading', { name: 'Exams' })).toBeInTheDocument();
@@ -182,7 +182,7 @@ describe('CourseSettings', () => {
     plain.unmount();
     localStorage.setItem('lacuna.advancedDetails', 'true');
     renderPage();
-    expect(screen.getByLabelText('Target retention')).toHaveValue('0.9');
+    expect(screen.getByLabelText('Target recall')).toHaveValue('0.9');
     openSettings('Advanced scheduling');
     expect(screen.getByLabelText(/Learning steps/)).toHaveValue('1m, 10m');
     expect(mockUpdateCourse).not.toHaveBeenCalled();
@@ -202,7 +202,7 @@ describe('CourseSettings', () => {
     expect(screen.getByRole('heading', { name: 'Exams' })).toBeInTheDocument();
     expect(screen.getByRole('heading', { name: 'Daily workload' })).toBeInTheDocument();
     await vi.waitFor(() => expect(screen.getByLabelText(/New cards per day/)).toBeVisible());
-    expect(screen.getByLabelText('Target retention')).toBeVisible();
+    expect(screen.getByLabelText('Target recall')).toBeVisible();
     expect(screen.queryByLabelText('Course name')).not.toBeInTheDocument();
     expect(screen.queryByLabelText(/Learning steps/)).not.toBeInTheDocument();
     for (const title of ['Course details', 'Lessons', 'Auto-practice', 'Advanced scheduling']) {
@@ -418,7 +418,7 @@ describe('CourseSettings', () => {
 
   it('commits the retention slider once when the drag ends, not on every tick', () => {
     renderPage();
-    const slider = screen.getByLabelText('Target retention');
+    const slider = screen.getByLabelText('Target recall');
     fireEvent.change(slider, { target: { value: '0.91' } });
     fireEvent.change(slider, { target: { value: '0.92' } });
     fireEvent.change(slider, { target: { value: '0.93' } });

@@ -6,50 +6,24 @@ import { PomodoroSection } from './PomodoroSection';
 describe('PomodoroSection', () => {
   beforeEach(() => localStorage.clear());
 
-  it('lets a duration be cleared and retyped, saving only the finished value', () => {
-    render(<PomodoroSection />);
-    const focus = screen.getByRole('spinbutton', { name: 'Focus duration, in minutes' });
-    const before = loadPomodoroSettings().workMinutes;
-
-    fireEvent.change(focus, { target: { value: '' } });
-    expect(focus).toHaveValue(null);
-    fireEvent.change(focus, { target: { value: '3' } });
-    fireEvent.change(focus, { target: { value: '30' } });
-    expect(focus).toHaveValue(30);
-    expect(loadPomodoroSettings().workMinutes).toBe(before);
-
-    fireEvent.blur(focus);
-    expect(focus).toHaveValue(30);
-    expect(loadPomodoroSettings().workMinutes).toBe(30);
-  });
-
   it.each([
-    ['Short break', 'shortBreakMinutes'],
-    ['Long break', 'longBreakMinutes'],
-  ] as const)('keeps %s within the timer maximum', (label, setting) => {
+    ['Focus', 'workMinutes', 120],
+    ['Short break', 'shortBreakMinutes', 60],
+    ['Long break', 'longBreakMinutes', 60],
+  ] as const)('saves %s up to its limit', (label, setting, max) => {
     render(<PomodoroSection />);
-    const input = screen.getByRole('spinbutton', { name: `${label} duration, in minutes` });
-    const before = loadPomodoroSettings()[setting];
+    const slider = screen.getByRole('slider', { name: label });
+    expect(slider).toHaveAttribute('max', String(max));
 
-    fireEvent.change(input, { target: { value: '90' } });
-    fireEvent.blur(input);
-
-    expect(input).toHaveAttribute('aria-invalid', 'true');
-    expect(input).toHaveAttribute('max', '60');
-    expect(loadPomodoroSettings()[setting]).toBe(before);
-
-    fireEvent.change(input, { target: { value: '60' } });
-    fireEvent.blur(input);
-    expect(input).toHaveValue(60);
-    expect(loadPomodoroSettings()[setting]).toBe(60);
+    fireEvent.change(slider, { target: { value: '37' } });
+    expect(slider).toHaveAttribute('aria-valuetext', '37 min');
+    expect(loadPomodoroSettings()[setting]).toBe(37);
   });
 
-  it('retains the longer focus duration', () => {
+  it('saves whether breaks start by themselves', () => {
     render(<PomodoroSection />);
-    const input = screen.getByRole('spinbutton', { name: 'Focus duration, in minutes' });
-    fireEvent.change(input, { target: { value: '90' } });
-    fireEvent.blur(input);
-    expect(input).toHaveValue(90);
-    expect(loadPomodoroSettings().workMinutes).toBe(90);
+    const before = loadPomodoroSettings().autoStartBreaks;
+    fireEvent.click(screen.getByRole('switch', { name: 'Start breaks automatically' }));
+    expect(loadPomodoroSettings().autoStartBreaks).toBe(!before);
   });
 });

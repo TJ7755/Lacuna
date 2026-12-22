@@ -2,15 +2,15 @@ import { useState } from 'react';
 import { Button } from '../../components/ui/Button';
 import { ConfirmInlineSwap } from '../../components/ui/ConfirmInline';
 import { useToast } from '../../components/ui/Toast';
-import { SettingsCard } from './SettingsUi';
+import { SettingRow } from './SettingsUi';
 
 export interface DangerZoneSectionProps {
   /** Singular label for the entity being deleted, e.g. "deck" or "course". */
   entityLabel: string;
   /** Name shown in the delete toast, e.g. the deck or course's own name. */
   entityName: string;
-  /** Description of what deletion removes, shown above the delete button. */
-  description: string;
+  /** What else goes with it, when the name does not say. */
+  description?: string;
   /**
    * Take a restorable snapshot immediately before deletion. May resolve to null
    * when there is nothing left to snapshot (e.g. the entity vanished after the
@@ -23,8 +23,6 @@ export interface DangerZoneSectionProps {
   onRestore: (snapshot: unknown) => Promise<void>;
   /** Called after deletion completes, typically to navigate away. */
   onDeleted: () => void;
-  /** Omit the outer card wrapper when combined inside a shared lifecycle card. */
-  embedded?: boolean;
 }
 
 /**
@@ -39,7 +37,6 @@ export function DangerZoneSection({
   onDelete,
   onRestore,
   onDeleted,
-  embedded = false,
 }: DangerZoneSectionProps) {
   const { notify } = useToast();
   const [confirming, setConfirming] = useState(false);
@@ -75,10 +72,8 @@ export function DangerZoneSection({
     }
   }
 
-  const content = (
-    <>
-      <div className="mb-1 font-semibold text-negative">Danger zone</div>
-      <p className="mb-4 text-sm text-ink-soft">{description}</p>
+  return (
+    <SettingRow label="Delete">
       <ConfirmInlineSwap
         active={confirming}
         message={`Delete '${entityName}' and its local study data?`}
@@ -90,8 +85,7 @@ export function DangerZoneSection({
           Delete {entityLabel}
         </Button>
       </ConfirmInlineSwap>
-    </>
+      {description && <span className="setting-aside">{description}</span>}
+    </SettingRow>
   );
-
-  return embedded ? <div>{content}</div> : <SettingsCard>{content}</SettingsCard>;
 }

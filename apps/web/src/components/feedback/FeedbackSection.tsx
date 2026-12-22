@@ -1,5 +1,6 @@
 import { WebLink } from '../ui/WebLink';
 import { useId, useState } from 'react';
+import { SettingRow } from '../../pages/settings/SettingsUi';
 import { Button } from '../ui/Button';
 
 export function feedbackFormId() {
@@ -14,17 +15,21 @@ export function FeedbackSection() {
   if (!formId) return null;
 
   return (
-    <section aria-label="Feedback" className="mt-7 border-t border-line py-6">
-      <Button
-        type="button"
-        aria-expanded={open}
-        aria-controls={panelId}
-        onClick={() => setOpen(!open)}
-      >
-        {open ? 'Close feedback' : 'Send feedback'}
-      </Button>
+    <section aria-label="Feedback">
+      <SettingRow label="Feedback">
+        <Button
+          type="button"
+          variant="secondary"
+          size="sm"
+          aria-expanded={open}
+          aria-controls={panelId}
+          onClick={() => setOpen(!open)}
+        >
+          {open ? 'Close' : 'Send feedback'}
+        </Button>
+      </SettingRow>
       {open && (
-        <div id={panelId} className="mt-4 max-w-2xl">
+        <div id={panelId} className="mt-2 pb-8">
           <iframe
             title="Send feedback"
             src={`https://tally.so/embed/${formId}?alignLeft=1&hideTitle=1`}

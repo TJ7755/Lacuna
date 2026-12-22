@@ -64,8 +64,8 @@ describe('an exam’s lessons', () => {
   });
 
   it('says that the last lesson has to stay', () => {
-    expect(cover(['a']).spots[0].detail).toContain('needs a lesson');
-    expect(cover(['a', 'b']).spots[0].detail).toContain('Click to remove');
+    expect(cover(['a']).spots[0].detail).toContain('at least one lesson');
+    expect(cover(['a', 'b']).spots[0].detail).toContain('Remove lesson');
   });
 
   it('gives a long list the height it needs, with a place for each lesson', () => {

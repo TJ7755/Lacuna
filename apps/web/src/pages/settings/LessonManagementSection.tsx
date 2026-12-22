@@ -123,8 +123,8 @@ export function LessonManagementSection({ courseId }: LessonManagementSectionPro
 
   return (
     <div className="flex flex-col gap-3">
-      <div className="flex flex-wrap items-start justify-between gap-x-4 gap-y-2">
-        <h3 className="min-w-0 flex-[1_1_20rem] font-semibold text-ink">
+      <div className="flex min-h-11 flex-wrap items-center justify-between gap-x-4 gap-y-2">
+        <h3 className="min-w-0 flex-1 course-settings-heading">
           {locked ? 'Local lesson order' : 'Manage lessons'}
         </h3>
         {canAuthor && lessonList.length > 0 && (
@@ -161,7 +161,7 @@ export function LessonManagementSection({ courseId }: LessonManagementSectionPro
         <p className="text-sm text-ink-faint">This course has no lessons yet.</p>
       )}
       {!!lessons?.length && (
-        <div className="@container divide-y divide-line overflow-hidden rounded-2xl border border-line">
+        <div className="@container -mx-3.5 overflow-hidden">
           {lessons?.map((lesson, index) => {
             const isSelected = selection.selectMode && selection.selected.has(lesson.id);
             return (

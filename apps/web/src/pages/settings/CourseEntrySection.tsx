@@ -1,5 +1,6 @@
 import { useId, useState } from 'react';
 import { Select } from '../../components/ui/Select';
+import { SettingRow } from './SettingsUi';
 import { useToast } from '../../components/ui/Toast';
 import { setCourseStudyStartLesson } from '../../db/courseEntry';
 import { useLessonOrderData } from '../../state/useLessonOrderData';
@@ -9,7 +10,6 @@ export function CourseEntrySection({ courseId }: { courseId: string }) {
   const [saving, setSaving] = useState(false);
   const { notify } = useToast();
   const pickerId = useId();
-  const hintId = useId();
   const lessons = data?.lessons.filter((lesson) => !lesson.isExtension) ?? [];
   const savedId = data?.course.studyStartLessonId;
   const missing = !!savedId && !lessons.some((lesson) => lesson.id === savedId);
@@ -29,24 +29,13 @@ export function CourseEntrySection({ courseId }: { courseId: string }) {
   }
 
   return (
-    <div className="grid gap-x-8 gap-y-3 sm:grid-cols-[minmax(0,1fr)_minmax(0,18rem)] sm:items-center">
-      <div className="min-w-0">
-        <h3>
-          <label htmlFor={pickerId} className="font-semibold text-ink">
-            Start study from
-          </label>
-        </h3>
-        <p id={hintId} className="mt-1 text-sm text-ink-soft">
-          Earlier lessons remain open.
-        </p>
-      </div>
+    <SettingRow label={<label htmlFor={pickerId}>Start study from</label>}>
       <Select
         id={pickerId}
-        className="w-full"
+        className="w-72 max-w-full"
         value={savedId ?? ''}
         disabled={!data || saving || data.course.archived}
         onChange={(event) => void change(event.target.value)}
-        aria-describedby={hintId}
       >
         <option value="">Beginning of the course</option>
         {missing && <option value={savedId}>Starting lesson removed — using the beginning</option>}
@@ -56,6 +45,6 @@ export function CourseEntrySection({ courseId }: { courseId: string }) {
           </option>
         ))}
       </Select>
-    </div>
+    </SettingRow>
   );
 }

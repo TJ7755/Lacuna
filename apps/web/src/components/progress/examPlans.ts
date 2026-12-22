@@ -82,8 +82,8 @@ export function coverPlan(course: ProgressCourse, input: PlanInput): Plan {
         !id
           ? ''
           : inside && last
-            ? '. An exam needs a lesson'
-            : `. Click to ${inside ? 'remove' : 'add'}`
+            ? '. Add at least one lesson'
+            : `. ${inside ? 'Remove' : 'Add'} lesson`
       }`,
       ...(id ? { lesson: id } : {}),
     };

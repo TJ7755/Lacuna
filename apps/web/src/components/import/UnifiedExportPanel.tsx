@@ -4,7 +4,7 @@
 import { useState } from 'react';
 import { recordUsageAction } from '../../usage/actions';
 import { Button } from '../ui/Button';
-import { DownloadIcon } from '../ui/icons';
+import { SettingRow } from '../../pages/settings/SettingsUi';
 import { useToast } from '../ui/Toast';
 
 // ---------------------------------------------------------------------------
@@ -161,31 +161,29 @@ export function UnifiedExportPanel() {
 
   function formatGroup(label: string, formats: ExportFormatDef[]) {
     return (
-      <div role="group" aria-label={label} className="flex flex-wrap items-center gap-1.5">
-        <span className="mr-1 text-xs text-ink-faint">{label}</span>
-        {formats.map((format) => (
-          <Button
-            key={format.id}
-            variant="ghost"
-            size="sm"
-            aria-label={format.name}
-            title={format.description}
-            disabled={busy}
-            onClick={() => void handleExport(format)}
-          >
-            {format.label}
-          </Button>
-        ))}
-      </div>
+      <SettingRow label={label}>
+        <div role="group" aria-label={label} className="-ml-3 flex flex-wrap items-center">
+          {formats.map((format) => (
+            <Button
+              key={format.id}
+              variant="ghost"
+              size="sm"
+              aria-label={format.name}
+              title={format.description}
+              disabled={busy}
+              onClick={() => void handleExport(format)}
+            >
+              {format.label}
+            </Button>
+          ))}
+        </div>
+      </SettingRow>
     );
   }
 
   return (
-    <div className="rounded-2xl bg-paper px-4 py-3">
-      <div className="flex flex-wrap items-center justify-between gap-3">
-        <div className="min-w-0">
-          <div className="text-sm font-semibold text-ink">Full backup</div>
-        </div>
+    <>
+      <SettingRow label="Full backup">
         <Button
           variant="secondary"
           size="sm"
@@ -193,14 +191,11 @@ export function UnifiedExportPanel() {
           disabled={busy}
           onClick={() => void handleExport(FULL_BACKUP)}
         >
-          <DownloadIcon width={16} height={16} />
           {FULL_BACKUP.label}
         </Button>
-      </div>
-      <div className="mt-3 flex flex-wrap gap-x-6 gap-y-2 border-t border-ink/10 pt-3">
-        {formatGroup('Cards', CARD_FORMATS)}
-        {formatGroup('Review history', REVIEW_FORMATS)}
-      </div>
-    </div>
+      </SettingRow>
+      {formatGroup('Cards', CARD_FORMATS)}
+      {formatGroup('Review history', REVIEW_FORMATS)}
+    </>
   );
 }

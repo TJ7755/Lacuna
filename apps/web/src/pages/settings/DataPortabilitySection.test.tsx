@@ -56,7 +56,7 @@ function backupStub(overrides: Partial<BackupFile> = {}): BackupFile {
 }
 
 async function chooseRecoverFile() {
-  const input = screen.getByLabelText('Recover this installation');
+  const input = screen.getByLabelText('Recover this device');
   await act(async () => {
     fireEvent.change(input, { target: { files: [new File(['{}'], 'backup.json')] } });
   });
@@ -146,13 +146,9 @@ describe('DataPortabilitySection', () => {
   it('keeps the existing recovery choices in the resting view', () => {
     render(<DataPortabilitySection motionMultiplier={0} />);
 
-    expect(
-      screen.getByRole('heading', { level: 3, name: 'Combine two devices' }),
-    ).toBeInTheDocument();
-    expect(
-      screen.getByRole('button', { name: 'Choose backup from another device' }),
-    ).toBeInTheDocument();
-    expect(screen.getByRole('heading', { name: 'Recover this installation' })).toBeInTheDocument();
+    expect(screen.getByText('Combine two devices')).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: 'Choose other backup' })).toBeInTheDocument();
+    expect(screen.getByText('Recover this device')).toBeInTheDocument();
     expect(screen.queryByRole('button', { name: 'Add from backup' })).not.toBeInTheDocument();
   });
 
@@ -179,9 +175,7 @@ describe('DataPortabilitySection', () => {
       ),
     );
     expect(importBackup).not.toHaveBeenCalled();
-    expect(
-      screen.getByRole('button', { name: 'Choose backup from another device' }),
-    ).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: 'Choose other backup' })).toBeInTheDocument();
   });
 
   it('names removed cards in the success notice', async () => {
@@ -297,10 +291,8 @@ describe('DataPortabilitySection', () => {
     expect(await screen.findByRole('button', { name: 'Add from backup' })).toBeDisabled();
     expect(screen.getByRole('button', { name: 'Replace local data' })).toBeDisabled();
     expect(screen.getByRole('button', { name: 'Cancel' })).toBeDisabled();
-    expect(screen.getByRole('button', { name: 'Choose backup file' })).toBeDisabled();
-    expect(
-      screen.getByRole('button', { name: 'Choose backup from another device' }),
-    ).toBeDisabled();
+    expect(screen.getByRole('button', { name: 'Choose a backup' })).toBeDisabled();
+    expect(screen.getByRole('button', { name: 'Choose other backup' })).toBeDisabled();
     await chooseCombineFile();
     fireEvent.click(screen.getByRole('button', { name: 'Add from backup' }));
     expect(importBackup).toHaveBeenCalledOnce();

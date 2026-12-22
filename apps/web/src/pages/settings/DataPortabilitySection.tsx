@@ -3,16 +3,16 @@ import { AnimatePresence, m as motion } from 'motion/react';
 import { UnifiedExportPanel } from '../../components/import/UnifiedExportPanel';
 import { Button } from '../../components/ui/Button';
 import { ConfirmInline } from '../../components/ui/ConfirmInline';
-import { AlertIcon, CalendarIcon, FileTextIcon, UploadIcon } from '../../components/ui/icons';
+import { AlertIcon, CalendarIcon, FileTextIcon } from '../../components/ui/icons';
 import { useToast } from '../../components/ui/Toast';
 import type { ImportMode } from '../../db/portability';
 import { friendlyDbError } from '../../db/dbErrors';
-import { SettingsSectionHeading, SettingsSubsectionHeading } from './SettingsSectionHeading';
+import { SettingsSubsectionHeading } from './SettingsSectionHeading';
 import type { BackupFile } from '@lacuna/core/db/types';
 import type * as ManualMergeModule from '../../sync/manualMerge';
 import type { ManualMergeSummary, MergeDelta } from '../../sync/manualMerge';
 import { formatDate } from '../../utils/datetime';
-import { SETTINGS_HEADING_ROW_CLASS, SettingsCard } from './SettingsUi';
+import { SettingRow, SettingsGroup } from './SettingsUi';
 
 function plural(count: number, noun: string): string {
   return `${count} ${noun}${count === 1 ? '' : 's'}`;
@@ -177,103 +177,81 @@ export function DataPortabilitySection({ motionMultiplier }: { motionMultiplier:
   }
 
   return (
-    <SettingsCard id="settings-export">
-      <div className={SETTINGS_HEADING_ROW_CLASS}>
-        <UploadIcon width={18} height={18} />
-        <SettingsSectionHeading className="mb-1 font-display text-xl font-semibold tracking-tight">
-          Full backup and recovery
-        </SettingsSectionHeading>
-      </div>
+    <SettingsGroup id="settings-export" name="Export and recovery">
       {error && (
-        <p role="alert" className="mt-3 flex items-start gap-2 text-sm text-negative">
+        <p role="alert" className="flex items-start gap-2 py-2 text-sm text-negative">
           <AlertIcon width={16} height={16} className="mt-0.5 shrink-0" />
           {error}
         </p>
       )}
-      <div className="mt-4 flex flex-col gap-3" aria-busy={busy}>
+      <div aria-busy={busy}>
         <UnifiedExportPanel />
 
-        <div className="rounded-2xl bg-paper px-4 py-3">
-          <div className="flex flex-wrap items-center justify-between gap-3">
-            <div className="min-w-0 flex-1 basis-64">
-              <SettingsSubsectionHeading className="text-sm font-semibold text-ink">
-                Combine two devices
-              </SettingsSubsectionHeading>
-            </div>
-            {combineBusy ? (
-              <Button variant="secondary" size="sm" disabled aria-busy>
-                Combine
-              </Button>
-            ) : pendingCombine ? (
-              <ConfirmInline
-                message={`Combine with the ${formatDate(pendingCombine.exportedAt)} backup (${plural(pendingCombine.cards.length, 'card')}, ${plural(pendingCombine.questions?.length ?? 0, 'Question')})? Deletions from either device apply.`}
-                confirmLabel="Combine"
-                variant="default"
-                disabled={busy}
-                onCancel={() => {
-                  setPendingCombine(null);
-                  setError(null);
-                }}
-                onConfirm={runCombine}
-              />
-            ) : (
-              <Button
-                variant="secondary"
-                size="sm"
-                disabled={busy}
-                onClick={() => combineInputRef.current?.click()}
-              >
-                <UploadIcon width={16} height={16} />
-                Choose backup from another device
-              </Button>
-            )}
-            <input
-              ref={combineInputRef}
-              type="file"
-              accept="application/json,.json"
-              className="hidden"
+        <SettingRow label="Combine two devices">
+          {combineBusy ? (
+            <Button variant="secondary" size="sm" disabled aria-busy>
+              Combine
+            </Button>
+          ) : pendingCombine ? (
+            <ConfirmInline
+              message={`Combine with the ${formatDate(pendingCombine.exportedAt)} backup (${plural(pendingCombine.cards.length, 'card')}, ${plural(pendingCombine.questions?.length ?? 0, 'Question')})? Deletions from either device apply.`}
+              confirmLabel="Combine"
+              variant="default"
               disabled={busy}
-              aria-label="Backup from another device"
-              onChange={(event) => {
-                const file = event.target.files?.[0];
-                if (file) void handleCombineFile(file);
-                event.target.value = '';
+              onCancel={() => {
+                setPendingCombine(null);
+                setError(null);
               }}
+              onConfirm={runCombine}
             />
-          </div>
-        </div>
-
-        <div className="rounded-2xl bg-paper px-4 py-3">
-          <div className="flex flex-wrap items-center justify-between gap-3">
-            <div className="min-w-0 flex-1 basis-64">
-              <SettingsSubsectionHeading className="text-sm font-semibold text-ink">
-                Recover this installation
-              </SettingsSubsectionHeading>
-            </div>
+          ) : (
             <Button
               variant="secondary"
               size="sm"
-              onClick={() => recoverInputRef.current?.click()}
               disabled={busy}
+              onClick={() => combineInputRef.current?.click()}
             >
-              <UploadIcon width={16} height={16} />
-              Choose backup file
+              Choose other backup
             </Button>
-            <input
-              ref={recoverInputRef}
-              type="file"
-              accept="application/json,.json"
-              className="hidden"
-              disabled={busy}
-              aria-label="Recover this installation"
-              onChange={(event) => {
-                const file = event.target.files?.[0];
-                if (file) void handleRecoverFile(file);
-                event.target.value = '';
-              }}
-            />
-          </div>
-        </div>
+          )}
+          <input
+            ref={combineInputRef}
+            type="file"
+            accept="application/json,.json"
+            className="hidden"
+            disabled={busy}
+            aria-label="Backup from another device"
+            onChange={(event) => {
+              const file = event.target.files?.[0];
+              if (file) void handleCombineFile(file);
+              event.target.value = '';
+            }}
+          />
+        </SettingRow>
+
+        <SettingRow label="Recover this device">
+          <Button
+            variant="secondary"
+            size="sm"
+            onClick={() => recoverInputRef.current?.click()}
+            disabled={busy}
+          >
+            Choose a backup
+          </Button>
+          <input
+            ref={recoverInputRef}
+            type="file"
+            accept="application/json,.json"
+            className="hidden"
+            disabled={busy}
+            aria-label="Recover this device"
+            onChange={(event) => {
+              const file = event.target.files?.[0];
+              if (file) void handleRecoverFile(file);
+              event.target.value = '';
+            }}
+          />
+        </SettingRow>
       </div>
 
       <AnimatePresence>
@@ -284,9 +262,9 @@ export function DataPortabilitySection({ motionMultiplier }: { motionMultiplier:
             animate={{ opacity: 1 }}
             exit={motionMultiplier > 0 ? { opacity: 0 } : undefined}
             transition={{ duration: 0.16 * motionMultiplier, ease: [0.16, 1, 0.3, 1] }}
-            className="mt-5"
+            className="mt-3"
           >
-            <div className="rounded-2xl bg-paper p-5">
+            <div className="rounded-3xl bg-ink/[0.04] p-5">
               <SettingsSubsectionHeading className="mb-3 flex items-center gap-2 font-display text-lg font-semibold tracking-tight">
                 <FileTextIcon width={18} height={18} className="shrink-0" />
                 <span className="min-w-0 break-words">{fileName}</span>
@@ -335,6 +313,6 @@ export function DataPortabilitySection({ motionMultiplier }: { motionMultiplier:
           </motion.div>
         )}
       </AnimatePresence>
-    </SettingsCard>
+    </SettingsGroup>
   );
 }

@@ -4,6 +4,7 @@ import { cn } from '../../components/ui/cn';
 import { ProgressBar } from '../../components/ui/ProgressBar';
 import { useDesktopUpdater } from '../../electron/useDesktopUpdater';
 import type { DesktopUpdateState, ManualUpdateReason } from '../../electron/updateTypes';
+import { SettingRow } from './SettingsUi';
 import { formatUpdateBytes } from '../../electron/updatePresentation';
 
 const MANUAL_UPDATE_COPY: Record<ManualUpdateReason, string> = {
@@ -21,9 +22,8 @@ export function DesktopUpdatePanel() {
 
   if (state?.mode === 'manual') {
     return (
-      <div className="border-t border-line pt-5">
-        <div className="text-sm font-medium text-ink">Desktop updates</div>
-        <p className="mt-3 text-sm leading-6 text-ink-soft">
+      <SettingRow label="Updates">
+        <p className="setting-aside">
           {MANUAL_UPDATE_COPY[state.manualReason ?? 'development']}{' '}
           <WebLink
             href="https://github.com/TJ7755/Lacuna/releases"
@@ -35,7 +35,7 @@ export function DesktopUpdatePanel() {
           </WebLink>
           .
         </p>
-      </div>
+      </SettingRow>
     );
   }
 
@@ -45,24 +45,8 @@ export function DesktopUpdatePanel() {
   const progress = phase === 'downloading' ? state?.progress : undefined;
 
   return (
-    <div className="border-t border-line pt-5">
-      <div className="flex items-center justify-between gap-4">
-        <div className="min-w-0">
-          <div className="text-sm font-medium text-ink">Desktop updates</div>
-          <p
-            role="status"
-            className={cn(
-              'text-sm',
-              phase === 'error'
-                ? 'text-negative'
-                : ready || phase === 'up-to-date'
-                  ? 'text-positive'
-                  : 'text-ink-soft',
-            )}
-          >
-            {updateStatus(phase, state?.availableVersion)}
-          </p>
-        </div>
+    <>
+      <SettingRow label="Updates">
         <Button
           size="sm"
           variant={ready ? 'primary' : 'secondary'}
@@ -73,16 +57,19 @@ export function DesktopUpdatePanel() {
         >
           {ready ? 'Restart and install' : 'Check for updates'}
         </Button>
-      </div>
+        <span role="status" className={cn('setting-aside', phase === 'error' && 'text-negative!')}>
+          {updateStatus(phase, state?.availableVersion)}
+        </span>
+      </SettingRow>
       {progress && (
-        <div className="mt-3">
+        <div className="setting-under">
           <p className="mb-2 text-xs tabular text-ink-soft">
             {formatUpdateBytes(progress.transferred)} of {formatUpdateBytes(progress.total)}
           </p>
           <ProgressBar value={progress.percent / 100} label="Update download" height={6} />
         </div>
       )}
-    </div>
+    </>
   );
 }
 

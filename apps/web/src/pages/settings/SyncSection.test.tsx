@@ -137,7 +137,7 @@ describe('SyncSection', () => {
   it('offers setup and joining when no channel is configured', async () => {
     render(<SyncSection />);
 
-    expect(await screen.findByRole('heading', { name: 'Another device' })).toBeInTheDocument();
+    expect(await screen.findByText('Sync devices')).toBeInTheDocument();
     fireEvent.click(await screen.findByRole('button', { name: 'Pair' }));
 
     const dialog = await screen.findByRole('dialog', { name: 'Pair this device' });

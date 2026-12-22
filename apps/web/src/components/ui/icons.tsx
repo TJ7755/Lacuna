@@ -395,14 +395,6 @@ export const CompassIcon = (p: IconProps) => (
   </Icon>
 );
 
-export const GaugeIcon = (p: IconProps) => (
-  <Icon {...p}>
-    <path d="M4 18a9 9 0 1 1 16 0" />
-    <path d="M12 15l3.5-4.5" />
-    <circle cx="12" cy="15" r="1.2" />
-  </Icon>
-);
-
 export const PathIcon = (p: IconProps) => (
   <Icon {...p}>
     <circle cx="6" cy="6" r="2.5" />

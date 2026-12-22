@@ -36,16 +36,16 @@ export const DEFAULT_BINDINGS: ShortcutBindings = {
 
 export const ACTION_LABELS: Record<LearnAction, string> = {
   reveal: 'Show answer',
-  yes: 'Mark correct (silent mode)',
-  no: 'Mark incorrect (silent mode)',
-  again: 'Again (manual mode)',
-  hard: 'Hard (manual mode)',
-  good: 'Good (manual mode)',
-  easy: 'Easy (manual mode)',
-  edit: 'Edit the current card',
-  undo: 'Undo the last answer',
-  focus: 'Toggle focus mode',
-  help: 'Show keyboard shortcuts',
+  yes: 'Yes',
+  no: 'No',
+  again: 'Again',
+  hard: 'Hard',
+  good: 'Good',
+  easy: 'Easy',
+  edit: 'Edit',
+  undo: 'Undo',
+  focus: 'Hide courses',
+  help: 'Shortcuts',
 };
 
 // Fixed aliases are handled separately from configurable study actions.
@@ -99,7 +99,7 @@ export function bindingError(
     (Object.keys(bindings) as LearnAction[]).find(
       (candidate) => candidate !== action && normaliseBinding(bindings[candidate]) === normalised,
     );
-  return conflict ? `That key is already assigned to ${ACTION_LABELS[conflict]}.` : null;
+  return conflict ? `That key is already used for ${ACTION_LABELS[conflict]}.` : null;
 }
 
 function readStoredBindings(): Partial<ShortcutBindings> {

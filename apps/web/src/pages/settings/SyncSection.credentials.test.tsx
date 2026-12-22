@@ -47,7 +47,7 @@ describe('SyncSection credentials', () => {
     readRememberedCredentialsMock.mockReturnValue(credentials);
     loadSyncPairingMock.mockRejectedValueOnce(new Error('pairing chunk unavailable'));
     render(<SyncSection />);
-    const button = await screen.findByRole('button', { name: 'Show pairing QR' });
+    const button = await screen.findByRole('button', { name: 'Show QR code' });
     await act(async () => fireEvent.pointerEnter(button));
     fireEvent.click(button);
     expect(await screen.findByTestId('sync-pairing-qr')).toHaveTextContent('pairing-code');
@@ -62,7 +62,7 @@ describe('SyncSection credentials', () => {
     fireEvent.change(screen.getByLabelText('Recovery passphrase'), {
       target: { value: 'a long recovery phrase' },
     });
-    fireEvent.click(screen.getByRole('button', { name: 'Show pairing QR' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Show QR code' }));
 
     await waitFor(() =>
       expect(unlockSyncStateMock).toHaveBeenCalledWith(state, 'a long recovery phrase'),
@@ -78,7 +78,7 @@ describe('SyncSection credentials', () => {
         <SyncSection />
       </LazyMotion>,
     );
-    fireEvent.click(await screen.findByRole('button', { name: 'Show pairing QR' }));
+    fireEvent.click(await screen.findByRole('button', { name: 'Show QR code' }));
     const qr = await screen.findByTestId('sync-pairing-qr');
     fireEvent.click(screen.getByRole('button', { name: 'Hide pairing QR' }));
     expect(qr).toBeInTheDocument();
@@ -126,7 +126,7 @@ describe('SyncSection credentials', () => {
     readSyncStateMock.mockResolvedValue(state);
     readRememberedCredentialsMock.mockReturnValue(credentials);
     render(<SyncSection />);
-    fireEvent.click(await screen.findByRole('button', { name: 'Show pairing QR' }));
+    fireEvent.click(await screen.findByRole('button', { name: 'Show QR code' }));
     await screen.findByTestId('sync-pairing-qr');
     forgetRememberedCredentialsMock.mockReturnValue(new Promise(() => {}));
 
@@ -147,7 +147,7 @@ describe('SyncSection credentials', () => {
     render(<SyncSection />);
     fireEvent.click(await screen.findByRole('button', { name: 'Lock' }));
     await act(async () => {
-      fireEvent.click(screen.getByRole('button', { name: 'Show pairing QR' }));
+      fireEvent.click(screen.getByRole('button', { name: 'Show QR code' }));
     });
     await act(async () => finishLock());
 
@@ -156,7 +156,7 @@ describe('SyncSection credentials', () => {
     fireEvent.change(screen.getByLabelText('Recovery passphrase'), {
       target: { value: 'a long recovery phrase' },
     });
-    fireEvent.click(screen.getByRole('button', { name: 'Show pairing QR' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Show QR code' }));
     expect(await screen.findByTestId('sync-pairing-qr')).toBeInTheDocument();
   });
 
@@ -172,7 +172,7 @@ describe('SyncSection credentials', () => {
     fireEvent.change(await screen.findByLabelText('Recovery passphrase'), {
       target: { value: 'a long recovery phrase' },
     });
-    fireEvent.click(screen.getByRole('button', { name: 'Show pairing QR' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Show QR code' }));
     await waitFor(() => expect(unlockSyncStateMock).toHaveBeenCalledOnce());
     fireEvent(window, new Event('blur'));
     await act(async () => {
@@ -180,7 +180,7 @@ describe('SyncSection credentials', () => {
     });
 
     expect(screen.queryByTestId('sync-pairing-qr')).not.toBeInTheDocument();
-    fireEvent.click(screen.getByRole('button', { name: 'Show pairing QR' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Show QR code' }));
     expect(await screen.findByTestId('sync-pairing-qr')).toBeInTheDocument();
   });
 });

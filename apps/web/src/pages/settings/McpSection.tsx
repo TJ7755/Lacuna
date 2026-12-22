@@ -1,23 +1,15 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { Button } from '../../components/ui/Button';
 import { ConfirmInlineSwap } from '../../components/ui/ConfirmInline';
-import {
-  BookIcon,
-  EditIcon,
-  GridIcon,
-  InfoIcon,
-  RefreshIcon,
-  TrashIcon,
-} from '../../components/ui/icons';
+import { BookIcon, EditIcon, InfoIcon, RefreshIcon, TrashIcon } from '../../components/ui/icons';
 import { useToast } from '../../components/ui/Toast';
 import { GLOBAL_SCOPE_KEY } from '@lacuna/mcp-runtime/grants';
 import type { McpGrant } from '../../mcp/types';
 import type { McpClientConnection } from '@lacuna/protocol/mcp/types';
 import { MCP_GRANT_LABEL_MAX_LENGTH } from '@lacuna/protocol/mcp/limits';
 import { useCourses } from '../../state/useCourseData';
-import { SettingsSectionHeading, SettingsSubsectionHeading } from './SettingsSectionHeading';
-import { SETTINGS_HEADING_ROW_CLASS, SettingsCard } from './SettingsUi';
-import { cn } from '../../components/ui/cn';
+import { SettingsSubsectionHeading } from './SettingsSectionHeading';
+import { SettingRow, SettingsGroup } from './SettingsUi';
 
 interface McpStatus {
   running: boolean;
@@ -172,71 +164,9 @@ export function McpSection() {
   }
 
   return (
-    <SettingsCard id="settings-mcp">
-      <div className={cn('mb-1', SETTINGS_HEADING_ROW_CLASS)}>
-        <GridIcon width={18} height={18} />
-        <SettingsSectionHeading className="font-display text-xl font-semibold tracking-tight">
-          MCP server
-        </SettingsSectionHeading>
-        <Button
-          variant="ghost"
-          size="sm"
-          aria-label="Access permissions"
-          aria-expanded={scopeInfoOpen}
-          aria-controls="mcp-scope-info"
-          onClick={() => setScopeInfoOpen((open) => !open)}
-        >
-          <InfoIcon width={18} height={18} />
-        </Button>
-      </div>
-      <p className="mb-4 text-sm text-ink-soft">Access is cleared when each client disconnects.</p>
-      {scopeInfoOpen && (
-        <div id="mcp-scope-info" className="mb-4 space-y-2 text-sm text-ink-soft">
-          {SCOPES.map((scope) => {
-            const { label, description, Icon } = SCOPE_INFO[scope];
-            return (
-              <div key={scope} className="flex items-center gap-2">
-                <Icon width={18} height={18} />
-                <span>
-                  {label}: {description}
-                </span>
-              </div>
-            );
-          })}
-        </div>
-      )}
-      <div className="mb-5 flex flex-wrap items-center gap-x-5 gap-y-1 rounded-2xl bg-ink/[0.04] px-4 py-3 text-sm">
-        <span
-          role="status"
-          className={
-            readState === 'error' || (readState === 'ready' && !status?.running)
-              ? 'text-negative'
-              : readState === 'ready'
-                ? 'text-positive'
-                : 'text-ink-soft'
-          }
-        >
-          {readState === 'loading' ? (
-            <>
-              <span className="invisible" aria-hidden="true">
-                Reading MCP status…
-              </span>
-              <span className="sr-only">Reading MCP status…</span>
-            </>
-          ) : readState === 'error' ? (
-            'MCP status unavailable.'
-          ) : status?.running ? (
-            'Running'
-          ) : (
-            'Stopped'
-          )}
-        </span>
-        {readState === 'ready' && status && (
-          <>
-            <span className="text-ink-soft">{status.toolCount} tools</span>
-            <span className="text-ink-faint">Surface v{status.toolSurfaceVersion}</span>
-          </>
-        )}
+    <SettingsGroup id="settings-mcp" name="Assistants">
+      <SettingRow label="MCP server">
+        <McpStatusText readState={readState} status={status} />
         {readState === 'error' && (
           <Button
             variant="secondary"
@@ -251,20 +181,43 @@ export function McpSection() {
             <RefreshIcon width={18} height={18} />
           </Button>
         )}
-      </div>
+        <Button
+          variant="ghost"
+          size="sm"
+          aria-label="Access permissions"
+          aria-expanded={scopeInfoOpen}
+          aria-controls="mcp-scope-info"
+          onClick={() => setScopeInfoOpen((open) => !open)}
+        >
+          <InfoIcon width={18} height={18} />
+        </Button>
+      </SettingRow>
+      {scopeInfoOpen && (
+        <div id="mcp-scope-info" className="setting-under space-y-2 text-sm text-ink-soft">
+          <p>Access is cleared when each client disconnects.</p>
+          {SCOPES.map((scope) => {
+            const { label, description, Icon } = SCOPE_INFO[scope];
+            return (
+              <div key={scope} className="flex items-center gap-2">
+                <Icon width={18} height={18} />
+                <span>
+                  {label}: {description}
+                </span>
+              </div>
+            );
+          })}
+        </div>
+      )}
       {readState === 'ready' && status?.companion && (
-        <div className="mb-5 rounded-2xl bg-ink/[0.04] px-4 py-3">
-          <div className="flex items-center justify-between gap-3">
-            <SettingsSubsectionHeading className="font-display text-base text-ink">
-              MCP client configuration
-            </SettingsSubsectionHeading>
+        <>
+          <SettingRow label="Client configuration">
             <Button variant="secondary" size="sm" onClick={() => void copyConfiguration()}>
               Copy
             </Button>
-          </div>
+          </SettingRow>
           <pre
             aria-label="MCP client configuration"
-            className="mt-2 select-text overflow-x-auto whitespace-pre-wrap break-all text-xs text-ink"
+            className="setting-under select-text overflow-x-auto whitespace-pre-wrap break-all text-xs text-ink"
           >
             {JSON.stringify(
               {
@@ -280,25 +233,25 @@ export function McpSection() {
               2,
             )}
           </pre>
-        </div>
+        </>
       )}
       {readState === 'ready' && (
-        <div className="space-y-4">
+        <div>
           {visibleConnections.length === 0 && (
-            <p className="rounded-3xl bg-ink/[0.03] p-5 text-sm text-ink-faint">
-              No MCP clients connected.
-            </p>
+            <SettingRow label="Clients">
+              <span className="setting-aside">None connected</span>
+            </SettingRow>
           )}
           {visibleConnections.map((connection) => (
-            <div key={connection.connectionId} className="rounded-3xl bg-ink/[0.03] p-5">
-              <div className="mb-3 flex flex-wrap items-baseline justify-between gap-2">
-                <div className="text-sm font-semibold text-ink">
+            <div key={connection.connectionId} className="mt-4">
+              <div className="settings-group-head">
+                <SettingsSubsectionHeading>
                   {connection.name}
                   {connection.version ? ` ${connection.version}` : ''}
-                </div>
-                <div className="text-xs text-ink-faint">{connection.connectionId.slice(0, 8)}</div>
+                </SettingsSubsectionHeading>
+                <span className="setting-aside">{connection.connectionId.slice(0, 8)}</span>
               </div>
-              <div className="space-y-2">
+              <div>
                 {rows.map((row) => {
                   const current = connection.grants.find((entry) => entry.courseId === row.id);
                   const lowerScope = current ? LOWER_SCOPE[current.scope] : undefined;
@@ -311,16 +264,10 @@ export function McpSection() {
                       ? pendingGrant
                       : null;
                   return (
-                    <div
-                      key={row.id}
-                      className="flex flex-wrap items-center justify-between gap-3 border-t border-line py-3"
-                    >
-                      <div className="min-w-0">
-                        <div className="truncate text-sm font-semibold text-ink">{row.name}</div>
-                        <div className="text-xs text-ink-faint">
-                          {current ? `${SCOPE_INFO[current.scope].label} access` : 'No access'}
-                        </div>
-                      </div>
+                    <SettingRow key={row.id} label={row.name}>
+                      <span className="setting-aside">
+                        {current ? `${SCOPE_INFO[current.scope].label} access` : 'No access'}
+                      </span>
                       <ConfirmInlineSwap
                         active={pending !== null}
                         message={
@@ -385,7 +332,7 @@ export function McpSection() {
                           )}
                         </div>
                       </ConfirmInlineSwap>
-                    </div>
+                    </SettingRow>
                   );
                 })}
               </div>
@@ -393,6 +340,36 @@ export function McpSection() {
           ))}
         </div>
       )}
-    </SettingsCard>
+    </SettingsGroup>
+  );
+}
+
+function McpStatusText({
+  readState,
+  status,
+}: {
+  readState: 'loading' | 'ready' | 'error';
+  status: McpStatus | null;
+}) {
+  const failed = readState === 'error' || (readState === 'ready' && !status?.running);
+  return (
+    <>
+      <span role="status" className={failed ? 'text-negative' : undefined}>
+        {readState === 'loading' ? (
+          <span className="sr-only">Reading MCP status…</span>
+        ) : readState === 'error' ? (
+          'MCP status unavailable.'
+        ) : status?.running ? (
+          'Running'
+        ) : (
+          'Stopped'
+        )}
+      </span>
+      {readState === 'ready' && status && (
+        <span className="setting-aside">
+          {status.toolCount} tools, surface v{status.toolSurfaceVersion}
+        </span>
+      )}
+    </>
   );
 }

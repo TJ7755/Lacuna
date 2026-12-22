@@ -117,7 +117,7 @@ export function useExamPlanning(
   latest.current = lessons;
 
   const failed = (error: unknown) =>
-    notify(error instanceof Error ? error.message : 'Could not save the exam.', 'negative');
+    notify(error instanceof Error ? error.message : 'Couldn’t save the exam.', 'negative');
   const change = (changes: Partial<CourseAssessment>) =>
     own
       ? updateCourseAssessment(exam!.id, changes, { learnerOwnedOnly: true })

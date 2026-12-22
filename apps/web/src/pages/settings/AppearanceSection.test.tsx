@@ -41,9 +41,9 @@ describe('AppearanceSection', () => {
   it('offers every accent as a round radio and rings the chosen one', () => {
     renderAppearance();
 
-    const group = screen.getByRole('radiogroup', { name: 'Accent colour' });
+    const group = screen.getByRole('radiogroup', { name: 'Accent' });
     expect(group.querySelectorAll('[role="radio"]').length).toBeGreaterThan(1);
-    expect(within(group).getByRole('radio', { name: 'Theme default' })).toHaveAttribute(
+    expect(within(group).getByRole('radio', { name: 'Theme colour' })).toHaveAttribute(
       'aria-checked',
       'true',
     );
@@ -51,7 +51,7 @@ describe('AppearanceSection', () => {
 
     fireEvent.click(screen.getByRole('radio', { name: 'Teal' }));
     expect(screen.getByRole('radio', { name: 'Teal' })).toHaveAttribute('aria-checked', 'true');
-    expect(within(group).getByRole('radio', { name: 'Theme default' })).toHaveAttribute(
+    expect(within(group).getByRole('radio', { name: 'Theme colour' })).toHaveAttribute(
       'aria-checked',
       'false',
     );

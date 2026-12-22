@@ -1,5 +1,7 @@
-import { Input, fieldLabelClassName, fieldHintClassName } from '../../components/ui/Field';
+import { Input } from '../../components/ui/Field';
 import { Toggle } from '../../components/ui/Toggle';
+import { SegmentedPills } from '../../components/ui/SegmentedPills';
+import { SettingField, SettingRow } from './SettingsUi';
 import { InlineSettingsDisclosure } from './InlineSettingsDisclosure';
 
 export interface SchedulingFieldsSectionProps {
@@ -46,7 +48,7 @@ export interface SchedulingFieldsSectionProps {
  * Pure controlled component — all state lives with the caller, which also owns the instant-commit
  * mechanics: text/numeric fields commit on blur via the `on*Blur` callbacks (so a half-typed value
  * never reaches the repository), toggles/selects commit directly through their `on*Change`
- * callback. Target retention lives in TargetRecallCard, which leads the settings page.
+ * callback. Target recall lives in TargetRecallCard, which leads the settings page.
  */
 export function SchedulingFieldsSection({
   section,
@@ -81,24 +83,15 @@ export function SchedulingFieldsSection({
   onSessionTimeLimitBlur,
 }: SchedulingFieldsSectionProps) {
   const advancedFields = (
-    <div
-      className={
-        section === 'advanced'
-          ? 'flex flex-col gap-4'
-          : 'mt-5 flex flex-col gap-4 rounded-2xl bg-ink/[0.03] p-4'
-      }
-    >
-      <div className="flex items-center justify-between gap-3">
-        <span className="text-sm font-semibold text-ink">Vary review intervals</span>
+    <div>
+      <SettingRow label="Vary review intervals">
         <Toggle
           checked={enableFuzz}
           onChange={onEnableFuzzChange}
           ariaLabel="Vary review intervals"
         />
-      </div>
-
-      <label className={fieldLabelClassName}>
-        Maximum interval (days)
+      </SettingRow>
+      <SettingField label="Maximum interval (days)">
         <Input
           type="number"
           min={1}
@@ -108,95 +101,55 @@ export function SchedulingFieldsSection({
           onBlur={onMaxIntervalBlur}
           placeholder={maxIntervalPlaceholder}
         />
-      </label>
-
-      <label className={fieldLabelClassName}>
-        Learning steps
+      </SettingField>
+      <SettingField label="Learning steps">
         <Input
           value={learningSteps}
           onChange={(e) => onLearningStepsChange(e.target.value)}
           onBlur={onLearningStepsBlur}
-          placeholder="e.g. 1m, 10m"
+          placeholder="1m, 10m, 1h, 1d"
         />
-        <span className={fieldHintClassName}>
-          Comma- or space-separated durations, e.g. 1m, 10m, 1h, 1d.
-        </span>
-      </label>
-
-      <label className={fieldLabelClassName}>
-        Relearning steps
+      </SettingField>
+      <SettingField label="Relearning steps">
         <Input
           value={relearningSteps}
           onChange={(e) => onRelearningStepsChange(e.target.value)}
           onBlur={onRelearningStepsBlur}
-          placeholder="e.g. 10m"
+          placeholder="10m"
         />
-      </label>
-
-      <div className="block text-sm text-ink-soft">
-        <div className="mb-2 text-sm font-semibold text-ink">Leech detection</div>
-        <div className="flex flex-col gap-3">
-          <label className={fieldLabelClassName}>
-            Failed reviews to flag a leech
-            <Input
-              type="number"
-              min={1}
-              inputMode="numeric"
-              value={leechThreshold}
-              onChange={(e) => onLeechThresholdChange(e.target.value)}
-              onBlur={onLeechThresholdBlur}
-              placeholder="8"
-            />
-          </label>
-          <fieldset className="block text-sm text-ink-soft">
-            <legend className={`mb-2 ${fieldLabelClassName}`}>When a card becomes a leech</legend>
-            <div className="flex flex-col">
-              <label className="flex min-h-11 cursor-pointer items-center gap-2">
-                <input
-                  type="radio"
-                  name="leechAction"
-                  value="suspend"
-                  checked={leechAction === 'suspend'}
-                  onChange={(e) => onLeechActionChange(e.target.value as 'suspend')}
-                  className="h-4 w-4 accent-accent"
-                />
-                <span className="text-sm text-ink-soft">Auto-suspend the card</span>
-              </label>
-              <label className="flex min-h-11 cursor-pointer items-center gap-2">
-                <input
-                  type="radio"
-                  name="leechAction"
-                  value="tag"
-                  checked={leechAction === 'tag'}
-                  onChange={(e) => onLeechActionChange(e.target.value as 'tag')}
-                  className="h-4 w-4 accent-accent"
-                />
-                <span className="text-sm text-ink-soft">Add a &apos;leech&apos; tag</span>
-              </label>
-              <label className="flex min-h-11 cursor-pointer items-center gap-2">
-                <input
-                  type="radio"
-                  name="leechAction"
-                  value="none"
-                  checked={leechAction === 'none'}
-                  onChange={(e) => onLeechActionChange(e.target.value as 'none')}
-                  className="h-4 w-4 accent-accent"
-                />
-                <span className="text-sm text-ink-soft">Show the badge only, take no action</span>
-              </label>
-            </div>
-          </fieldset>
-        </div>
-      </div>
+      </SettingField>
+      <SettingField label="Misses before flagging">
+        <Input
+          type="number"
+          min={1}
+          inputMode="numeric"
+          value={leechThreshold}
+          onChange={(e) => onLeechThresholdChange(e.target.value)}
+          onBlur={onLeechThresholdBlur}
+          placeholder="8"
+        />
+      </SettingField>
+      <SettingRow label="Often missed cards">
+        <SegmentedPills
+          label="Often missed cards"
+          size="sm"
+          value={leechAction}
+          onChange={onLeechActionChange}
+          options={[
+            { value: 'suspend', label: 'Pause card' },
+            { value: 'tag', label: 'Add a tag' },
+            { value: 'none', label: 'Show a badge' },
+          ]}
+        />
+      </SettingRow>
     </div>
   );
 
   return (
     <>
       {section !== 'advanced' && (
-        <div className={section === 'workload' ? 'grid gap-4 sm:grid-cols-2' : 'contents'}>
-          <label className={fieldLabelClassName}>
-            New cards per day
+        <div>
+          <SettingField label="New cards per day" hint="Blank for unlimited.">
             <Input
               type="number"
               min={0}
@@ -206,13 +159,8 @@ export function SchedulingFieldsSection({
               onBlur={onNewCardsPerDayBlur}
               placeholder="Unlimited"
             />
-            <span className={section === 'workload' ? 'sr-only' : fieldHintClassName}>
-              Blank for unlimited.
-            </span>
-          </label>
-
-          <label className={fieldLabelClassName}>
-            Maximum reviews per day
+          </SettingField>
+          <SettingField label="Maximum reviews per day" hint="Blank for unlimited.">
             <Input
               type="number"
               min={0}
@@ -222,13 +170,11 @@ export function SchedulingFieldsSection({
               onBlur={onMaxReviewsPerDayBlur}
               placeholder="Unlimited"
             />
-            <span className={section === 'workload' ? 'sr-only' : fieldHintClassName}>
-              Blank for unlimited.
-            </span>
-          </label>
-
-          <label className={fieldLabelClassName}>
-            Daily review goal
+          </SettingField>
+          <SettingField
+            label="Daily review goal"
+            hint="Ends the session at this count. Blank for no goal."
+          >
             <Input
               type="number"
               min={0}
@@ -238,13 +184,8 @@ export function SchedulingFieldsSection({
               onBlur={onDailyReviewGoalBlur}
               placeholder="No goal"
             />
-            <span className={section === 'workload' ? 'sr-only' : fieldHintClassName}>
-              Ends the session at this count. Blank for no goal.
-            </span>
-          </label>
-
-          <label className={fieldLabelClassName}>
-            Session time limit (min)
+          </SettingField>
+          <SettingField label="Session time limit (min)" hint="Blank for no limit.">
             <Input
               type="number"
               min={0}
@@ -254,19 +195,15 @@ export function SchedulingFieldsSection({
               onBlur={onSessionTimeLimitBlur}
               placeholder="No limit"
             />
-            <span className={section === 'workload' ? 'sr-only' : fieldHintClassName}>
-              Blank for no limit.
-            </span>
-          </label>
+          </SettingField>
         </div>
       )}
       {section === 'advanced' ? (
         advancedFields
       ) : section !== 'workload' ? (
         <InlineSettingsDisclosure
-          className="pt-2"
-          headerClassName="flex min-h-11 items-center justify-between gap-4 rounded-xl outline-none focus-visible:ring-2 focus-visible:ring-accent-ink"
-          header={<span className="text-sm font-semibold text-ink">Advanced scheduling</span>}
+          headerClassName="setting-more"
+          header={<span>Advanced scheduling</span>}
         >
           {advancedFields}
         </InlineSettingsDisclosure>

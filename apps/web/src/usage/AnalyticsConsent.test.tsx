@@ -43,7 +43,7 @@ describe('usage analytics choice', () => {
 
     visit.unmount();
     renderConsent();
-    expect(screen.queryByRole('dialog', { name: 'Usage analytics' })).not.toBeInTheDocument();
+    expect(screen.queryByRole('dialog', { name: 'Share usage figures' })).not.toBeInTheDocument();
   });
 
   it('keeps analytics off when the user chooses Off', () => {
@@ -52,7 +52,7 @@ describe('usage analytics choice', () => {
     fireEvent.click(screen.getByRole('button', { name: 'Continue' }));
 
     expect(canCollectUsage()).toBe(false);
-    expect(screen.queryByRole('dialog', { name: 'Usage analytics' })).not.toBeInTheDocument();
+    expect(screen.queryByRole('dialog', { name: 'Share usage figures' })).not.toBeInTheDocument();
   });
 
   it('treats Escape as Off when On is selected', () => {
@@ -60,7 +60,7 @@ describe('usage analytics choice', () => {
     fireEvent.keyDown(screen.getByRole('radio', { name: 'On' }), { key: 'Escape' });
 
     expect(canCollectUsage()).toBe(false);
-    expect(screen.queryByRole('dialog', { name: 'Usage analytics' })).not.toBeInTheDocument();
+    expect(screen.queryByRole('dialog', { name: 'Share usage figures' })).not.toBeInTheDocument();
   });
 
   it('honours a browser privacy signal over a previously saved On choice', () => {
@@ -76,7 +76,7 @@ describe('usage analytics choice', () => {
         <UsageAnalyticsSection />
       </LazyMotion>,
     );
-    const toggle = screen.getByRole('switch', { name: 'Usage analytics' });
+    const toggle = screen.getByRole('switch', { name: 'Share usage figures' });
     expect(toggle).toBeChecked();
 
     localStorage.setItem(KEY, '0');

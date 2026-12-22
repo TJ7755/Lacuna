@@ -1,19 +1,10 @@
-import { SettingsSectionHeading } from './SettingsSectionHeading';
-import { cn } from '../../components/ui/cn';
-import { MenuIcon } from '../../components/ui/icons';
 import { useSidebarSettings } from '../../state/sidebarSettings';
-import { PillSwitch, SETTINGS_HEADING_ROW_CLASS, SettingRow, SettingsCard } from './SettingsUi';
+import { PillSwitch, SettingRow, SettingsGroup } from './SettingsUi';
 
 export function SidebarSection() {
   const [sidebarSettings, setSidebarSettings] = useSidebarSettings();
   return (
-    <SettingsCard id="settings-sidebar">
-      <div className={cn('mb-5', SETTINGS_HEADING_ROW_CLASS)}>
-        <MenuIcon width={18} height={18} />
-        <SettingsSectionHeading className="font-display text-xl font-semibold tracking-tight">
-          Course list
-        </SettingsSectionHeading>
-      </div>
+    <SettingsGroup id="settings-sidebar" name="Course list">
       <SettingRow label="Show due cards">
         <PillSwitch
           checked={sidebarSettings.showDueCounts}
@@ -28,6 +19,6 @@ export function SidebarSection() {
           ariaLabel="Show bars"
         />
       </SettingRow>
-    </SettingsCard>
+    </SettingsGroup>
   );
 }

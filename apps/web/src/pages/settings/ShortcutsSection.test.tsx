@@ -10,6 +10,9 @@ vi.mock('../../components/ui/Toast', () => ({
   useToast: () => ({ notify }),
 }));
 
+const expectListening = () =>
+  expect(screen.getByRole('button', { name: 'Yes: press a key' })).toBeInTheDocument();
+
 describe('ShortcutsSection', () => {
   beforeEach(() => {
     localStorage.clear();
@@ -18,25 +21,22 @@ describe('ShortcutsSection', () => {
 
   it('rejects a key already assigned to another study action', () => {
     render(<ShortcutsSection />);
-    fireEvent.click(screen.getByRole('button', { name: /Mark correct/ }));
+    fireEvent.click(screen.getByRole('button', { name: /^Yes:/ }));
     fireEvent.keyDown(window, { key: 'n' });
 
-    expect(notify).toHaveBeenCalledWith(
-      'That key is already assigned to Mark incorrect (silent mode).',
-      'negative',
-    );
-    expect(screen.getByText('Press a key…')).toBeInTheDocument();
+    expect(notify).toHaveBeenCalledWith('That key is already used for No.', 'negative');
+    expectListening();
   });
 
   it.each(['ArrowDown', 'ArrowUp', 'ArrowLeft', '/', 'h', 'r', 'F1'])(
     'rejects the reserved alias %s and keeps capture open',
     (key) => {
       render(<ShortcutsSection />);
-      const trigger = screen.getByRole('button', { name: /Mark correct/ });
+      const trigger = screen.getByRole('button', { name: /^Yes:/ });
       fireEvent.click(trigger);
       fireEvent.keyDown(window, { key });
       expect(notify).toHaveBeenCalledWith(expect.stringContaining('reserved'), 'negative');
-      expect(screen.getByRole('dialog')).toBeInTheDocument();
+      expectListening();
       fireEvent.keyDown(window, { key: 'Escape' });
       expect(trigger).toHaveTextContent('y');
     },
@@ -46,10 +46,10 @@ describe('ShortcutsSection', () => {
     'rejects a modified key instead of saving its plain character: %j',
     (modifiers) => {
       render(<ShortcutsSection />);
-      fireEvent.click(screen.getByRole('button', { name: /Mark correct/ }));
+      fireEvent.click(screen.getByRole('button', { name: /^Yes:/ }));
       fireEvent.keyDown(window, { key: 'q', ...modifiers });
-      expect(screen.getByRole('dialog')).toBeInTheDocument();
-      expect(notify).toHaveBeenCalledWith('Use a single key without Ctrl, Cmd or Alt.', 'negative');
+      expectListening();
+      expect(notify).toHaveBeenCalledWith('Press one key without Ctrl, Cmd or Alt.', 'negative');
       expect(loadBindings().yes).toBe('y');
     },
   );
@@ -61,31 +61,28 @@ describe('ShortcutsSection', () => {
     { key: 'Process' },
   ])('leaves input-method composition to its owner: %j', (event) => {
     render(<ShortcutsSection />);
-    fireEvent.click(screen.getByRole('button', { name: /Mark correct/ }));
+    fireEvent.click(screen.getByRole('button', { name: /^Yes:/ }));
     expect(fireEvent.keyDown(window, { ...event, cancelable: true })).toBe(true);
-    expect(screen.getByRole('dialog')).toBeInTheDocument();
+    expectListening();
     expect(notify).not.toHaveBeenCalled();
   });
 
   it('rejects case-insensitive collisions with another study action', () => {
     localStorage.setItem('lacuna-shortcut-bindings', JSON.stringify({ no: 'Q' }));
     render(<ShortcutsSection />);
-    fireEvent.click(screen.getByRole('button', { name: /Mark correct/ }));
+    fireEvent.click(screen.getByRole('button', { name: /^Yes:/ }));
     fireEvent.keyDown(window, { key: 'q' });
-    expect(notify).toHaveBeenCalledWith(
-      'That key is already assigned to Mark incorrect (silent mode).',
-      'negative',
-    );
-    expect(screen.getByRole('dialog')).toBeInTheDocument();
+    expect(notify).toHaveBeenCalledWith('That key is already used for No.', 'negative');
+    expectListening();
   });
 
   it('persists a shifted letter assignment that performs the advertised study action', async () => {
     vi.useFakeTimers();
     try {
       const { unmount } = render(<ShortcutsSection />);
-      fireEvent.click(screen.getByRole('button', { name: /Mark correct/ }));
+      fireEvent.click(screen.getByRole('button', { name: /^Yes:/ }));
       fireEvent.keyDown(window, { key: 'Q', shiftKey: true });
-      expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
+      expect(screen.queryByText('Press a key')).not.toBeInTheDocument();
       await act(async () => {
         await vi.advanceTimersByTimeAsync(350);
       });
@@ -128,57 +125,35 @@ describe('ShortcutsSection', () => {
     }
   });
 
-  it('labels the modal, traps Tab and restores focus after Escape', () => {
+  it('captures a key and keeps focus on the shortcut', () => {
     render(<ShortcutsSection />);
-    const trigger = screen.getByRole('button', { name: /Mark correct/ });
-    trigger.focus();
-    fireEvent.click(trigger);
-
-    const dialog = screen.getByRole('dialog', { name: /Set shortcut for Mark correct/ });
-    expect(dialog).toHaveAttribute('aria-modal', 'true');
-    const close = screen.getByRole('button', { name: 'Cancel shortcut capture' });
-    expect(dialog).toHaveFocus();
-
-    expect(fireEvent.keyDown(window, { key: 'Tab', cancelable: true })).toBe(true);
-    close.focus();
-    fireEvent.keyDown(window, { key: 'Tab' });
-    expect(dialog).toHaveFocus();
-
-    fireEvent.keyDown(window, { key: 'Tab', shiftKey: true });
-    expect(close).toHaveFocus();
-    expect(screen.getByRole('dialog')).toBeInTheDocument();
-
-    fireEvent.keyDown(window, { key: 'Escape' });
-    expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
-    expect(trigger).toHaveFocus();
-  });
-
-  it('captures a key and returns focus to the shortcut button', () => {
-    render(<ShortcutsSection />);
-    const trigger = screen.getByRole('button', { name: /Mark correct/ });
+    const trigger = screen.getByRole('button', { name: /^Yes:/ });
     trigger.focus();
     fireEvent.click(trigger);
 
     fireEvent.keyDown(window, { key: 'q' });
 
-    expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
+    expect(screen.queryByText('Press a key')).not.toBeInTheDocument();
     expect(trigger).toHaveFocus();
     expect(trigger).toHaveTextContent('q');
-    expect(notify).toHaveBeenCalledWith('Shortcut updated.', 'positive');
   });
 
-  it('closes from the cancel button and restores focus', () => {
+  it.each(['Escape', 'Tab'])('stops listening on %s without changing the key', (key) => {
     render(<ShortcutsSection />);
-    const trigger = screen.getByRole('button', { name: /Mark correct/ });
-    trigger.focus();
+    const trigger = screen.getByRole('button', { name: /^Yes:/ });
     fireEvent.click(trigger);
+    // Tab still moves focus on; Escape is spent on cancelling.
+    expect(fireEvent.keyDown(trigger, { key, cancelable: true })).toBe(key === 'Tab');
+    expect(screen.queryByText('Press a key')).not.toBeInTheDocument();
+    expect(loadBindings().yes).toBe('y');
+  });
 
-    const close = screen.getByRole('button', { name: 'Cancel shortcut capture' });
-    close.focus();
-    expect(fireEvent.keyDown(close, { key: 'Enter', cancelable: true })).toBe(true);
-    fireEvent.click(close);
-
-    expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
-    expect(trigger).toHaveFocus();
+  it('stops listening when focus leaves the key', () => {
+    render(<ShortcutsSection />);
+    const trigger = screen.getByRole('button', { name: /^Yes:/ });
+    fireEvent.click(trigger);
+    fireEvent.blur(trigger);
+    fireEvent.keyDown(window, { key: 'q' });
+    expect(loadBindings().yes).toBe('y');
   });
 });

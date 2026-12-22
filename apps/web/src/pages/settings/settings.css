@@ -1,0 +1,307 @@
+/* One row per setting: its name, then its control on a shared edge. */
+.settings-page section[id],
+.settings-page [data-setting-row][id] {
+  scroll-margin-top: 96px;
+}
+.settings-panel {
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+}
+.settings-panel[hidden] {
+  display: none;
+}
+.settings-group + .settings-group {
+  margin-top: 20px;
+}
+/* Rows without a heading between them read as one list. */
+.settings-group:not(:has(> .settings-group-head))
+  + .settings-group:not(:has(> .settings-group-head)) {
+  margin-top: 0;
+}
+.settings-group-head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 0 16px;
+  margin-bottom: 2px;
+}
+.settings-group-head > :is(h2, h3) {
+  color: hsl(var(--ink-soft));
+  font-size: 0.9375rem;
+  font-weight: 550;
+}
+.setting-row {
+  display: grid;
+  grid-template-columns: 232px minmax(0, 1fr);
+  align-items: center;
+  min-height: 52px;
+  margin: 0 -14px;
+  padding: 0 14px;
+  border-radius: 18px;
+}
+.setting-name {
+  min-width: 0;
+  padding-right: 16px;
+  color: hsl(var(--ink));
+}
+.setting-control {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px 10px;
+  min-width: 0;
+}
+/* Controls taller than a line start level with their name. */
+.setting-row-tall {
+  align-items: start;
+  padding-block: 4px;
+}
+.setting-row-tall > .setting-name {
+  display: flex;
+  min-height: 44px;
+  align-items: center;
+}
+.setting-row-tall > .setting-control {
+  min-height: 44px;
+}
+.setting-aside {
+  color: hsl(var(--ink-soft));
+  font-size: 0.9375rem;
+}
+/* What a row opens, kept on the controls' edge. */
+.setting-under {
+  margin-left: 232px;
+  padding-bottom: 12px;
+}
+@media (max-width: 639px) {
+  .setting-row {
+    grid-template-columns: minmax(0, 1fr) auto;
+    column-gap: 16px;
+  }
+  .setting-row:not(:has(> .setting-control > :is(label, span):only-child [role='switch'])) {
+    grid-template-columns: minmax(0, 1fr);
+    gap: 4px;
+    padding-block: 8px;
+  }
+  .setting-row-tall > .setting-name {
+    min-height: 0;
+  }
+  .setting-under {
+    margin-left: 0;
+  }
+}
+@media (min-width: 640px) and (max-height: 700px) {
+  .setting-row {
+    min-height: 48px;
+  }
+  .settings-group + .settings-group {
+    margin-top: 12px;
+  }
+}
+
+.setting-range {
+  flex: none;
+  width: min(240px, 100% - 80px);
+  height: 44px;
+  margin: 0;
+  appearance: none;
+  border-radius: 22px;
+  background: none;
+  cursor: pointer;
+}
+.setting-range::-webkit-slider-runnable-track {
+  height: 14px;
+  border-radius: 7px;
+  background: linear-gradient(90deg, hsl(var(--ink) / 0.45) var(--at), hsl(var(--ink) / 0.1) 0);
+}
+.setting-range::-webkit-slider-thumb {
+  width: 28px;
+  height: 28px;
+  margin-top: -7px;
+  appearance: none;
+  border-radius: 50%;
+  background: #fff;
+  box-shadow: 0 1px 4px rgb(0 0 0 / 0.3);
+}
+.setting-range::-moz-range-track {
+  height: 14px;
+  border-radius: 7px;
+  background: hsl(var(--ink) / 0.1);
+}
+.setting-range::-moz-range-progress {
+  height: 14px;
+  border-radius: 7px;
+  background: hsl(var(--ink) / 0.45);
+}
+.setting-range::-moz-range-thumb {
+  width: 28px;
+  height: 28px;
+  border: 0;
+  border-radius: 50%;
+  background: #fff;
+  box-shadow: 0 1px 4px rgb(0 0 0 / 0.3);
+}
+
+.setting-dots {
+  display: flex;
+  flex: 0 1 476px;
+  min-width: 0;
+  justify-content: space-between;
+  margin-left: -8px;
+}
+.setting-dots > button {
+  display: grid;
+  flex: 0 1 44px;
+  min-width: 30px;
+  height: 44px;
+  place-items: center;
+  border-radius: 50%;
+}
+.setting-dots i {
+  width: 28px;
+  height: 28px;
+  border-radius: 50%;
+}
+.setting-dots [aria-checked='true'] i {
+  box-shadow:
+    0 0 0 3px hsl(var(--paper)),
+    0 0 0 5px hsl(var(--ink));
+}
+.setting-dots .is-split {
+  background: linear-gradient(135deg, hsl(var(--accent)) 50%, hsl(var(--ink)) 0);
+}
+
+.theme-plates {
+  display: grid;
+  flex: 1;
+  grid-template-columns: repeat(5, minmax(0, 1fr));
+  gap: 10px;
+}
+.theme-plates > button {
+  display: grid;
+  gap: 6px;
+  border-radius: 18px;
+  color: hsl(var(--ink-soft));
+  font-size: 0.875rem;
+}
+.theme-plates > [aria-checked='true'] {
+  color: hsl(var(--ink));
+  font-weight: 550;
+}
+/* The chart in miniature: done in the accent, due in the course's colour. */
+.theme-plate {
+  display: flex;
+  height: 60px;
+  align-items: flex-end;
+  gap: 3px;
+  overflow: hidden;
+  padding: 12px 14px 0;
+  border-radius: 16px;
+  background: hsl(var(--paper));
+  box-shadow: inset 0 0 0 1px hsl(var(--line));
+}
+.theme-plate i {
+  flex: 1;
+  transform-origin: bottom;
+  background: hsl(var(--line-strong));
+}
+.theme-plate .is-done {
+  background: hsl(var(--accent));
+}
+.theme-plate .is-due {
+  background: #dd5146;
+}
+/* The ring takes the page's ink, not the plate's own. */
+.theme-plates > [aria-checked='true'] .theme-plate {
+  outline: 2px solid currentColor;
+  outline-offset: -2px;
+}
+@media (max-width: 639px) {
+  .theme-plates {
+    gap: 8px;
+  }
+  .theme-plates > button {
+    font-size: 0.8125rem;
+  }
+  .theme-plate {
+    padding-inline: 8px;
+    gap: 2px;
+  }
+}
+
+.key-cap {
+  display: flex;
+  min-height: 44px;
+  align-items: center;
+  gap: 8px;
+  margin-left: -6px;
+  padding: 0 6px;
+  border-radius: 14px;
+}
+.key-cap > span {
+  color: hsl(var(--ink-soft));
+  font-size: 0.9375rem;
+}
+.key-cap > kbd {
+  min-width: 34px;
+  padding: 0 10px;
+  border-radius: 10px;
+  background: hsl(var(--ink) / 0.07);
+  font: inherit;
+  font-weight: 550;
+  line-height: 2rem;
+  text-align: center;
+}
+.key-cap:hover > kbd {
+  background: hsl(var(--ink) / 0.12);
+}
+.key-cap[data-listening] > kbd {
+  background: hsl(var(--accent));
+  color: hsl(var(--accent-fg));
+}
+
+/* Opens the rows few people need. Flush with the names, not inset like a button. */
+.setting-more {
+  display: flex;
+  width: fit-content;
+  min-height: 44px;
+  align-items: center;
+  gap: 6px;
+  border-radius: 14px;
+  color: hsl(var(--ink-soft));
+  font-size: 0.9375rem;
+}
+.setting-more:hover {
+  color: hsl(var(--ink));
+}
+.setting-control > label > div {
+  width: 11rem;
+  margin-top: 0;
+}
+.setting-control > p {
+  min-width: 0;
+}
+
+/* A typed value sits in the row itself, in a quiet well. */
+:is(.setting-field input, .setting-row input[type='number']) {
+  flex: none;
+  width: 11rem;
+  max-width: 100%;
+  margin-top: 0;
+  padding: 8px 14px;
+  border-color: transparent;
+  border-radius: 14px;
+  background: hsl(var(--ink) / 0.06);
+}
+.setting-field input:not([type='number']) {
+  width: 18rem;
+}
+:is(.setting-field input, .setting-row input[type='number']):hover {
+  background: hsl(var(--ink) / 0.09);
+}
+:is(.setting-field input, .setting-row input[type='number']):focus {
+  border-color: hsl(var(--accent-ink));
+  background: hsl(var(--surface));
+}

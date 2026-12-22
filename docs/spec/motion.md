@@ -78,5 +78,7 @@ Check light and dark, a short window, reduced motion and fast repeated key press
 - Lines learnt by heart: `apps/web/src/pages/learn/recitation/SequenceRecitation.css`
 - Search: `apps/web/src/components/search/CommandPalette.tsx`
 - Sidebar: `apps/web/src/components/layout/TodaySidebar.tsx`
+- Theme previews, whose bars grow again when picked: `apps/web/src/pages/settings/AppearanceSection.tsx`
+- Tabs, whose mark slides between them: `apps/web/src/components/course/SlidingTabs.tsx`
 
 Update this file when the way Lacuna moves changes.

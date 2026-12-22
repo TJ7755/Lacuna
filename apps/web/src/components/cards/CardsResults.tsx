@@ -9,7 +9,7 @@ import type {
 } from '@lacuna/core/db/types';
 import { AppLink as Link } from '../ui/AppLink';
 import { MOTION_EASING } from '../ui/motion';
-import { arrivalDelay } from '../../pages/settings/SettingsUi';
+import { arrivalDelay } from '../../pages/settings/arrivalDelay';
 import { CardList } from './CardList';
 import { CardSections } from './CardSections';
 import { courseCardListContext } from './cardListContext';

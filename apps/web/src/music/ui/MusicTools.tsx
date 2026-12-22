@@ -107,7 +107,7 @@ export function CourseSettings({
             <div className="flex flex-col gap-1.5">
               <div className="flex items-center justify-between text-sm">
                 <label htmlFor="music-retention" className="font-medium text-ink">
-                  Target retention
+                  Target recall
                 </label>
                 <span className="font-mono text-xs text-ink-soft">{retention}%</span>
               </div>

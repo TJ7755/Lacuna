@@ -3,8 +3,6 @@ import { beforeEach, expect, it } from 'vitest';
 import { useAdvancedDetails } from './advancedDetails';
 import { useAnswerInput } from './answerInput';
 import { useAnswerStrictness } from './answerStrictness';
-import { useCourseCardMetric } from './courseCardMetric';
-import { useDashboardSort } from './dashboardSort';
 import { useAfterFinalExamPolicy } from './finalExamLifecycle';
 import { useStartInFocusMode } from './focusModePreference';
 import { useGradingMode } from './gradingMode';
@@ -41,25 +39,6 @@ it.each([
     [
       ['standard', 'standard'],
       ['exact', 'exact'],
-    ],
-  ],
-  [
-    'lacuna.courseCardMetric',
-    useCourseCardMetric,
-    'curriculum',
-    [
-      ['coverage', 'coverage'],
-      ['today', 'today'],
-    ],
-  ],
-  [
-    'lacuna.dashboardSort',
-    useDashboardSort,
-    'recent',
-    [
-      ['mastery', 'mastery'],
-      ['exam', 'exam'],
-      ['name', 'name'],
     ],
   ],
   ['lacuna.afterFinalExam', useAfterFinalExamPolicy, 'ask', [['archive', 'archive']]],

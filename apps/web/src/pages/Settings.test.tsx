@@ -6,7 +6,6 @@ import { createMemoryRouter, RouterProvider } from 'react-router-dom';
 import { backupFolderName } from '../db/backupFolder';
 
 const setStartInFocusMode = vi.fn();
-const setCourseCardMetric = vi.fn();
 const setMotionSpeed = vi.fn();
 const scrollIntoView = vi.fn();
 
@@ -20,12 +19,18 @@ vi.mock('../state/motionSpeed', () => ({
 }));
 
 vi.mock('../state/ThemeContext', () => ({
-  useTheme: () => ({ theme: 'dark', resolvedTheme: 'dark', setTheme: vi.fn() }),
+  useTheme: () => ({
+    theme: 'dark',
+    resolvedTheme: 'dark',
+    setTheme: vi.fn(),
+    palette: 'lacuna',
+    setPalette: vi.fn(),
+  }),
 }));
 
 vi.mock('../state/AccentContext', () => ({
   ACCENTS: [],
-  useAccent: () => ({ accent: 'amber', setAccent: vi.fn() }),
+  useAccent: () => ({ accent: 'amber', accentOverride: null, setAccent: vi.fn() }),
 }));
 
 vi.mock('../state/FontScaleContext', () => ({
@@ -51,24 +56,12 @@ vi.mock('../state/practiceDefaults', () => ({
     vi.fn(),
   ],
 }));
-vi.mock('../state/dashboardSort', () => ({ useDashboardSort: () => ['recent', vi.fn()] }));
-vi.mock('../state/courseCardDetail', () => ({
-  useCourseCardDetail: () => [{ nextDue: true, breakdown: true, activity: true }, vi.fn()],
-}));
-vi.mock('../state/courseCardMetric', () => ({
-  useCourseCardMetric: () => ['curriculum', setCourseCardMetric],
-}));
 vi.mock('../state/inputMode', () => ({
   useInputMode: () => ['auto', vi.fn()],
   useIsTouchMode: () => false,
 }));
 vi.mock('../state/finalExamLifecycle', () => ({
   useAfterFinalExamPolicy: () => ['ask', vi.fn()],
-}));
-vi.mock('../state/shortcutBindings', () => ({
-  ACTION_LABELS: {},
-  formatBinding: vi.fn(),
-  useShortcutBindings: () => ({ bindings: {}, setBinding: vi.fn(), reset: vi.fn() }),
 }));
 vi.mock('../db/backups', () => ({
   deleteBackup: vi.fn(),
@@ -125,7 +118,6 @@ describe('Settings', () => {
   beforeEach(() => {
     vi.stubGlobal('__APP_VERSION__', '0.2.8');
     setStartInFocusMode.mockClear();
-    setCourseCardMetric.mockClear();
     setMotionSpeed.mockClear();
     scrollIntoView.mockClear();
     vi.mocked(backupFolderName).mockClear();
@@ -135,52 +127,36 @@ describe('Settings', () => {
 
   it('updates the default Focus Mode preference', async () => {
     renderSettings();
-    await openSection('Study behaviour');
+    await openSection('Studying');
 
-    fireEvent.click(screen.getByRole('switch', { name: 'Start Learn sessions in focus mode' }));
+    fireEvent.click(screen.getByRole('switch', { name: 'Hide course list' }));
 
     expect(setStartInFocusMode).toHaveBeenCalledWith(true);
   });
 
   it('persists the global answer input preference', async () => {
     const view = renderSettings();
-    await openSection('Study behaviour');
-    expect(screen.getByRole('radio', { name: 'As the course suggests' })).toHaveAttribute(
+    await openSection('Studying');
+    expect(screen.getByRole('radio', { name: 'Card’s setting' })).toHaveAttribute(
       'aria-checked',
       'true',
     );
-    fireEvent.click(screen.getByRole('radio', { name: 'Typing where possible' }));
+    fireEvent.click(screen.getByRole('radio', { name: 'Typing' }));
     expect(localStorage.getItem('lacuna.answerInput')).toBe('type');
     view.unmount();
     renderSettings();
-    await openSection('Study behaviour');
-    expect(screen.getByRole('radio', { name: 'Typing where possible' })).toHaveAttribute(
-      'aria-checked',
-      'true',
-    );
+    await openSection('Studying');
+    expect(screen.getByRole('radio', { name: 'Typing' })).toHaveAttribute('aria-checked', 'true');
     fireEvent.click(screen.getByRole('radio', { name: 'Revealing' }));
     expect(localStorage.getItem('lacuna.answerInput')).toBe('reveal');
-    fireEvent.click(screen.getByRole('radio', { name: 'As the course suggests' }));
+    fireEvent.click(screen.getByRole('radio', { name: 'Card’s setting' }));
     expect(localStorage.getItem('lacuna.answerInput')).toBe('course');
-  });
-
-  it('selects the course card progress metric', async () => {
-    renderSettings();
-    await openSection('Layout');
-
-    expect(screen.getByRole('button', { name: 'Course progress' })).toHaveAttribute(
-      'aria-pressed',
-      'true',
-    );
-    fireEvent.click(screen.getByRole('button', { name: "Today's workload" }));
-
-    expect(setCourseCardMetric).toHaveBeenCalledWith('today');
   });
 
   it('presents animation speed as three explicit choices', () => {
     renderSettings();
 
-    const group = screen.getByRole('radiogroup', { name: 'Animation speed' });
+    const group = screen.getByRole('radiogroup', { name: 'Motion' });
     const choices = Array.from(group.querySelectorAll('[role="radio"]'));
     expect(choices).toHaveLength(3);
     expect(screen.getByRole('radio', { name: 'Fast' })).toHaveAttribute('aria-checked', 'true');
@@ -209,58 +185,48 @@ describe('Settings', () => {
     expect(fast).toHaveFocus();
   });
 
-  it('keeps the controls accessible under their respective sections', async () => {
-    renderSettings();
-    await openSection('Layout');
-    for (const name of ['Show due cards', 'Show bars']) {
-      expect(screen.getByRole('switch', { name })).toBeInTheDocument();
-    }
-    expect(
-      screen.getByRole('heading', { level: 4, name: 'Course progress metric' }),
-    ).toBeInTheDocument();
-    await openSection('Study behaviour');
-    expect(screen.queryByRole('switch', { name: 'Show bars' })).not.toBeInTheDocument();
-    expect(screen.getByRole('switch', { name: 'Manual four-point grading' })).toBeInTheDocument();
-    expect(screen.getByRole('switch', { name: 'Auto-start breaks' })).toBeInTheDocument();
-    expect(
-      screen.getByRole('spinbutton', { name: 'Focus duration, in minutes' }),
-    ).toBeInTheDocument();
-    await openSection('Course defaults');
-    expect(screen.getByRole('radiogroup', { name: 'After the final exam' })).toBeInTheDocument();
-    expect(screen.getByRole('radio', { name: /Ask me/ })).toBeChecked();
-    expect(screen.getByRole('switch', { name: 'Auto-insert practice nodes' })).toBeInTheDocument();
-  });
-
-  it('separates the theme gallery from appearance and follows browser history', async () => {
+  it('keeps each tab to its own settings and follows browser history', async () => {
     const { router } = renderSettings();
-    expect(screen.getByRole('heading', { level: 2, name: 'Appearance' })).toBeVisible();
-    expect(screen.queryByRole('radiogroup', { name: 'Themes' })).toBeNull();
-    await openSection('Themes');
-    await waitFor(() => expect(screen.getByRole('radiogroup', { name: 'Themes' })).toBeVisible());
+    expect(screen.getByRole('radiogroup', { name: 'Theme' })).toBeVisible();
+    await openSection('Studying');
+    expect(screen.queryByRole('radiogroup', { name: 'Theme' })).not.toBeInTheDocument();
+    expect(screen.getByRole('radiogroup', { name: 'Grade with' })).toBeInTheDocument();
+    expect(screen.getByRole('slider', { name: 'Focus' })).toBeInTheDocument();
+    expect(screen.getByRole('radio', { name: 'Ask me' })).toBeChecked();
+    expect(screen.getByRole('switch', { name: 'Practice between lessons' })).toBeInTheDocument();
     expect(screen.getAllByRole('link', { current: 'page' })).toEqual([
-      screen.getByRole('link', { name: 'Themes' }),
+      screen.getByRole('link', { name: 'Studying' }),
     ]);
     await act(async () => {
       await router.navigate(-1);
     });
-    await waitFor(() =>
-      expect(screen.getByRole('radiogroup', { name: 'Animation speed' })).toBeVisible(),
-    );
-    expect(screen.queryByRole('radiogroup', { name: 'Themes' })).toBeNull();
+    await waitFor(() => expect(screen.getByRole('radiogroup', { name: 'Theme' })).toBeVisible());
+    expect(screen.queryByRole('radiogroup', { name: 'Grade with' })).not.toBeInTheDocument();
   });
 
-  it('defers backup reads until Your data is opened and retains them on closing', async () => {
+  it.each([
+    ['settings-group-themes', 'Look'],
+    ['settings-group-course-defaults', 'Studying'],
+    ['settings-group-integrations', 'Connections'],
+    ['settings-jev', 'Connections'],
+    ['settings-pomodoro', 'Studying'],
+  ])('still opens an older link to %s', (hash, tab) => {
+    renderSettings('#' + hash);
+    expect(screen.getByRole('link', { name: tab })).toHaveAttribute('aria-current', 'page');
+  });
+
+  it('defers backup reads until Data is opened and retains them on closing', async () => {
     renderSettings();
     expect(backupFolderName).not.toHaveBeenCalled();
 
-    await openSection('Your data');
+    await openSection('Data');
     expect(backupFolderName).toHaveBeenCalledTimes(1);
-    await openSection('Appearance');
-    await openSection('Your data');
+    await openSection('Look');
+    await openSection('Data');
     expect(backupFolderName).toHaveBeenCalledTimes(1);
   });
 
-  it('captures an install prompt before Integrations is first opened', async () => {
+  it('captures an install prompt before Connections is first opened', async () => {
     renderSettings();
     const prompt = vi.fn().mockResolvedValue(undefined);
     fireEvent(
@@ -270,24 +236,23 @@ describe('Settings', () => {
         userChoice: Promise.resolve({ outcome: 'accepted', platform: 'web' }),
       }),
     );
-    await openSection('Integrations');
+    await openSection('Connections');
     await act(async () => {
       fireEvent.click(screen.getByRole('button', { name: 'Install' }));
     });
     expect(prompt).toHaveBeenCalledTimes(1);
-    expect(
-      screen.getByText('Lacuna is installed on this device and can be used offline.'),
-    ).toBeInTheDocument();
+    expect(screen.getByText('Installed and available offline')).toBeInTheDocument();
   });
 
   it('retains unfinished input while hiding inactive sections', async () => {
-    renderSettings('#settings-pomodoro');
-    const draft = screen.getByRole('spinbutton', { name: 'Focus duration, in minutes' });
+    renderSettings('#settings-course-defaults');
+    fireEvent.click(screen.getByRole('button', { name: 'Scheduling' }));
+    const draft = screen.getByRole('spinbutton', { name: 'Longest gap' });
     fireEvent.change(draft, { target: { value: '37' } });
-    await openSection('Appearance');
+    await openSection('Look');
     expect(screen.queryByRole('spinbutton')).toBeNull();
-    await openSection('Study behaviour');
-    expect(screen.getByRole('spinbutton', { name: 'Focus duration, in minutes' })).toBe(draft);
+    await openSection('Studying');
+    expect(screen.getByRole('spinbutton', { name: 'Longest gap' })).toBe(draft);
     expect(draft).toHaveValue(37);
   });
 
@@ -295,36 +260,35 @@ describe('Settings', () => {
     const { router } = renderSettings('#settings-export');
     expect(scrollIntoView).toHaveBeenCalledWith({ block: 'start' });
     expect(scrollIntoView.mock.instances[0]).toBe(document.getElementById('settings-export'));
-    expect(screen.getByRole('link', { name: 'Your data' })).toHaveAttribute('aria-current', 'page');
-    expect(
-      screen.getByRole('heading', { level: 3, name: 'Full backup and recovery' }),
-    ).toBeVisible();
+    expect(screen.getByRole('link', { name: 'Data' })).toHaveAttribute('aria-current', 'page');
+    expect(screen.getByRole('heading', { level: 3, name: 'Export and recovery' })).toBeVisible();
     await act(async () => {
       await router.navigate('/settings#settings-shortcuts');
     });
-    expect(screen.getByRole('link', { name: 'Input & shortcuts' })).toHaveAttribute(
-      'aria-current',
-      'page',
-    );
+    expect(screen.getByRole('link', { name: 'Keys' })).toHaveAttribute('aria-current', 'page');
     expect(scrollIntoView.mock.instances.at(-1)).toBe(
       document.getElementById('settings-shortcuts'),
     );
   });
 
-  it('keeps global scheduler internals closed behind deliberate disclosures', async () => {
-    renderSettings();
-    await openSection('Course defaults');
-
-    const scheduling = screen.getByText('Advanced scheduling').closest('button');
-    const practiceTiming = screen.getByText('Advanced practice timing').closest('button');
-
+  it('keeps scheduler internals closed until asked for', () => {
+    renderSettings('#settings-course-defaults');
+    const scheduling = screen.getByRole('button', { name: 'Scheduling' });
     expect(scheduling).toHaveAttribute('aria-expanded', 'false');
-    expect(practiceTiming).toHaveAttribute('aria-expanded', 'false');
-    expect(
-      screen.getByRole('switch', { name: 'Optimise scheduling', hidden: true }),
-    ).toBeInTheDocument();
-    expect(
-      screen.getByRole('spinbutton', { name: 'Backlog before revision period', hidden: true }),
-    ).toBeInTheDocument();
+    expect(screen.queryByRole('switch', { name: 'Optimise schedule' })).not.toBeInTheDocument();
+    fireEvent.click(scheduling);
+    expect(screen.getByRole('switch', { name: 'Optimise schedule' })).toBeInTheDocument();
+    expect(screen.getByRole('spinbutton', { name: 'Backlog before revision' })).toBeInTheDocument();
+  });
+
+  it('walks the rows with the up and down keys', () => {
+    renderSettings('#settings-study');
+    const first = screen.getByRole('radio', { name: 'Card’s setting' });
+    first.focus();
+    fireEvent.keyDown(first, { key: 'ArrowDown' });
+    const second = screen.getByRole('radiogroup', { name: 'Typed answers' });
+    expect(second).toContainElement(document.activeElement as HTMLElement);
+    fireEvent.keyDown(document.activeElement!, { key: 'ArrowUp' });
+    expect(first).toHaveFocus();
   });
 });
