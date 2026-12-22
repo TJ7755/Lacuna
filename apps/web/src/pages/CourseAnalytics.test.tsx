@@ -336,3 +336,23 @@ describe('CourseAnalytics', () => {
     expect(screen.queryByRole('button', { name: /^Study/ })).not.toBeInTheDocument();
   });
 });
+
+it('shows figures without an empty chart until a card is learnt', () => {
+  mocks.course = makeCourse({ id: 'course-1', name: 'Mathematics' });
+  const { cards, ...rest } = records(mocks.course);
+  mocks.records = { ...rest, cards: cards.filter((card) => card.state === 0) };
+  mocks.questionData = { questions: [], conceptSets: [], concepts: [], attempts: [] };
+  render(
+    <MemoryRouter initialEntries={['/course/course-1/analytics']}>
+      <ToastProvider>
+        <Routes>
+          <Route path="/course/:courseId/analytics" element={<CourseAnalytics />} />
+        </Routes>
+      </ToastProvider>
+    </MemoryRouter>,
+  );
+  expect(screen.getByText('No cards learnt yet')).toBeVisible();
+  expect(screen.queryByRole('button', { name: 'Weakest' })).not.toBeInTheDocument();
+  expect(screen.getByRole('button', { name: 'Study' })).toBeEnabled();
+  expect(screen.getByRole('region', { name: 'Summary' })).toBeInTheDocument();
+});

@@ -1,4 +1,5 @@
 import '../course/coursePage.css';
+import '../course/courseRows.css';
 import { useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
 import { useNavigate } from 'react-router-dom';
 import type { ReviewHistoryEntry } from '@lacuna/core/db/reviewHistory';
@@ -119,12 +120,17 @@ export function ProgressPage({
   ];
 
   const action = nextAction({ view, courses, sources, single, scope });
-  const { details, away, toggle } = useDetails();
+  const learnt = courses.some((course) => course.cards.length > 0);
+  const { details, away, toggle } = useDetails(learnt);
   return (
     <>
-      <div className="progress-top" data-every={single ? undefined : ''}>
-        <ProgressChart input={input} view={view} onView={setView} views={views} />
-      </div>
+      {learnt ? (
+        <div className="progress-top" data-every={single ? undefined : ''}>
+          <ProgressChart input={input} view={view} onView={setView} views={views} />
+        </div>
+      ) : (
+        <p className="course-empty">No cards learnt yet</p>
+      )}
       <div ref={details} className="progress-details" data-every={single ? undefined : ''}>
         {children}
       </div>
@@ -136,9 +142,11 @@ export function ProgressPage({
                 Whole course
               </Button>
             )}
-            <Button variant="ghost" onClick={toggle}>
-              {away ? 'Chart' : 'Details'}
-            </Button>
+            {learnt && (
+              <Button variant="ghost" onClick={toggle}>
+                {away ? 'Chart' : 'Details'}
+              </Button>
+            )}
           </>
         }
       >
@@ -209,7 +217,7 @@ function nextAction({
 }
 
 /** Goes down to the figures and back up to the chart. */
-function useDetails() {
+function useDetails(shown: boolean) {
   const [speed] = useMotionSpeed();
   const behavior = speedMultiplier(speed) === 0 ? ('auto' as const) : ('smooth' as const);
   const details = useRef<HTMLDivElement>(null);
@@ -222,7 +230,7 @@ function useDetails() {
     });
     observer.observe(top);
     return () => observer.disconnect();
-  }, []);
+  }, [shown]);
   const toggle = () =>
     away
       ? details.current?.previousElementSibling?.scrollIntoView({ behavior, block: 'end' })
