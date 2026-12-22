@@ -1,4 +1,3 @@
-import { StudyExitHeader } from '../components/learn/StudyExitHeader';
 import { useLeaveFlow } from '../utils/editorOrigin';
 import { PageLoading } from '../components/ui/PageLoadingBoundary';
 import {
@@ -9,15 +8,16 @@ import {
   useMemo,
   useRef,
   useState,
+  type ComponentProps,
   type ReactNode,
 } from 'react';
-import { useParams, useSearchParams } from 'react-router-dom';
+import { useNavigate, useParams, useSearchParams } from 'react-router-dom';
 import { PomodoroProvider, usePomodoroFlowContext } from '../hooks/PomodoroContext';
 import { useCourseStudyFlow, type PreloadedCourseSource } from '../state/useCourseStudyFlow';
 import {
   clearActiveStudyFlow,
-  readActiveStudyFlow,
-  startActiveStudyFlow,
+  proposeStudyFlow,
+  saveActiveStudyFlow,
   touchActiveStudyFlow,
 } from '../state/activeStudyFlow';
 import {
@@ -32,12 +32,16 @@ import type {
   StudyStepSummary,
   QuestionStudySummary,
 } from '../course/sessionSummary';
-import { StudyStepTransition } from '../components/learn/StudyStepTransition';
+import { Button } from '../components/ui/Button';
+import { StudyDone, StudyOnwards } from '../components/learn/StudyDone';
 import { StudyFlowMessage } from '../components/learn/StudyFlowMessage';
+import { StudyFrame } from '../components/learn/StudyFrame';
+import { StudyLeaveActions } from '../components/learn/StudyLeave';
+import { StudyNote } from '../components/learn/StudyNote';
+import { useBareFrame } from '../components/learn/studyFrameContext';
 import { StudyQuestionStep } from '../components/learn/StudyQuestionStep';
 import { StepSwap } from '../components/ui/StepSwap';
 import { continuesWithoutPause, mayContinueWithoutPause } from '../course/studyFlowContinuation';
-import { CARD_PRACTICE_LABEL } from '../course/studySessionPlan';
 import { LearnMode, type LearnSessionRequest } from './LearnMode';
 const SpecificationStudyFlow = lazy(() =>
   import('./SpecificationStudyFlow').then((module) => ({
@@ -51,41 +55,42 @@ interface TransitionState {
   completedGeneration: number;
 }
 
+/** A resting page plans again when it is looked at after this long. */
+const STALE_PLAN_MS = 5 * 60_000;
+const started = () => {};
+
 export function CourseStudyFlow() {
   const { courseId } = useParams<{ courseId: string }>();
   const [params] = useSearchParams();
+  // Finishing brings the page back to rest with a fresh plan.
+  const [sitting, setSitting] = useState(0);
+  const rest = useCallback(() => setSitting((value) => value + 1), []);
   const point = params.get('specificationPoint');
   return (
     <PomodoroProvider>
       {point !== null && courseId ? (
-        <Suspense fallback={<PageLoading />}>
-          <SpecificationStudyFlow
-            key={`${courseId}:${point}:${params.get('assessmentId') ?? ''}`}
-            courseId={courseId}
-            pointId={point}
-            assessmentId={params.get('assessmentId') ?? undefined}
-          />
-        </Suspense>
+        <StudyFrame courseId={courseId} started onStart={started} leaveLabel="Back">
+          <Suspense fallback={<PageLoading />}>
+            <SpecificationStudyFlow
+              key={`${courseId}:${point}:${params.get('assessmentId') ?? ''}`}
+              courseId={courseId}
+              pointId={point}
+              assessmentId={params.get('assessmentId') ?? undefined}
+            />
+          </Suspense>
+        </StudyFrame>
       ) : (
-        <CourseStudyFlowInner />
+        <CourseStudyFlowInner key={`${courseId}:${params}:${sitting}`} onRest={rest} />
       )}
     </PomodoroProvider>
   );
 }
 
-function identityFor(courseId: string) {
-  const stored = readActiveStudyFlow();
-  return stored?.courseId === courseId
-    ? touchActiveStudyFlow(courseId)
-    : startActiveStudyFlow(courseId);
-}
-
-function CourseStudyFlowInner() {
+function CourseStudyFlowInner({ onRest }: { onRest: () => void }) {
   const { courseId } = useParams<{ courseId: string }>();
   const [searchParams] = useSearchParams();
-  const [flowIdentity, setFlowIdentity] = useState<ReturnType<typeof readActiveStudyFlow>>(() =>
-    courseId ? identityFor(courseId) : null,
-  );
+  const navigate = useNavigate();
+  const [flowIdentity] = useState(() => (courseId ? proposeStudyFlow(courseId) : null));
   const [refreshKey, setRefreshKey] = useState(0);
   const [previousStep, setPreviousStep] = useState<StudyFlowStep | null>(null);
   const entryAssessmentId = searchParams.get('assessmentId');
@@ -105,6 +110,12 @@ function CourseStudyFlowInner() {
   });
   const entryPracticeNodeKey = searchParams.get('practiceNode');
   const quietStudy = !entryAssessmentId && !entryPracticeNodeKey && !searchParams.has('review');
+  // Opening a course shows its next question at rest. A chosen session begins at once.
+  const [begun, setBegun] = useState(!quietStudy);
+  const begin = useCallback(() => setBegun(true), []);
+  useEffect(() => {
+    if (begun && flowIdentity) saveActiveStudyFlow(flowIdentity);
+  }, [begun, flowIdentity]);
   // The choice is made in the study sheet before this route is entered and arrives as a
   // query parameter, so the flow no longer presents an entry screen of its own.
   const [transition, setTransition] = useState<TransitionState | null>(null);
@@ -120,17 +131,25 @@ function CourseStudyFlowInner() {
   );
   const pomodoro = usePomodoroFlowContext();
 
-  useEffect(() => {
-    if (!courseId) return;
-    setFlowIdentity(identityFor(courseId));
-  }, [courseId]);
-
-  // Leaving Study returns to whichever page opened it (see utils/editorOrigin.ts).
-  const leaveFlow = useLeaveFlow(courseId ? `/course/${courseId}` : '/');
+  // Leaving a chosen session returns to whichever page opened it (see utils/editorOrigin.ts).
+  const leaveFlow = useLeaveFlow(courseId ? `/course/${courseId}/study` : '/');
   const finishFlow = useCallback(() => {
     clearActiveStudyFlow();
-    leaveFlow();
-  }, [leaveFlow]);
+    if (quietStudy) onRest();
+    else leaveFlow();
+  }, [leaveFlow, onRest, quietStudy]);
+
+  // A page left open overnight, or while other work arrived, should not ask a stale question.
+  useEffect(() => {
+    if (begun) return;
+    let hiddenAt = 0;
+    const onChange = () => {
+      if (document.visibilityState === 'hidden') hiddenAt = Date.now();
+      else if (hiddenAt > 0 && Date.now() - hiddenAt > STALE_PLAN_MS) onRest();
+    };
+    document.addEventListener('visibilitychange', onChange);
+    return () => document.removeEventListener('visibilitychange', onChange);
+  }, [begun, onRest]);
 
   // The URL-seeded step is available on the first paint; the planner's next step
   // is not, because it arrives with `flow`. Derive it here rather than waiting
@@ -366,27 +385,35 @@ function CourseStudyFlowInner() {
     return (
       <StudyFlowMessage
         title="Course not found"
-        detail="This study flow no longer has a course to follow."
-        onExit={finishFlow}
+        detail="It may have been deleted."
+        onExit={() => void navigate('/')}
       />
     );
   }
 
-  if (!transition && flow === undefined) {
-    return (
-      <div className="min-h-dvh bg-paper">
-        <StudyExitHeader onExit={finishFlow} />
+  const frame = (children: ReactNode) => (
+    <StudyFrame
+      courseId={courseId}
+      started={begun}
+      onStart={begin}
+      leaveLabel={quietStudy ? 'Courses' : 'Back'}
+    >
+      {children}
+    </StudyFrame>
+  );
+
+  if (!transition && flow === undefined)
+    return frame(
+      <>
+        {begun && <StudyLeaveActions onLeave={finishFlow} />}
         <PageLoading />
-      </div>
+      </>,
     );
-  }
 
   let scene: string;
   let body: ReactNode;
   if (transition && !awaitingContinuation) {
     quietPracticeSceneRef.current = null;
-    const label = (step: StudyFlowStep) =>
-      quietStudy && step.kind === 'practice' ? CARD_PRACTICE_LABEL : step.label;
     const planningNextStep = transitionComplete && flow?.generation !== refreshKey;
     const catchUpIsNext =
       flow?.decision.kind === 'step' &&
@@ -398,16 +425,13 @@ function CourseStudyFlowInner() {
       (flow?.decision.kind === 'step' || flow?.decision.kind === 'choice')
         ? flow.decision.step
         : undefined;
-    const nextQuestions = nextStep?.kind === 'exam-questions' ? nextStep : undefined;
     scene = 'transition';
     body = (
-      <StudyStepTransition
-        completedLabel={label(transition.completedStep)}
-        nextLabel={nextStep && label(nextStep)}
+      <StudyDone
+        courseId={courseId}
+        completedStep={transition.completedStep}
+        nextStep={nextStep}
         summary={transition.summary}
-        progress={flow?.generation === refreshKey ? flow.progress : undefined}
-        nextReason={nextQuestions?.reason}
-        nextConceptId={nextQuestions?.conceptId}
         canReviewDueCards={
           transition.completedStep !== DUE_REVIEW_STEP &&
           nextStep !== DUE_REVIEW_STEP &&
@@ -427,19 +451,28 @@ function CourseStudyFlowInner() {
           setTransition(null);
         }}
         breakPending={pomodoro.breakPending}
-        planningNextStep={planningNextStep}
+        planning={planningNextStep}
         onContinue={continueFlow}
         onTakeBreak={pomodoro.acceptBreak}
-        onDeferBreak={pomodoro.deferBreak}
         onReviewDueCards={reviewDueCards}
         onFinish={finishFlow}
       />
+    );
+  } else if (!begun && displayStep && displayStep.kind !== 'practice') {
+    quietPracticeSceneRef.current = null;
+    scene = 'ready';
+    body = (
+      <StudyNote title={displayStep.label}>
+        <Button variant="primary" size="lg" className="w-full max-w-md" onClick={begin}>
+          {displayStep.kind === 'lesson' ? 'Start lesson' : 'Start questions'}
+        </Button>
+      </StudyNote>
     );
   } else if (displayStep?.kind === 'exam-questions') {
     quietPracticeSceneRef.current = null;
     scene = `questions-${frozenScopeRef.current.serial}-${stepGeneration}`;
     body = (
-      <StudyQuestionStep
+      <BareStudyQuestionStep
         key={scene}
         courseId={courseId}
         conceptId={displayStep.conceptId}
@@ -484,47 +517,57 @@ function CourseStudyFlowInner() {
         sessionId={flowIdentity?.sessionId}
       />
     );
-  } else if (flow?.decision.kind === 'blocked') {
-    quietPracticeSceneRef.current = null;
-    scene = 'blocked';
-    body = (
-      <StudyFlowMessage
-        title="Nothing is available yet"
-        detail={
-          flow.decision.reason === 'archived'
-            ? 'This course is archived.'
-            : 'The next lesson is still locked.'
-        }
-        onExit={finishFlow}
-      />
-    );
   } else {
     quietPracticeSceneRef.current = null;
     scene = 'message';
+    const decision = flow?.decision;
+    const empty = decision?.kind === 'empty';
+    const locked = decision?.kind === 'blocked' && decision.reason !== 'archived';
+    const leave = (to: string) => {
+      clearActiveStudyFlow();
+      void navigate(to);
+    };
     body = (
-      <StudyFlowMessage
-        title={
-          flow?.decision.kind === 'empty'
-            ? 'This course is empty'
-            : flow?.decision.kind === 'waiting'
-              ? 'More practice is needed'
-              : 'You are caught up'
-        }
-        detail={
-          flow?.decision.kind === 'empty'
-            ? 'Add a lesson before starting this study flow.'
-            : flow?.decision.kind === 'waiting'
-              ? 'Some material is still below its exam-day recall target. Return when spacing, study limits or lesson access allow more useful practice.'
-              : 'There is no lesson or practice ready right now.'
-        }
-        onExit={finishFlow}
-      />
+      <>
+        <StudyLeaveActions onLeave={finishFlow} />
+        <StudyNote
+          title={
+            decision?.kind === 'blocked'
+              ? locked
+                ? 'The next lesson is locked'
+                : 'This course is archived'
+              : empty
+                ? 'No lessons yet'
+                : 'Nothing due'
+          }
+          detail={decision?.kind === 'waiting' ? 'Some cards need more practice later.' : undefined}
+        >
+          {empty || locked ? (
+            <Button
+              variant="primary"
+              size="lg"
+              className="w-full max-w-md"
+              onClick={() => leave(`/course/${courseId}`)}
+            >
+              {empty ? 'Add a lesson' : 'View lessons'}
+            </Button>
+          ) : (
+            <StudyOnwards courseId={courseId} onLeave={leave} />
+          )}
+        </StudyNote>
+      </>
     );
   }
 
-  return (
-    <StepSwap stepKey={scene} className="min-h-screen">
+  return frame(
+    <StepSwap stepKey={scene} className="h-full min-h-0">
       {body}
-    </StepSwap>
+    </StepSwap>,
   );
+}
+
+/** Exam questions have a layout of their own, so they take the whole page. */
+function BareStudyQuestionStep(props: ComponentProps<typeof StudyQuestionStep>) {
+  useBareFrame();
+  return <StudyQuestionStep {...props} />;
 }

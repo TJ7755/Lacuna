@@ -29,16 +29,32 @@ export const SearchResultContent = memo(function SearchResultContent({
   compact?: boolean;
 }) {
   const max = compact ? 90 : 140;
-  const titleClass = compact ? 'truncate text-sm text-ink' : 'break-words text-sm text-ink';
+  const titleClass = compact ? 'truncate text-ink' : 'break-words text-sm text-ink';
   const secondaryClass = compact
-    ? 'truncate text-xs text-ink-faint'
+    ? 'truncate text-sm text-ink-faint'
     : 'break-words text-sm text-ink-faint';
+  if (hit.kind === 'page') {
+    return (
+      <>
+        <span className="min-w-0 flex-1 truncate">
+          <HighlightedText text={hit.page.name} query={query} />
+        </span>
+        {hit.page.key && (
+          <kbd aria-hidden="true" className="font-[inherit] text-ink-faint">
+            {hit.page.key}
+          </kbd>
+        )}
+      </>
+    );
+  }
   if (hit.kind === 'help') {
     return (
       <>
-        <span className="grid h-7 w-7 flex-none place-items-center rounded-lg bg-accent-soft text-accent-ink">
-          <HelpIcon width={14} height={14} />
-        </span>
+        {!compact && (
+          <span className="grid h-7 w-7 flex-none place-items-center rounded-lg bg-accent-soft text-accent-ink">
+            <HelpIcon width={14} height={14} />
+          </span>
+        )}
         <span className="flex min-w-0 flex-col gap-0.5">
           <span className={titleClass}>
             <HighlightedText text={hit.topic.question} query={query} />
@@ -71,11 +87,11 @@ export const SearchResultContent = memo(function SearchResultContent({
           : hit.note.content;
     return (
       <>
-        <span
-          className={`grid flex-none place-items-center rounded-lg bg-accent-soft text-accent-ink ${compact ? 'h-7 w-7' : 'h-9 w-9'}`}
-        >
-          <Icon width={compact ? 14 : 16} height={compact ? 14 : 16} />
-        </span>
+        {!compact && (
+          <span className="grid h-9 w-9 flex-none place-items-center rounded-lg bg-accent-soft text-accent-ink">
+            <Icon width={16} height={16} />
+          </span>
+        )}
         <span className="flex min-w-0 flex-col gap-0.5">
           <span className={titleClass}>
             <HighlightedText text={matchPreview(title, query, max)} query={query} />
@@ -96,9 +112,11 @@ export const SearchResultContent = memo(function SearchResultContent({
     const title = hit.questionSet.title;
     return (
       <>
-        <span className="grid h-7 w-7 flex-none place-items-center rounded-md bg-accent-soft text-accent-ink">
-          <FileTextIcon width={14} height={14} />
-        </span>
+        {!compact && (
+          <span className="grid h-7 w-7 flex-none place-items-center rounded-md bg-accent-soft text-accent-ink">
+            <FileTextIcon width={14} height={14} />
+          </span>
+        )}
         <span className="flex min-w-0 flex-col gap-0.5">
           <span className={titleClass}>
             <HighlightedText text={matchPreview(title, query, max)} query={query} />
@@ -133,11 +151,6 @@ export const SearchResultContent = memo(function SearchResultContent({
       {media && (
         <span className="grid h-7 w-7 flex-none place-items-center rounded-lg bg-accent-soft text-accent-ink">
           <MediaIcon width={14} height={14} />
-        </span>
-      )}
-      {compact && question && (
-        <span className="grid h-7 w-7 flex-none place-items-center rounded-md bg-accent-soft text-accent-ink">
-          <FileTextIcon width={14} height={14} />
         </span>
       )}
       <span className="flex min-w-0 flex-col gap-0.5">

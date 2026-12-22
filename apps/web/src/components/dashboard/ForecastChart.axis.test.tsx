@@ -117,7 +117,7 @@ describe('ForecastChart axis', () => {
     // Only the spotlit courses carry today's figure; identity colours survive ranking.
     const labels = [...container.querySelectorAll('text.font-display')];
     expect(labels.map((label) => label.textContent)).toEqual(['90%', '80%', '80%']);
-    const colours = ['hsl(var(--series-1))', 'hsl(var(--series-5))', 'hsl(var(--accent-ink))'];
+    const colours = ['hsl(var(--series-2))', 'hsl(var(--series-6))', 'hsl(var(--series-1))'];
     labels.forEach((label, index) => {
       expect(label.closest('g')).toHaveAttribute('fill', colours[index]);
       expect(label.closest('g')!.querySelector('path')).toHaveAttribute('stroke', colours[index]);
@@ -139,7 +139,7 @@ describe('ForecastChart axis', () => {
     fireEvent.focus(d);
     expect(container.querySelector('g[data-course-id="D"] path')).toHaveAttribute(
       'stroke',
-      'hsl(var(--series-3))',
+      'hsl(var(--series-4))',
     );
     expect(container.querySelectorAll('text.font-display')).toHaveLength(4);
     expect(screen.getByRole('button', { name: 'Fewer' })).toHaveAttribute('aria-expanded', 'true');

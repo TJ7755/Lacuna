@@ -218,6 +218,7 @@ function judgedFeedback(
 ) {
   const root = document.body;
   const content = document.createElement('div');
+  content.setAttribute('data-typed-answer', '');
   content.append(...root.childNodes);
   root.append(content);
   if (judgement.state === 'checking') {
@@ -268,14 +269,15 @@ function judgedFeedback(
     header.append(line);
   }
   if (judgement.outcome !== 'correct' && answer.trim())
-    header.append(submittedAnswer(document, answer));
+    header.append(submittedAnswer(document, answer, judgement.feedback.kind));
   if (header.childNodes.length) root.prepend(header);
 }
 
-function submittedAnswer(document: Document, answer: string) {
+function submittedAnswer(document: Document, answer: string, kind?: string | null) {
   const submitted = document.createElement('div');
   submitted.setAttribute('aria-label', 'Submitted response');
   submitted.className = 'whitespace-pre-wrap break-words text-base leading-relaxed text-ink-faint';
   submitted.textContent = answer.trim();
+  if (kind) submitted.dataset.kind = kind;
   return submitted;
 }

@@ -15,12 +15,7 @@ import type { Course } from '@lacuna/core/db/types';
 export interface CourseMenuState {
   course: Course;
   position: { x: number; y: number };
-  trigger: HTMLButtonElement;
-}
-
-export interface ArchiveTarget {
-  course: Course;
-  trigger: HTMLButtonElement;
+  trigger: HTMLElement;
 }
 
 export function CourseContextMenu({

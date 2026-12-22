@@ -17,7 +17,7 @@ export function useEnrolledCourseIds(courses: readonly ClassCourse[]): string[] 
     );
     async function refresh() {
       if (!settings.some((setting) => setting.read() !== null)) {
-        if (active) setEnrolledIds([]);
+        if (active) setEnrolledIds((ids) => (ids.length ? [] : ids));
         return;
       }
       // Ordinary learner startup does not need the enrolment schema or reporting code.
@@ -42,7 +42,7 @@ export function useEnrolledCourseIds(courses: readonly ClassCourse[]): string[] 
     const changed = () => {
       void refresh().catch(() => {
         // The rest of navigation stays usable if the optional module cannot load.
-        if (active) setEnrolledIds([]);
+        if (active) setEnrolledIds((ids) => (ids.length ? [] : ids));
       });
     };
     const unsubscribe = settings.map((setting) => setting.subscribe(changed));

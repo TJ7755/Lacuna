@@ -377,7 +377,6 @@
 .today-forecast {
   border-radius: var(--flow-surface-radius);
 }
-.today-course-row,
 .study-target-tiles > label {
   border-radius: var(--flow-control-radius);
 }
@@ -418,7 +417,6 @@
     --flow-control-radius: 28px;
   }
   .today-forecast,
-  .today-course-row,
   .flow-surface,
   [data-expanding-action],
   .study-target-tiles > label,
@@ -426,10 +424,6 @@
   .import-drop {
     corner-shape: superellipse(1.5);
   }
-}
-
-.today-empty-state {
-  padding-top: clamp(24px, 5dvh, 64px);
 }
 
 .flow-expansion {

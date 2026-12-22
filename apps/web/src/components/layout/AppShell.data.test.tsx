@@ -11,8 +11,8 @@ import { AppShell } from './AppShell';
 import { BackgroundCalculationsEnabled } from '../../state/useData';
 
 // Keep the real shell, routing and data consumers; omit unrelated overlay controls.
-vi.mock('./Sidebar', () => ({
-  Sidebar: () => {
+vi.mock('./TodaySidebar', () => ({
+  TodaySidebar: () => {
     const data = useSidebarData();
     return (
       <output data-testid="sidebar-count">{data?.summaries[data.courses[0]?.id]?.cardCount}</output>
@@ -48,11 +48,11 @@ function DashboardData() {
 function renderShell(backgroundEnabled = true) {
   return render(
     <BackgroundCalculationsEnabled.Provider value={backgroundEnabled}>
-      <MemoryRouter>
+      <MemoryRouter initialEntries={['/analytics']}>
         <ToastProvider>
           <Routes>
             <Route path="/" element={<AppShell />}>
-              <Route index element={<DashboardData />} />
+              <Route path="analytics" element={<DashboardData />} />
               <Route path="settings" element={<h1>Settings</h1>} />
             </Route>
           </Routes>

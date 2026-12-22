@@ -2,7 +2,7 @@ import { forwardRef, useCallback, useEffect, useLayoutEffect, useRef, type React
 import { AnimatePresence, m as motion, useIsPresent } from 'motion/react';
 import { CourseTitleTransition } from '../course/CourseTitleTransition';
 import { CourseSectionNavigation } from '../course/CourseSectionNavigation';
-import { matchCourseSection } from '../course/courseSections';
+import { matchCourseSection, ownsPageFrame } from '../course/courseSections';
 
 const COURSE_CHROME_ROUTE = /^\/course\/([^/]+)\/(?:analytics|lesson\/[^/]+(?:\/cards)?)$/;
 
@@ -42,7 +42,10 @@ export function RouteTransitions({
   }, []);
   const section = matchCourseSection(pathname);
   // Lessons keep the same chrome during loading; they remain deeper destinations, not tabs.
-  const barCourseId = section?.courseId ?? COURSE_CHROME_ROUTE.exec(pathname)?.[1];
+  const framed = ownsPageFrame(pathname);
+  const barCourseId = framed
+    ? undefined
+    : (section?.courseId ?? COURSE_CHROME_ROUTE.exec(pathname)?.[1]);
   return (
     <>
       {barCourseId && (
@@ -59,7 +62,11 @@ export function RouteTransitions({
       {/* The persistent chrome stays outside this clipped viewport. The departing page
           leaves at once, so popLayout never shows two pages at the same time.
           AnimatePresence supplies the latest direction to the departing page too. */}
-      <div className={section ? 'relative overflow-x-clip' : 'relative min-h-full'}>
+      <div
+        className={
+          framed ? 'relative h-full' : section ? 'relative overflow-x-clip' : 'relative min-h-full'
+        }
+      >
         <AnimatePresence custom={direction} mode="popLayout">
           <RoutePage
             key={pathname}
@@ -125,7 +132,13 @@ const RoutePage = forwardRef<
       }}
       // PopLayout can retain the departing page. Clip its box out of the
       // scroll range while keeping descendants rendered for animation cleanup.
-      className={present ? 'min-h-full w-full' : 'max-h-0 w-full overflow-clip'}
+      className={
+        present
+          ? ownsPageFrame(pathname)
+            ? 'h-full w-full'
+            : 'min-h-full w-full'
+          : 'max-h-0 w-full overflow-clip'
+      }
     >
       {children}
     </motion.div>

@@ -22,6 +22,8 @@ function normalise(text: string): string {
 
 function primaryText(hit: SearchHit): string[] {
   switch (hit.kind) {
+    case 'page':
+      return [hit.page.name];
     case 'help':
       return [hit.topic.question];
     case 'course':

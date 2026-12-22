@@ -37,7 +37,8 @@ export interface StudyCardTransitionHandle {
     source?: 'touch' | 'keyboard',
     velocity?: number,
   ) => boolean;
-  cancel: () => void;
+  /** Undo asks for an answered card to come back; other cancels only stop its departure. */
+  cancel: (options?: { undo?: boolean }) => void;
   flush: () => void;
 }
 

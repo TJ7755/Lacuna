@@ -10,9 +10,10 @@ export interface CourseSection {
 }
 
 export const COURSE_SECTIONS: CourseSection[] = [
-  { label: 'Path', short: 'Path', suffix: '' },
-  { label: 'Cards', short: 'Cards', suffix: '/cards' },
+  { label: 'Study', short: 'Study', suffix: '/study' },
+  { label: 'Lessons', short: 'Lessons', suffix: '' },
   { label: 'Questions', short: 'Questions', suffix: '/questions' },
+  { label: 'Cards', short: 'Cards', suffix: '/cards' },
   { label: 'Progress', short: 'Progress', suffix: '/analytics' },
   { label: 'Settings', short: 'Settings', suffix: '/settings' },
 ];
@@ -33,6 +34,24 @@ export function matchCourseSection(pathname: string): { courseId: string; index:
   return index === -1 ? null : { courseId, index };
 }
 
+const STUDY_ROUTE = /^\/course\/[^/]+\/study$/;
+
+/** Studying draws its own title and tabs, and takes the whole height of the window. */
+export function isStudyRoute(pathname: string): boolean {
+  return STUDY_ROUTE.test(pathname);
+}
+
+/** Pages that centre a column of their own, using the whole height of the window. */
+export function ownsPageFrame(pathname: string): boolean {
+  return pathname === '/' || isStudyRoute(pathname);
+}
+
+/** The course's own page, whose heading is the course name. */
+export function isCourseHome(pathname: string): boolean {
+  const match = matchCourseSection(pathname);
+  return match !== null && COURSE_SECTIONS[match.index].suffix === '';
+}
+
 const COURSE_ROOT = /^\/course\/([^/]+)/;
 
 /** The course a route belongs to, including its deeper pages. Null anywhere else. */
@@ -47,9 +66,9 @@ export function courseSectionPath(courseId: string, index: number): string | nul
 }
 
 /**
- * Whether a section is the current one on this route. Path must match exactly, or it would
- * stay current on every sibling section; a lesson belongs to the path, so its pages keep
- * Path current. The tab bar and the phone section bar share this so they always agree.
+ * Whether a section is the current one on this route. Lessons must match exactly, or it would
+ * stay current on every sibling section; a lesson's own pages keep
+ * Lessons current. The tab bar and the phone section bar share this so they always agree.
  */
 export function isCourseSectionCurrent(
   pathname: string,

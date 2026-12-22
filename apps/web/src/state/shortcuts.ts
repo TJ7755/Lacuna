@@ -16,16 +16,30 @@ export const SHORTCUT_GROUPS: ShortcutGroup[] = [
   {
     title: 'Anywhere',
     shortcuts: [
-      { keys: ['Ctrl/Cmd', 'K'], description: 'Open quick search' },
-      { keys: ['/'], description: 'Open Search content' },
+      { keys: ['Ctrl/Cmd', 'K'], description: 'Open quick search, even while typing' },
+      { keys: ['/'], description: 'Open quick search' },
       { keys: ['?'], description: 'Show this help' },
       { keys: ['Ctrl/Cmd', ','], description: 'Open Settings (desktop app)' },
     ],
   },
   {
+    title: 'Courses',
+    shortcuts: [
+      { keys: ['J'], description: 'Next course' },
+      { keys: ['K'], description: 'Previous course' },
+      { keys: ['S'], description: 'Study' },
+      { keys: ['L'], description: 'Lessons' },
+      { keys: ['Q'], description: 'Questions' },
+      { keys: ['C'], description: 'Cards' },
+      { keys: ['P'], description: 'Progress' },
+      { keys: ['A'], description: 'Progress in every course' },
+      { keys: ['+'], description: 'Add course' },
+      { keys: [','], description: 'Settings' },
+    ],
+  },
+  {
     title: 'Pages',
     shortcuts: [
-      { keys: ['S'], description: 'Study (Today, course and lesson pages)' },
       { keys: ['N'], description: 'New card (Cards page, lesson in edit mode)' },
       { keys: ['/'], description: 'Search cards (Cards page)' },
       { keys: ['Shift', 'F10'], description: 'Lesson actions (lesson or path row, edit mode)' },

@@ -3,7 +3,7 @@
 //
 // A bar carries course sections rather than app-level destinations because a tab bar
 // is a peer switcher: every item must be a sibling view that is instantly reachable and
-// instantly reversible. The five sections satisfy that and are switched many times in a
+// instantly reversible. The sections satisfy that and are switched many times in a
 // session; app destinations are neither peers of one another in the same sense nor
 // visited nearly as often, so they stay in the sidebar behind the hamburger.
 //
@@ -13,12 +13,12 @@
 import { useLocation } from 'react-router-dom';
 import { AppLink as Link } from '../ui/AppLink';
 import { prefetchRoute } from '../../routes/prefetch';
-import { CardsIcon, ChartIcon, FileTextIcon, PathIcon, SettingsIcon } from '../ui/icons';
+import { CardsIcon, ChartIcon, FileTextIcon, PathIcon, PlayIcon, SettingsIcon } from '../ui/icons';
 import { cn } from '../ui/cn';
 import { COURSE_SECTIONS, courseIdFromPath, isCourseSectionCurrent } from './courseSections';
 
 /** Indexed by section, so it stays aligned with COURSE_SECTIONS rather than duplicating it. */
-const SECTION_ICONS = [PathIcon, CardsIcon, FileTextIcon, ChartIcon, SettingsIcon];
+const SECTION_ICONS = [PlayIcon, PathIcon, FileTextIcon, CardsIcon, ChartIcon, SettingsIcon];
 
 export function CourseSectionBar() {
   const { pathname } = useLocation();
@@ -36,7 +36,7 @@ export function CourseSectionBar() {
         {COURSE_SECTIONS.map(({ label, short, suffix }, index) => {
           const Icon = SECTION_ICONS[index];
           const to = `/course/${courseId}${suffix}`;
-          // The same rule as CourseTabs, so a lesson keeps Path current at every width.
+          // The same rule as CourseTabs, so a lesson keeps Lessons current at every width.
           const isActive = isCourseSectionCurrent(pathname, courseId, suffix);
           return (
             <li key={label} className="flex flex-1">

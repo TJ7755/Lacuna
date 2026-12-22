@@ -127,7 +127,7 @@ export function StudyControls({
       }}
       placeholder={isTouchMode ? 'Your answer' : 'Type your answer…'}
       className={`w-full border border-line-strong bg-surface px-4 py-3 text-ink outline-none transition-colors focus:border-accent ${
-        isTouchMode ? 'h-14 min-w-0 flex-1 rounded-xl' : 'rounded-lg'
+        isTouchMode ? 'h-14 min-w-0 flex-1 rounded-[1.5rem]' : 'rounded-lg'
       }`}
     />
   );

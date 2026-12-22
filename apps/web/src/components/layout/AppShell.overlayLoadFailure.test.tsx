@@ -5,7 +5,7 @@ import { beforeEach, expect, it, vi } from 'vitest';
 import { useStudySheet } from '../learn/StudySheetContext';
 import { AppShell } from './AppShell';
 
-vi.mock('./Sidebar', () => ({ Sidebar: () => null }));
+vi.mock('./TodaySidebar', () => ({ TodaySidebar: () => null }));
 vi.mock('./Titlebar', () => ({ Titlebar: () => null }));
 vi.mock('../course/FinalExamLifecycleController', () => ({
   FinalExamLifecycleController: () => null,

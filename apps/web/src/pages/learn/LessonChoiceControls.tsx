@@ -120,7 +120,7 @@ export function LessonChoiceControls({
       if (!root || root.closest('[inert], [aria-hidden="true"]')) return;
       let nativeButton: Element | null = null;
       if (target instanceof Element && target !== document.body) {
-        if (!root.closest('main')?.contains(target)) return;
+        if (!root.closest('main, [data-study-main]')?.contains(target)) return;
         nativeButton = target.closest('button, a, [role="button"]');
         if (nativeButton && !root.contains(nativeButton)) return;
         const radio = target.matches('input[type="radio"]') && root.contains(target);

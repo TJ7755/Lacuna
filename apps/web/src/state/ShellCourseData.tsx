@@ -20,6 +20,7 @@ import {
   withCourseSummaryCompletions,
   type CourseSummary,
 } from './courseSummaries';
+import { courseBars, type CourseBar } from './courseBars';
 import { dashboardForecasts } from './dashboardForecasts';
 import type { CourseForecast } from '@lacuna/core/fsrs/courseForecast';
 import { courseColours } from '../course/colour';
@@ -32,6 +33,8 @@ interface SidebarData {
   stats: StudyStats;
   /** Keep-to-schedule exam-day forecasts per active course, cached per course. */
   forecasts: Record<string, CourseForecast>;
+  /** One bar per card already met, for each active course. */
+  bars: Record<string, CourseBar[]>;
 }
 
 interface CourseDashboardData extends SidebarData {
@@ -86,6 +89,17 @@ function storeRetainedShellData(next: ShellCourseData): void {
     value: next.dashboard ? next : { ...next, dashboard: previousDashboard },
     cachedAt: Date.now(),
   };
+}
+
+function groupByCourse<T extends { courseId?: string | null }>(rows: T[]): Map<string, T[]> {
+  const groups = new Map<string, T[]>();
+  for (const row of rows) {
+    if (!row.courseId) continue;
+    const group = groups.get(row.courseId);
+    if (group) group.push(row);
+    else groups.set(row.courseId, [row]);
+  }
+  return groups;
 }
 
 export function ShellCourseDataProvider({
@@ -179,6 +193,8 @@ export function ShellCourseDataProvider({
     );
     const deckSeconds = buildDeckSecondsMap(performance);
     const forecastCourses = courses.filter((course) => !paperCourseIds.has(course.id));
+    const cardsByCourse = groupByCourse(cards);
+    const lessonsByCourse = groupByCourse(lessons);
     const sidebarAt = (
       now: number,
       reviewStats = studyReviewStats(cards, now, activity),
@@ -208,6 +224,25 @@ export function ShellCourseDataProvider({
       },
       // The legacy forecast assumes one horizon; paper Courses use their per-Card summary.
       forecasts: dashboardForecasts(forecastCourses, lessons, cards, now),
+      bars: Object.fromEntries(
+        courses
+          .filter((course) => !course.archived)
+          .map((course) => [
+            course.id,
+            courseBars(
+              course,
+              cardsByCourse.get(course.id) ?? [],
+              {
+                lessons: lessonsByCourse.get(course.id) ?? [],
+                assessments: assessments.filter((row) => row.courseId === course.id),
+                links: lessonLinks,
+                concepts,
+                activity,
+              },
+              now,
+            ),
+          ]),
+      ),
     });
 
     return {
@@ -263,6 +298,7 @@ export function ShellCourseDataProvider({
             reviewActivity: activity,
             summaries: dashboardSummaries,
             forecasts: sidebar.forecasts,
+            bars: sidebar.bars,
             // Dashboard response-time calibration is course-based; navigation keeps
             // scheduling-unit pacing. Sharing the records must not conflate the two.
             stats: {
@@ -334,6 +370,11 @@ export function useCourseForecast(courseId: string | undefined): CourseForecast 
   return courseId && data ? data.sidebar.forecasts[courseId] : undefined;
 }
 
+/** The shared snapshot, or undefined while loading and outside the app shell. */
+export function useOptionalSidebarData(): SidebarData | undefined {
+  return useContext(ShellCourseDataContext)?.sidebar;
+}
+
 export function useCourseDashboardData(): CourseDashboardData | undefined {
   return useShellCourseData()?.dashboard;
 }
@@ -343,7 +384,12 @@ export function useCourseColours(): ReadonlyMap<string, string> {
   const courses = useContext(ShellCourseDataContext)?.sidebar.courses;
   return useMemo(
     () =>
-      courseColours(courses?.filter((course) => !course.archived).map((course) => course.id) ?? []),
+      // Archived courses keep their place, so archiving one leaves the others alone.
+      courseColours(
+        [...(courses ?? [])]
+          .sort((a, b) => a.createdAt - b.createdAt || a.id.localeCompare(b.id))
+          .map((course) => course.id),
+      ),
     [courses],
   );
 }

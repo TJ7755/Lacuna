@@ -28,6 +28,7 @@ export function TouchMenuSheet({
   onShowShortcuts,
   onToggleFocus,
   focusMode,
+  onStartTimer,
   onClose,
   m,
 }: {
@@ -41,6 +42,7 @@ export function TouchMenuSheet({
   onShowShortcuts: () => void;
   onToggleFocus: () => void;
   focusMode: boolean;
+  onStartTimer?: () => void;
   onClose: () => void;
   m: number;
 }) {
@@ -212,6 +214,16 @@ export function TouchMenuSheet({
               onSuspend();
             }}
           />
+          {onStartTimer && (
+            <TouchMenuButton
+              icon={<ClockIcon width={20} height={20} />}
+              label="Start focus timer"
+              onClick={() => {
+                hapticLight();
+                onStartTimer();
+              }}
+            />
+          )}
           <TouchMenuButton
             icon={<FocusIcon width={20} height={20} />}
             label={focusMode ? 'Leave focus mode' : 'Focus mode'}

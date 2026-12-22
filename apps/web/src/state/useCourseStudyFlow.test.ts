@@ -408,10 +408,6 @@ it('retains completed lessons as inactive topic inventory without reopening thei
       ]),
     ),
   );
-  expect(result.current?.progress?.priorities).toEqual([]);
-  expect(result.current?.progress?.otherTopics).toEqual([
-    expect.objectContaining({ conceptId: card.conceptId, dueCards: 0, newCards: 0 }),
-  ]);
 });
 
 it('serves a technique-only question without fabricating a Concept and stops the sitting after an assisted answer', async () => {

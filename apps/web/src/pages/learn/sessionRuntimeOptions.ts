@@ -9,6 +9,8 @@ import type { LearnModeType } from './types';
 export interface SessionRuntimeParams {
   enabled?: boolean;
   quietCardPractice?: boolean;
+  /** The first question is on show, but the learner has not begun. */
+  unstarted?: boolean;
   /** Monotonic step counter from CourseStudyFlow so repeated practice steps reload in place. */
   stepSerial?: number;
   /** Already-loaded course records from CourseStudyFlow to avoid redundant IndexedDB scans. */

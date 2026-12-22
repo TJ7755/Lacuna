@@ -8,7 +8,13 @@ function availableControl(main: HTMLElement, selector: string): HTMLElement | un
 }
 
 /** A stable return point when grading or editing removes the focused control. */
-export function useStudyFocus(cardId: string | undefined, phase: Phase, overlayOpen: boolean) {
+export function useStudyFocus(
+  cardId: string | undefined,
+  phase: Phase,
+  overlayOpen: boolean,
+  /** Take the keyboard from the link that opened this page, so its keys work at once. */
+  claimOnArrival = false,
+) {
   const mainRef = useRef<HTMLElement>(null);
   const previous = useRef<{
     cardId?: string;
@@ -24,7 +30,9 @@ export function useStudyFocus(cardId: string | undefined, phase: Phase, overlayO
     const main = mainRef.current;
     if (!main) return;
     const focused = document.activeElement;
-    if (!before.overlayOpen && focused !== document.body && !main.contains(focused)) return;
+    const arriving = claimOnArrival && before.cardId === undefined;
+    if (!arriving && !before.overlayOpen && focused !== document.body && !main.contains(focused))
+      return;
     if (phase === 'answer' && changedFace && focused?.closest('[data-study-card-id]')) return;
     const next =
       availableControl(main, '#study-typed-answer, #working-answer') ??
@@ -33,6 +41,6 @@ export function useStudyFocus(cardId: string | undefined, phase: Phase, overlayO
       availableControl(main, '[data-flow-reveal] button:not(:disabled)') ??
       availableControl(main, '[data-study-reveal-only]');
     (next ?? main).focus({ preventScroll: true });
-  }, [cardId, phase, overlayOpen]);
+  }, [cardId, phase, overlayOpen, claimOnArrival]);
   return mainRef;
 }

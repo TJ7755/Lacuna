@@ -284,6 +284,7 @@ it('batches scheduling performance across courses and retains only derived navig
   );
   expect(result.current.dashboard).toBeUndefined();
   expect(Object.keys(result.current.sidebar!).sort()).toEqual([
+    'bars',
     'courses',
     'forecasts',
     'lessons',
@@ -293,7 +294,7 @@ it('batches scheduling performance across courses and retains only derived navig
   for (const query of supplements) expect(query).not.toHaveBeenCalled();
 });
 
-it('assigns colours from all active courses and updates membership without using names or creation order', async () => {
+it('assigns colours from all active courses and updates membership in creation order, archived or not', async () => {
   const original = await createCourse('Original');
   const final = (await db.courseAssessments.where('courseId').equals(original.id).toArray())[0];
   await db.courses.clear();
@@ -317,23 +318,20 @@ it('assigns colours from all active courses and updates membership without using
   });
   await waitFor(() =>
     expect([...result.current]).toEqual([
-      ['a', 'hsl(var(--accent-ink))'],
       ['c', 'hsl(var(--series-1))'],
+      ['b', 'hsl(var(--series-2))'],
+      ['a', 'hsl(var(--series-3))'],
     ]),
   );
   const previous = result.current;
   const colours = new Map(previous);
-  await db.courses.update('a', { name: 'Renamed', createdAt: 0 });
+  await db.courses.update('a', { name: 'Renamed' });
   await waitFor(() => expect(result.current).not.toBe(previous));
   expect(result.current).toEqual(colours);
+  const renamed = result.current;
   await db.courses.update('b', { archived: false });
-  await waitFor(() =>
-    expect([...result.current]).toEqual([
-      ['a', 'hsl(var(--accent-ink))'],
-      ['b', 'hsl(var(--series-1))'],
-      ['c', 'hsl(var(--series-2))'],
-    ]),
-  );
+  await waitFor(() => expect(result.current).not.toBe(renamed));
+  expect(result.current).toEqual(colours);
 });
 
 it('recomputes Today summaries when explicit lesson links place cards under a checkpoint', async () => {

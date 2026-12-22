@@ -33,6 +33,7 @@
   --series-3: 290 45% 45%;
   --series-4: 180 70% 25%;
   --series-5: 38 95% 28%;
+  --series-6: 335 65% 38%;
   --shell-wash: none;
   --grain-opacity: 0;
   --card-border: 1px solid hsl(var(--line));
@@ -63,6 +64,7 @@
   --series-3: 290 60% 75%;
   --series-4: 175 60% 55%;
   --series-5: 42 95% 62%;
+  --series-6: 335 85% 77%;
   --shell-wash: none;
   --grain-opacity: 0;
 }

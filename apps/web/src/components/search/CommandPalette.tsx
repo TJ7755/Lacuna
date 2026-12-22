@@ -4,6 +4,7 @@ import {
   useCallback,
   useDeferredValue,
   useEffect,
+  useLayoutEffect,
   useMemo,
   useRef,
   useState,
@@ -12,54 +13,77 @@ import {
 import { createPortal } from 'react-dom';
 import { useNavigate } from 'react-router-dom';
 import { AppLink as Link } from '../ui/AppLink';
-import { AnimatePresence, m as motion, useIsPresent, type HTMLMotionProps } from 'motion/react';
 import { useSearchData } from '../../state/useSearchData';
 import { searchCardsInScope } from '@lacuna/core/db/search';
 import type { Card, Course, Lesson } from '@lacuna/core/db/types';
-import { SearchIcon } from '../ui/icons';
 import { useMotionSpeed, speedMultiplier } from '../../state/motionSpeed';
 import { useFocusTrap } from '../../hooks/useFocusTrap';
-import { StudyDrawing } from '../ui/StudyDrawing';
 import { SearchResultOption } from './SearchResultOption';
 import { globalSearch } from './globalSearch';
-import { hitKey, hitPath, type SearchHit } from './searchPresentation';
+import { searchPages, usePalettePages } from './palettePages';
+import { hitKey, hitPath, type PalettePage, type SearchHit } from './searchPresentation';
+import './CommandPalette.css';
 
-/** A single ordered list of Help, navigation, Card and Question hits. */
+/** A single ordered list of page, Help, navigation, Card and Question hits. */
 type PaletteHit = SearchHit;
 
-function PaletteResults(props: HTMLMotionProps<'ul'>) {
-  const present = useIsPresent();
-  return <motion.ul {...props} inert={!present} aria-hidden={!present || undefined} />;
-}
-
 const MAX_RESULTS = 40;
+const NO_PAGES: PalettePage[] = [];
+const pageHit = (page: PalettePage): PaletteHit => ({ kind: 'page', page });
+
+/** The visible sidebar's search button, which the palette opens out of and folds back into. */
+function searchButton() {
+  const button = document.querySelector('.today-sidebar:not([data-drawer]) .today-search');
+  const box = button?.getBoundingClientRect();
+  return box?.width ? box : undefined;
+}
+const place = (box: DOMRect, origin = { left: 0, top: 0 }) => ({
+  left: `${box.left - origin.left}px`,
+  top: `${box.top - origin.top}px`,
+  width: `${box.width}px`,
+  height: `${box.height}px`,
+});
 
 /** Quick search: a keyboard-summoned overlay for jumping straight to content. */
 export function CommandPalette({
   open,
   onClose,
+  onShortcuts,
   returnFocusTarget,
 }: {
   open: boolean;
   onClose: () => void;
+  onShortcuts?: () => void;
   returnFocusTarget?: RefObject<HTMLElement | null>;
 }) {
   if (!open) return null;
-  return <GlobalPaletteDialog onClose={onClose} returnFocusTarget={returnFocusTarget} />;
+  return (
+    <GlobalPaletteDialog
+      onClose={onClose}
+      onShortcuts={onShortcuts}
+      returnFocusTarget={returnFocusTarget}
+    />
+  );
 }
 
 function GlobalPaletteDialog({
   onClose,
+  onShortcuts,
   returnFocusTarget,
 }: {
   onClose: () => void;
+  onShortcuts?: () => void;
   returnFocusTarget?: RefObject<HTMLElement | null>;
 }) {
   const searchData = useSearchData();
+  const pages = usePalettePages(searchData?.courses, onShortcuts);
   // Rank the complete list before applying the palette's result cap.
   const search = useCallback(
-    (query: string): PaletteHit[] => globalSearch(query, searchData),
-    [searchData],
+    (query: string): PaletteHit[] => [
+      ...searchPages(query, pages).map(pageHit),
+      ...globalSearch(query, searchData),
+    ],
+    [searchData, pages],
   );
   return (
     <CommandPaletteDialog
@@ -69,6 +93,7 @@ function GlobalPaletteDialog({
       inputLabel="Search all content"
       placeholder="Search…"
       search={search}
+      pages={pages}
       limit={MAX_RESULTS}
     />
   );
@@ -125,6 +150,7 @@ function CommandPaletteDialog({
   inputLabel,
   placeholder,
   search,
+  pages = NO_PAGES,
   limit,
   navigationState,
   scoped = false,
@@ -135,6 +161,8 @@ function CommandPaletteDialog({
   inputLabel: string;
   placeholder: string;
   search: (query: string) => PaletteHit[];
+  /** Listed before anything is typed. */
+  pages?: PalettePage[];
   /** Caps the list and offers the full results page beyond it. */
   limit?: number;
   navigationState?: unknown;
@@ -156,9 +184,12 @@ function CommandPaletteDialog({
   const [active, setActive] = useState(0);
 
   // Deferring the search keeps input updates urgent without imposing a fixed delay.
-  const allResults = useMemo(() => search(deferredQuery), [search, deferredQuery]);
+  const searching = query.trim() !== '';
+  const found = useMemo(() => search(deferredQuery), [search, deferredQuery]);
+  const start = useMemo(() => pages.map(pageHit), [pages]);
+  const allResults = searching ? found : start;
   const results = limit === undefined ? allResults : allResults.slice(0, limit);
-  const hasVisibleResults = query.trim() !== '' && results.length > 0;
+  const hasVisibleResults = results.length > 0;
   const opened = useRef(false);
   const searched = useRef(false);
   const resultList = useRef<HTMLUListElement>(null);
@@ -181,7 +212,6 @@ function CommandPaletteDialog({
     return () => cancelAnimationFrame(id);
   }, []);
 
-  const searching = query.trim() !== '';
   useEffect(() => {
     if (searching && !searched.current) recordUsageAction('search-used');
     searched.current = searching;
@@ -201,6 +231,58 @@ function CommandPaletteDialog({
 
   useEffect(() => setActive(results.length > 0 ? 0 : -1), [results.length, query, deferredQuery]);
 
+  const panel = useRef<HTMLDivElement>(null);
+  const skin = useRef<HTMLDivElement>(null);
+  const body = useRef<HTMLDivElement>(null);
+  useLayoutEffect(() => {
+    const box = panel.current;
+    if (m === 0 || !box?.animate) return;
+    const from = scoped ? undefined : searchButton();
+    if (!from) {
+      box.animate([{ opacity: 0, transform: 'translateY(-10px) scale(0.97)' }, {}], {
+        duration: 220 * m,
+        easing: 'cubic-bezier(0.3, 1.3, 0.5, 1)',
+      });
+      return;
+    }
+    const to = box.getBoundingClientRect();
+    skin.current!.animate(
+      [
+        { ...place(from, to), borderRadius: '18px' },
+        { ...place(to, to), borderRadius: '26px' },
+      ],
+      { duration: 320 * m, easing: 'cubic-bezier(0.3, 1.2, 0.4, 1)' },
+    );
+    body.current!.animate([{ opacity: 0 }, { opacity: 1 }], {
+      duration: 160 * m,
+      delay: 120 * m,
+      fill: 'backwards',
+    });
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- once, as it opens
+  }, []);
+
+  function dismiss() {
+    const box = panel.current?.getBoundingClientRect();
+    const to = scoped ? undefined : searchButton();
+    onClose();
+    if (m === 0 || !box?.width || !to || !skin.current?.animate) return;
+    // The dialog has already gone, so nothing waits for its surface to fold away.
+    const ghost = document.createElement('div');
+    ghost.className = 'palette-skin';
+    ghost.dataset.closing = '';
+    ghost.setAttribute('aria-hidden', 'true');
+    document.body.append(ghost);
+    void ghost
+      .animate(
+        [
+          { ...place(box), borderRadius: '26px', opacity: 1 },
+          { ...place(to), borderRadius: '18px', opacity: 0 },
+        ],
+        { duration: 200 * m, easing: 'cubic-bezier(0.4, 0, 0.2, 1)', fill: 'forwards' },
+      )
+      .finished.finally(() => ghost.remove());
+  }
+
   function closeForNavigation() {
     // The destination owns focus; dismissal alone returns it to the opener.
     returnFocusRef.current = null;
@@ -210,6 +292,11 @@ function CommandPaletteDialog({
   function go(index: number) {
     const hit = results[index];
     if (!hit) return;
+    if (hit.kind === 'page' && hit.page.run) {
+      onClose();
+      hit.page.run();
+      return;
+    }
     recordUsageAction('search-result-opened');
     closeForNavigation();
     void navigate(
@@ -223,7 +310,7 @@ function CommandPaletteDialog({
     if (e.key === 'Escape') {
       // Dismissal belongs to the dialog, not to the page beneath it.
       e.stopPropagation();
-      onClose();
+      dismiss();
     } else if (scoped && (e.metaKey || e.ctrlKey) && !e.altKey && !e.shiftKey) {
       const key = e.key.toLowerCase();
       if (key === 'f') {
@@ -252,127 +339,88 @@ function CommandPaletteDialog({
   }
 
   return (
-    <AnimatePresence>
-      {
-        <motion.div
-          ref={trapRef}
-          role="dialog"
-          aria-modal="true"
-          aria-label={label}
-          className="fixed inset-0 z-50 flex items-start justify-center pl-[max(1rem,env(safe-area-inset-left))] pr-[max(1rem,env(safe-area-inset-right))] pt-[max(12vh,env(safe-area-inset-top))]"
+    <div
+      ref={trapRef}
+      role="dialog"
+      aria-modal="true"
+      aria-label={label}
+      className="fixed inset-0 z-50 flex items-start justify-center pl-[max(1rem,env(safe-area-inset-left))] pr-[max(1rem,env(safe-area-inset-right))] pt-[max(16dvh,env(safe-area-inset-top))]"
+    >
+      <ModalBackdrop shade={30} onClick={dismiss} />
+      <div ref={panel} className="relative w-full max-w-[520px]" onKeyDown={onKeyDown}>
+        <div ref={skin} aria-hidden="true" className="palette-skin" />
+        <div
+          ref={body}
+          className="relative flex max-h-[60dvh] flex-col overflow-hidden rounded-[26px] p-2"
         >
-          <ModalBackdrop shade={40} onClick={onClose} />
-          <motion.div
-            initial={{ opacity: 0, y: -12, scale: 0.98 }}
-            animate={{ opacity: 1, y: 0, scale: 1 }}
-            exit={{ opacity: 0, y: -12, scale: 0.98 }}
-            transition={{ duration: 0.16 * m, ease: [0.16, 1, 0.3, 1] }}
-            className="relative w-full max-w-xl overflow-hidden rounded-3xl bg-surface card-surface will-change-transform-opacity"
-            onKeyDown={onKeyDown}
-          >
-            <div className="flex items-center gap-3 border-b border-line px-4 py-3">
-              <SearchIcon width={18} height={18} className="text-ink-faint" />
-              <input
-                ref={inputRef}
-                role="combobox"
-                aria-label={inputLabel}
-                aria-controls={hasVisibleResults ? 'palette-listbox' : undefined}
-                aria-expanded={hasVisibleResults}
-                aria-autocomplete="list"
-                aria-activedescendant={
-                  hasVisibleResults && active >= 0 && active < results.length
-                    ? `palette-option-${active}`
-                    : undefined
-                }
-                value={query}
-                onChange={(e) => setQuery(e.target.value)}
-                placeholder={placeholder}
-                className="flex-1 bg-transparent text-sm text-ink outline-none focus-visible:shadow-none placeholder:text-ink-faint"
-              />
+          <input
+            ref={inputRef}
+            role="combobox"
+            aria-label={inputLabel}
+            aria-controls={hasVisibleResults ? 'palette-listbox' : undefined}
+            aria-expanded={hasVisibleResults}
+            aria-autocomplete="list"
+            aria-activedescendant={
+              hasVisibleResults && active >= 0 && active < results.length
+                ? `palette-option-${active}`
+                : undefined
+            }
+            value={query}
+            onChange={(e) => setQuery(e.target.value)}
+            placeholder={placeholder}
+            className="w-full flex-none bg-transparent px-3.5 pb-3.5 pt-2.5 text-[1.1875rem] text-ink outline-none focus-visible:shadow-none placeholder:text-ink-faint"
+          />
+          <div aria-live="polite" aria-atomic="true" className="sr-only">
+            {!searching
+              ? 'Type to search'
+              : results.length === 0
+                ? `No results for ${deferredQuery}`
+                : `${results.length < allResults.length ? `${results.length} of ` : ''}${allResults.length} ${allResults.length === 1 ? 'result' : 'results'} available`}
+          </div>
+          {results.length > 0 ? (
+            <ul
+              ref={resultList}
+              id="palette-listbox"
+              role="listbox"
+              className="min-h-0 overflow-y-auto"
+            >
+              {results.map((hit, i) => (
+                <li key={hitKey(hit)} role="presentation">
+                  <SearchResultOption
+                    index={i}
+                    hit={hit}
+                    query={searching ? deferredQuery : ''}
+                    id={`palette-option-${i}`}
+                    selected={i === active}
+                    onSelect={() => setActive(i)}
+                    onOpen={() => go(i)}
+                  />
+                </li>
+              ))}
+            </ul>
+          ) : (
+            searching && (
+              <p className="px-3.5 pb-3 pt-1 text-ink-faint">
+                Nothing matches &ldquo;{deferredQuery}&rdquo;.
+              </p>
+            )
+          )}
+          {searching && limit !== undefined && allResults.length > limit && (
+            <div className="flex flex-none items-center justify-between gap-3 pl-3.5 text-sm text-ink-faint">
+              <span>
+                {results.length} of {allResults.length} results
+              </span>
+              <Link
+                to={`/search?${new URLSearchParams({ q: query })}`}
+                onClick={closeForNavigation}
+                className="inline-flex min-h-11 items-center rounded-full px-3.5 font-semibold text-ink"
+              >
+                See all results
+              </Link>
             </div>
-            <div aria-live="polite" aria-atomic="true" className="sr-only">
-              {query.trim() === ''
-                ? 'Type to search'
-                : results.length === 0
-                  ? `No results for ${deferredQuery}`
-                  : `${results.length < allResults.length ? `${results.length} of ` : ''}${allResults.length} ${allResults.length === 1 ? 'result' : 'results'} available`}
-            </div>
-
-            <div className="max-h-[50vh] overflow-y-auto">
-              <AnimatePresence mode="wait">
-                {query.trim() === '' ? (
-                  <motion.div
-                    key="empty"
-                    initial={{ opacity: 0 }}
-                    animate={{ opacity: 1 }}
-                    exit={{ opacity: 0 }}
-                    transition={{ duration: 0.12 * m }}
-                    className="flex justify-center px-4 py-5"
-                  >
-                    <StudyDrawing kind="search" className="h-14 w-14 opacity-60" />
-                  </motion.div>
-                ) : results.length === 0 ? (
-                  <motion.p
-                    key="none"
-                    initial={{ opacity: 0 }}
-                    animate={{ opacity: 1 }}
-                    exit={{ opacity: 0 }}
-                    transition={{ duration: 0.12 * m }}
-                    className="px-4 py-6 text-center text-sm text-ink-faint"
-                  >
-                    Nothing matches &ldquo;{deferredQuery}&rdquo;.
-                  </motion.p>
-                ) : (
-                  <PaletteResults
-                    ref={resultList}
-                    key="results"
-                    id="palette-listbox"
-                    role="listbox"
-                    initial={{ opacity: 0 }}
-                    animate={{ opacity: 1 }}
-                    exit={{ opacity: 0 }}
-                    transition={{ duration: 0.12 * m }}
-                    // Inset rounded rows, as in every other menu; 6px + 10px keeps the
-                    // text on the search field's 16px edge.
-                    className="p-1.5"
-                  >
-                    {results.map((hit, i) => {
-                      return (
-                        <li key={hitKey(hit)} role="presentation">
-                          <SearchResultOption
-                            index={i}
-                            hit={hit}
-                            query={deferredQuery}
-                            id={`palette-option-${i}`}
-                            selected={i === active}
-                            onSelect={() => setActive(i)}
-                            onOpen={() => go(i)}
-                          />
-                        </li>
-                      );
-                    })}
-                  </PaletteResults>
-                )}
-              </AnimatePresence>
-            </div>
-
-            {hasVisibleResults && limit !== undefined && allResults.length > limit && (
-              <div className="flex items-center justify-between gap-3 border-t border-line px-4 py-2 text-xs text-ink-faint">
-                <span>
-                  {results.length} of {allResults.length} results
-                </span>
-                <Link
-                  to={`/search?${new URLSearchParams({ q: query })}`}
-                  onClick={closeForNavigation}
-                  className="inline-flex min-h-11 items-center rounded-full px-3 text-sm text-accent-ink"
-                >
-                  See all results
-                </Link>
-              </div>
-            )}
-          </motion.div>
-        </motion.div>
-      }
-    </AnimatePresence>
+          )}
+        </div>
+      </div>
+    </div>
   );
 }

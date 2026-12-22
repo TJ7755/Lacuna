@@ -17,8 +17,22 @@ export interface QuestionSetHit {
   excerpt: string;
 }
 
+/** A destination or action of the app itself, as quick search lists it. */
+export interface PalettePage {
+  name: string;
+  /** Other words that find it. */
+  also: string;
+  key?: string;
+  to?: string;
+  run?: () => void;
+}
+
 export type SearchHit =
-  CourseContentHit | ScopedSearchResult | QuestionSetHit | { kind: 'help'; topic: HelpTopic };
+  | CourseContentHit
+  | ScopedSearchResult
+  | QuestionSetHit
+  | { kind: 'help'; topic: HelpTopic }
+  | { kind: 'page'; page: PalettePage };
 
 /** Keep media-only primary labels identical in rendering and relevance scoring. */
 export function cardMedia(front: string): { kind: 'audio' | 'image'; label: string } | null {
@@ -29,6 +43,8 @@ export function cardMedia(front: string): { kind: 'audio' | 'image'; label: stri
 
 export function hitPath(hit: SearchHit): string {
   switch (hit.kind) {
+    case 'page':
+      return hit.page.to ?? '';
     case 'help':
       return `/help#${hit.topic.id}`;
     case 'card':
@@ -46,6 +62,7 @@ export function hitPath(hit: SearchHit): string {
 }
 
 export function hitKey(hit: SearchHit): string {
+  if (hit.kind === 'page') return `page-${hit.page.name}`;
   if (hit.kind === 'help') return `help-${hit.topic.id}`;
   if (hit.kind === 'question-set') return `question-set-${hit.questionSet.id}`;
   const id =

@@ -2,46 +2,47 @@ import { expectAppDestination } from '../../../../../tests/helpers/expectAppDest
 import { fireEvent, render, screen } from '@testing-library/react';
 import { MemoryRouter, Routes, Route } from 'react-router-dom';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
+import { RoutePrefetchContext } from '../../routes/RoutePrefetchContext';
 import { CourseTabs } from './CourseTabs';
 
-const prefetchRoute = vi.hoisted(() => vi.fn());
-
-vi.mock('../../routes/prefetch', () => ({ prefetchRoute }));
+const prefetchRoute = vi.fn();
 
 function renderAt(path: string) {
   return render(
-    <MemoryRouter initialEntries={[path]}>
-      <Routes>
-        <Route path="/course/:courseId" element={<CourseTabs courseId="course-1" />} />
-        <Route path="/course/:courseId/cards" element={<CourseTabs courseId="course-1" />} />
-        <Route path="/course/:courseId/questions" element={<CourseTabs courseId="course-1" />} />
-        <Route path="/course/:courseId/analytics" element={<CourseTabs courseId="course-1" />} />
-        <Route path="/course/:courseId/settings" element={<CourseTabs courseId="course-1" />} />
-      </Routes>
-    </MemoryRouter>,
+    <RoutePrefetchContext value={prefetchRoute}>
+      <MemoryRouter initialEntries={[path]}>
+        <Routes>
+          <Route path="/course/:courseId" element={<CourseTabs courseId="course-1" />} />
+          <Route path="/course/:courseId/cards" element={<CourseTabs courseId="course-1" />} />
+          <Route path="/course/:courseId/questions" element={<CourseTabs courseId="course-1" />} />
+          <Route path="/course/:courseId/analytics" element={<CourseTabs courseId="course-1" />} />
+          <Route path="/course/:courseId/settings" element={<CourseTabs courseId="course-1" />} />
+        </Routes>
+      </MemoryRouter>
+    </RoutePrefetchContext>,
   );
 }
 
 describe('CourseTabs', () => {
   it('slides to another section with arrow keys', () => {
     renderAt('/course/course-1');
-    fireEvent.keyDown(screen.getByRole('link', { name: 'Path' }), { key: 'ArrowRight' });
-    expect(screen.getByRole('link', { name: 'Cards' })).toHaveAttribute('aria-current', 'page');
+    fireEvent.keyDown(screen.getByRole('link', { name: 'Lessons' }), { key: 'ArrowRight' });
+    expect(screen.getByRole('link', { name: 'Questions' })).toHaveAttribute('aria-current', 'page');
   });
 
   beforeEach(() => prefetchRoute.mockClear());
 
-  it('marks Path active on the course root route', () => {
+  it('marks Lessons active on the course root route', () => {
     renderAt('/course/course-1');
-    const active = screen.getByRole('link', { name: 'Path' });
+    const active = screen.getByRole('link', { name: 'Lessons' });
     expect(active).toHaveAttribute('aria-current', 'page');
     expect(screen.getByRole('link', { name: 'Cards' })).not.toHaveAttribute('aria-current');
   });
 
-  it('marks Cards active on the cards route (and not Path)', () => {
+  it('marks Cards active on the cards route (and not Lessons)', () => {
     renderAt('/course/course-1/cards');
     expect(screen.getByRole('link', { name: 'Cards' })).toHaveAttribute('aria-current', 'page');
-    expect(screen.getByRole('link', { name: 'Path' })).not.toHaveAttribute('aria-current');
+    expect(screen.getByRole('link', { name: 'Lessons' })).not.toHaveAttribute('aria-current');
   });
 
   it('marks Questions active on the questions route', () => {
@@ -49,15 +50,16 @@ describe('CourseTabs', () => {
     expect(screen.getByRole('link', { name: 'Questions' })).toHaveAttribute('aria-current', 'page');
   });
 
-  it('marks Progress active on the course analytics route, between Questions and Settings', () => {
+  it('marks Progress active on the course analytics route, between Cards and Settings', () => {
     renderAt('/course/course-1/analytics');
     const progress = screen.getByRole('link', { name: 'Progress' });
     expect(progress).toHaveAttribute('aria-current', 'page');
     expectAppDestination(progress, '/course/course-1/analytics');
     expect(screen.getAllByRole('link').map((link) => link.getAttribute('aria-label'))).toEqual([
-      'Path',
-      'Cards',
+      'Study',
+      'Lessons',
       'Questions',
+      'Cards',
       'Progress',
       'Settings',
     ]);
@@ -70,7 +72,7 @@ describe('CourseTabs', () => {
 
   it('points each tab link at the right course-scoped route', () => {
     renderAt('/course/course-1');
-    expectAppDestination(screen.getByRole('link', { name: 'Path' }), '/course/course-1');
+    expectAppDestination(screen.getByRole('link', { name: 'Lessons' }), '/course/course-1');
     expectAppDestination(screen.getByRole('link', { name: 'Cards' }), '/course/course-1/cards');
     expectAppDestination(
       screen.getByRole('link', { name: 'Questions' }),

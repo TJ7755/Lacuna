@@ -1,5 +1,8 @@
 import { StudyEntrance } from './StudyEntrance';
 import { Button } from '../ui/Button';
+import { StudyLeaveActions } from './StudyLeave';
+import { StudyNote } from './StudyNote';
+import { useStudyFrame } from './studyFrameContext';
 
 export function StudyFlowMessage({
   title,
@@ -10,6 +13,17 @@ export function StudyFlowMessage({
   detail: string;
   onExit: () => void;
 }) {
+  if (useStudyFrame())
+    return (
+      <>
+        <StudyLeaveActions onLeave={onExit} />
+        <StudyNote title={title} detail={detail}>
+          <Button variant="primary" size="lg" className="w-full max-w-md" onClick={onExit}>
+            Done
+          </Button>
+        </StudyNote>
+      </>
+    );
   return (
     <StudyEntrance>
       <div className="min-h-screen bg-paper pl-[max(1.5rem,env(safe-area-inset-left))] pr-[max(1.5rem,env(safe-area-inset-right))] pt-[max(2.5rem,calc(env(safe-area-inset-top)+1.5rem))] pb-[max(2.5rem,calc(env(safe-area-inset-bottom)+1.5rem))]">

@@ -25,7 +25,7 @@ export function StudyEntrance({
     if (!element || arrived.current) return;
     let stop: (() => void) | undefined;
     const reveal = () => {
-      if (!element.querySelector('main')) return false;
+      if (!element.querySelector('main, [data-study-main]')) return false;
       arrived.current = true;
       stop = revealPageParts(element, multiplier);
       releaseStudyCover();

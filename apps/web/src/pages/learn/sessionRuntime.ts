@@ -89,6 +89,9 @@ function practiceScopeKey(options: SessionRuntimeOptions): string {
   ]);
 }
 
+/** The most thinking time counted for a question first seen on the resting Study page. */
+const IDLE_THINKING_LIMIT_SEC = 20;
+
 /** Owns a single session, including acknowledged writes and completion. */
 export class SessionRuntime {
   constructor(private options: SessionRuntimeOptions) {
@@ -156,6 +159,14 @@ export class SessionRuntime {
   };
   private onPageReturn = () => {
     this.resumeFromBlur(performance.now());
+  };
+  /** A question left open before studying began would otherwise count as slow thinking. */
+  private settleTimer = (now: number) => {
+    this.resumeFromBlur(now);
+    if (!this.options.unstarted) return;
+    this.responsePresentation.limitElapsed(now, IDLE_THINKING_LIMIT_SEC);
+    // A time limit counts from the first answer, not from when the page was opened.
+    if (this.sessionStartMs > 0) this.sessionStartMs = now;
   };
   private resumeFromBlur = (now: number) => {
     if (!this.pausedByBlur) return;
@@ -1069,7 +1080,7 @@ export class SessionRuntime {
   private reveal = () => {
     if (this.phase === 'question') {
       const now = performance.now();
-      this.resumeFromBlur(now);
+      this.settleTimer(now);
       const card = this.current;
       this.responsePresentation.reveal(
         card
@@ -1086,7 +1097,7 @@ export class SessionRuntime {
   private revealRecitation = (lines: number) => {
     if (this.phase !== 'question') return;
     const now = performance.now();
-    this.resumeFromBlur(now);
+    this.settleTimer(now);
     this.responsePresentation.reveal(undefined, now, lines);
     this.phase = 'answer';
     this.options.distraction.setAnswerVisible(true);
@@ -1181,7 +1192,7 @@ export class SessionRuntime {
       t: machineMarked
         ? (() => {
             const now = performance.now();
-            this.resumeFromBlur(now);
+            this.settleTimer(now);
             return this.responsePresentation.elapsedSeconds(now);
           })()
         : this.responsePresentation.responseSeconds,

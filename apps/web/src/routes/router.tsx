@@ -115,9 +115,9 @@ function workspaceRoute(Component: ComponentType) {
 
 function courseAccessRoute(child: ReactNode, study = false) {
   return (
-    <LazyRoute animateArrival={!study}>
+    <PageLoadingBoundary animateArrival={!study} className={study ? 'h-full' : undefined}>
       <ArchivedCourseAccessGuard>{child}</ArchivedCourseAccessGuard>
-    </LazyRoute>
+    </PageLoadingBoundary>
   );
 }
 
@@ -162,6 +162,12 @@ export const router = createHashRouter([
           { path: 'help', element: lazyRoute(HelpPage) },
           { path: 'study', element: <Navigate to="/" replace /> },
           { path: 'course/:courseId', element: workspaceRoute(CoursePath) },
+          {
+            // The course's Study tab. It owns lesson and practice transitions, and stays
+            // mounted until the learner leaves.
+            path: 'course/:courseId/study',
+            element: courseAccessRoute(<CourseStudyFlow />, true),
+          },
           {
             path: 'course/:courseId/lesson/:lessonId',
             element: workspaceRoute(LessonView),
@@ -298,15 +304,6 @@ export const router = createHashRouter([
         path: '/course/:courseId/questions/learn',
         element: courseAccessRoute(
           isolatedRoute('the Question session', <QuestionLearnMode />),
-          true,
-        ),
-      },
-      {
-        // Persistent course conductor. It owns lesson/Practice transitions and
-        // remains mounted until the learner explicitly finishes the study period.
-        path: '/course/:courseId/study',
-        element: courseAccessRoute(
-          isolatedRoute('the course study flow', <CourseStudyFlow />),
           true,
         ),
       },

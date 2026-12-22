@@ -30,6 +30,14 @@ export class SessionResponsePresentation {
     this.timer = transitionResponseTimer(this.timer, event);
   }
 
+  /** Forgets time beyond `seconds`, for a question that was on show before studying began. */
+  limitElapsed(now: number, seconds: number) {
+    this.timer = {
+      ...this.timer,
+      startedAt: Math.max(this.timer.startedAt, now - seconds * 1000),
+    };
+  }
+
   reveal(input: AnswerResponse['input'], now: number, lines?: number) {
     this.input = input;
     this.timer = transitionResponseTimer(this.timer, { type: 'reveal', now, lines });

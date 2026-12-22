@@ -9,7 +9,6 @@ import {
   selectableAssessments,
 } from './courseProgress';
 import { makeCard, makeCourse, makeExamDate, makeLesson } from './path.testFixtures';
-import { buildStudyProgress } from './studyProgress';
 
 const NOW = 100 * MS_PER_DAY;
 
@@ -157,18 +156,6 @@ it('scopes the pool, lessons and forecast to one selected assessment', () => {
   ]);
   expect(report.forecast).toMatchObject({ kind: 'assessment', daysRemaining: 3 });
 
-  const handOff = buildStudyProgress({
-    ...input,
-    questionPractice: [],
-    questionScopeConceptIds: [],
-    dueReviewCardIds: new Set(),
-    availableLessonIds: new Set(['a', 'b']),
-    assessmentId: 'near',
-  }).exam;
-  expect(report.forecast.kind === 'assessment' && report.forecast.value).toBe(handOff?.value);
-  expect(report.forecast.kind === 'assessment' && report.forecast.securedCards).toBe(
-    handOff?.securedCards,
-  );
   expect(input).toEqual(before);
 });
 

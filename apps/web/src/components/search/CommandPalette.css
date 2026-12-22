@@ -1,0 +1,15 @@
+/* The panel's surface is its own layer, so it can grow out of the search button on its own. */
+.palette-skin {
+  position: absolute;
+  inset: 0;
+  border-radius: 26px;
+  background: hsl(var(--surface-raised));
+  box-shadow:
+    0 0 0 1px hsl(var(--line)),
+    0 20px 60px hsl(0 0% 0% / 0.27);
+  pointer-events: none;
+}
+.palette-skin[data-closing] {
+  z-index: 50;
+  position: fixed;
+}

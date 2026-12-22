@@ -15,8 +15,11 @@ function ownsKeyboardInput(target: EventTarget | null) {
   );
 }
 
-/** Capture before the shell so the page can claim shared keys such as "/". */
-export function usePageShortcuts(shortcuts: PageShortcuts) {
+/**
+ * Capture before the shell so the page can claim shared keys such as "/". The shell's own keys
+ * use `fallback`, so any page or control that wants one gets it first.
+ */
+export function usePageShortcuts(shortcuts: PageShortcuts, { fallback = false } = {}) {
   const ref = useRef(shortcuts);
   ref.current = shortcuts;
 
@@ -32,7 +35,7 @@ export function usePageShortcuts(shortcuts: PageShortcuts) {
       if (e.isTrusted) recordUsageAction('shortcut', 'shortcut');
       action();
     };
-    window.addEventListener('keydown', onKey, true);
-    return () => window.removeEventListener('keydown', onKey, true);
-  }, []);
+    window.addEventListener('keydown', onKey, !fallback);
+    return () => window.removeEventListener('keydown', onKey, !fallback);
+  }, [fallback]);
 }

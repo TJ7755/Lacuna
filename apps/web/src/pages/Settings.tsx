@@ -4,9 +4,7 @@ import { useLocation, useNavigate } from 'react-router-dom';
 import { m as motion } from 'motion/react';
 import { motionTransition } from '../components/ui/motion';
 import { Select } from '../components/ui/Select';
-import { useSidebarSettings } from '../state/sidebarSettings';
-import { cn } from '../components/ui/cn';
-import { NavItem } from '../components/layout/SidebarNavItem';
+import { SettingsNavItem } from './settings/SettingsNavItem';
 import {
   MoonIcon,
   ImageIcon,
@@ -106,7 +104,6 @@ function fragment(hash: string) {
 export function Settings() {
   const install = useInstallPrompt();
   const [motionSpeed] = useMotionSpeed();
-  const [sidebar] = useSidebarSettings();
   const { hash } = useLocation();
   const navigate = useNavigate();
   const frame = useRef<HTMLDivElement>(null);
@@ -179,21 +176,15 @@ export function Settings() {
       >
         <nav
           aria-label="Settings sections"
-          className={cn(
-            'sticky top-6 hidden max-h-[calc(100dvh-3rem)] flex-col overflow-y-auto p-1 @min-[740px]:flex',
-            !sidebar.compactMode && 'gap-0.5',
-          )}
+          className="sticky top-6 hidden max-h-[calc(100dvh-3rem)] flex-col gap-0.5 overflow-y-auto p-1 @min-[740px]:flex"
         >
           {available.map(({ id, Icon, label }) => (
-            <NavItem
+            <SettingsNavItem
               key={id}
               label={label}
               to={'#settings-group-' + id}
               icon={<Icon />}
-              collapsed={false}
-              compact={sidebar.compactMode}
               active={selected.id === id}
-              highlightGroup="settings"
             />
           ))}
         </nav>

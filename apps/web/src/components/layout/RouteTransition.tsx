@@ -22,7 +22,7 @@ function routeTransitionKey(pathname: string): string {
   if (pathname === '/welcome') return 'welcome';
   if (pathname === '/download') return 'download';
   if (
-    /^\/course\/[^/]+\/(?:study|learn|questions\/learn)$/.test(pathname) ||
+    /^\/course\/[^/]+\/(?:learn|questions\/learn)$/.test(pathname) ||
     /^\/lesson\/[^/]+\/learn$/.test(pathname)
   ) {
     return `focus:${pathname}`;

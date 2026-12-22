@@ -37,12 +37,12 @@ export function SearchResultOption({
       role="option"
       id={id}
       aria-selected={selected}
-      onMouseEnter={onSelect}
+      onMouseMove={selected ? undefined : onSelect}
       onFocus={onSelect}
       onClick={onOpen}
       className={
-        'flex min-h-11 w-full items-center gap-2.5 rounded-xl px-2.5 py-2.5 text-left transition-colors duration-150 active:bg-accent-soft ' +
-        (selected ? 'bg-accent-soft' : 'hover:bg-ink/5')
+        'flex min-h-11 w-full items-center gap-2.5 rounded-[18px] px-3.5 py-2 text-left active:bg-ink/10 ' +
+        (selected ? 'bg-ink/[0.07]' : 'hover:bg-ink/5')
       }
     >
       <SearchResultContent hit={hit} query={query} compact />

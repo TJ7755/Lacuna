@@ -1,25 +1,16 @@
-import { useCallback, useContext, useEffect, useRef, useState } from 'react';
-import {
-  AnimatePresence,
-  m as motion,
-  animate,
-  useIsPresent,
-  useMotionValue,
-  useTransform,
-} from 'motion/react';
-import { hapticMedium } from '../../utils/haptic';
+import { useCallback, useEffect, useLayoutEffect, useRef, useState } from 'react';
+import { AnimatePresence, m as motion } from 'motion/react';
 import type { Card, Grade, Occlusion } from '@lacuna/core/db/types';
 import { speedMultiplier, type MotionSpeed } from '../../state/motionSpeed';
 import type { AnswerStrictness } from '../../state/answerStrictness';
 import { cn } from '../../components/ui/cn';
-import { CheckIcon, CloseIcon } from '../../components/ui/icons';
 import type { LearnModeType, Phase } from './types';
 import { isAudioCardFront } from '../../media/audio';
 import { StudyCardFace } from './StudyCardFace';
 import type { TypedAnswerJudgement } from '../../components/markdown/typedAnswerFeedback';
 import { CardSizeMeasurements, useStableCardHeight } from './useStableCardHeight';
-import { scaledSpring } from '../../components/ui/motion';
-import { StudyCardMotionContext } from './studyCardMotion';
+import { useCardGestures } from './useCardGestures';
+import { SwipeCue } from './SwipeCue';
 
 // One quiet surface in every mode and phase: no outline and no tinted halo.
 const CARD_SURFACE_CLASS =
@@ -93,23 +84,18 @@ export function FlipCard({
   const m = motionMultiplier ?? speedMultiplier(motionSpeed);
   const isTyping = Boolean(isTypingCard);
   const staticFace = promptId !== undefined || phase === 'finished';
-  const [swipeHint, setSwipeHint] = useState<'left' | 'right' | null>(null);
   const audioCard = isAudioCardFront(card.front);
   const [showAudioFront, setShowAudioFront] = useState(false);
-  const swipeRef = useRef({
-    x: 0,
-    startX: 0,
-    startY: 0,
-    startOffset: 0,
-    pointerId: 0,
-    dragging: false,
-    axis: null as 'x' | 'y' | null,
+  const activate = useRef(() => {});
+  const gestures = useCardGestures({
+    phase,
+    blocked: menuOpen || editing || hintsOpen,
+    allowGrading: allowGradingGestures,
+    multiplier: m,
+    onTap: useCallback(() => activate.current(), []),
+    onAnswer,
   });
-  const selectionLenRef = useRef(0);
-  const containerRef = useRef<HTMLDivElement>(null);
-  const swipeThreshold = 60;
-  const isPresent = useIsPresent();
-  const committed = useRef(false);
+  const { containerRef } = gestures;
 
   const replayAudio = useCallback(() => {
     if (!audioCard || phase !== 'answer') return;
@@ -122,7 +108,7 @@ export function FlipCard({
       player.currentTime = 0;
       void player.play().catch(() => {});
     }
-  }, [audioCard, phase, showAudioFront]);
+  }, [audioCard, phase, showAudioFront, containerRef]);
 
   const activateFace = useCallback(() => {
     if (phase === 'question') onReveal();
@@ -134,7 +120,13 @@ export function FlipCard({
     }
   }, [phase, audioCard, isTouchMode, showAudioFront, onReveal, onHide]);
 
-  useEffect(() => setShowAudioFront(false), [card.id]);
+  useLayoutEffect(() => {
+    activate.current = activateFace;
+  }, [activateFace]);
+
+  useEffect(() => {
+    if (phase === 'question') setShowAudioFront(false);
+  }, [card.id, phase]);
 
   useEffect(() => {
     const onReplayKey = (event: KeyboardEvent) => {
@@ -163,127 +155,6 @@ export function FlipCard({
     window.addEventListener('keydown', onReplayKey);
     return () => window.removeEventListener('keydown', onReplayKey);
   }, [audioCard, phase, menuOpen, editing, hintsOpen, replayAudio]);
-
-  // Follow the pointer without spring lag; only an abandoned swipe springs back.
-  const localX = useMotionValue(0);
-  const sharedX = useContext(StudyCardMotionContext);
-  const swipeXMotion = sharedX ?? localX;
-  // Motion owns the continuous drag. React only changes which cue is shown.
-  const swipeOpacity = useTransform(swipeXMotion, (offset) =>
-    Math.min(1, Math.abs(offset) / swipeThreshold),
-  );
-  const resetSwipe = useCallback(() => {
-    if (m === 0) swipeXMotion.jump(0);
-    // Critically damped like the study controls' springs: snappy, settling without bounce.
-    else animate(swipeXMotion, 0, scaledSpring(m, 480, 2 * Math.sqrt(480)));
-    setSwipeHint(null);
-  }, [m, swipeXMotion]);
-  useEffect(() => () => swipeXMotion.stop(), [swipeXMotion]);
-
-  const handlePointerDown = useCallback(
-    (e: React.PointerEvent) => {
-      if (e.button > 0 || swipeRef.current.dragging || committed.current || !isPresent) return;
-      if ((e.target as Element).closest('audio, button, input, textarea, a')) return;
-      // Ignore swipes when any overlay is open.
-      if (menuOpen || editing || hintsOpen) return;
-      swipeXMotion.stop();
-      swipeRef.current = {
-        x: swipeXMotion.get(),
-        startOffset: swipeXMotion.get(),
-        startX: e.clientX,
-        startY: e.clientY,
-        dragging: true,
-        pointerId: e.pointerId,
-        axis: null,
-      };
-      selectionLenRef.current = window.getSelection()?.toString().length ?? 0;
-      containerRef.current?.setPointerCapture?.(e.pointerId);
-      setSwipeHint(null);
-    },
-    [menuOpen, editing, hintsOpen, isPresent, swipeXMotion],
-  );
-
-  const handlePointerMove = useCallback(
-    (e: React.PointerEvent) => {
-      if (!swipeRef.current.dragging || e.pointerId !== swipeRef.current.pointerId) return;
-      const dx = e.clientX - swipeRef.current.startX;
-      const dy = e.clientY - swipeRef.current.startY;
-      // Decide whether this is a horizontal swipe or a vertical scroll.
-      // Swipe-to-grade is only enabled during the answer phase, matching keyboard shortcuts.
-      if (!swipeRef.current.axis && Math.max(Math.abs(dx), Math.abs(dy)) > 8) {
-        swipeRef.current.axis = Math.abs(dx) > Math.abs(dy) ? 'x' : 'y';
-      }
-      if (!allowGradingGestures || swipeRef.current.axis !== 'x' || phase !== 'answer') return;
-      const offset = swipeRef.current.startOffset + dx;
-      swipeRef.current.x = offset;
-      swipeXMotion.set(offset);
-      const hint: 'left' | 'right' | null =
-        offset < -swipeThreshold / 2 ? 'left' : offset > swipeThreshold / 2 ? 'right' : null;
-      setSwipeHint(hint);
-    },
-    [allowGradingGestures, phase, swipeXMotion],
-  );
-
-  const handlePointerUp = useCallback(
-    (e: React.PointerEvent) => {
-      if (!swipeRef.current.dragging || e.pointerId !== swipeRef.current.pointerId) return;
-      containerRef.current?.releasePointerCapture?.(e.pointerId);
-      swipeRef.current.dragging = false;
-      const dx = swipeRef.current.x;
-      const axis = swipeRef.current.axis;
-      swipeRef.current.axis = null;
-      const velocity = swipeXMotion.getVelocity();
-      if (axis) {
-        const flick = Math.abs(dx) > 12 && Math.abs(velocity) > 650 && dx * velocity > 0;
-        if (
-          allowGradingGestures &&
-          axis === 'x' &&
-          (Math.abs(dx) > swipeThreshold || flick) &&
-          phase === 'answer'
-        ) {
-          committed.current = true;
-          hapticMedium();
-          // The shared transition carries swipe, button and keyboard grades off-screen.
-          void onAnswer(dx > 0, 'touch', velocity);
-        } else {
-          resetSwipe();
-        }
-      } else {
-        // It was a tap/click — flip the card unless the user selected text.
-        const selection = window.getSelection();
-        const selectionNow = selection?.toString().length ?? 0;
-        const selectionGrew = selectionNow > selectionLenRef.current;
-        const isInsideCard =
-          selection && containerRef.current
-            ? containerRef.current.contains(selection.anchorNode)
-            : false;
-        resetSwipe();
-        if (!selectionGrew || !isInsideCard) activateFace();
-      }
-    },
-    [allowGradingGestures, phase, activateFace, onAnswer, resetSwipe, swipeXMotion],
-  );
-
-  const handlePointerCancel = useCallback(
-    (e: React.PointerEvent) => {
-      if (committed.current || e.pointerId !== swipeRef.current.pointerId) return;
-      containerRef.current?.releasePointerCapture?.(e.pointerId);
-      swipeRef.current.dragging = false;
-      swipeRef.current.axis = null;
-      resetSwipe();
-    },
-    [resetSwipe],
-  );
-
-  // Safety net: clear any lingering swipe state when the card flips back to question.
-  useEffect(() => {
-    if (phase === 'question' && isPresent) {
-      committed.current = false;
-      setShowAudioFront(false);
-      swipeXMotion.jump(0);
-      setSwipeHint(null);
-    }
-  }, [phase, isPresent, swipeXMotion]);
 
   const displayedFront = !revealed || (phase !== 'finished' && showAudioFront);
   const surfaceClassName =
@@ -336,12 +207,15 @@ export function FlipCard({
         }
         className={cn('relative w-full', !staticFace && 'cursor-pointer')}
         style={{ transformStyle: 'preserve-3d', touchAction: 'pan-y' }}
-        onPointerDown={staticFace ? undefined : handlePointerDown}
-        onPointerMove={handlePointerMove}
-        onPointerUp={handlePointerUp}
-        onPointerCancel={handlePointerCancel}
+        {...gestures.handlers}
+        onPointerDown={staticFace ? undefined : gestures.handlers.onPointerDown}
         onKeyDown={(event) => {
-          if (event.target !== event.currentTarget || staticFace || committed.current || !isPresent)
+          if (
+            event.target !== event.currentTarget ||
+            staticFace ||
+            gestures.committed.current ||
+            !gestures.isPresent
+          )
             return;
           if (event.key !== 'Enter' && event.key !== ' ') return;
           event.preventDefault();
@@ -369,7 +243,7 @@ export function FlipCard({
             }}
             style={{
               transformOrigin: 'center center',
-              x: sharedX ? undefined : swipeXMotion,
+              x: gestures.ownsX ? gestures.x : undefined,
               height: stableHeight,
               minHeight:
                 stableHeight === undefined
@@ -379,25 +253,7 @@ export function FlipCard({
             className={cn('relative z-10 ' + surfaceClassName, CARD_SURFACE_CLASS)}
           >
             {/* Keep drag feedback attached to the card throughout the throw. */}
-            {swipeHint && (
-              <motion.div
-                aria-hidden="true"
-                className={cn(
-                  'pointer-events-none absolute top-3 flex items-center gap-1.5 rounded-full px-3 py-1 text-xs font-medium',
-                  swipeHint === 'right'
-                    ? 'left-4 bg-positive/10 text-positive'
-                    : 'right-4 bg-negative/10 text-negative',
-                )}
-                style={{ opacity: swipeOpacity }}
-              >
-                {swipeHint === 'right' ? (
-                  <CheckIcon width={14} height={14} />
-                ) : (
-                  <CloseIcon width={14} height={14} />
-                )}
-                {swipeHint === 'right' ? 'Yes' : 'No'}
-              </motion.div>
-            )}
+            <SwipeCue hint={gestures.hint} opacity={gestures.opacity} />
             {face(displayedFront ? 'front' : 'back')}
           </motion.div>
         </AnimatePresence>

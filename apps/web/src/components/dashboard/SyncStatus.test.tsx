@@ -30,11 +30,9 @@ describe('Today sync status', () => {
     expect(screen.queryByRole('button')).not.toBeInTheDocument();
   });
 
-  it('links healthy status to the existing sync destination using the existing labels', async () => {
+  it('says nothing while syncing is healthy', async () => {
     await renderStatus(paired);
-    const link = screen.getByRole('link', { name: 'Synced just now. Open sync' });
-    expect(link).toHaveAttribute('data-href', '/settings');
-    expect(link).toHaveTextContent('Synced just now');
+    expect(screen.queryByRole('link')).not.toBeInTheDocument();
   });
 
   it('keeps a first sync pending visibly labelled', async () => {
@@ -45,12 +43,12 @@ describe('Today sync status', () => {
   });
 
   it.each([
-    ['Network unavailable', paired, 'Synced just now'],
-    ['Conflict', paired, 'Synced just now'],
-    ['Passphrase required', { channelId: 'channel' }, 'Not yet synced'],
-  ])('keeps a stored error visible: %s', async (lastError, state, label) => {
+    ['Network unavailable', paired],
+    ['Conflict', paired],
+    ['Passphrase required', { channelId: 'channel' }],
+  ])('keeps a stored error visible: %s', async (lastError, state) => {
     await renderStatus({ ...state, lastError });
-    const link = screen.getByRole('link', { name: `${label}. Sync failed. Open sync` });
+    const link = screen.getByRole('link', { name: 'Sync failed. Open sync' });
     expect(link).toHaveAttribute('data-href', '/settings');
     expect(link).toHaveTextContent('Sync failed');
   });
@@ -68,7 +66,13 @@ describe('Today sync status', () => {
     await act(async () => {
       document.dispatchEvent(new Event('visibilitychange'));
     });
-    expect(screen.getByRole('link')).toHaveAccessibleName('Synced just now. Open sync');
+    expect(screen.queryByRole('link')).not.toBeInTheDocument();
+
+    vi.mocked(readSyncState).mockResolvedValue({ channelId: 'channel' });
+    await act(async () => {
+      await vi.advanceTimersByTimeAsync(5000);
+    });
+    expect(screen.getByRole('link')).toHaveTextContent('Not yet synced');
 
     vi.mocked(readSyncState).mockResolvedValue(undefined);
     await act(async () => {

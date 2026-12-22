@@ -1,9 +1,9 @@
 import { WebLink } from '../ui/WebLink';
-import { storedString } from '../../state/localSetting';
 import { ModalBackdrop } from '../ui/ModalBackdrop';
 import {
   lazy,
   Suspense,
+  useCallback,
   useContext,
   useEffect,
   useLayoutEffect,
@@ -22,7 +22,8 @@ import {
 } from '../../state/CourseNavigationData';
 import { scheduleIdlePrefetch } from '../../routes/idlePrefetch';
 import { useIdleRoutePrefetch } from '../../routes/useIdleRoutePrefetch';
-import { Sidebar } from './Sidebar';
+import { TodaySidebar } from './TodaySidebar';
+import { ImmersiveContext } from '../../state/immersive';
 import { Titlebar } from './Titlebar';
 import { useScrollMemory } from './scrollMemory';
 import { RouteTransitions } from './RouteTransitions';
@@ -32,16 +33,17 @@ import { QuickSearchPending } from './QuickSearchPending';
 import type { StudySheet as StudySheetComponent } from '../learn/StudySheet';
 import { StudySheetProvider, useStudySheetState } from '../learn/StudySheetContext';
 import { CourseSectionBar } from '../course/CourseSectionBar';
-import { courseIdFromPath } from '../course/courseSections';
+import { courseIdFromPath, ownsPageFrame } from '../course/courseSections';
 import { cn } from '../ui/cn';
 import { useCourseSectionSwipe } from '../course/useCourseSectionSwipe';
-import { CloseIcon, LacunaIcon } from '../ui/icons';
-import { scaledSpring } from '../ui/motion';
+import { LacunaIcon } from '../ui/icons';
+import { expandingActionSpring, scaledSpring } from '../ui/motion';
 import { useMotionSpeed, speedMultiplier } from '../../state/motionSpeed';
 import { consumeLandingArrival } from './LandingTransition';
 import { useFocusTrap } from '../../hooks/useFocusTrap';
 import { useMobileNavigationSwipe } from './useMobileNavigationSwipe';
 import { FinalExamLifecycleController } from '../course/FinalExamLifecycleController';
+import { listShareImports } from '../../shareLinks/linkStore';
 import { keyMatches, loadBindings } from '../../state/shortcutBindings';
 
 const CommandPalette = lazy(() =>
@@ -64,14 +66,13 @@ const KeyHints = lazy(() =>
   import('../ui/KeyHints').then(({ KeyHints }) => ({ default: KeyHints })),
 );
 
-const COLLAPSE_KEY = 'lacuna-sidebar-collapsed';
-const WIDE_DESKTOP_QUERY = '(min-width: 1280px)';
+const DESKTOP_QUERY = '(min-width: 1024px)';
 
 export function AppShell() {
   const { pathname } = useLocation();
   return (
     <CourseNavigationDataProvider>
-      <ShellCourseDataProvider includeDashboard={pathname === '/'}>
+      <ShellCourseDataProvider includeDashboard={pathname === '/analytics'}>
         <AppShellLayout />
       </ShellCourseDataProvider>
     </CourseNavigationDataProvider>
@@ -84,22 +85,8 @@ function AppShellLayout() {
   );
   const navigationCourses = useNavigationCourses();
   const backgroundCalculationsEnabled = useContext(BackgroundCalculationsEnabled);
-  const [collapsed, setCollapsed] = useState(() => storedString(COLLAPSE_KEY).read() === '1');
-
-  // Sync sidebar collapsed state across tabs.
-  useEffect(() => {
-    const onStorage = (e: StorageEvent) => {
-      if (e.key === COLLAPSE_KEY) {
-        setCollapsed(e.newValue === '1');
-      }
-    };
-    window.addEventListener('storage', onStorage);
-    return () => window.removeEventListener('storage', onStorage);
-  }, []);
+  const [immersive, setImmersive] = useState(false);
   const [mobileOpen, setMobileOpen] = useState(false);
-  const [wideDesktop, setWideDesktop] = useState(
-    () => window.matchMedia?.(WIDE_DESKTOP_QUERY).matches ?? true,
-  );
   const [paletteOpen, setPaletteOpen] = useState(false);
   const [hintsOpen, setHintsOpen] = useState(false);
   const [hintsLoaded, setHintsLoaded] = useState(false);
@@ -109,7 +96,7 @@ function AppShellLayout() {
       ? (navigationCourses ?? [])
           .filter((course) => !course.archived)
           .slice(0, 1)
-          .map((course) => `/course/${course.id}`)
+          .map((course) => `/course/${course.id}/study`)
       : [],
   );
   // Warm the Study preview so a first press opens it straight away, not on a loading label.
@@ -129,9 +116,7 @@ function AppShellLayout() {
   const titlebarRef = useRef<HTMLDivElement>(null);
   const bottomNavRef = useRef<HTMLDivElement>(null);
   const shellBodyRef = useRef<HTMLDivElement>(null);
-  const desktopSidebarRef = useRef<HTMLDivElement>(null);
   const mobileTriggerRef = useRef<HTMLButtonElement>(null);
-  const drawerReturnFocusRef = useRef<HTMLElement | null>(null);
   const mobileWasOpenRef = useRef(false);
   const paletteReturnFocusRef = useRef<HTMLElement | null>(null);
   const mobileDrawerRef = useFocusTrap(mobileOpen, {
@@ -144,36 +129,36 @@ function AppShellLayout() {
   const [arrivedFromLanding] = useState(() => consumeLandingArrival());
   const { onPointerDown, onPointerMove, onPointerUp, onPointerCancel, sectionDirection } =
     useCourseSectionSwipe();
+  // Courses that follow a share link check it for updates; each link limits how often.
+  const home = location.pathname === '/';
+  useEffect(() => {
+    if (listShareImports().length === 0 || navigator.onLine === false) return;
+    void import('../../shareLinks/polling')
+      .then(({ pollShareUpdates }) => pollShareUpdates())
+      .catch(() => {
+        // The next visit tries again.
+      });
+  }, [home]);
   // The section bar only exists inside a course, so only those pages need to clear it.
   const inCourse = courseIdFromPath(location.pathname) !== null;
+  const framed = ownsPageFrame(location.pathname);
   const studySheet = useStudySheetState();
   const mobileNavigationSwipe = useMobileNavigationSwipe({
     enabled: !mobileOpen && !paletteOpen && !hintsOpen && !studySheet.open,
     onOpen: () => setMobileOpen(true),
   });
 
-  // Narrow desktop windows retain the rail; its expansion opens the existing
-  // navigation overlay without shrinking the learner's content column.
+  // The list is always on show from here up, so a drawer left open has no purpose.
   useEffect(() => {
-    const query = window.matchMedia?.(WIDE_DESKTOP_QUERY);
+    const query = window.matchMedia?.(DESKTOP_QUERY);
     if (!query) return;
-    const onChange = (event: MediaQueryListEvent) => setWideDesktop(event.matches);
-    setWideDesktop(query.matches);
+    const onChange = () => {
+      if (query.matches) setMobileOpen(false);
+    };
+    onChange();
     query.addEventListener('change', onChange);
     return () => query.removeEventListener('change', onChange);
   }, []);
-
-  useEffect(() => {
-    if (wideDesktop) setMobileOpen(false);
-  }, [wideDesktop]);
-
-  // Debounce sidebar collapse writes so rapid toggles / drag-resize don't hammer localStorage.
-  useEffect(() => {
-    const id = window.setTimeout(() => {
-      storedString(COLLAPSE_KEY).write(collapsed ? '1' : '0');
-    }, 150);
-    return () => window.clearTimeout(id);
-  }, [collapsed]);
 
   // New pages start at the top; returning to a page puts it back where it was left.
   useScrollMemory(mainRef);
@@ -216,29 +201,38 @@ function AppShellLayout() {
   // trigger.
   useEffect(() => {
     if (mobileWasOpenRef.current && !mobileOpen && !paletteOpen) {
-      (drawerReturnFocusRef.current ?? mobileTriggerRef.current)?.focus();
+      mobileTriggerRef.current?.focus();
     }
     mobileWasOpenRef.current = mobileOpen;
   }, [mobileOpen, paletteOpen]);
 
-  // Global shortcuts: Ctrl/Cmd+K (quick search), / (content search), configured help key.
+  const openPalette = useCallback(() => {
+    paletteReturnFocusRef.current = mobileOpen
+      ? mobileTriggerRef.current
+      : document.activeElement instanceof HTMLElement
+        ? document.activeElement
+        : null;
+    setMobileOpen(false);
+    setPaletteOpen(true);
+  }, [mobileOpen]);
+
+  const showShortcuts = useCallback(() => {
+    setHintsLoaded(true);
+    setHintsOpen(true);
+  }, []);
+
+  // Global shortcuts: Ctrl/Cmd+K and / (quick search), configured help key.
   // Single-key shortcuts stay inert while typing so they never hijack a text field.
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => {
       if (e.defaultPrevented || e.isComposing) return;
       if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === 'k') {
         e.preventDefault();
-        if (!paletteOpen) {
-          paletteReturnFocusRef.current = mobileOpen
-            ? (drawerReturnFocusRef.current ?? mobileTriggerRef.current)
-            : document.activeElement instanceof HTMLElement
-              ? document.activeElement
-              : null;
-          setMobileOpen(false);
-        } else {
+        if (!paletteOpen) openPalette();
+        else {
+          setPaletteOpen(false);
           requestAnimationFrame(() => paletteReturnFocusRef.current?.focus());
         }
-        setPaletteOpen(!paletteOpen);
         return;
       }
       if (e.ctrlKey || e.metaKey || e.altKey || e.repeat) return;
@@ -257,12 +251,12 @@ function AppShellLayout() {
         setHintsOpen((v) => !v);
       } else if (e.key === '/') {
         e.preventDefault();
-        void navigate('/search');
+        openPalette();
       }
     };
     window.addEventListener('keydown', onKey);
     return () => window.removeEventListener('keydown', onKey);
-  }, [navigate, mobileOpen, paletteOpen]);
+  }, [openPalette, paletteOpen]);
 
   return (
     // Arriving from the landing page's Get Started transition, the shell
@@ -293,27 +287,17 @@ function AppShellLayout() {
         <Titlebar />
       </div>
       <div ref={shellBodyRef} className="relative flex flex-1 overflow-hidden">
-        {/* Desktop sidebar */}
-        <div
-          ref={desktopSidebarRef}
-          className="hidden md:block"
-          inert={mobileOpen}
-          aria-hidden={mobileOpen || undefined}
+        {/* The list of courses, put away while a session is under way. */}
+        <motion.div
+          className="absolute inset-y-0 left-0 z-10 hidden lg:block"
+          initial={false}
+          animate={{ x: immersive ? '-100%' : 0 }}
+          transition={expandingActionSpring(m)}
+          inert={immersive || mobileOpen}
+          aria-hidden={immersive || mobileOpen || undefined}
         >
-          <Sidebar
-            collapsed={!wideDesktop || collapsed}
-            onToggleCollapsed={() => {
-              if (wideDesktop) setCollapsed((c) => !c);
-              else {
-                drawerReturnFocusRef.current =
-                  desktopSidebarRef.current?.querySelector<HTMLButtonElement>(
-                    '[aria-label="Expand sidebar"]',
-                  ) ?? null;
-                setMobileOpen(true);
-              }
-            }}
-          />
-        </div>
+          <TodaySidebar onSearch={openPalette} />
+        </motion.div>
 
         {/* Mobile drawer */}
         <AnimatePresence>
@@ -330,10 +314,10 @@ function AppShellLayout() {
               </motion.div>
               <motion.div
                 ref={mobileDrawerRef}
-                className="absolute inset-y-0 left-0"
-                initial={motionEnabled ? { x: -280 } : false}
+                className="absolute inset-y-0 left-0 w-full md:w-[264px]"
+                initial={motionEnabled ? { x: '-100%' } : false}
                 animate={{ x: 0 }}
-                exit={motionEnabled ? { x: -280 } : undefined}
+                exit={motionEnabled ? { x: '-100%' } : undefined}
                 transition={scaledSpring(m, 260, 30)}
                 role="dialog"
                 aria-modal="true"
@@ -351,16 +335,11 @@ function AppShellLayout() {
                   onClick={() => setMobileOpen(false)}
                   aria-label="Close navigation"
                   title="Close navigation (Esc)"
-                  className="absolute right-3 top-[max(0.75rem,env(safe-area-inset-top))] z-30 flex h-11 w-11 items-center justify-center rounded-full text-ink-soft transition-colors hover:bg-ink/5 hover:text-ink active:bg-ink/10"
+                  className="absolute left-[calc(8px+env(safe-area-inset-left))] top-[calc(14px+env(safe-area-inset-top))] z-30 flex h-11 w-11 items-center justify-center rounded-full text-ink transition-colors hover:bg-ink/5 active:bg-ink/10"
                 >
-                  <CloseIcon width={18} height={18} />
+                  <ListBars />
                 </button>
-                <Sidebar
-                  collapsed={false}
-                  onToggleCollapsed={() => setMobileOpen(false)}
-                  toggleLabel="Close navigation"
-                  drawer
-                />
+                <TodaySidebar onSearch={openPalette} drawer />
               </motion.div>
             </MobileDrawerPresence>
           )}
@@ -370,35 +349,44 @@ function AppShellLayout() {
           ref={appContentRef}
           aria-hidden={mobileOpen || undefined}
           // Clear the floating desktop controls without pushing the sidebar down.
-          className={cn('flex min-w-0 flex-1 flex-col', floatingWindowControls && 'pt-8')}
+          className={cn(
+            'relative flex min-w-0 flex-1 flex-col',
+            // A page with its own column stays put when the list goes.
+            !framed && 'lg:pl-[calc(264px+env(safe-area-inset-left))]',
+            floatingWindowControls && 'pt-8',
+          )}
           style={{ touchAction: 'pan-y' }}
           {...mobileNavigationSwipe}
         >
           {/* Mobile top bar */}
-          <div className="flex items-center gap-2 bg-paper pb-1 pt-[max(0.5rem,env(safe-area-inset-top))] pl-[max(1rem,env(safe-area-inset-left))] pr-[max(1rem,env(safe-area-inset-right))] md:hidden">
+          <div
+            hidden={immersive}
+            className={cn(
+              'lg:hidden',
+              framed
+                ? 'absolute left-[calc(8px+env(safe-area-inset-left))] top-[calc(14px+env(safe-area-inset-top))] z-10'
+                : 'flex items-center gap-2 bg-paper pb-1 pt-[max(0.5rem,env(safe-area-inset-top))] pl-[max(0.5rem,env(safe-area-inset-left))] pr-[max(1rem,env(safe-area-inset-right))]',
+              immersive && 'hidden',
+            )}
+          >
             <button
               ref={mobileTriggerRef}
-              onClick={() => {
-                drawerReturnFocusRef.current = mobileTriggerRef.current;
-                setMobileOpen(true);
-              }}
+              onClick={() => setMobileOpen(true)}
               aria-label="Open navigation"
               className="flex h-11 w-11 items-center justify-center rounded-full text-ink transition-colors hover:bg-ink/5 active:bg-ink/10"
             >
-              <span className="flex flex-col gap-1">
-                <span className="block h-0.5 w-5 bg-current" />
-                <span className="block h-0.5 w-5 bg-current" />
-                <span className="block h-0.5 w-5 bg-current" />
-              </span>
+              <ListBars />
             </button>
-            <span className="flex items-center gap-2 font-brand text-lg font-medium leading-none tracking-tight">
-              <LacunaIcon
-                data-testid="mobile-brand-mark"
-                aria-hidden="true"
-                className="h-[18px] w-[18px] shrink-0"
-              />
-              <span>Lacuna</span>
-            </span>
+            {!framed && (
+              <span className="flex items-center gap-2 font-brand text-lg font-medium leading-none tracking-tight">
+                <LacunaIcon
+                  data-testid="mobile-brand-mark"
+                  aria-hidden="true"
+                  className="h-[18px] w-[18px] shrink-0"
+                />
+                <span>Lacuna</span>
+              </span>
+            )}
           </div>
 
           <main
@@ -408,8 +396,8 @@ function AppShellLayout() {
             // otherwise cover the last of the page's content.
             className={cn(
               'min-w-0 flex-1 overflow-y-auto overscroll-y-none outline-none',
-              'pl-[env(safe-area-inset-left)] pr-[env(safe-area-inset-right)] md:pl-0',
-              inCourse && 'pb-[calc(4.5rem+env(safe-area-inset-bottom))] sm:pb-0',
+              'pl-[env(safe-area-inset-left)] pr-[env(safe-area-inset-right)] lg:pl-0',
+              inCourse && !framed && 'pb-[calc(4.5rem+env(safe-area-inset-bottom))] sm:pb-0',
             )}
             style={{ touchAction: 'pan-y' }}
             onPointerDown={onPointerDown}
@@ -422,13 +410,15 @@ function AppShellLayout() {
                 value={backgroundCalculationsEnabled && !paletteOpen}
               >
                 <StudySheetProvider value={studySheet.value}>
-                  <RouteTransitions
-                    pathname={location.pathname}
-                    direction={sectionDirection}
-                    multiplier={m}
-                  >
-                    {outlet}
-                  </RouteTransitions>
+                  <ImmersiveContext.Provider value={setImmersive}>
+                    <RouteTransitions
+                      pathname={location.pathname}
+                      direction={sectionDirection}
+                      multiplier={m}
+                    >
+                      {outlet}
+                    </RouteTransitions>
+                  </ImmersiveContext.Provider>
                 </StudySheetProvider>
               </BackgroundCalculationsEnabled.Provider>
             </ErrorBoundary>
@@ -436,7 +426,7 @@ function AppShellLayout() {
         </div>
       </div>
       <div ref={bottomNavRef}>
-        <CourseSectionBar />
+        {!framed && <CourseSectionBar />}
         <AnimatePresence>
           {studySheet.open && studySheet.anchor && (
             <OverlayLoadBoundary label="Study options" onClose={studySheet.close}>
@@ -467,6 +457,7 @@ function AppShellLayout() {
             <CommandPalette
               open={paletteOpen}
               onClose={() => setPaletteOpen(false)}
+              onShortcuts={showShortcuts}
               returnFocusTarget={paletteReturnFocusRef}
             />
           </Suspense>
@@ -485,6 +476,16 @@ function AppShellLayout() {
         </OverlayLoadBoundary>
       )}
     </motion.div>
+  );
+}
+
+function ListBars() {
+  return (
+    <span className="list-bars" aria-hidden="true">
+      <i />
+      <i />
+      <i />
+    </span>
   );
 }
 

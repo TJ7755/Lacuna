@@ -18,11 +18,15 @@ const live = vi.hoisted(() => ({
 
 vi.mock('../state/useData', () => ({
   useAllCards: () => live.cards,
+  useDashboardForecastHistories: () => undefined,
   useAllReviewHistory: () => [],
   useAllSessionHistory: () => live.history,
 }));
 
-vi.mock('../state/useCourseData', () => ({ useCourses: () => live.courses }));
+vi.mock('../state/useCourseData', () => ({
+  useCourses: () => live.courses,
+  useCourseDashboardData: () => undefined,
+}));
 
 vi.mock('../components/analytics/useChartColours', () => ({
   useChartColours: () => ({

@@ -52,6 +52,11 @@ const IDLE: TypedAutoMark = { state: 'idle' };
 /** How long a mark stays visible before the card is dismissed with it, before motion scaling. */
 export const STUDY_VERDICT_HOLD_MS = 700;
 
+/** Highlights take reading, which motion speed does not change. */
+function highlightReadingMs(correct: boolean, expected: string): number {
+  return 1500 + (correct ? 0 : Math.min(45 * expected.length, 6500));
+}
+
 /** How long a submitted answer waits before it is marked, before motion scaling. */
 export const TYPED_AUTO_MARK_DELAY_MS = 500;
 
@@ -246,7 +251,11 @@ export function useTypedAutoMark({
       dismissAt.current = null;
       return;
     }
-    dismissAt.current ??= performance.now() + STUDY_VERDICT_HOLD_MS * Math.max(m, 0.3);
+    const hold =
+      mark.feedback && mark.expected !== undefined
+        ? highlightReadingMs(mark.correct, mark.expected)
+        : STUDY_VERDICT_HOLD_MS * Math.max(m, 0.3);
+    dismissAt.current ??= performance.now() + hold;
     if (holding) return;
     const timer = window.setTimeout(
       () =>

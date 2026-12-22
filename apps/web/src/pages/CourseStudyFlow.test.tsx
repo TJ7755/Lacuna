@@ -16,6 +16,7 @@ import type { CourseStudyFlowSnapshot, StudyFlowPracticeState } from '../course/
 import type { AssessmentPracticeOption } from '../course/assessmentPractice';
 import { defaultFsrsParameters, FSRS_VERSION } from '@lacuna/core/fsrs/params';
 import type { useCourseStudyFlow } from '../state/useCourseStudyFlow';
+import { useStudyFrame } from '../components/learn/studyFrameContext';
 import { CourseStudyFlow } from './CourseStudyFlow';
 import { LazyMotion, domAnimation } from 'motion/react';
 import { beginStudyTransition, LandingTransition } from '../components/layout/LandingTransition';
@@ -58,6 +59,7 @@ vi.mock('../state/useCourseStudyFlow', () => ({
 
 vi.mock('../hooks/PomodoroContext', () => ({
   PomodoroProvider: ({ children }: { children: React.ReactNode }) => children,
+  useOptionalPomodoroContext: () => null,
   usePomodoroFlowContext: () => ({
     breakPending: false,
     acceptBreak: mockAcceptBreak,
@@ -117,6 +119,7 @@ vi.mock('./LearnMode', () => ({
     onFlowExit: () => void;
     sessionId?: string;
   }) => {
+    const frame = useStudyFrame();
     seenLearnRequests.push(request);
     seenCompletions.push(onStepFinished);
     React.useEffect(() => {
@@ -127,7 +130,14 @@ vi.mock('./LearnMode', () => ({
         {studyHeading && <h1>{studyHeading}</h1>}
         <pre data-testid="learn-request">{JSON.stringify(request)}</pre>
         <span data-testid="learn-session">{sessionId}</span>
-        <button type="button" onClick={() => onStepFinished(summary(true))}>
+        <button
+          type="button"
+          onClick={() => {
+            // The first answer starts a session.
+            frame?.start();
+            onStepFinished(summary(true));
+          }}
+        >
           Complete step
         </button>
         <button type="button" onClick={() => onStepFinished(summary(false))}>
@@ -270,6 +280,9 @@ function choiceFlow(
   };
 }
 
+/** What the button to the next step can say. */
+const NEXT = /^(Next lesson: .+|More cards)$/;
+
 function renderFlow(entry = '/course/course-1/study') {
   return render(
     <MemoryRouter initialEntries={[entry]}>
@@ -278,6 +291,12 @@ function renderFlow(entry = '/course/course-1/study') {
       </Routes>
     </MemoryRouter>,
   );
+}
+
+/** A lesson or question waits for the learner to start it. */
+async function startFlow() {
+  renderFlow();
+  fireEvent.click(await screen.findByRole('button', { name: /^Start (lesson|questions)$/ }));
 }
 
 function request(): Record<string, unknown> {
@@ -304,7 +323,7 @@ beforeEach(() => {
 describe('CourseStudyFlow', () => {
   it('pauses planning during a committed step and resumes for the post-step generation', async () => {
     mockFlows = [flow({ kind: 'lesson', lessonId: 'lesson-1', label: 'Atomic structure' }, 0)];
-    renderFlow();
+    await startFlow();
     await screen.findByTestId('learn-request');
     await waitFor(() => expect(planningStates.at(-1)).toBe(false));
     fireEvent.click(screen.getByRole('button', { name: 'Complete step' }));
@@ -312,28 +331,31 @@ describe('CourseStudyFlow', () => {
     expect(screen.getByRole('button', { name: 'Continue' })).toBeDisabled();
     mockFlows[1] = flow({ kind: 'lesson', lessonId: 'lesson-2', label: 'Bonding' }, 1);
     act(() => mockFlowListeners.forEach((notify) => notify()));
-    fireEvent.click(await screen.findByRole('button', { name: /^Continue$/ }));
+    fireEvent.click(await screen.findByRole('button', { name: NEXT }));
     await waitFor(() => expect(request().lessonId).toBe('lesson-2'));
     expect(planningStates.at(-1)).toBe(false);
   });
 
-  it('keeps Exit available until the initial embedded LearnMode request is ready', async () => {
+  it('lets a chosen session be left while it is planned, then opens the planned step', async () => {
+    const chosen = renderFlow('/course/course-1/study?practiceNode=manual-1');
+    fireEvent.click(screen.getByRole('button', { name: 'Back' }));
+    expect(mockNavigate).toHaveBeenCalled();
+    chosen.unmount();
     renderFlow();
-    fireEvent.click(screen.getByRole('button', { name: 'Exit' }));
-    expect(mockNavigate).toHaveBeenCalledWith('/course/course-1', { state: { returning: true } });
 
     mockFlows[0] = flow({ kind: 'lesson', lessonId: 'lesson-1', label: 'Atomic structure' }, 0);
     act(() => mockFlowListeners.forEach((listener) => listener()));
 
     // No entry screen here: these flows offer a single way in, so the study flow
     // opens the only session directly. The planned step must be on the first
-    // paint — a later effect would flash "You are caught up" into Learn.
-    expect(screen.queryByRole('heading', { name: 'You are caught up' })).not.toBeInTheDocument();
+    // paint — a later effect would flash "Nothing due" into Learn.
+    expect(screen.queryByRole('heading', { name: 'Nothing due' })).not.toBeInTheDocument();
+    fireEvent.click(await screen.findByRole('button', { name: 'Start lesson' }));
     await screen.findByTestId('learn-request');
     expect(request()).toMatchObject({ kind: 'lesson', lessonId: 'lesson-1' });
   });
 
-  it('uses the mounted conductor Exit when a covered launch is waiting for its first plan', () => {
+  it('uses the mounted flow’s own way back when a covered launch is waiting for its first plan', () => {
     render(
       <LazyMotion features={domAnimation}>
         <LandingTransition />
@@ -348,11 +370,13 @@ describe('CourseStudyFlow', () => {
         cancelBeforeMount,
       ),
     );
-    renderFlow();
+    renderFlow('/course/course-1/study?practiceNode=manual-1');
     expect(readActiveStudyFlow()?.courseId).toBe('course-1');
-    fireEvent.click(screen.getByRole('button', { name: 'Exit' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Back' }));
     expect(readActiveStudyFlow()).toBeNull();
-    expect(mockNavigate).toHaveBeenCalledWith('/course/course-1', { state: { returning: true } });
+    expect(mockNavigate).toHaveBeenCalledWith('/course/course-1/study', {
+      state: { returning: true },
+    });
     expect(cancelBeforeMount).not.toHaveBeenCalled();
   });
 
@@ -364,15 +388,15 @@ describe('CourseStudyFlow', () => {
         nextPractice,
       ]),
     ];
-    renderFlow();
+    await startFlow();
     await screen.findByTestId('learn-request');
 
     fireEvent.click(screen.getByRole('button', { name: 'Complete step' }));
     expect(
-      await screen.findByRole('heading', { name: 'Card practice', level: 1 }),
+      await screen.findByRole('heading', { name: 'Atomic structure done' }),
     ).toBeInTheDocument();
     expect(screen.queryByText('Up next')).not.toBeInTheDocument();
-    fireEvent.click(screen.getByRole('button', { name: /^Continue$/ }));
+    fireEvent.click(screen.getByRole('button', { name: NEXT }));
 
     await waitFor(() =>
       expect(request()).toMatchObject({
@@ -393,21 +417,19 @@ describe('CourseStudyFlow', () => {
       flow({ kind: 'lesson', lessonId: 'lesson-2', label: 'Second lesson' }, 1),
       flow({ kind: 'lesson', lessonId: 'lesson-3', label: 'Third lesson' }, 2),
     ];
-    renderFlow();
+    await startFlow();
     await screen.findByTestId('learn-request');
     const outgoing = seenCompletions[seenCompletions.length - 1];
     act(() => {
       outgoing(summary(true));
       outgoing(summary(true));
     });
-    fireEvent.click(await screen.findByRole('button', { name: /^Continue$/ }));
+    fireEvent.click(await screen.findByRole('button', { name: NEXT }));
     await waitFor(() => expect(request()).toMatchObject({ kind: 'lesson', lessonId: 'lesson-2' }));
     act(() => outgoing(summary(true)));
     expect(request()).toMatchObject({ kind: 'lesson', lessonId: 'lesson-2' });
     fireEvent.click(screen.getByRole('button', { name: 'Complete step' }));
-    expect(
-      await screen.findByRole('heading', { name: 'Third lesson', level: 1 }),
-    ).toBeInTheDocument();
+    expect(await screen.findByRole('heading', { name: 'Second lesson done' })).toBeInTheDocument();
   });
 
   it('keeps the same Learn instance mounted across contiguous quiet Practice', async () => {
@@ -424,7 +446,7 @@ describe('CourseStudyFlow', () => {
     expect(screen.getByTestId('learn-request')).toBe(current);
     expect(learnMounts).toBe(1);
     expect(screen.getByRole('button', { name: 'Exit flow' })).toBeEnabled();
-    expect(screen.queryByRole('button', { name: /^Continue$/ })).not.toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: NEXT })).not.toBeInTheDocument();
 
     mockFlows[1] = flow(
       { kind: 'practice', nodeKey: 'auto-2', mode: 'curricular', label: 'Practice' },
@@ -435,7 +457,7 @@ describe('CourseStudyFlow', () => {
 
     await waitFor(() => expect(request()).toMatchObject({ nodeKey: 'auto-2' }));
     expect(learnMounts).toBe(1);
-    expect(screen.queryByRole('button', { name: /^Continue$/ })).not.toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: NEXT })).not.toBeInTheDocument();
   });
 
   it.each(['Clear step', 'Reach review goal', 'Pause step'])(
@@ -449,12 +471,12 @@ describe('CourseStudyFlow', () => {
       await screen.findByTestId('learn-request');
       fireEvent.click(screen.getByRole('button', { name: stop }));
       const review = await screen.findByRole('button', {
-        name: stop === 'Pause step' ? 'Resume' : /^Continue$/,
+        name: stop === 'Pause step' ? 'Resume' : 'More cards',
       });
       expect(screen.queryByTestId('learn-request')).not.toBeInTheDocument();
       expect(learnMounts).toBe(1);
       expect(
-        screen.queryByRole('button', { name: 'Review earlier material' }),
+        screen.queryByRole('button', { name: 'Review earlier cards' }),
       ).not.toBeInTheDocument();
       fireEvent.click(review);
       await waitFor(() => expect(request()).toMatchObject({ mode: 'catch-up' }));
@@ -469,13 +491,11 @@ describe('CourseStudyFlow', () => {
       flow({ kind: 'lesson', lessonId: 'lesson-1', label: 'Current lesson' }, 0),
       nextCatchUp,
     ];
-    renderFlow();
+    await startFlow();
     await screen.findByTestId('learn-request');
     fireEvent.click(screen.getByRole('button', { name: 'Complete step' }));
-    const next = await screen.findByRole('button', { name: /^Continue$/ });
-    expect(
-      screen.queryByRole('button', { name: 'Review earlier material' }),
-    ).not.toBeInTheDocument();
+    const next = await screen.findByRole('button', { name: NEXT });
+    expect(screen.queryByRole('button', { name: 'Review earlier cards' })).not.toBeInTheDocument();
     fireEvent.click(next);
     await waitFor(() => expect(request()).toMatchObject({ mode: 'catch-up' }));
   });
@@ -491,7 +511,7 @@ describe('CourseStudyFlow', () => {
 
     await screen.findByRole('heading', { name: 'Other due reviews' });
     expect(request()).toMatchObject({ mode: 'recurring' });
-    expect(screen.queryByRole('button', { name: /^Continue$/ })).not.toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: NEXT })).not.toBeInTheDocument();
 
     fireEvent.click(screen.getByRole('button', { name: 'Clear step' }));
 
@@ -526,7 +546,7 @@ describe('CourseStudyFlow', () => {
 
     fireEvent.click(screen.getByRole('button', { name: 'Reach review goal' }));
 
-    expect(await screen.findByRole('button', { name: /^Continue$/ })).toBeEnabled();
+    expect(await screen.findByRole('button', { name: NEXT })).toBeEnabled();
     expect(screen.queryByTestId('learn-request')).not.toBeInTheDocument();
   });
 
@@ -539,9 +559,9 @@ describe('CourseStudyFlow', () => {
 
     fireEvent.click(await screen.findByRole('button', { name: 'Reach review limit' }));
 
-    expect(await screen.findByRole('heading', { name: 'Bonding' })).toBeInTheDocument();
-    expect(screen.getByText('Daily review limit reached')).toBeInTheDocument();
-    fireEvent.click(screen.getByRole('button', { name: /^Continue$/ }));
+    expect(await screen.findByRole('button', { name: 'Next lesson: Bonding' })).toBeInTheDocument();
+    expect(screen.getByText('Daily limit reached')).toBeInTheDocument();
+    fireEvent.click(screen.getByRole('button', { name: NEXT }));
     await waitFor(() => expect(request()).toMatchObject({ lessonId: 'lesson-2' }));
   });
 
@@ -567,7 +587,7 @@ describe('CourseStudyFlow', () => {
       label: 'Practise cells',
     };
     mockFlows = [flow(question, 0), flow(question, 0)];
-    renderFlow();
+    await startFlow();
     fireEvent.click(await screen.findByRole('button', { name: 'Complete question cells' }));
     expect(
       screen.queryByRole('button', { name: 'Complete question cells' }),
@@ -575,16 +595,16 @@ describe('CourseStudyFlow', () => {
     expect(screen.queryByTestId('learn-request')).not.toBeInTheDocument();
     mockFlows[1] = flow({ kind: 'lesson', lessonId: 'lesson-2', label: 'Next lesson' }, 1);
     act(() => mockFlowListeners.forEach((listener) => listener()));
-    expect(await screen.findByRole('img', { name: '1 of 2 marks' })).toBeInTheDocument();
+    expect(await screen.findByText('1 of 2 marks')).toBeInTheDocument();
     expect(screen.queryByTestId('learn-request')).not.toBeInTheDocument();
-    fireEvent.click(await screen.findByRole('button', { name: 'Continue' }));
+    fireEvent.click(await screen.findByRole('button', { name: NEXT }));
     await waitFor(() => expect(request()).toMatchObject({ kind: 'lesson', lessonId: 'lesson-2' }));
     expect(learnMounts).toBe(1);
   });
 
   it('keeps Continue disabled while the next planner generation is pending', async () => {
     mockFlows = [flow({ kind: 'lesson', lessonId: 'lesson-1', label: 'Atomic structure' }, 0)];
-    renderFlow();
+    await startFlow();
     await screen.findByTestId('learn-request');
 
     fireEvent.click(screen.getByRole('button', { name: 'Complete step' }));
@@ -599,39 +619,7 @@ describe('CourseStudyFlow', () => {
       mockFlowListeners.forEach((listener) => listener());
     });
 
-    expect(await screen.findByRole('button', { name: 'Continue' })).toBeEnabled();
-  });
-
-  it('waits for fresh progress after pausing without blocking Resume', async () => {
-    const step: StudyFlowStep = { kind: 'lesson', lessonId: 'lesson-1', label: 'Cells' };
-    const stale = flow(step, 0);
-    stale.progress = {
-      fsrs: {
-        newCards: 0,
-        learningCards: 0,
-        reviewCards: 4,
-        dueCards: 4,
-        totalCards: 4,
-        meanStability: 2,
-        recallNow: 0.8,
-      },
-      priorities: [],
-    };
-    mockFlows = [stale, stale];
-    renderFlow();
-    fireEvent.click(await screen.findByRole('button', { name: 'Pause step' }));
-    expect(await screen.findByRole('button', { name: 'Resume' })).toBeEnabled();
-    expect(
-      screen.queryByRole('region', { name: 'Progress and priorities' }),
-    ).not.toBeInTheDocument();
-    mockFlows[1] = {
-      ...stale,
-      generation: 1,
-      progress: { ...stale.progress, fsrs: { ...stale.progress.fsrs, dueCards: 3 } },
-    };
-    act(() => mockFlowListeners.forEach((listener) => listener()));
-    const panel = await screen.findByRole('region', { name: 'Progress and priorities' });
-    expect(panel).toHaveTextContent('3cards due');
+    expect(await screen.findByRole('button', { name: NEXT })).toBeEnabled();
   });
 
   it('resumes the same step when the embedded session is incomplete', async () => {
@@ -639,11 +627,11 @@ describe('CourseStudyFlow', () => {
       flow({ kind: 'lesson', lessonId: 'lesson-1', label: 'Atomic structure' }, 0),
       flow({ kind: 'lesson', lessonId: 'lesson-2', label: 'Bonding' }, 1),
     ];
-    renderFlow();
+    await startFlow();
     await screen.findByTestId('learn-request');
 
     fireEvent.click(screen.getByRole('button', { name: 'Pause step' }));
-    expect(await screen.findByText('Step paused')).toBeInTheDocument();
+    expect(await screen.findByText('Paused')).toBeInTheDocument();
     fireEvent.click(screen.getByRole('button', { name: 'Resume' }));
 
     await waitFor(() => expect(request()).toMatchObject({ kind: 'lesson', lessonId: 'lesson-1' }));
@@ -741,7 +729,7 @@ describe('CourseStudyFlow', () => {
       label: 'Atomic structure',
     };
     mockFlows = [choiceFlow(lessonStep, 0, [option])];
-    renderFlow();
+    await startFlow();
 
     // An overlapping assessment no longer diverts this route: the sheet offered the
     // revision option before entry, so arriving here means the curriculum was chosen.
@@ -781,28 +769,28 @@ describe('CourseStudyFlow', () => {
       }),
     );
     fireEvent.click(screen.getByRole('button', { name: 'Complete step' }));
-    fireEvent.click(await screen.findByRole('button', { name: /^Continue$/ }));
+    fireEvent.click(await screen.findByRole('button', { name: NEXT }));
 
     // Not retained as a preference: what follows is the curriculum's next step rather
     // than another round of revision.
     await waitFor(() => expect(request()).toMatchObject({ kind: 'lesson', lessonId: 'lesson-2' }));
   });
 
-  it('clears the active flow and returns to the course when finished', async () => {
+  it('clears the active flow and comes back to rest on the next step when finished', async () => {
     mockFlows = [
       flow({ kind: 'lesson', lessonId: 'lesson-1', label: 'Atomic structure' }, 0),
       flow({ kind: 'lesson', lessonId: 'lesson-2', label: 'Bonding' }, 1),
     ];
-    renderFlow();
+    await startFlow();
     await screen.findByTestId('learn-request');
     await waitFor(() => expect(localStorage.getItem('lacuna.activeStudyFlow')).not.toBeNull());
 
     fireEvent.click(screen.getByRole('button', { name: 'Complete step' }));
-    fireEvent.click(await screen.findByRole('button', { name: 'Finish for now' }));
+    fireEvent.click(await screen.findByRole('button', { name: 'Courses' }));
 
     expect(localStorage.getItem('lacuna.activeStudyFlow')).toBeNull();
-    // Opened directly, so it falls back to the course as a return.
-    expect(mockNavigate).toHaveBeenCalledWith('/course/course-1', { state: { returning: true } });
+    expect(await screen.findByRole('button', { name: 'Start lesson' })).toBeEnabled();
+    expect(mockNavigate).not.toHaveBeenCalled();
   });
 
   it('moves through a manual Practice transition without leaving the conductor', async () => {
@@ -820,7 +808,7 @@ describe('CourseStudyFlow', () => {
     expect(sessionId).toBeTruthy();
 
     fireEvent.click(screen.getByRole('button', { name: 'Complete step' }));
-    fireEvent.click(await screen.findByRole('button', { name: /^Continue$/ }));
+    fireEvent.click(await screen.findByRole('button', { name: NEXT }));
 
     await waitFor(() => expect(request()).toMatchObject({ kind: 'lesson', lessonId: 'lesson-2' }));
     expect(screen.getByTestId('learn-session')).toHaveTextContent(sessionId!);

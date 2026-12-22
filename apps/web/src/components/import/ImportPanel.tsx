@@ -26,6 +26,7 @@ import { countOf } from '../../utils/plural';
 import { CourseLibraryPicker, type LibraryBrowseState } from './CourseLibraryPicker';
 import { ShareLinkImport } from './ShareLinkImport';
 import type { LibraryCourse } from '../../library/catalogue';
+import { IMPORT_FILES } from './importFiles';
 import { onboardingDestination } from '../../onboarding/onboardingState';
 
 type Source = 'library' | 'class' | 'lacuna' | 'anki' | 'text';
@@ -47,11 +48,19 @@ const sources = [
   },
 ] as const;
 
+function sourceOf(file: File): Source {
+  if (/\.lacuna$/i.test(file.name)) return 'lacuna';
+  return /\.apkg$/i.test(file.name) ? 'anki' : 'text';
+}
+
 export function ImportPanel({
   onClose,
   onBusyChange,
+  initialFile,
 }: {
   onClose?: () => void;
+  /** A file already chosen opens its own steps at once. */
+  initialFile?: File;
   onBusyChange?: (busy: boolean) => void;
 }) {
   const [motionSpeed] = useMotionSpeed();
@@ -65,10 +74,12 @@ export function ImportPanel({
     onBusyChange?.(busy);
   }, [busy, onBusyChange]);
   const [params] = useSearchParams();
-  const [source, setSource] = useState<Source | null>(() => (params.has('join') ? 'class' : null));
+  const [source, setSource] = useState<Source | null>(() =>
+    initialFile ? sourceOf(initialFile) : params.has('join') ? 'class' : null,
+  );
   const [classCode, setClassCode] = useState('');
   const [classError, setClassError] = useState<string | null>(null);
-  const [file, setFile] = useState<File>();
+  const [file, setFile] = useState(initialFile);
   // Each choice gets its own token, so a late import from an earlier choice, or from a closed
   // panel, never navigates.
   const [libraryCourse, setLibraryCourse] = useState<{
@@ -144,11 +155,7 @@ export function ImportPanel({
   function chooseFile(next: File | undefined) {
     if (!next) return;
     setFile(next);
-    const nextSource = /\.lacuna$/i.test(next.name)
-      ? 'lacuna'
-      : /\.apkg$/i.test(next.name)
-        ? 'anki'
-        : 'text';
+    const nextSource = sourceOf(next);
     returnSource.current = nextSource;
     setSource(nextSource);
   }
@@ -264,7 +271,7 @@ export function ImportPanel({
                       type="file"
                       hidden
                       aria-label="Import file"
-                      accept=".lacuna,.apkg,.csv,.tsv,.txt,.json,.md,.markdown"
+                      accept={IMPORT_FILES}
                       onChange={(event) => {
                         chooseFile(event.target.files?.[0]);
                         event.target.value = '';

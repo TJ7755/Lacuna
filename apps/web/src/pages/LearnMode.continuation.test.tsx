@@ -7,6 +7,7 @@ import { ToastProvider } from '../components/ui/Toast';
 import { createCourse, createLesson, createLessonCard } from '../db/repository';
 import { db } from '../db/schema';
 import { ThemeProvider } from '../state/ThemeContext';
+import { ShellCourseDataProvider } from '../state/ShellCourseData';
 import { AccentProvider } from '../state/AccentContext';
 import type * as MotionSpeedModule from '../state/motionSpeed';
 import type * as CourseStudyFlowModule from '../state/useCourseStudyFlow';
@@ -73,43 +74,44 @@ async function answerManually() {
   fireEvent.click(await screen.findByRole('button', { name: 'Yes' }));
 }
 
+/** One bar is one card; a done bar was answered today. */
+function bars() {
+  const all = [...document.querySelectorAll('.card-strip[data-live] > i')];
+  return { all: all.length, done: all.filter((bar) => bar.matches('[data-state="done"]')).length };
+}
+
 describe('embedded report continuation', () => {
-  it.each([
-    { reviews: 12, segmented: true },
-    { reviews: 100, segmented: false },
-  ])(
-    'keeps reviewing a pool of $reviews cards without a hand-off',
-    async ({ reviews, segmented }) => {
-      const course = await dueCourse(reviews);
-      render(
-        <LazyMotion features={domAnimation}>
-          <ThemeProvider>
-            <AccentProvider>
-              <ToastProvider>
-                <MemoryRouter initialEntries={[`/course/${course.id}/study`]}>
+  it('keeps reviewing one pool of cards without a hand-off', async () => {
+    const course = await dueCourse(12);
+    render(
+      <LazyMotion features={domAnimation}>
+        <ThemeProvider>
+          <AccentProvider>
+            <ToastProvider>
+              <MemoryRouter initialEntries={[`/course/${course.id}/study`]}>
+                <ShellCourseDataProvider>
                   <Routes>
                     <Route path="/course/:courseId/study" element={<CourseStudyFlow />} />
                   </Routes>
-                </MemoryRouter>
-              </ToastProvider>
-            </AccentProvider>
-          </ThemeProvider>
-        </LazyMotion>,
-      );
-      const progress = await screen.findByRole('progressbar', { name: 'Session progress' });
-      expect(progress.querySelectorAll('[data-session-card-status]')).toHaveLength(
-        segmented ? reviews : 0,
-      );
-      for (let index = 0; index < 10; index += 1) {
-        await answerManually();
-        await waitFor(async () => expect(await db.reviewHistory.count()).toBe(index + 1));
-      }
-      await screen.findByText(/^show answer$/i, { selector: 'button' }, { timeout: 1500 });
-      expect(screen.getByRole('progressbar', { name: 'Session progress' })).toBe(progress);
-      expect(progress).toHaveAttribute('aria-valuetext', `10 of ${reviews} reviews complete`);
-      expect(await db.reviewHistory.count()).toBe(10);
-    },
-  );
+                </ShellCourseDataProvider>
+              </MemoryRouter>
+            </ToastProvider>
+          </AccentProvider>
+        </ThemeProvider>
+      </LazyMotion>,
+    );
+    await screen.findByText(/^show answer$/i, { selector: 'button' });
+    await waitFor(() => expect(bars()).toEqual({ all: 12, done: 0 }));
+    let strip: Element | null = null;
+    for (let index = 0; index < 11; index += 1) {
+      await answerManually();
+      await waitFor(async () => expect(await db.reviewHistory.count()).toBe(index + 1));
+      strip ??= document.querySelector('.card-strip[data-live]');
+    }
+    await screen.findByText(/^show answer$/i, { selector: 'button' }, { timeout: 1500 });
+    await waitFor(() => expect(bars()).toEqual({ all: 12, done: 11 }));
+    expect(document.querySelector('.card-strip[data-live]')).toBe(strip);
+  });
 
   it('hands a real due-review Learn session back to CourseStudyFlow', async () => {
     motionMultiplier = 1;
@@ -153,9 +155,9 @@ describe('embedded report continuation', () => {
     expect(reports).toEqual([]);
     holdPlanner = false;
     view.rerender(flow());
-    await screen.findByRole('button', { name: 'Finish for now' });
+    await screen.findByRole('heading', { name: 'Done for today' });
     expect(screen.queryByRole('main', { name: 'Session report' })).not.toBeInTheDocument();
-    await waitFor(() => expect(document.querySelector('[data-study-entrance]')).toBeNull());
+    await waitFor(() => expect(document.querySelector('[data-study-card-id]')).toBeNull());
     observer.disconnect();
     expect(reports).toEqual([]);
     expect(await db.reviewHistory.count()).toBe(1);
@@ -181,7 +183,7 @@ describe('embedded report continuation', () => {
     await answerManually();
     await waitFor(() => expect(onStepFinished).toHaveBeenCalledOnce());
     await screen.findByRole('heading', { name: 'Goal reached.' });
-    expect(screen.queryByRole('button', { name: 'Undo last answer' })).not.toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: 'Undo' })).not.toBeInTheDocument();
     const before = await Promise.all([
       db.cards.toArray(),
       db.reviewHistory.toArray(),
@@ -259,11 +261,6 @@ describe('embedded report continuation', () => {
         dueCard.id,
       ),
     );
-    const progress = screen.getByRole('progressbar', { name: 'Session progress' });
-    const statuses = () =>
-      Array.from(progress.querySelectorAll('[data-session-card-status]'), (segment) =>
-        segment.getAttribute('data-session-card-status'),
-      );
     const entrance = document.querySelector('[data-study-entrance]');
     expect(entrance).not.toBeNull();
 
@@ -279,11 +276,8 @@ describe('embedded report continuation', () => {
     expect(document.querySelector('[data-study-entrance]')).toBe(entrance);
     expect(await db.reviewHistory.count()).toBe(1);
 
-    expect(statuses()).toEqual(['correct', 'current']);
-    expect(progress).toHaveAttribute('aria-valuetext', '1 of 2 reviews complete');
-
     // Undo stays available for the final answer of the previous Card practice step.
-    const undoButton = screen.getByRole('button', { name: 'Undo last answer' });
+    const undoButton = screen.getByRole('button', { name: 'Undo' });
     expect(undoButton).toBeEnabled();
     fireEvent.click(undoButton);
 
@@ -295,8 +289,6 @@ describe('embedded report continuation', () => {
     );
     await waitFor(async () => expect(await db.reviewHistory.count()).toBe(0));
 
-    expect(statuses()).toEqual(['current']);
-
     // Let the planner settle before checking the result of the replacement answer.
     fireEvent.click(await screen.findByText(/^show answer$/i, { selector: 'button' }));
     fireEvent.click(await screen.findByRole('button', { name: 'No' }));
@@ -307,8 +299,6 @@ describe('embedded report continuation', () => {
       ),
     );
     expect(await db.reviewHistory.count()).toBe(1);
-    expect(screen.getByRole('progressbar')).toBe(progress);
-    expect(statuses()).toEqual(['wrong', 'current']);
     await answerManually();
     await waitFor(async () => expect(await db.reviewHistory.count()).toBe(2));
   });
@@ -397,7 +387,7 @@ describe('embedded report continuation', () => {
       expect(await db.reviewHistory.count()).toBe(20);
 
       // Undo on card 21 still restores card 20 across the in-memory block boundary.
-      fireEvent.click(screen.getByRole('button', { name: 'Undo last answer' }));
+      fireEvent.click(screen.getByRole('button', { name: 'Undo' }));
       await waitFor(() =>
         expect(document.querySelector('[data-study-card-id]')).toHaveAttribute(
           'data-study-card-id',

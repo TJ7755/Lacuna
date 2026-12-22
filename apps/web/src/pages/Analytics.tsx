@@ -27,6 +27,7 @@ import {
 import { predictionAccuracySeries } from '../fsrs/calibration';
 import { CourseComparison } from '../components/analytics/CourseComparison';
 import { ReviewHeatmap } from '../components/dashboard/ReviewHeatmap';
+import { ForecastSection } from '../components/dashboard/ForecastSection';
 import { MusicSummaryCard } from '../components/dashboard/MusicSummaryCard';
 import { PillToggleGroup } from '../components/cards/PillToggleGroup';
 import { FadeInView } from '../components/ui/FadeInView';
@@ -160,6 +161,8 @@ export function Analytics() {
         </h1>
         <PillToggleGroup label="Period" value={period} onChange={setPeriod} options={PERIODS} />
       </Rise>
+
+      <ForecastSection />
 
       <Rise index={1}>
         <KpiRow
@@ -359,7 +362,7 @@ export function Analytics() {
         </FadeInView>
 
         <FadeInView y={12} className={`${CELL} lg:col-span-2`}>
-          <MusicSummaryCard variant="progress" />
+          <MusicSummaryCard />
         </FadeInView>
       </div>
     </div>

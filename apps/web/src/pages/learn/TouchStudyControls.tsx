@@ -8,7 +8,7 @@ import { hapticLight, hapticMedium } from '../../utils/haptic';
 import { StudyGradeButton, type StudyGradeFeedback } from './StudyGradeButton';
 import type { AutoMark, Phase } from './types';
 
-const ACTION = 'h-14 rounded-xl';
+const ACTION = 'h-14 rounded-full';
 
 export function TouchStudyControls({
   phase,

@@ -32,17 +32,12 @@ function useMusicSnapshot(): MusicSnapshot | null {
   return snapshot;
 }
 
-/** Compact Lacuna-native Music FSRS summary shown on Today (Dashboard) and Progress (Analytics). */
-export function MusicSummaryCard({ variant = 'today' }: { variant?: 'today' | 'progress' }) {
+/** Compact Lacuna-native Music FSRS summary shown on Progress. */
+export function MusicSummaryCard() {
   const snapshot = useMusicSnapshot();
   if (!snapshot) return null;
 
   const { stats, settings } = snapshot;
-  // On Today, keep the dashboard calm until the learner has either reviewed a Music skill or set a Music exam date.
-  if (variant === 'today' && stats.reviewedSkills === 0 && !settings.examDate) {
-    return null;
-  }
-
   const mastery = stats.totalSkills > 0 ? stats.masteredTotal / stats.totalSkills : 0;
   const daysToExam =
     settings.examDate && settings.examDate > Date.now()

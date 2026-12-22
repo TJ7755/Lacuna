@@ -6,7 +6,6 @@ import { useCourseConceptPractice } from '../state/useCourseConceptPractice';
 import { resolveSpecificationStudyScope } from '../course/specificationStudyScope';
 import { STUDY_REVIEW_BLOCK_SIZE } from '../course/studyFlowPlanner';
 import { PageLoading } from '../components/ui/PageLoadingBoundary';
-import { StudyExitHeader } from '../components/learn/StudyExitHeader';
 import { StudyFlowMessage } from '../components/learn/StudyFlowMessage';
 import { StudyQuestionStep } from '../components/learn/StudyQuestionStep';
 import { resolveCourseSessionSelection } from './learn/sessionPool';
@@ -107,12 +106,7 @@ export function SpecificationStudyFlow({
     (recallFinished && records.generation !== refreshKey) ||
     (!questionEntry && practice === undefined && (recallFinished || recallStarted === false))
   )
-    return (
-      <div className="min-h-dvh bg-paper">
-        <StudyExitHeader onExit={leave} />
-        <PageLoading />
-      </div>
-    );
+    return <PageLoading />;
   if (!entry)
     return (
       <StudyFlowMessage

@@ -1,7 +1,7 @@
 import { COURSE_PAGE_FRAME } from './coursePageLayout';
 import { useCourse } from '../../state/useCourseData';
 import { CoursePageNavigation } from './CoursePageNavigation';
-import { COURSE_SECTIONS, matchCourseSection } from './courseSections';
+import { COURSE_SECTIONS, isCourseHome } from './courseSections';
 import { useLayoutEffect, useRef, useState } from 'react';
 import { useIdleRoutePrefetch } from '../../routes/useIdleRoutePrefetch';
 
@@ -16,10 +16,10 @@ export function useCourseTitleInView(pathname: string): boolean {
   // Entering a course on Path, its heading is usually still loading. Keep the name out
   // of the bar until the page shows whether it has one, so it does not appear only to
   // vanish. Returning to Path keeps the name there until the heading takes it over.
-  const [inView, setInView] = useState(() => matchCourseSection(pathname)?.index === 0);
+  const [inView, setInView] = useState(() => isCourseHome(pathname));
   useLayoutEffect(() => {
     if (pathname !== entered.current) moved.current = true;
-    const pending = !moved.current && matchCourseSection(pathname)?.index === 0;
+    const pending = !moved.current && isCourseHome(pathname);
     setInView(pending);
     if (typeof IntersectionObserver === 'undefined') return;
     const observer = new IntersectionObserver(([entry]) => setInView(entry.isIntersecting));

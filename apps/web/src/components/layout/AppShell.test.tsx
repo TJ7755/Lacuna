@@ -8,22 +8,11 @@ const mediaQueryState = vi.hoisted(() => ({
   motionMultiplier: 0,
 }));
 
-vi.mock('./Sidebar', () => ({
-  Sidebar: ({
-    onToggleCollapsed,
-    toggleLabel = 'Toggle navigation',
-    collapsed,
-  }: {
-    onToggleCollapsed: () => void;
-    toggleLabel?: string;
-    collapsed: boolean;
-  }) => (
-    <aside data-collapsed={collapsed || undefined}>
-      <button type="button" data-sidebar-close onClick={onToggleCollapsed} aria-label={toggleLabel}>
-        {toggleLabel}
-      </button>
-      <a href="#/search">Search content</a>
-    </aside>
+vi.mock('./TodaySidebar', () => ({
+  TodaySidebar: ({ onSearch }: { onSearch: () => void }) => (
+    <button type="button" onClick={onSearch}>
+      Search
+    </button>
   ),
 }));
 
@@ -40,6 +29,9 @@ vi.mock('../../state/useSearchData', () => ({
 vi.mock('../ui/KeyHints', () => ({
   KeyHints: ({ open }: { open: boolean }) =>
     open ? <div role="dialog" aria-label="Keyboard shortcuts" /> : null,
+}));
+vi.mock('../../state/ThemeContext', () => ({
+  useTheme: () => ({ resolvedTheme: 'dark', toggleTheme: vi.fn() }),
 }));
 vi.mock('./LandingTransition', () => ({ consumeLandingArrival: () => false }));
 vi.mock('../../state/motionSpeed', () => ({
@@ -84,7 +76,7 @@ beforeEach(() => {
   vi.spyOn(window, 'matchMedia').mockImplementation((query) => ({
     matches:
       query === '(prefers-reduced-motion: reduce)' ||
-      (query === '(max-width: 767px)' && mediaQueryState.mobileViewport),
+      (query === '(max-width: 1023px)' && mediaQueryState.mobileViewport),
     media: query,
     onchange: null,
     addListener: vi.fn(),
@@ -203,17 +195,14 @@ describe('AppShell mobile navigation', () => {
     expect(screen.queryByRole('dialog', { name: 'Navigation' })).not.toBeInTheDocument();
   });
 
-  it.each([
-    ['the close button', (dialog: HTMLElement) => dialog.querySelector('[data-mobile-close]')],
-    ['the sidebar toggle', (dialog: HTMLElement) => dialog.querySelector('[data-sidebar-close]')],
-  ])('returns focus to the trigger after %s closes the drawer', (_label, findClose) => {
+  it('returns focus to the trigger after the close button closes the drawer', () => {
     renderShell();
     const trigger = screen.getByRole('button', { name: 'Open navigation' });
     trigger.focus();
     fireEvent.click(trigger);
 
     const dialog = screen.getByRole('dialog', { name: 'Navigation' });
-    const close = findClose(dialog);
+    const close = dialog.querySelector('[data-mobile-close]');
     expect(close).not.toBeNull();
     fireEvent.click(close!);
 
@@ -248,7 +237,7 @@ describe('AppShell mobile navigation', () => {
     fireEvent.click(navigationTrigger);
 
     const navigation = screen.getByRole('dialog', { name: 'Navigation' });
-    const quickSearch = within(navigation).getByRole('link', { name: 'Search content' });
+    const quickSearch = within(navigation).getByRole('button', { name: 'Search' });
     quickSearch.focus();
     fireEvent.keyDown(quickSearch, { key: 'k', ctrlKey: true });
 

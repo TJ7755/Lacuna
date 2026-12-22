@@ -62,21 +62,6 @@ vi.mock('../state/inputMode', () => ({
   useInputMode: () => ['auto', vi.fn()],
   useIsTouchMode: () => false,
 }));
-vi.mock('../state/sidebarSettings', () => ({
-  FOOTER_NAV: new Set(['share', 'settings', 'help', 'music']),
-  DEFAULT_NAV_ITEMS: [],
-  useSidebarSettings: () => [
-    {
-      showDueCounts: true,
-      compactMode: false,
-      navItems: [
-        { id: 'dashboard', label: 'Dashboard', visible: true },
-        { id: 'search', label: 'Search', visible: true },
-      ],
-    },
-    vi.fn(),
-  ],
-}));
 vi.mock('../state/finalExamLifecycle', () => ({
   useAfterFinalExamPolicy: () => ['ask', vi.fn()],
 }));
@@ -227,19 +212,14 @@ describe('Settings', () => {
   it('keeps the controls accessible under their respective sections', async () => {
     renderSettings();
     await openSection('Layout');
-    for (const name of [
-      'Show course hover details',
-      'Compact mode',
-      'Show Dashboard',
-      'Show Search entry',
-    ]) {
+    for (const name of ['Show cards due', 'Show bars']) {
       expect(screen.getByRole('switch', { name })).toBeInTheDocument();
     }
     expect(
       screen.getByRole('heading', { level: 4, name: 'Course progress metric' }),
     ).toBeInTheDocument();
     await openSection('Study behaviour');
-    expect(screen.queryByRole('switch', { name: 'Compact mode' })).not.toBeInTheDocument();
+    expect(screen.queryByRole('switch', { name: 'Show bars' })).not.toBeInTheDocument();
     expect(screen.getByRole('switch', { name: 'Manual four-point grading' })).toBeInTheDocument();
     expect(screen.getByRole('switch', { name: 'Auto-start breaks' })).toBeInTheDocument();
     expect(

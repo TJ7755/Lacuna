@@ -1,0 +1,321 @@
+/* One column that stays put while the list of courses comes and goes beside it. */
+.study-page {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  height: 100%;
+  width: min(760px, 100% - 40px);
+  margin-inline: auto;
+  padding: 14px 0 max(20px, env(safe-area-inset-bottom));
+}
+@media (min-width: 1024px) {
+  .study-page {
+    width: min(760px, 100% - 264px - 64px);
+    margin-left: max(264px + 32px, 50% - 380px);
+    padding: 24px 0 max(56px, env(safe-area-inset-bottom));
+  }
+}
+@media (min-width: 1024px) and (max-height: 640px) {
+  .study-page {
+    padding-bottom: 24px;
+  }
+}
+.study-page-head {
+  display: flex;
+  flex: none;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 6px 12px;
+  min-height: 44px;
+  margin-bottom: 20px;
+}
+.study-page-head h1 {
+  min-width: 0;
+  overflow: hidden;
+  font:
+    600 1.3125rem/1.3 'Instrument Sans',
+    sans-serif;
+  letter-spacing: -0.01em;
+  text-overflow: ellipsis;
+}
+/* The button that opens the list sits over this corner on narrow screens. */
+@media (max-width: 1023px) {
+  .study-page:not([data-started]) h1 {
+    padding-left: max(0px, 58px - max(20px, (100vw - 760px) / 2));
+  }
+}
+@media (max-width: 639px) {
+  .study-page-head {
+    margin-bottom: 14px;
+  }
+  .study-page:not([data-started]) h1 {
+    display: flex;
+    width: 100%;
+    min-height: 44px;
+    align-items: center;
+  }
+}
+.study-acts {
+  display: flex;
+  align-items: center;
+  margin-left: auto;
+  margin-right: -16px;
+}
+.study-chart {
+  display: block;
+  flex: none;
+}
+.study-body {
+  position: relative;
+  display: grid;
+  flex: 1;
+  min-height: 0;
+  grid-template: minmax(0, 1fr) / minmax(0, 1fr);
+}
+.study-body > div {
+  min-height: 0;
+}
+
+/* Work with a layout of its own takes the whole page. */
+.study-page[data-bare] {
+  width: 100%;
+  margin: 0;
+  padding: 0;
+}
+.study-page[data-bare] > :is(.study-page-head, .study-chart) {
+  display: none;
+}
+.study-page[data-bare] > .study-body {
+  overflow-y: auto;
+}
+
+/* Focus mode keeps the layout, so nothing jumps when the controls return. */
+.study-page:has(.study-session[data-focus]) > :is(.study-page-head, .study-chart) {
+  visibility: hidden;
+}
+
+/* The words being studied. */
+.study-words {
+  flex: 1;
+  min-height: 0;
+  margin-inline: -20px;
+  overflow: hidden auto;
+  overscroll-behavior: contain;
+  padding: clamp(20px, 11vh, 110px) 20px 16px;
+}
+.study-words-face {
+  touch-action: pan-y;
+}
+.study-words-face [data-study-face] {
+  flex: none;
+  max-width: none;
+  margin: 0;
+  text-align: left;
+}
+.study-question [data-study-face],
+.study-line {
+  font:
+    600 2.125rem/1.2 'Instrument Sans',
+    sans-serif;
+  letter-spacing: -0.02em;
+  text-wrap: pretty;
+}
+.study-question[data-length='medium'] [data-study-face] {
+  font-size: 1.5rem;
+  line-height: 1.3;
+  letter-spacing: -0.01em;
+}
+.study-question[data-length='long'] [data-study-face] {
+  font-size: 1.1875rem;
+  font-weight: 500;
+  line-height: 1.5;
+  letter-spacing: 0;
+}
+.study-question .prose-lacuna,
+.study-answer .prose-lacuna {
+  line-height: inherit;
+}
+.study-answer {
+  margin-top: 24px;
+  animation: study-answer-in calc(0.16s * var(--study-motion, 1)) both;
+}
+.study-answer [data-study-face] {
+  font-size: 1.375rem;
+  line-height: 1.45;
+}
+@keyframes study-answer-in {
+  from {
+    opacity: 0;
+  }
+}
+.study-words-face :is(img, video, canvas) {
+  max-height: 46vh;
+  max-width: 100%;
+  object-fit: contain;
+}
+.study-words-face .prose-lacuna img {
+  margin-inline: 0;
+}
+.study-words-face audio {
+  width: min(100%, 360px);
+  margin-top: 20px;
+}
+@media (max-width: 639px) {
+  .study-words {
+    padding-top: 24px;
+  }
+  .study-question [data-study-face],
+  .study-line {
+    font-size: 1.625rem;
+  }
+  .study-answer {
+    margin-top: 16px;
+  }
+  .study-answer [data-study-face] {
+    font-size: 1.1875rem;
+  }
+}
+
+/* Answered words leave at once: their copy is already on its way to the strip. */
+.study-words-face[data-departing] {
+  visibility: hidden;
+}
+.study-words-face[data-arriving] {
+  animation: study-words-in calc(0.2s * var(--study-motion, 1)) calc(0.1s * var(--study-motion, 1))
+    cubic-bezier(0.16, 1, 0.3, 1) both;
+}
+@keyframes study-words-in {
+  from {
+    opacity: 0;
+    transform: translateY(8px);
+  }
+}
+.study-flight {
+  position: fixed;
+  z-index: 60;
+  margin: 0;
+  pointer-events: none;
+  will-change: transform;
+  transition: color 0.2s ease-in;
+}
+.study-flight[data-correct] * {
+  color: inherit;
+}
+.study-flight[data-correct] {
+  color: color-mix(in srgb, hsl(var(--accent)) 75%, hsl(var(--ink)));
+}
+
+/* A typed answer, read and marked in place. The marks say it, so the verdict is only spoken. */
+.study-answer .prose-lacuna > div:first-child:has([aria-label='Submitted response']) {
+  align-items: flex-start;
+}
+.study-answer .typed-verdict {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+}
+.study-answer [aria-label='Submitted response'] {
+  width: fit-content;
+  margin-bottom: 0;
+  font-size: 1.375rem;
+  line-height: 1.45;
+  transform-origin: left top;
+}
+.study-answer [data-typed-answer],
+.study-answer [aria-label='Submitted response'] ~ * {
+  margin-top: 12px;
+}
+.study-answer [data-kind='wrong'] {
+  text-decoration: line-through 2px hsl(var(--negative));
+}
+.study-answer [data-typed-checking] {
+  visibility: hidden;
+  animation: none;
+}
+.study-answer [aria-label='Submitted response']:has(+ [data-typed-checking]) {
+  color: transparent;
+  background: linear-gradient(
+      100deg,
+      hsl(var(--ink)) 35%,
+      hsl(var(--ink-faint)) 50%,
+      hsl(var(--ink)) 65%
+    )
+    100% 0 / 300% 100%;
+  background-clip: text;
+  animation: study-reading 1.2s linear infinite;
+}
+@keyframes study-reading {
+  to {
+    background-position: 0 0;
+  }
+}
+
+/* A message in place of a question: the same words, then the way on. */
+.study-note {
+  display: flex;
+  flex-direction: column;
+  height: 100%;
+  min-height: 0;
+}
+.study-note > :first-child {
+  flex: 1;
+  min-height: 0;
+  overflow-y: auto;
+  padding-top: clamp(28px, 11vh, 110px);
+}
+.study-note p {
+  margin-top: 24px;
+  font-size: 1.375rem;
+  line-height: 1.45;
+}
+.study-note-actions {
+  display: grid;
+  flex: none;
+  gap: 6px;
+  justify-items: center;
+}
+.study-note-more {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+}
+@media (max-width: 639px) {
+  .study-note > :first-child {
+    padding-top: 24px;
+  }
+  .study-note p {
+    margin-top: 16px;
+    font-size: 1.1875rem;
+  }
+}
+
+.study-page .study-controls input {
+  border-radius: 24px;
+  padding-inline: 20px;
+  font-size: 1.125rem;
+}
+.study-page .study-controls {
+  margin-top: 16px;
+}
+/* The words leave the box at once, because they are already on their way up. */
+.study-page .study-controls [inert] input {
+  color: transparent;
+  transition: none;
+}
+/* A leaving answer box is taller than the buttons that follow, which keep to the bottom. */
+.study-page .study-controls .self-start {
+  align-self: end;
+}
+@media (prefers-reduced-motion: reduce) {
+  .study-answer,
+  .study-words-face[data-arriving] {
+    animation: none;
+  }
+  .study-answer [aria-label='Submitted response']:has(+ [data-typed-checking]) {
+    color: hsl(var(--ink-faint));
+    animation: none;
+  }
+}

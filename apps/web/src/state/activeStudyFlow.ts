@@ -63,18 +63,37 @@ export function readActiveStudyFlow(): ActiveStudyFlowIdentity | null {
   }
 }
 
+/** The identity a flow would use, without recording that it has begun. */
+export function proposeStudyFlow(
+  courseId: string,
+  now: number = Date.now(),
+): ActiveStudyFlowIdentity | null {
+  const stored = readActiveStudyFlow();
+  if (stored?.courseId === courseId) return stored;
+  return parseIdentity({ courseId, sessionId: makeId(), startedAt: now, lastActiveAt: now });
+}
+
+/** Records that this flow is under way, so a reload resumes the same sitting. */
+export function saveActiveStudyFlow(
+  identity: ActiveStudyFlowIdentity,
+  now: number = Date.now(),
+): void {
+  try {
+    storedString(STORAGE_KEY).write(
+      JSON.stringify({ ...identity, lastActiveAt: Math.max(now, identity.startedAt) }),
+    );
+  } catch {
+    // The flow remains usable without device-local resume state.
+  }
+}
+
 export function startActiveStudyFlow(
   courseId: string,
   now: number = Date.now(),
   sessionId: string = makeId(),
 ): ActiveStudyFlowIdentity | null {
   const identity = parseIdentity({ courseId, sessionId, startedAt: now, lastActiveAt: now });
-  if (!identity) return null;
-  try {
-    storedString(STORAGE_KEY).write(JSON.stringify(identity));
-  } catch {
-    // The flow remains usable without device-local resume state.
-  }
+  if (identity) saveActiveStudyFlow(identity, now);
   return identity;
 }
 

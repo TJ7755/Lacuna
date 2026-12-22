@@ -54,7 +54,7 @@ describe('useCourseSectionSwipe', () => {
 
     await waitFor(() =>
       expect(document.querySelector('[data-testid="location"]')).toHaveTextContent(
-        '/course/abc/cards',
+        '/course/abc/questions',
       ),
     );
     expect(capture.setPointerCapture).toHaveBeenCalledWith(1);

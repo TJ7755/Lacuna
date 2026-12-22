@@ -1,6 +1,5 @@
-import { fireEvent, render, screen, within } from '@testing-library/react';
-import { beforeEach, describe, expect, it, vi } from 'vitest';
-import { DEFAULT_NAV_ITEMS, type SidebarSettings } from '../../state/sidebarSettings';
+import { fireEvent, render, screen } from '@testing-library/react';
+import { beforeEach, expect, it, vi } from 'vitest';
 import { SidebarSection } from './SidebarSection';
 
 vi.mock('../../state/motionSpeed', () => ({
@@ -9,43 +8,14 @@ vi.mock('../../state/motionSpeed', () => ({
 }));
 
 const key = 'lacuna.sidebarSettings';
-const savedNav = () => (JSON.parse(localStorage.getItem(key)!) as SidebarSettings).navItems;
+beforeEach(() => localStorage.removeItem(key));
 
-describe('Sidebar navigation ordering', () => {
-  beforeEach(() => localStorage.removeItem(key));
-
-  it('persists ordering and keeps boundary actions disabled', () => {
-    render(<SidebarSection />);
-    expect(screen.getByRole('button', { name: 'Move Today up' })).toBeDisabled();
-    fireEvent.click(screen.getByRole('button', { name: 'Move Today down' }));
-    expect(
-      savedNav()
-        .map((item) => item.id)
-        .slice(0, 2),
-    ).toEqual(['search', 'dashboard']);
-    expect(screen.getByRole('button', { name: 'Move Today up' })).toBeEnabled();
-    fireEvent.click(screen.getByRole('button', { name: 'Reset to defaults' }));
-    expect(savedNav()).toEqual(DEFAULT_NAV_ITEMS);
-  });
-
-  it('reorders only within the rendered groups and keeps Settings available', () => {
-    render(<SidebarSection />);
-    expect(screen.getByRole('button', { name: 'Move Share up' })).toBeDisabled();
-    expect(screen.getByRole('button', { name: 'Move Progress down' })).toBeDisabled();
-    const settings = screen.getByRole('switch', { name: 'Show Settings' });
-    expect(settings).toBeDisabled();
-    expect(settings).toHaveAttribute('aria-checked', 'true');
-    fireEvent.click(screen.getByRole('button', { name: 'Move Share down' }));
-    const more = screen.getByRole('group', { name: 'More' });
-    expect(
-      within(more)
-        .getAllByRole('switch')
-        .map((item) => item.getAttribute('aria-label')),
-    ).toEqual(['Show Settings', 'Show Share', 'Show Help', 'Show Music']);
-    expect(
-      savedNav()
-        .filter((item) => ['share', 'settings', 'help', 'music'].includes(item.id))
-        .map((item) => item.id),
-    ).toEqual(['settings', 'share', 'help', 'music']);
+it('saves what each course in the list shows', () => {
+  render(<SidebarSection />);
+  fireEvent.click(screen.getByRole('switch', { name: 'Show cards due' }));
+  fireEvent.click(screen.getByRole('switch', { name: 'Show bars' }));
+  expect(JSON.parse(localStorage.getItem(key)!)).toEqual({
+    showDueCounts: false,
+    compactMode: true,
   });
 });

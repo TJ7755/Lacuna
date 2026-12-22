@@ -24,6 +24,9 @@ interface CompletionUndoToast {
   show: () => void;
 }
 
+/** How long the last answer waits for an Undo before the session closes. */
+const FINAL_UNDO_MS = 6000;
+
 export function useLearnAnswerFeedback({
   answer,
   undoLast,
@@ -37,6 +40,7 @@ export function useLearnAnswerFeedback({
   typedAnswer,
   verifyTypedRecall,
   quietCardPractice,
+  framed = false,
 }: {
   answer: Session['answer'];
   undoLast: Session['undoLast'];
@@ -50,6 +54,8 @@ export function useLearnAnswerFeedback({
   typedAnswer: string;
   verifyTypedRecall: boolean;
   quietCardPractice?: boolean;
+  /** The page shows the answer landing and keeps Undo in view, so neither needs a notice. */
+  framed?: boolean;
 }) {
   const [gradeFeedback, setGradeFeedback] = useState<StudyGradeFeedback>();
   const cardTransitionRef = useRef<StudyCardTransitionHandle>(null);
@@ -66,9 +72,11 @@ export function useLearnAnswerFeedback({
   const undoInFlightRef = useRef(false);
   const completionInFlightRef = useRef(false);
   const completionUndoToastRef = useRef<CompletionUndoToast | null>(null);
+  const finalUndoTimer = useRef<number | undefined>(undefined);
   useEffect(
     () => () => {
       completionUndoToastRef.current = null;
+      window.clearTimeout(finalUndoTimer.current);
     },
     [],
   );
@@ -80,10 +88,11 @@ export function useLearnAnswerFeedback({
   const undoWithTransitionCancel = useCallback(async () => {
     if (undoInFlightRef.current || completionInFlightRef.current) return;
     undoInFlightRef.current = true;
+    window.clearTimeout(finalUndoTimer.current);
     const completionUndoToast = completionUndoToastRef.current;
     setMenuOpen(false);
     try {
-      cardTransitionRef.current?.cancel();
+      cardTransitionRef.current?.cancel({ undo: true });
       runRef.current = 0;
       setStreakMoment(null);
       const typed = lastTypedAnswerRef.current;
@@ -106,6 +115,7 @@ export function useLearnAnswerFeedback({
   const confirmReport = useCallback(
     async (then: () => void, leaving = false) => {
       if (completionInFlightRef.current || undoInFlightRef.current) return;
+      window.clearTimeout(finalUndoTimer.current);
       completionInFlightRef.current = true;
       setConfirmingCompletion(true);
       if (leaving) leavingSessionRef.current = true;
@@ -148,7 +158,14 @@ export function useLearnAnswerFeedback({
                 : null;
             if (result.undoAvailable) {
               const message = result.feedbackMessage ?? 'Answer recorded';
-              if (quietCardPractice && result.completionPending) {
+              if (framed) {
+                // The card's bar shows the result, and Undo waits in the page header.
+                if (result.completionPending) {
+                  finalUndoTimer.current = window.setTimeout(() => {
+                    if (!leavingSessionRef.current) void confirmReport(() => {});
+                  }, FINAL_UNDO_MS);
+                }
+              } else if (quietCardPractice && result.completionPending) {
                 // Undo can restore the card without interrupting its accepted departure.
                 const showUndo = () => {
                   const toast = { dismissed: false, show: showUndo };
@@ -216,6 +233,7 @@ export function useLearnAnswerFeedback({
       quietCardPractice,
       leavingSessionRef,
       confirmReport,
+      framed,
     ],
   );
 

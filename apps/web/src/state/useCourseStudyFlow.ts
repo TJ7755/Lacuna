@@ -26,7 +26,6 @@ import type {
   PracticeNode,
 } from '@lacuna/core/db/types';
 import type { Concept } from '@lacuna/core/questions/types';
-import { buildStudyProgress, type StudyProgress } from '../course/studyProgress';
 
 export interface PreloadedCourseSource {
   course: Course;
@@ -50,7 +49,6 @@ interface CourseStudyFlowData {
   lessonCardsById: ReadonlyMap<string, Card[]>;
   /** The course's mean seconds per review, for time estimates. */
   meanReviewSeconds: number;
-  progress?: StudyProgress;
   /** Already-loaded course records so embedded LearnMode avoids a duplicate IndexedDB scan. */
   courseSource?: PreloadedCourseSource;
 }
@@ -210,24 +208,6 @@ export function useCourseStudyFlow(
           concepts: records.concepts ?? [],
         },
       },
-      progress: buildStudyProgress({
-        course: records.course,
-        lessons: records.lessons,
-        cards: records.cards,
-        assessments: records.assessments,
-        links: records.links,
-        concepts: records.concepts ?? [],
-        questionPractice: records.questionPractice ?? [],
-        questionScopeConceptIds: snapshot.questionScopeConceptIds ?? [],
-        dueReviewCardIds: snapshot.dueReviewCardIds,
-        availableLessonIds: new Set(
-          nodes.flatMap((node) =>
-            node.nodeType === 'lesson' && node.status !== 'locked' ? [node.id] : [],
-          ),
-        ),
-        assessmentId: previousStep?.kind === 'practice' ? previousStep.assessmentId : undefined,
-        now,
-      }),
     };
   }, [records, previousStep]);
 }

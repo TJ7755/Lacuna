@@ -1,9 +1,7 @@
-import { act, fireEvent, render, screen, waitFor } from '@testing-library/react';
+import { fireEvent, render, screen, waitFor } from '@testing-library/react';
 import { createMemoryRouter, MemoryRouter, RouterProvider } from 'react-router-dom';
-import { flushSync } from 'react-dom';
 import { useEffect, useRef, useState } from 'react';
 import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
-import { domAnimation, LazyMotion } from 'motion/react';
 import { CommandPalette } from './CommandPalette';
 import type { Card, Course, LegacyDeckRecord, Lesson, Note } from '@lacuna/core/db/types';
 import type { FixedQuestionDefinition, QuestionDefinition } from '@lacuna/core/questions/types';
@@ -119,6 +117,11 @@ vi.mock('../../state/useSearchData', () => ({
   useSearchData: dataHooks.useSearchData,
 }));
 
+const toggleTheme = vi.hoisted(() => vi.fn());
+vi.mock('../../state/ThemeContext', () => ({
+  useTheme: () => ({ resolvedTheme: 'dark', toggleTheme }),
+}));
+
 // Happy DOM rejects cancelled native-animation promises; exercise Motion's real JS fallback.
 const animateDescriptor = Object.getOwnPropertyDescriptor(Element.prototype, 'animate');
 beforeAll(() => {
@@ -229,32 +232,29 @@ describe('CommandPalette', () => {
       expect(onClose).toHaveBeenCalledOnce();
     },
   );
-  it('retires the retained result list as soon as the query is cleared', async () => {
-    dataHooks.useSearchData.mockReturnValue({
-      cards: [mockCard],
-      courses: [mockCourse],
-      lessons: [],
-      notes: [],
-      questions: [],
-    });
-    render(
-      <LazyMotion features={domAnimation}>
-        <CommandPalette open onClose={vi.fn()} />
-      </LazyMotion>,
-      { wrapper: MemoryRouter },
-    );
+  it('lists the app’s pages before anything is typed and opens the chosen one', () => {
+    const router = createMemoryRouter([
+      { path: '*', element: <CommandPalette open onClose={vi.fn()} onShortcuts={vi.fn()} /> },
+    ]);
+    render(<RouterProvider router={router} />);
     const input = screen.getByRole('combobox');
-    fireEvent.change(input, { target: { value: 'Palatine' } });
-    await act(async () => new Promise((resolve) => setTimeout(resolve, 400)));
-    const result = screen.getByRole('option', { name: /Palatine/ });
-    // The match highlight sits flush, so a partly matched word does not split apart.
-    expect(result.querySelector('mark')!.className).not.toMatch(/\bpx-/);
-    fireEvent.change(input, { target: { value: '' } });
-    expect(result).toBeInTheDocument();
-    expect(result.closest('[inert]')).not.toBeNull();
-    expect(screen.queryByRole('option', { name: /Palatine/ })).not.toBeInTheDocument();
-    await act(async () => new Promise((resolve) => setTimeout(resolve, 400)));
+    expect(input).toHaveAttribute('aria-expanded', 'true');
+    expect(screen.getAllByRole('option')[0]).toHaveAccessibleName('Progress');
+    fireEvent.keyDown(input, { key: 'ArrowDown' });
+    fireEvent.keyDown(input, { key: 'ArrowDown' });
+    fireEvent.keyDown(input, { key: 'Enter' });
+    expect(router.state.location.search).toBe('?import=1');
   });
+
+  it('runs an action from its name', () => {
+    const onClose = vi.fn();
+    render(<CommandPalette open onClose={onClose} />, { wrapper: MemoryRouter });
+    fireEvent.change(screen.getByRole('combobox'), { target: { value: 'light' } });
+    fireEvent.keyDown(screen.getByRole('combobox'), { key: 'Enter' });
+    expect(onClose).toHaveBeenCalledOnce();
+    expect(toggleTheme).toHaveBeenCalledOnce();
+  });
+
   beforeEach(() => {
     dataHooks.useSearchData.mockClear();
     localStorage.clear();
@@ -386,11 +386,7 @@ describe('CommandPalette', () => {
 
     const input = screen.getByRole('combobox');
     expect(input).toHaveAttribute('role', 'combobox');
-    expect(input).not.toHaveAttribute('aria-controls');
     expect(input).toHaveAttribute('aria-autocomplete', 'list');
-    // No results yet (empty query) -> collapsed and no active descendant
-    expect(input).toHaveAttribute('aria-expanded', 'false');
-    expect(input).not.toHaveAttribute('aria-activedescendant');
 
     fireEvent.change(input, { target: { value: 'Palatine' } });
     // After search, listbox appears, expanded true, active descendant points to first option
@@ -406,22 +402,11 @@ describe('CommandPalette', () => {
     expect(options[0]).toHaveAttribute('id', 'palette-option-0');
     expect(options[0]).toHaveAttribute('aria-selected', 'true');
 
-    act(() => {
-      flushSync(() => {
-        const valueSetter = Object.getOwnPropertyDescriptor(
-          HTMLInputElement.prototype,
-          'value',
-        )?.set;
-        valueSetter?.call(input, '');
-        input.dispatchEvent(new Event('input', { bubbles: true }));
-      });
-
-      expect(input).toHaveAttribute('aria-expanded', 'false');
-      expect(input).not.toHaveAttribute('aria-controls');
-      expect(input).not.toHaveAttribute('aria-activedescendant');
-    });
-
-    await waitFor(() => expect(screen.queryByRole('listbox')).not.toBeInTheDocument());
+    fireEvent.change(input, { target: { value: 'missing' } });
+    expect(input).toHaveAttribute('aria-expanded', 'false');
+    expect(input).not.toHaveAttribute('aria-controls');
+    expect(input).not.toHaveAttribute('aria-activedescendant');
+    expect(screen.queryByRole('listbox')).not.toBeInTheDocument();
   });
 
   it('updates aria-activedescendant and aria-selected on keyboard navigation', async () => {

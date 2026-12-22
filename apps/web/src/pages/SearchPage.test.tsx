@@ -274,7 +274,7 @@ describe('SearchPage', () => {
     render(<RouterProvider router={router} />);
     const input = screen.getByRole('combobox');
     const second = screen.getAllByRole('option')[1];
-    fireEvent.mouseEnter(second);
+    fireEvent.mouseMove(second);
     expect(input).toHaveFocus();
     expect(second).toHaveAttribute('aria-selected', 'true');
     expect(input).toHaveAttribute('aria-activedescendant', second.id);
