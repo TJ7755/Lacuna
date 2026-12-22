@@ -27,3 +27,7 @@
   background: hsl(var(--ink) / 0.06);
   outline: none;
 }
+/* The filled box and the caret already show where typing goes. */
+.editable-name-input:focus-visible {
+  box-shadow: none;
+}

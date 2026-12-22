@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import type { ProgressCard } from '../../course/progressCards';
-import { planProgress, type PlanInput, type ProgressCourse, type ProgressView } from './plan';
+import type { PlanInput, ProgressCourse, ProgressView } from './chart';
+import { planProgress } from './plan';
 
 const DAY = 86_400_000;
 const NOW = Date.UTC(2026, 11, 22, 12);
@@ -128,10 +129,10 @@ describe('planProgress', () => {
       course([card(1, { days: 0 }), card(2, { days: 6 }), card(3, { days: 200 })]),
     ]);
     expect(spots).toHaveLength(14);
-    expect([...spots[0].keys]).toEqual(['card-1']);
-    expect([...spots[6].keys]).toEqual(['card-2']);
+    expect([...spots[0].keys!]).toEqual(['card-1']);
+    expect([...spots[6].keys!]).toEqual(['card-2']);
     expect(spots[13].name).toBe('Later');
-    expect([...spots[13].keys]).toEqual(['card-3']);
+    expect([...spots[13].keys!]).toEqual(['card-3']);
     expect(name).toBe('2 cards this week');
   });
 

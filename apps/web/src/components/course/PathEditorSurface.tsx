@@ -78,11 +78,18 @@ export function PathEditorSurface({
     if (!body) return;
     const measure = () => {
       const narrow = window.innerWidth < 640;
-      const card = source?.closest('[data-path-card]')?.getBoundingClientRect();
+      // In line with the page it opens over.
+      const card = (
+        source?.closest('[data-path-card]') ?? document.querySelector('.course-column')
+      )?.getBoundingClientRect();
       const width = narrow
         ? window.innerWidth - 16
         : wide
-          ? Math.min(1040, window.innerWidth - 32)
+          ? Math.min(
+              1040,
+              Math.max(760, window.innerWidth - (card?.left ?? 16) - 16),
+              window.innerWidth - 32,
+            )
           : Math.min(Math.max(card?.width ?? origin.width, 520), 760, window.innerWidth - 32);
       body.style.width = `${width}px`;
       const height = Math.min(body.scrollHeight, window.innerHeight - 32);

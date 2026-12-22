@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useRef } from 'react';
-import type { Mark } from './plan';
+import type { Mark } from './chart';
 
 type Colour = [number, number, number];
 interface Bar {
@@ -21,9 +21,13 @@ const FADE = 30;
 const FAINT = 0.28;
 /** How long the last bar waits for the first, however many there are. */
 const STAGGER = 0.11;
-const TONES = {
+const TONES: Record<Mark['tone'], string | ((hue: string) => string)> = {
+  due: (hue) => hue,
   done: 'hsl(var(--accent))',
   rest: 'hsl(var(--line-strong))',
+  busy: (hue) => `color-mix(in oklab, ${hue} 45%, hsl(var(--line)))`,
+  day: 'hsl(var(--line))',
+  weekend: 'color-mix(in oklab, hsl(var(--line)) 50%, hsl(var(--paper)))',
 };
 const still = () => [0, 0, 0, 0, 0];
 
@@ -55,10 +59,11 @@ export function useBars(multiplier: number) {
     let shown: Parameters<NonNullable<typeof engine.current>['show']> | undefined;
 
     const colourOf = ({ tone, hue }: Mark): Colour => {
-      const key = tone === 'due' ? hue : tone;
+      const css = TONES[tone];
+      const key = typeof css === 'string' ? css : css(hue);
       let colour = tones.get(key);
       if (!colour) {
-        probe.style.color = tone === 'due' ? hue : TONES[tone];
+        probe.style.color = key;
         dot.clearRect(0, 0, 1, 1);
         dot.fillStyle = getComputedStyle(probe).color;
         dot.fillRect(0, 0, 1, 1);
@@ -132,7 +137,8 @@ export function useBars(multiplier: number) {
 
     const show = (marks: Mark[], pointed: ReadonlySet<string> | undefined, jump: boolean) => {
       shown = [marks, pointed, jump];
-      const atOnce = jump || pace.current === 0;
+      // A chart that changes size while its bars are travelling only bends their path.
+      const atOnce = pace.current === 0 || (jump && !frameId);
       let left = Infinity;
       let right = -Infinity;
       for (const { x } of marks) {
@@ -165,9 +171,9 @@ export function useBars(multiplier: number) {
       }
       // Bars with no place in this answer sink where they stand.
       for (const [key, bar] of live) {
-        if (seen.has(key) || bar.gone) continue;
+        if (seen.has(key)) continue;
         if (atOnce) live.delete(key);
-        else {
+        else if (!bar.gone) {
           bar.gone = true;
           bar.wait = 0;
           bar.to = [bar.to[0], bar.to[1] + bar.to[3], bar.to[2], 0, 0];

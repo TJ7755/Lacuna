@@ -9,7 +9,7 @@
 }
 .path-editor-sentence {
   margin: 0;
-  font-family: var(--font-display);
+  font-family: 'Instrument Sans', sans-serif;
   font-size: 20px;
   font-weight: 500;
   line-height: 2.4;

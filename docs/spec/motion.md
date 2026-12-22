@@ -71,7 +71,8 @@ Check light and dark, a short window, reduced motion and fast repeated key press
 - Press feedback: `apps/web/src/components/ui/pressFeedback.ts`
 - Card strips: `apps/web/src/components/course/CardStrip.tsx`
 - The Progress chart: `apps/web/src/components/progress/useBars.ts` moves the bars and `plan.ts`
-  beside it says where each one goes
+  beside it says where each one goes; `examPlans.ts` does the same for an exam's lessons and its
+  calendar. Bars bend towards a new size if the chart resizes while they move
 - Words becoming a bar, and Undo: `apps/web/src/pages/learn/StudyWordsTransition.tsx`
 - Typed answers: `apps/web/src/pages/learn/typedAnswerMotion.ts`
 - Lines learnt by heart: `apps/web/src/pages/learn/recitation/SequenceRecitation.css`

@@ -92,10 +92,6 @@ export function CourseAnalytics() {
     return buildQuestionAnalytics(scoped.questions, scoped.attempts);
   }, [questionData, progress]);
   const questionEvidence = useQuestionEvidence(courseId, progress?.report.conceptIds);
-  const scopeCardIds = useMemo(
-    () => new Set(progress?.report.cards.map((card) => card.id)),
-    [progress],
-  );
   const sources = useMemo(
     () => (records?.course ? [{ ...records, course: records.course }] : []),
     [records],
@@ -141,11 +137,6 @@ export function CourseAnalytics() {
         ? report.forecast.sharedDate
         : undefined;
 
-  const scope = report.assessment && {
-    assessmentId: report.assessment.id,
-    cardIds: scopeCardIds,
-    date: report.assessment.examDate,
-  };
   const papers = report.forecast.kind === 'applicable' ? report.forecast.papers : [];
   const openPaper = (id: string) => {
     selectScope(id);
@@ -161,8 +152,8 @@ export function CourseAnalytics() {
         history={reviewHistory}
         now={progress.now}
         single
-        scope={scope}
-        onWhole={() => selectScope(undefined)}
+        assessmentId={assessmentId}
+        onScope={selectScope}
       >
         <div className="flex flex-col gap-8">
           <ProgressScopeSelect

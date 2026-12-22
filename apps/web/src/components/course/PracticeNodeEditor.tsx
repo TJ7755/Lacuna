@@ -98,7 +98,7 @@ export function PracticeNodeEditor({
       onDelete={node ? remove : undefined}
       deleteNoun="practice node"
     >
-      <p className="path-editor-sentence">
+      <div className="path-editor-sentence">
         <input
           ref={name}
           data-path-editor-focus
@@ -185,7 +185,7 @@ export function PracticeNodeEditor({
           )}
         </PathEditorPopover>{' '}
         order.
-      </p>
+      </div>
       {error && (
         <p role="alert" className="mt-2 text-sm text-negative">
           {error}

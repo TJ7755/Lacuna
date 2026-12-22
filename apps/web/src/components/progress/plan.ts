@@ -1,88 +1,33 @@
 // Progress has one bar per learnt card. Each question about them is another way of arranging the
 // same bars, so the bars can move from one answer to the next. Nothing here touches the page.
-import type { ProgressCard, ProgressDay, ProgressExam } from '../../course/progressCards';
+import type { ProgressCard, ProgressExam } from '../../course/progressCards';
 import { countOf } from '../../utils/plural';
+import {
+  apart,
+  DAY,
+  dateText,
+  FEW,
+  keysOf,
+  LABELS,
+  LONG,
+  mean,
+  percent,
+  recallOf,
+  SHORT,
+  toneOf,
+  type Item,
+  type Label,
+  type Mark,
+  type Plan,
+  type PlanInput,
+  type ProgressCourse,
+  type Spot,
+} from './chart';
+import { calendarPlan, coverPlan } from './examPlans';
 
-export type ProgressView = 'groups' | 'exams' | 'weakest' | 'coming' | 'month';
-
-export interface ProgressCourse {
-  id: string;
-  name: string;
-  hue: string;
-  lessons: { id: string; name: string }[];
-  cards: ProgressCard[];
-  exams: ProgressExam[];
-}
-
-interface Box {
-  x: number;
-  y: number;
-  w: number;
-  h: number;
-}
-/** One bar. `key` is the card it stands for, so it is the same bar in every arrangement. */
-export interface Mark extends Box {
-  key: string;
-  tone: 'due' | 'done' | 'rest';
-  hue: string;
-  /** Lies behind another bar, so it must not show through when dimmed. */
-  under?: boolean;
-}
-/** Somewhere to point: what it says, the bars it is about and where it leads. */
-interface Spot extends Box {
-  name: string;
-  detail: string;
-  keys: ReadonlySet<string>;
-  to?: string;
-}
-interface Label {
-  text: string;
-  x: number;
-  y: number;
-  w: number;
-  align?: 'center' | 'right';
-  strong?: boolean;
-}
-export interface Plan {
-  marks: Mark[];
-  spots: Spot[];
-  labels: Label[];
-  name: string;
-  detail: string;
-}
-export interface PlanInput {
-  view: ProgressView;
-  courses: ProgressCourse[];
-  /** One course fills the chart; otherwise each course is a row. */
-  single: boolean;
-  /** Only read by the past-month view. */
-  past?: ProgressDay[];
-  secondsPerCard: number;
-  now: number;
-  w: number;
-  h: number;
-}
-
-type Item = ProgressCard & { hue: string; course: string };
-
-const DAY = 86_400_000;
 export const WEAK = 10;
 /** A name with less room than this says nothing; the line below names what is pointed at. */
 const ROOM = 48;
-/** Up to this many lessons are always named. */
-const FEW = 10;
-/** The height under the bars that their labels take. */
-const LABELS = 30;
-
-const percent = (value: number) => `${Math.round(value * 100)}%`;
-const mean = (values: readonly number[]) =>
-  values.reduce((sum, value) => sum + value, 0) / Math.max(1, values.length);
-const recallOf = (items: readonly ProgressCard[]) => mean(items.map((item) => item.recall));
-const keysOf = (items: readonly ProgressCard[]) => new Set(items.map((item) => item.id));
-const dateText = (ms: number, options: Intl.DateTimeFormatOptions, timeZone?: string) =>
-  new Date(ms).toLocaleDateString('en-GB', { ...options, ...(timeZone ? { timeZone } : {}) });
-const SHORT = { day: 'numeric', month: 'short' } as const;
-const LONG = { weekday: 'long', day: 'numeric', month: 'long' } as const;
 
 /** Several dates can sit behind one figure, so a date is named only when there is one. */
 function when(items: readonly ProgressCard[]): string {
@@ -92,10 +37,6 @@ function when(items: readonly ProgressCard[]): string {
   const [only] = days;
   return days.size > 1 ? 'by exam day' : only ? `on ${only}` : 'now';
 }
-
-const toneOf = (item: ProgressCard) => (item.due ? 'due' : item.done ? 'done' : 'rest');
-/** The space between bars closes as they thin, so a large course keeps its colour. */
-const apart = (pitch: number) => (pitch > 5 ? 2 : pitch > 2.5 ? 1 : 0);
 
 export const weakest = <T extends ProgressCard>(cards: readonly T[]): T[] =>
   [...cards].sort((a, b) => a.recall - b.recall || (a.id < b.id ? -1 : 1));
@@ -517,6 +458,8 @@ export function planProgress(input: PlanInput): Plan {
     return input.single && course
       ? papersPlan(items, course, input)
       : everyExamPlan(byCourse, input);
+  if (input.view === 'date') return calendarPlan(items, input);
+  if (input.view === 'groups' && input.exam?.editable && course) return coverPlan(course, input);
   if (!items.length)
     return { marks: [], spots: [], labels: [], name: 'No cards learnt yet', detail: '' };
   if (input.view === 'weakest') return weakestPlan(items, input);

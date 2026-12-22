@@ -1,27 +1,39 @@
 import '../course/coursePage.css';
 import '../course/courseRows.css';
-import { useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
+import { AnimatePresence } from 'motion/react';
+import { useCallback, useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
 import { useNavigate } from 'react-router-dom';
+import { courseLessonOrderPreference } from '@lacuna/core/course/lessonOrder';
 import type { ReviewHistoryEntry } from '@lacuna/core/db/reviewHistory';
+import type { CourseAssessment } from '@lacuna/core/db/types';
+import { isUpcomingExamDate } from '@lacuna/core/fsrs/examDate';
 import { clampResponseTimeSec } from '@lacuna/core/fsrs/grading';
 import { DEFAULT_REVIEW_SECONDS } from '@lacuna/core/fsrs/stats';
 import {
   progressCards,
   progressExams,
   progressPast,
+  type ProgressCard,
   type ProgressSource,
 } from '../../course/progressCards';
+import { usePageShortcuts } from '../../hooks/usePageShortcuts';
 import { speedMultiplier, useMotionSpeed } from '../../state/motionSpeed';
 import { useCourseColours } from '../../state/ShellCourseData';
 import { hasCloze, renderClozeFront } from '../../utils/cloze';
 import { plainText } from '../../utils/plainText';
 import { countOf } from '../../utils/plural';
+import { AssessmentPathEditor } from '../course/AssessmentPathEditor';
 import { CourseFoot } from '../course/CourseFoot';
 import { Button } from '../ui/Button';
-import { WEAK, weakest, type ProgressCourse, type ProgressView } from './plan';
-import { ProgressChart } from './ProgressChart';
+import { EditableName } from '../ui/EditableName';
+import type { ProgressCourse, ProgressView } from './chart';
+import { dayOf, monthsBetween } from './days';
+import { WEAK, weakest } from './plan';
+import { ProgressChart, type ChartHandle } from './ProgressChart';
+import { useExamPlanning } from './useExamPlanning';
 
 const NAME_LENGTH = 160;
+const NONE: ProgressCard[] = [];
 
 /** A card's front as a name. A picture says nothing in words, so it is called one. */
 function cardName(front: string): string {
@@ -32,21 +44,14 @@ function cardName(front: string): string {
   return text ? text.slice(0, NAME_LENGTH) : 'Picture card';
 }
 
-/** An exam the page is about, which measures its own cards on its own date. */
-interface ProgressScope {
-  assessmentId: string;
-  cardIds: ReadonlySet<string>;
-  date?: number;
-}
-
 /** The chart, whatever `children` say in figures beneath it, and what to do next at the foot. */
 export function ProgressPage({
   sources,
   history,
   now,
   single,
-  scope,
-  onWhole,
+  assessmentId,
+  onScope,
   children,
 }: {
   sources: ProgressSource[];
@@ -54,38 +59,79 @@ export function ProgressPage({
   now: number;
   /** One course fills the chart; otherwise each is a row of it. */
   single: boolean;
-  scope?: ProgressScope;
-  /** Leaves the scope for the whole course. */
-  onWhole?: () => void;
+  /** The exam the page is about, which measures its own cards on its own date. */
+  assessmentId?: string;
+  /** Changes that exam, or leaves it for the whole course. */
+  onScope?: (assessmentId: string | undefined) => void;
   children: ReactNode;
 }) {
   const navigate = useNavigate();
   const colours = useCourseColours();
   const [chosen, setChosen] = useState<ProgressView>('groups');
   const [looksBack, setLooksBack] = useState(false);
+  const [adding, setAdding] = useState(false);
+  const [naming, setNaming] = useState<string>();
+  const [editing, setEditing] = useState<CourseAssessment>();
+  const [months, setMonths] = useState(0);
+  const chart = useRef<ChartHandle>(null);
+
+  const examDate = sources[0]?.assessments.find((row) => row.id === assessmentId)?.examDate;
+  const learntIn = useMemo(
+    () =>
+      sources.map((source) =>
+        progressCards(source, now, examDate).map((card) => ({
+          ...card,
+          front: cardName(card.front),
+        })),
+      ),
+    [sources, now, examDate],
+  );
+  const planning = useExamPlanning(
+    single ? sources[0] : undefined,
+    assessmentId,
+    learntIn[0] ?? NONE,
+    now,
+  );
+  const { exam } = planning;
+  const examCards = planning.plan?.cards;
+
   const setView = (next: ProgressView) => {
     setChosen(next);
+    if (next !== 'date') setAdding(false);
+    else if (!adding)
+      setMonths(
+        exam?.examDate === undefined
+          ? 0
+          : Math.max(0, monthsBetween(planning.dates!.today, dayOf(exam.examDate, exam.timeZone))),
+      );
     if (next === 'month') setLooksBack(true);
   };
+  const toExams = () => {
+    onScope?.(undefined);
+    setView('exams');
+  };
   // One exam has nothing to compare, so that question goes while it is chosen.
-  const view = scope && chosen === 'exams' ? 'groups' : chosen;
+  const view =
+    (exam && chosen === 'exams') || (chosen === 'date' && !adding && !planning.canDate)
+      ? 'groups'
+      : chosen;
 
   const courses = useMemo<ProgressCourse[]>(
     () =>
-      sources.map((source) => {
-        const learnt = progressCards(source, now, scope?.date);
+      sources.map((source, index) => {
+        const learnt = learntIn[index];
         return {
           id: source.course.id,
           name: source.course.name,
           hue: colours.get(source.course.id) ?? 'hsl(var(--series-1))',
-          lessons: [...source.lessons].sort((a, b) => a.orderIndex - b.orderIndex),
-          cards: learnt
-            .filter((card) => !scope || scope.cardIds.has(card.id))
-            .map((card) => ({ ...card, front: cardName(card.front) })),
+          lessons: single
+            ? planning.lessonOrder
+            : [...source.lessons].sort((a, b) => a.orderIndex - b.orderIndex),
+          cards: learnt.filter((card) => !examCards || examCards.has(card.id)),
           exams: progressExams(source, learnt, now),
         };
       }),
-    [sources, now, scope, colours],
+    [sources, learntIn, now, examCards, colours, single, planning.lessonOrder],
   );
   // Replaying four weeks of reviews takes a moment, so it waits until it is asked for, then stays.
   const past = useMemo(
@@ -107,26 +153,102 @@ export function ProgressPage({
         : DEFAULT_REVIEW_SECONDS,
     [history],
   );
+  const { plan, dates } = planning;
   const input = useMemo(
-    () => ({ courses, single, past, secondsPerCard, now }),
-    [courses, single, past, secondsPerCard, now],
+    () => ({
+      courses,
+      single,
+      past,
+      secondsPerCard,
+      now,
+      exam: plan,
+      dates: dates && { ...dates, from: months },
+    }),
+    [courses, single, past, secondsPerCard, now, plan, dates, months],
   );
+
+  const learnt = courses.some((course) => course.cards.length > 0);
+  // An exam can be set up before any of its cards are learnt.
+  const charted = learnt || adding || planning.canDate;
+  // While a new exam waits for its day there is only that to answer.
   const views = [
     { value: 'groups' as const, label: single ? 'Lessons' : 'Courses' },
-    ...(scope ? [] : [{ value: 'exams' as const, label: 'Exams' }]),
-    { value: 'weakest' as const, label: 'Weakest' },
-    { value: 'coming' as const, label: 'Coming up' },
-    { value: 'month' as const, label: 'Past month' },
+    ...(learnt
+      ? [
+          ...(exam ? [] : [{ value: 'exams' as const, label: 'Exams' }]),
+          { value: 'weakest' as const, label: 'Weakest' },
+          { value: 'coming' as const, label: 'Coming up' },
+          { value: 'month' as const, label: 'Past month' },
+        ]
+      : []),
+    ...(planning.canDate ? [{ value: 'date' as const, label: 'Date' }] : []),
   ];
 
-  const action = nextAction({ view, courses, sources, single, scope });
-  const learnt = courses.some((course) => course.cards.length > 0);
-  const { details, away, toggle } = useDetails(learnt);
+  const startAdding = () => {
+    setMonths(0);
+    setAdding(true);
+    setChosen('date');
+  };
+  const stopAdding = () => setView('exams');
+  const { add, chooseDay } = planning;
+  const saving = useRef(false);
+  const onDay = async (day: string) => {
+    if (!adding) return chooseDay(day);
+    if (saving.current) return;
+    saving.current = true;
+    const made = await add(day);
+    saving.current = false;
+    if (!made) return;
+    if (!made.named) setNaming(made.id);
+    setAdding(false);
+    setChosen('groups');
+    onScope?.(made.id);
+  };
+  const onMonths = useCallback((by: number) => setMonths((at) => Math.max(0, at + by)), []);
+  const canStart = planning.canAdd && !exam && !adding && (view === 'exams' || !learnt);
+  usePageShortcuts({
+    n: canStart ? startAdding : undefined,
+    d: planning.canDate && !adding ? () => setView('date') : undefined,
+    e: planning.canDate && exam ? () => setEditing(exam) : undefined,
+  });
+
+  const action = adding
+    ? undefined
+    : nextAction({ view, courses, sources, single, exam, cards: examCards });
+  const { details, away, toggle } = useDetails(charted);
+  const [source] = sources;
   return (
     <>
-      {learnt ? (
-        <div className="progress-top" data-every={single ? undefined : ''}>
-          <ProgressChart input={input} view={view} onView={setView} views={views} />
+      {charted ? (
+        <div
+          className="progress-top"
+          data-every={single ? undefined : ''}
+          data-bare={action ? undefined : ''}
+        >
+          {exam && (
+            <EditableName
+              key={exam.id}
+              as="p"
+              className="progress-exam"
+              name={exam.name}
+              label="Exam name"
+              onRename={planning.editable ? planning.rename : undefined}
+              startSignal={naming === exam.id ? 1 : 0}
+            />
+          )}
+          <ProgressChart
+            ref={chart}
+            input={input}
+            view={view}
+            onView={setView}
+            views={adding ? [] : views}
+            onLesson={planning.chooseLesson}
+            onDay={(day) => void onDay(day)}
+            onMonths={onMonths}
+            onBack={
+              adding ? stopAdding : view === 'date' ? () => setView('groups') : exam && toExams
+            }
+          />
         </div>
       ) : (
         <p className="course-empty">No cards learnt yet</p>
@@ -137,15 +259,45 @@ export function ProgressPage({
       <CourseFoot
         more={
           <>
-            {scope && (
-              <Button variant="ghost" onClick={onWhole}>
-                Whole course
+            {exam && !adding && (
+              <Button variant="ghost" onClick={toExams}>
+                Exams
               </Button>
             )}
-            {learnt && (
-              <Button variant="ghost" onClick={toggle}>
-                {away ? 'Chart' : 'Details'}
+            {adding && (
+              <Button variant="ghost" onClick={stopAdding}>
+                Cancel
               </Button>
+            )}
+            {canStart && (
+              <Button variant="ghost" onClick={startAdding}>
+                {source.assessments.some((row) => isUpcomingExamDate(row.examDate, now))
+                  ? 'New exam'
+                  : 'Add exam date'}
+              </Button>
+            )}
+            {view === 'date' ? (
+              <>
+                <Button variant="ghost" disabled={!months} onClick={() => chart.current?.turn(-1)}>
+                  Earlier
+                </Button>
+                <Button variant="ghost" onClick={() => chart.current?.turn(1)}>
+                  Later
+                </Button>
+              </>
+            ) : (
+              <>
+                {exam && planning.canDate && (
+                  <Button variant="ghost" onClick={() => setEditing(exam)}>
+                    Edit
+                  </Button>
+                )}
+                {charted && (
+                  <Button variant="ghost" onClick={toggle}>
+                    {away ? 'Chart' : 'Details'}
+                  </Button>
+                )}
+              </>
             )}
           </>
         }
@@ -161,6 +313,26 @@ export function ProgressPage({
           </Button>
         )}
       </CourseFoot>
+      <AnimatePresence>
+        {editing && (
+          <AssessmentPathEditor
+            key={editing.id}
+            courseId={source.course.id}
+            assessment={editing}
+            schedulingOnly={!planning.editable}
+            learnerOwnedOnly={planning.learnerOwned}
+            lessons={source.lessons}
+            cards={source.cards}
+            links={source.links}
+            preferredLessonIds={courseLessonOrderPreference(source.course)}
+            timeZone={source.course.timeZone}
+            onSaved={() => {
+              setEditing(undefined);
+              if (!source.assessments.some((row) => row.id === editing.id)) toExams();
+            }}
+          />
+        )}
+      </AnimatePresence>
     </>
   );
 }
@@ -171,13 +343,16 @@ function nextAction({
   courses,
   sources,
   single,
-  scope,
+  exam,
+  cards: scoped,
 }: {
   view: ProgressView;
   courses: ProgressCourse[];
   sources: ProgressSource[];
   single: boolean;
-  scope?: ProgressScope;
+  exam?: CourseAssessment;
+  /** The cards that exam covers. */
+  cards?: ReadonlySet<string>;
 }): { label: string; to: string } | undefined {
   const active = courses.filter((_, index) => !sources[index].course.archived);
   if (!active.length) return undefined;
@@ -205,13 +380,13 @@ function nextAction({
         to: `${study}?review=exam&cards=${cards.map((card) => encodeURIComponent(card.id)).join(',')}`,
       };
   }
-  if (scope && scope.date !== undefined && scope.cardIds.size)
+  if (exam && exam.examDate !== undefined && scoped?.size)
     return {
       label: 'Study for this exam',
-      to: `${study}?assessmentId=${encodeURIComponent(scope.assessmentId)}`,
+      to: `${study}?assessmentId=${encodeURIComponent(exam.id)}`,
     };
   const due = dueIn(course);
-  return due && !scope
+  return due && !exam
     ? { label: `Study ${countOf(due, 'due card')}`, to: `${study}?review=due` }
     : { label: 'Study', to: study };
 }

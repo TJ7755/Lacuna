@@ -1,7 +1,9 @@
 import { expectAppDestination } from '../../../../tests/helpers/expectAppDestination';
 import { act, fireEvent, render, screen, within } from '@testing-library/react';
 import { MemoryRouter } from 'react-router-dom';
+import type { ReactNode } from 'react';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
+import { ToastProvider } from '../components/ui/Toast';
 import { Analytics } from './Analytics';
 import { writeAdvancedDetails } from '../state/advancedDetails';
 
@@ -89,12 +91,18 @@ vi.mock('recharts', () => ({
   YAxis: () => null,
 }));
 
+const Page = ({ children }: { children: ReactNode }) => (
+  <MemoryRouter>
+    <ToastProvider>{children}</ToastProvider>
+  </MemoryRouter>
+);
+
 describe('Analytics', () => {
   beforeEach(() => localStorage.removeItem('lacuna.advancedDetails'));
 
   it('keeps study evidence while hiding scheduler diagnostics with advanced details off', () => {
     localStorage.setItem('lacuna.advancedDetails', 'false');
-    render(<Analytics />, { wrapper: MemoryRouter });
+    render(<Analytics />, { wrapper: Page });
 
     expect(screen.queryByRole('region', { name: 'Stability profile' })).not.toBeInTheDocument();
     expect(screen.queryByRole('region', { name: 'Prediction accuracy' })).not.toBeInTheDocument();
@@ -116,7 +124,7 @@ describe('Analytics', () => {
       averagePredictedRetrievability: 0.8,
     }));
     try {
-      render(<Analytics />, { wrapper: MemoryRouter });
+      render(<Analytics />, { wrapper: Page });
       const chart = screen.getByRole('region', { name: 'Predicted exam-day recall' });
       expect(chart).toHaveAttribute('data-rows', '30');
       fireEvent.click(screen.getByRole('button', { name: '7 days' }));
@@ -133,7 +141,7 @@ describe('Analytics', () => {
       { timestamp: Date.now(), deckId: 'd', courseId: 'c', averagePredictedRetrievability: 0.73 },
     ];
     try {
-      render(<Analytics />, { wrapper: MemoryRouter });
+      render(<Analytics />, { wrapper: Page });
       const chart = screen.getByRole('region', { name: 'Predicted exam-day recall' });
       expect(chart).toHaveTextContent(
         /Predicted 73% on .+\. Study on another day to see a trend\./,
@@ -146,7 +154,7 @@ describe('Analytics', () => {
   });
 
   it('leads with the headline figures and a period switch that defaults to 30 days', () => {
-    render(<Analytics />, { wrapper: MemoryRouter });
+    render(<Analytics />, { wrapper: Page });
 
     const summary = screen.getByRole('region', { name: 'Summary' });
     for (const label of ['Reviews', 'Study time', 'Recall', 'Cards']) {
@@ -171,7 +179,7 @@ describe('Analytics', () => {
       { id: 'steady', courseId: 'c', lapses: 0, stability: 40, history: [] },
     ];
     try {
-      render(<Analytics />, { wrapper: MemoryRouter });
+      render(<Analytics />, { wrapper: Page });
       const stability = screen.getByRole('region', { name: 'Stability profile' });
       expect(stability).toHaveTextContent('Days until recall falls to 90%');
       const leeches = screen.getByRole('region', { name: 'Leech count by course' });

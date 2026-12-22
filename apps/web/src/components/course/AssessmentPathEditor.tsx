@@ -240,7 +240,7 @@ export function AssessmentPathEditor({
       deleteNoun={kind === 'final' ? 'exam date' : 'checkpoint'}
       wide={!schedulingOnly && draft.coverageMode === 'custom'}
     >
-      <p className="path-editor-sentence">
+      <div className="path-editor-sentence">
         {schedulingOnly ? (
           <strong className="text-ink">{draft.name}</strong>
         ) : (
@@ -325,7 +325,7 @@ export function AssessmentPathEditor({
             {draft.excludedCardIds.length > 0 && <>, except {exclusionButton()}</>}.
           </>
         )}
-      </p>
+      </div>
       {error && (
         <p id="assessment-path-error" role="alert" className="mt-2 text-sm text-negative">
           {error}

@@ -44,7 +44,7 @@ export function QuestionSetPathEditor({
   const [pickerOpen, setPickerOpen] = useState(false);
   const trigger = useRef<HTMLButtonElement>(null);
   const [error, setError] = useState('');
-  const sentence = useRef<HTMLParagraphElement>(null);
+  const sentence = useRef<HTMLDivElement>(null);
   const title = data?.sets.find((set) => set.id === setId)?.title;
   const anchor = lessonId ?? data?.lessons.at(-1)?.id;
   const linkedLesson = data?.lessons.find((lesson) => lesson.id === anchor);
@@ -83,7 +83,7 @@ export function QuestionSetPathEditor({
       onDelete={node ? remove : undefined}
       deleteNoun="question-set activity"
     >
-      <p ref={sentence} className="path-editor-sentence">
+      <div ref={sentence} className="path-editor-sentence">
         Practise{' '}
         <button
           ref={trigger}
@@ -121,7 +121,7 @@ export function QuestionSetPathEditor({
           }
         </PathEditorPopover>
         .
-      </p>
+      </div>
       {multiple && (
         <p className="mt-3 text-sm text-ink-faint">
           This activity contains {node.questionSetIds.length} question sets. Editing this selection
