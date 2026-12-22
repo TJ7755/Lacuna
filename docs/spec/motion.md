@@ -1,0 +1,63 @@
+# Motion
+
+Lacuna moves like one liquid. Things do not vanish and get replaced: they become the next thing. Keep that when you add a screen, and read this before you change an animation.
+
+## The idea
+
+Whatever someone learns turns into a bar. One bar is one card, or one mark in an exam question, and it is the same bar on every page. A chart is only an arrangement of bars, so changing the question moves the bars you already have. It never draws a new chart.
+
+If a new screen shows cards, start by asking where their bars come from and where they go.
+
+This is the direction for new and redesigned screens. Some existing screens do not follow it yet.
+
+## Rules
+
+1. **Motion says what happened.** A question condenses into its own bar because that card is what changed. If you cannot say what a movement tells the learner, leave it out.
+2. **Keep identity.** Move the object itself, from where it is to where it goes. Do not cross-fade between two things that are the same thing.
+3. **Things come from their cause.** A mark pours out of the words that earned it. A row's name and bars become the page's heading and chart, and go back the same way.
+4. **Two things never leave the same place at once.** The second mark won by the same words buds off the first. If no single part of the answer earned a mark, nothing flies: the mark fills where it is.
+5. **Never make anyone wait.** The next question is live underneath while the last one leaves. Input is accepted throughout.
+6. **Everything can be interrupted.** A new target takes over from the present position and speed. Do not queue, restart or jump back. Mashing keys must end in the right place.
+7. **Undo runs backwards.** Whatever was absorbed comes back out of where it went.
+8. **Curve, stretch and settle.** Travelling shapes set off in one direction and swing across late, stretch along their path, and narrow to fit where they land. The landing answers with one small overshoot. Straight lines at constant size look mechanical.
+9. **Stagger slightly.** Bars set off from left to right over about 0.11 s in total, however many there are. Never stagger so that more items take longer.
+10. **Reading stays still.** Text people are reading does not move, and nothing loops except while something is really being worked out, such as marking. Frequent actions get small movements. Large ones are for rare moments.
+11. **Bars pass behind text.** They never cross over words or controls.
+12. **Fluid, not transparent.** Take the fluidity of liquid glass. Leave out the blur and see-through panels.
+
+## Colour carries meaning
+
+- Course colour: due, or needs attention.
+- Lime: done, studied, or the main action. It is the soul of the app, so do not spend it on decoration.
+- Grey: everything else.
+- Of the four grades, only Easy may be lime.
+
+A bar changes colour as it lands, so the colour reads as the result of what the learner did.
+
+## Reduced motion and speed
+
+Multiply every duration by the multiplier from `speedMultiplier` in `apps/web/src/state/motionSpeed.ts`. It is 0 when the system asks for reduced motion: skip the movement and show the end state at once. Nothing may be explained by movement alone, so the end state must make sense without it. CSS animations need their own `prefers-reduced-motion` rule.
+
+## Timing
+
+Use the shared durations, easings and springs in `apps/web/src/components/ui/motion.ts`. Small feedback takes 160 ms, local movement about 300 ms and a milestone 600 ms. Anything longer belongs to a rare celebration.
+
+## Building it
+
+- Use transforms and opacity. Avoid animating layout.
+- Measure all positions before changing anything, then animate from old to new.
+- For hundreds of bars, draw on one canvas with one spring each, and stop the frame loop when everything has settled. Hide the real bars until the drawn ones arrive, so none appear twice.
+- Remove temporary shapes when they finish, and mark them `aria-hidden`. Announce results with text in a status region.
+- Aim for no frame over 17 ms with 800 bars.
+
+## Before you merge
+
+Check light and dark, a short window, reduced motion and fast repeated key presses. Watch it at an eighth of normal speed too: tangles, double images and jumps that are only a vague oddness at full speed are obvious there.
+
+## Where the code is
+
+- Shared timing and springs: `apps/web/src/components/ui/motion.ts`
+- Liquid grades: `apps/web/src/pages/learn/FlowGradeControls.tsx`
+- Press feedback: `apps/web/src/components/ui/pressFeedback.ts`
+
+Update this file when the way Lacuna moves changes.

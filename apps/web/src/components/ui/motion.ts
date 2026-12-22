@@ -1,4 +1,4 @@
-/** Shared Lacuna Flow timing and springs. Intent: docs/spec/principles.md. */
+/** Shared Lacuna Flow timing and springs. Intent: docs/spec/motion.md. */
 export const MOTION_DURATION = {
   /** Immediate controls, disclosures and acknowledgement. */
   feedback: 0.16,
