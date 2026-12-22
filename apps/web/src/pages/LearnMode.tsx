@@ -413,7 +413,7 @@ function LearnSession({
     phase === 'finished' &&
     summary !== null &&
     (showConfirmedReport || (canUndo && !holdsLastAnswer));
-  useBareFrame((phase === 'notes' && lessonNotesScreen !== null) || showsReport);
+  useBareFrame(showsReport);
   // Every scheduled answer is already saved, so leaving loses nothing worth asking about.
   const leavesFreely =
     idle ||
@@ -434,7 +434,7 @@ function LearnSession({
 
   if (phase === 'notes' && lessonNotesScreen) {
     return (
-      <StudyEntrance>
+      <StudyEntrance className={frame ? 'h-full min-h-0' : undefined}>
         <LessonNotesIntro
           lessonName={lessonNotesScreen.lessonName}
           notes={lessonNotesScreen.notes}

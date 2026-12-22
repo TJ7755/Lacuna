@@ -39,6 +39,17 @@
   letter-spacing: -0.01em;
   text-overflow: ellipsis;
 }
+/* While studying, actions come and go; the title gives way so nothing below moves. */
+.study-page[data-started] .study-page-head {
+  flex-wrap: nowrap;
+}
+.study-page[data-started] h1 {
+  flex: 1;
+  white-space: nowrap;
+}
+.study-page[data-started] .study-acts {
+  flex: none;
+}
 /* The button that opens the list sits over this corner on narrow screens. */
 @media (max-width: 1023px) {
   .study-page:not([data-started]) h1 {
@@ -289,6 +300,112 @@
   .study-note p {
     margin-top: 16px;
     font-size: 1.1875rem;
+  }
+}
+
+/* A lesson's notes, read before its cards. */
+.study-reading > :first-child {
+  margin: 12px -20px 0;
+  padding: 16px 20px 28px;
+  overscroll-behavior: contain;
+}
+.study-reading article + article {
+  margin-top: 40px;
+}
+.study-reading h2 {
+  margin-bottom: 12px;
+  font:
+    600 1.4375rem/1.3 'Instrument Sans',
+    sans-serif;
+  letter-spacing: -0.01em;
+}
+.study-reading .prose-lacuna {
+  max-width: 38em;
+  font-size: 1.1875rem;
+  line-height: 1.6;
+}
+.study-reading .study-note-actions {
+  padding-top: 12px;
+}
+@media (max-width: 639px) {
+  .study-reading .prose-lacuna {
+    font-size: 1.0625rem;
+  }
+}
+
+/* Choices, as answers of equal size with the key that picks each. */
+.study-page .study-choice-controls .qs-choices[data-flow] > div,
+.study-page .study-choice-controls .qs-choices[data-flow] > div[data-choice-layout] {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 8px;
+  width: 100%;
+  max-width: none;
+  padding: 0;
+  border-radius: 0;
+  background: none;
+  text-align: left;
+  white-space: normal;
+  counter-reset: choice;
+}
+.study-page .study-choice-controls .qs-choices label {
+  display: flex;
+  border-radius: 28px;
+  background: hsl(var(--ink) / 0.06);
+  counter-increment: choice;
+}
+.study-page .study-choice-controls .qs-choices .qs-choice-content {
+  flex: 1;
+  justify-content: flex-start;
+  gap: 12px;
+  min-height: 56px;
+  padding: 10px 20px;
+  color: hsl(var(--ink));
+  font-size: 1.0625rem;
+  font-weight: 500;
+  line-height: 1.35;
+}
+.study-page .study-choice-controls .qs-choice-content::before {
+  flex: none;
+  color: hsl(var(--ink-faint));
+  content: counter(choice);
+  content: counter(choice) / '';
+  font-variant-numeric: tabular-nums;
+}
+.study-page .study-choice-controls .qs-choices [data-choice-drop],
+.study-page .study-choice-controls .qs-choices [data-choice-drop] > span {
+  border-radius: 28px !important;
+}
+.study-page .study-choice-controls .qs-choices [data-choice-drop] > span {
+  background: hsl(var(--ink));
+  box-shadow: none;
+}
+.study-page
+  .study-choice-controls
+  .qs-choices
+  input:checked
+  + [data-choice-drop]
+  + .qs-choice-content,
+.study-page .study-choice-controls .qs-choices input:checked ~ .qs-choice-content::before {
+  color: hsl(var(--paper));
+}
+.study-page .study-choice-controls .qs-choices input:focus-visible ~ .qs-choice-content {
+  text-decoration: none;
+}
+.study-page .study-choice-controls .qs-choices label:has(input:focus-visible) {
+  outline: 2px solid hsl(var(--ink-faint));
+  outline-offset: 2px;
+}
+@media (max-width: 639px) {
+  .study-page .study-choice-controls .qs-choices[data-flow] > div,
+  .study-page .study-choice-controls .qs-choices[data-flow] > div[data-choice-layout] {
+    grid-template-columns: minmax(0, 1fr);
+    gap: 6px;
+  }
+  .study-page .study-choice-controls .qs-choices .qs-choice-content {
+    min-height: 48px;
+    padding-block: 8px;
+    font-size: 1rem;
   }
 }
 
