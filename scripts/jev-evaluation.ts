@@ -31,6 +31,7 @@ const sources = [
   'apps/web/src/jev/protocol.ts',
   'packages/core/src/jev/diagnosis.ts',
   'apps/web/src/jev/answerParts.ts',
+  'apps/web/src/jev/evidence.ts',
   'packages/core/src/questions/techniqueTags.ts',
   'bun.lock',
   '.bun-version',

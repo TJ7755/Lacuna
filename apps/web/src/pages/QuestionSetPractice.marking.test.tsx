@@ -84,6 +84,53 @@ describe('QuestionSetPractice marking', () => {
     },
   );
 
+  it('highlights the words that earned a mark until the learner overrules it', async () => {
+    const { course, set } = await fixture();
+    let attempt = await startQuestionSetAttempt(set.id, 'practice', 200);
+    for (const nodeId of ['q1-a', 'q1-b'])
+      attempt = await attemptRepository.saveQuestionSetResponseDraft(
+        attempt.id,
+        attempt.revisionId,
+        nodeId,
+        { kind: 'written', text: 'It is large. It controls the cell.' },
+        'q1-b',
+      );
+    const fetcher = vi.fn(async (url: string, init?: RequestInit) => {
+      if (url.endsWith('/session'))
+        return Response.json({ token: 'session', expiresAt: Date.now() + 60_000 });
+      const { allocations } = JSON.parse(String(init?.body));
+      return Response.json({
+        model: 'jev-1.14.0',
+        inputTokens: 20,
+        decisions: allocations.map(() => ({
+          model: 'jev-1.14.0',
+          value: 1,
+          confidence: 0.98,
+          evidence: [{ start: 13, end: 33 }],
+        })),
+      });
+    });
+    vi.stubGlobal('fetch', fetcher);
+    jevEngine.enable(JEV_CONSENT_VERSION);
+    try {
+      open(course.id, set.id, attempt.id);
+      fireEvent.click(await screen.findByRole('button', { name: 'Submit question' }));
+      const earned = await screen.findByText('It controls the cell', { selector: 'mark' });
+      expect(earned.parentElement).toHaveTextContent('It is large. It controls the cell.');
+      fireEvent.click(screen.getByRole('radio', { name: '0 / 1' }));
+      await waitFor(() =>
+        expect(
+          screen.queryByText('It controls the cell', { selector: 'mark' }),
+        ).not.toBeInTheDocument(),
+      );
+    } finally {
+      cleanup();
+      jevEngine.disable();
+      localStorage.clear();
+      vi.unstubAllGlobals();
+    }
+  });
+
   it('requires explicit confirmation before submitting a blank Paper answer', async () => {
     const { course, set } = await fixture();
     const attempt = await startQuestionSetAttempt(set.id, 'paper', 200);

@@ -14,7 +14,7 @@ import { flattenQuestionSet } from '../../questions/questionSetAuthoring';
 import { EditIcon, PlusIcon, SparklesIcon } from '../ui/icons';
 import { collapse } from '../ui/motion';
 import { speedMultiplier, useMotionSpeed } from '../../state/motionSpeed';
-import { JEV_JUDGING_MS, useJevAllocationMarking } from '../../jev';
+import { JEV_JUDGING_MS, useJevAllocationMarking, useJevEvidence } from '../../jev';
 
 export function QuestionSetMarking({
   attempt,
@@ -57,6 +57,7 @@ export function QuestionSetMarking({
     JEV_JUDGING_MS * Math.max(multiplier, 0.3),
   );
   const pending = jev.state === 'marking' && !decision;
+  const evidence = useJevEvidence(attempt, allocation.id);
   const automatic = decision?.status === 'awarded' ? decision.markedBy : undefined;
   // Only a verdict the learner watched arrive is revealed; revisits show it at rest.
   const [watched, setWatched] = useState<string | null>(null);
@@ -80,6 +81,7 @@ export function QuestionSetMarking({
       0,
       text.length,
       ...annotations.flatMap((row) => (row.start === undefined ? [] : [row.start, row.end!])),
+      ...evidence.flatMap(({ start, end }) => [start, end]),
     ]),
   ].sort((a, b) => a - b);
   /** Text selected in the answer when the note opens becomes the note's highlight. */
@@ -198,8 +200,11 @@ export function QuestionSetMarking({
                       const highlighted = annotations.some(
                         (row) => row.start !== undefined && row.start <= start && row.end! >= end,
                       );
-                      return highlighted ? (
-                        <mark key={start}>{text.slice(start, end)}</mark>
+                      const earned = evidence.some((row) => row.start <= start && row.end >= end);
+                      return highlighted || earned ? (
+                        <mark key={start} data-earned={earned || undefined}>
+                          {text.slice(start, end)}
+                        </mark>
                       ) : (
                         <span key={start}>{text.slice(start, end)}</span>
                       );

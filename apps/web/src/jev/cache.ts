@@ -4,6 +4,7 @@ import {
   JEV_MODEL,
   JEV_ALLOCATION_PROMPT_VERSION,
   JEV_DIAGNOSTIC_PROMPT_VERSION,
+  JEV_EVIDENCE_VERSION,
   jevAllocationConfidenceThreshold,
   JEV_TYPED_FEEDBACK_VERSION,
   JEV_TYPED_CORRECT_THRESHOLD,
@@ -50,17 +51,17 @@ export async function decisionHash(request: JevDecisionRequest): Promise<string>
           covered: JEV_TYPED_PART_COVERED_THRESHOLD,
           notCovered: JEV_TYPED_PART_NOT_COVERED_THRESHOLD,
         }
-      : request.diagnostic
-        ? {
-            marking: JEV_ALLOCATION_PROMPT_VERSION,
-            markConfidence: jevAllocationConfidenceThreshold(request.maxMarks),
-            diagnosis: JEV_DIAGNOSTIC_PROMPT_VERSION,
-            confidence: JEV_DIAGNOSTIC_CONFIDENCE_THRESHOLD,
-          }
-        : {
-            marking: JEV_ALLOCATION_PROMPT_VERSION,
-            markConfidence: jevAllocationConfidenceThreshold(request.maxMarks),
-          };
+      : {
+          marking: JEV_ALLOCATION_PROMPT_VERSION,
+          markConfidence: jevAllocationConfidenceThreshold(request.maxMarks),
+          ...(request.diagnostic
+            ? {
+                diagnosis: JEV_DIAGNOSTIC_PROMPT_VERSION,
+                confidence: JEV_DIAGNOSTIC_CONFIDENCE_THRESHOLD,
+              }
+            : {}),
+          ...(request.evidence ? { evidence: JEV_EVIDENCE_VERSION } : {}),
+        };
   const bytes = new TextEncoder().encode(JSON.stringify([JEV_MODEL, policy, request]));
   const digest = await crypto.subtle.digest('SHA-256', bytes);
   return Array.from(new Uint8Array(digest), (byte) => byte.toString(16).padStart(2, '0')).join('');

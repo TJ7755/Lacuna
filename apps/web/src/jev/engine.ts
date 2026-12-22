@@ -2,6 +2,7 @@ import { createHostedTransport, HostedTransportError, hostedLimitError } from '.
 import { HOSTED_SERVICE_ORIGIN } from '../config/origins';
 import { decisionHash, jevDecisionCache, type JevDecisionCache } from './cache';
 import { splitJevExpectedAnswer } from './answerParts';
+import { splitJevEvidence } from './evidence';
 import { checkedDiagnosis, diagnosisMatchesRequest } from '@lacuna/core/jev/diagnosis';
 import {
   jevDecisionRequestSchema,
@@ -259,6 +260,17 @@ export function createJevEngine(
       )
         throw new Pause('error');
       result = { ...result, diagnosis: checkedDiagnosis(result.diagnosis, request.answer) };
+    }
+    if (result.evidence) {
+      if (request.purpose !== 'mark-allocation' || !request.evidence) throw new Pause('error');
+      // Only whole pieces of this answer may be highlighted. Anything else loses its highlight.
+      const pieces = splitJevEvidence(request.answer);
+      if (
+        !result.evidence.every(({ start, end }) =>
+          pieces.some((piece) => piece.start === start && piece.end === end),
+        )
+      )
+        result = { ...result, evidence: [] };
     }
     if (request.purpose === 'typed-equivalence' && result.feedback) {
       const split = splitJevExpectedAnswer(request.expected);

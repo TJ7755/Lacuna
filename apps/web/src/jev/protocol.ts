@@ -1,4 +1,5 @@
 import { z } from 'zod';
+import { JEV_EVIDENCE_MAX_SHOWN } from './evidence.js';
 import {
   jevDiagnosticRequestSchema,
   jevDiagnosisSchema,
@@ -26,6 +27,8 @@ export function jevAllocationConfidenceThreshold(maxMarks: number): number {
       : JEV_ALLOCATION_CONFIDENCE_THRESHOLDS.other;
 }
 export const JEV_ALLOCATION_PROMPT_VERSION = 5;
+// Bump when the evidence question, its splitter or its thresholds change.
+export const JEV_EVIDENCE_VERSION = 1;
 export const JEV_DIAGNOSTIC_PROMPT_VERSION = 1;
 export const JEV_TYPED_KIND_CONFIDENCE_THRESHOLD = 0.7;
 export const JEV_TYPED_PART_COVERED_THRESHOLD = 0.8;
@@ -75,6 +78,8 @@ export const jevDecisionRequestSchema = z.discriminatedUnion('purpose', [
     maxMarks: z.number().int().min(1).max(9),
     answer: text,
     diagnostic: jevDiagnosticRequestSchema.optional(),
+    /** Opt-in, because released clients reject results with fields they do not know. */
+    evidence: z.literal(true).optional(),
   }),
 ]);
 export type JevDecisionRequest = z.infer<typeof jevDecisionRequestSchema>;
@@ -85,6 +90,18 @@ export const jevDecisionResultSchema = z.strictObject({
   model: z.literal(JEV_MODEL),
   feedback: jevTypedFeedbackSchema.optional(),
   diagnosis: jevDiagnosisSchema.optional(),
+  /** Offsets into the answer. Empty when Jev could not say which part earned the mark. */
+  evidence: z
+    .array(
+      z
+        .strictObject({
+          start: z.number().int().nonnegative(),
+          end: z.number().int().positive(),
+        })
+        .refine((piece) => piece.end > piece.start),
+    )
+    .max(JEV_EVIDENCE_MAX_SHOWN)
+    .optional(),
 });
 export type JevDecisionResult = z.infer<typeof jevDecisionResultSchema>;
 export type JevDecisionClient = (

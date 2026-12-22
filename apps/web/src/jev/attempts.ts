@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useSyncExternalStore } from 'react';
+import { useCallback, useEffect, useMemo, useState, useSyncExternalStore } from 'react';
 import { useLiveQuery } from 'dexie-react-hooks';
 import { db } from '../db/schema';
 import {
@@ -7,12 +7,15 @@ import {
 } from '../questions/questionSetAttemptRepository';
 import type { QuestionSetAttemptRecord } from '@lacuna/core/questions/questionSetAttempts';
 import type { QuestionAnswer } from '@lacuna/core/questions/questionSets';
+import { decisionHash, jevDecisionCache } from './cache';
 import { jevEngine, type createJevEngine } from './engine';
+import type { JevEvidence } from './evidence';
 import type { JevAllocationMarking } from '@lacuna/core/jev/types';
 import { diagnosticRequestForTags, type JevDiagnosticRequest } from '@lacuna/core/jev/diagnosis';
 import {
   JEV_BATCH_MAX_ALLOCATIONS,
   JEV_BATCH_REQUEST_BYTE_LIMIT,
+  jevDecisionRequestSchema,
   type JevDecisionRequest,
 } from './protocol';
 
@@ -48,6 +51,11 @@ function publish(id: string, state: JevAllocationMarking) {
   listeners.forEach((listener) => listener());
 }
 function candidates(attempt: QuestionSetAttemptRecord, only?: string) {
+  return writtenLines(attempt, only).filter(
+    (line) => !attempt.decisions.some((row) => row.allocationId === line.allocationId),
+  );
+}
+function writtenLines(attempt: QuestionSetAttemptRecord, only?: string) {
   const nodes: Array<{ nodeId: string; prompt: string; answer: QuestionAnswer }> = [];
   const add = (
     node: { id: string; prompt: string; answer?: QuestionAnswer },
@@ -71,8 +79,7 @@ function candidates(attempt: QuestionSetAttemptRecord, only?: string) {
     const submitted = attempt.responses.find((row) => row.nodeId === node.nodeId)?.submitted;
     if (submitted?.kind !== 'written') return [];
     return node.answer.allocations.flatMap((allocation) =>
-      (only !== undefined && allocation.id !== only) ||
-      attempt.decisions.some((row) => row.allocationId === allocation.id)
+      only !== undefined && allocation.id !== only
         ? []
         : [
             {
@@ -85,6 +92,7 @@ function candidates(attempt: QuestionSetAttemptRecord, only?: string) {
                 explanation: allocation.explanation ?? '',
                 maxMarks: allocation.maxMarks,
                 answer: submitted.text,
+                evidence: true as const,
                 ...withDiagnostic(diagnosticRequestForTags(allocation.techniqueTags)),
               } satisfies JevDecisionRequest,
             },
@@ -284,4 +292,39 @@ export function useJevAllocationMarking(
   if (!settings.enabled || allocationId === undefined) return idle;
   if (status.state === 'paused' && state.state !== 'left') return { state: 'unavailable' };
   return status.state === 'ready' ? state : idle;
+}
+
+const none: JevEvidence[] = [];
+/**
+ * The parts of the answer that earned a mark Jev awarded. Read back from this device's decision
+ * cache rather than saved with the attempt, so another device or a cleared cache shows the mark
+ * without a highlight.
+ */
+export function useJevEvidence(
+  attempt: QuestionSetAttemptRecord,
+  allocationId: string,
+): JevEvidence[] {
+  const decision = attempt.decisions.find((row) => row.allocationId === allocationId);
+  const earned = decision?.status === 'awarded' && decision.marks > 0 && decision.markedBy;
+  const request = useMemo(
+    () => (earned ? writtenLines(attempt, allocationId)[0]?.request : undefined),
+    [attempt, allocationId, earned],
+  );
+  const [found, setFound] = useState<{ request: unknown; evidence: JevEvidence[] }>();
+  useEffect(() => {
+    if (!request) return;
+    let current = true;
+    const parsed = jevDecisionRequestSchema.safeParse(request);
+    if (parsed.success)
+      void decisionHash(parsed.data)
+        .then((hash) => jevDecisionCache.get(hash))
+        .then((result) => {
+          if (current) setFound({ request, evidence: result?.evidence ?? none });
+        })
+        .catch(() => undefined);
+    return () => {
+      current = false;
+    };
+  }, [request]);
+  return request && found?.request === request ? found.evidence : none;
 }

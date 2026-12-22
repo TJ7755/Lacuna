@@ -1,4 +1,4 @@
-import { expect, it, vi } from 'vitest';
+import { describe, expect, it, vi } from 'vitest';
 import { callJevDecision, callJevAllocationBatch, callJevLessonDistractors } from './provider';
 import type { JevAllocationInput } from '../../../web/src/jev/protocol';
 
@@ -748,4 +748,73 @@ it('asks one lesson distractor Choice per target and filters the probability tai
   ]);
   expect(request.state).toEqual({ cards });
   expect(result).toEqual({ model: 'jev-1.14.0', inputTokens: 200, rankings: [[1, 2, 3, 4]] });
+});
+
+describe('evidence for a mark', () => {
+  const answer = 'Particles move faster. They collide more often.';
+  const allocation: JevAllocationInput = {
+    prompt: 'Why does heating speed up a reaction?',
+    criterion: 'More frequent collisions',
+    explanation: '',
+    maxMarks: 1,
+    answer,
+    evidence: true,
+  };
+  const choice = (...chances: number[]) => ({
+    type: 'choice',
+    choice: 'piece_1',
+    confidence: 0.9,
+    probabilities: Object.fromEntries(chances.map((chance, index) => [`piece_${index}`, chance])),
+  });
+  const mark = async (input: JevAllocationInput, noul: number, evidence?: unknown) => {
+    const fetcher = vi.fn().mockResolvedValue(
+      Response.json({
+        model: 'jev-1.14.0',
+        answers: {
+          allocation_0: { type: 'noul', noul },
+          ...(evidence ? { allocation_0_evidence: evidence } : {}),
+        },
+        usage: { input_tokens: 10, output_tokens: 1 },
+      }),
+    );
+    const { decisions } = await callJevAllocationBatch(
+      { purpose: 'mark-allocation', allocations: [input] },
+      'key',
+      new AbortController().signal,
+      fetcher,
+    );
+    return { decision: decisions[0], wire: JSON.parse(fetcher.mock.calls[0][1].body) };
+  };
+
+  it('asks which part earned the mark in the same request, leaving the marking state alone', async () => {
+    const { decision, wire } = await mark(allocation, 0.98, choice(0.05, 0.95));
+    expect(decision).toMatchObject({ value: 1, evidence: [{ start: 23, end: 46 }] });
+    expect(answer.slice(23, 46)).toBe('They collide more often');
+    expect(wire.state).toEqual({ submissions: [{ prompt: allocation.prompt, answer }] });
+    expect(wire.questions.allocation_0_evidence.criteria).toEqual({
+      piece_0: 'Particles move faster',
+      piece_1: 'They collide more often',
+    });
+  });
+
+  it.each([
+    ['a refused mark has no evidence', 0.02, choice(0.05, 0.95), undefined],
+    ['an undecided mark still points to the closest part', 0.5, choice(0.05, 0.95), 1],
+    ['an uncertain choice keeps the mark and highlights nothing', 0.98, choice(0.1, 0.1, 0.8), 0],
+    ['a malformed choice keeps the mark and highlights nothing', 0.98, choice(0.9), 0],
+  ])('%s', async (_name, noul, evidence, count) => {
+    const { decision } = await mark(allocation, noul, evidence);
+    expect(decision.value).toBe(noul === 0.98 ? 1 : noul === 0.5 ? null : 0);
+    expect(decision.evidence?.length).toBe(count);
+  });
+
+  it('asks nothing extra for a single part, or for clients that did not ask', async () => {
+    const single = await mark({ ...allocation, answer: 'They collide more often.' }, 0.98);
+    expect(single.decision.evidence).toEqual([{ start: 0, end: 23 }]);
+    expect(Object.keys(single.wire.questions)).toEqual(['allocation_0']);
+    const { evidence: _evidence, ...older } = allocation;
+    const old = await mark(older, 0.98);
+    expect(old.decision).not.toHaveProperty('evidence');
+    expect(Object.keys(old.wire.questions)).toEqual(['allocation_0']);
+  });
 });

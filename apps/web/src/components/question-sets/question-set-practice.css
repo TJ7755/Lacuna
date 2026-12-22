@@ -283,6 +283,12 @@
   background: hsl(var(--accent-soft));
   color: inherit;
 }
+/* The words that earned a mark Jev awarded. */
+.qs-original mark[data-earned] {
+  border-radius: 4px;
+  background: hsl(var(--positive) / 0.2);
+  box-decoration-break: clone;
+}
 .qs-correction {
   margin-top: 12px;
 }
