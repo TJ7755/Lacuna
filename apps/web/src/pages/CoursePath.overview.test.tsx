@@ -31,18 +31,6 @@ function coursePathSubject() {
 }
 
 describe('CoursePath overview', () => {
-  it.each([undefined, 1])(
-    'labels the four-week forecast when there is no future exam (%s)',
-    (examDate) => {
-      pathState.mockCourse = { ...course, examDate, schedulingMode: 'steady' };
-      renderPage();
-      expect(screen.getByRole('region', { name: 'Course summary' })).toHaveTextContent(
-        'Recall in four weeks',
-      );
-      expect(screen.queryByText('Exam-day recall')).not.toBeInTheDocument();
-    },
-  );
-
   beforeEach(resetCoursePathFixtures);
   it.each([1, 2])('keeps a %i-lesson course on its ladder until a lesson is selected', (count) => {
     pathState.mockLessons = [lesson1, lesson2].slice(0, count);
@@ -60,17 +48,7 @@ describe('CoursePath overview', () => {
       pathState.mockCourse = { ...course, lessonViewMode: 'edit' };
       if (empty) pathState.mockLessons = [];
       renderPage();
-      if (empty) {
-        expect(screen.queryByRole('button', { name: 'Study' })).not.toBeInTheDocument();
-        fireEvent.click(screen.getByRole('button', { name: 'Add first lesson' }));
-      } else {
-        const add = screen.getByRole('button', { name: 'Add' });
-        fireEvent.click(add);
-        expect(add).toHaveAttribute('aria-expanded', 'true');
-        const options = screen.getByRole('menu', { name: 'Add' });
-        expect(add.parentElement).toContainElement(options);
-        fireEvent.click(screen.getByRole('menuitem', { name: 'Lesson' }));
-      }
+      fireEvent.click(screen.getByRole('button', { name: 'New lesson' }));
       fireEvent.change(screen.getByRole('textbox', { name: 'Lesson name' }), {
         target: { value: 'Energy' },
       });
@@ -85,7 +63,7 @@ describe('CoursePath overview', () => {
       pathState.mockCourse = { ...course, lessonViewMode: 'edit' };
       pathState.mockLessons = [];
       const view = render(coursePathSubject());
-      fireEvent.click(screen.getByRole('button', { name: 'Add first lesson' }));
+      fireEvent.click(screen.getByRole('button', { name: 'New lesson' }));
       const input = screen.getByRole('textbox', { name: 'Lesson name' }) as HTMLInputElement;
       fireEvent.change(input, { target: { value: 'Fieldwork draft' } });
       input.focus();

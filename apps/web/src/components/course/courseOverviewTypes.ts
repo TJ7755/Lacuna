@@ -1,4 +1,4 @@
-import type { ReactNode } from 'react';
+import type { CourseBar } from '../../state/courseBars';
 import type { PathNode, PracticePathNode } from '../../course/path';
 import type { CourseAssessment, Lesson } from '@lacuna/core/db/types';
 import type { AssessmentPracticeOption } from '../../course/assessmentPractice';
@@ -8,7 +8,6 @@ import type { CourseAddKind } from './AddCourseControl';
 interface LessonNodeDetail {
   cardCount: number;
   dueCount: number;
-  masteryPct: number | null;
 }
 
 export interface CourseOverviewProps {
@@ -23,6 +22,9 @@ export interface CourseOverviewProps {
   archived: boolean;
   announcement: string;
   detailForLesson: (id: string) => LessonNodeDetail;
+  /** A lesson's cards, drawn as its bars. */
+  barsForLesson?: (id: string) => CourseBar[];
+  hue?: string;
   lockHint: (id: string) => string | undefined;
   reorderFor: (id: string) => LessonReorderInteraction;
   onLessonMove: (id: string, delta: -1 | 1) => void;
@@ -37,6 +39,6 @@ export interface CourseOverviewProps {
   onAssessmentOpen: (id: string) => void;
   onAddTest?: () => void;
   onAdd: (kind: Exclude<CourseAddKind, 'lesson'>) => void;
-  /** Rendered beneath the lessons, in the same column. */
-  summary?: (cardClassName: string) => ReactNode;
+  /** Turns on editing, where the course allows it. */
+  onEdit?: () => void;
 }

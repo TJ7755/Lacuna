@@ -1,28 +1,26 @@
-import { DeckFind } from '../components/search/DeckFind';
-import { COURSE_PAGE_FRAME } from '../components/course/coursePageLayout';
-import { RelatedQuestionSets } from '../components/question-sets/RelatedQuestionSets';
-// Lesson view page — a study destination first, notes/cards second. A header
-// (title, optional description and study action) sits above a large
-// reading card for the notes beside a compact "Cards in this lesson" list. The
-// workspace renders in one of two modes, resolved by src/course/lessonViewMode.ts:
-// View (read-only) or Edit (the same layout with edit controls faded in, and
-// full card management available in the lesson cards document), driven by the course's own
+// Lesson page: its name and cards as a strip, then notes and cards to read, with studying as
+// the one main action. It renders in one of two modes, resolved by src/course/lessonViewMode.ts:
+// View (read-only) or Edit (the same layout with edit controls), driven by the course's own
 // Course.lessonViewMode.
 // Route: /course/:courseId/lesson/:lessonId
 // British English throughout.
 
-import { useRef } from 'react';
+import { useEffect, useMemo, useRef, useState } from 'react';
+import { RelatedQuestionSets } from '../components/question-sets/RelatedQuestionSets';
+import { MissingRecord } from '../components/course/MissingRecord';
+import { CardStrip } from '../components/course/CardStrip';
+import { CourseFoot } from '../components/course/CourseFoot';
+import { DeckFind } from '../components/search/DeckFind';
+import { EditableName } from '../components/ui/EditableName';
+import { useCourseColours, useOptionalSidebarData } from '../state/ShellCourseData';
 import { PageLoading } from '../components/ui/PageLoadingBoundary';
 import { useLocation, useNavigate, useParams } from 'react-router-dom';
-import { AppLink as Link } from '../components/ui/AppLink';
 import { useLessonViewData } from '../state/useLessonViewData';
 import { LessonNotesCard } from '../components/notes/LessonNotesCard';
 import { LessonCardsList } from '../components/cards/LessonCardsList';
 import { LessonSpellingControl } from '../components/cards/LessonSpellingControl';
-import { ArrowRightIcon } from '../components/ui/icons';
 import { Button } from '../components/ui/Button';
 import { updateCourse } from '../db/courseRepository';
-import { LessonHeader } from '../components/course/LessonHeader';
 import { ArchivedCourseRestoreNotice } from '../components/course/ArchivedCourseState';
 import {
   canEditLessons,
@@ -40,6 +38,7 @@ import type { MenuHandle } from '../components/ui/Menu';
 import { useToast } from '../components/ui/Toast';
 import { SimpleLearnOptions } from '../components/learn/SimpleLearnOptions';
 import { usePageShortcuts } from '../hooks/usePageShortcuts';
+import './lessonView.css';
 
 export function LessonView() {
   const { courseId, lessonId } = useParams<{ courseId: string; lessonId: string }>();
@@ -51,6 +50,19 @@ export function LessonView() {
   const { notify } = useToast();
   const lessonMenu = useRef<MenuHandle>(null);
   const { lesson, course, lessons, notes, lessonCards } = useLessonViewData(courseId, lessonId);
+  // Counts requests to rename the lesson from its menu.
+  const [renames, setRenames] = useState(0);
+  const bars = useOptionalSidebarData()?.bars[courseId ?? ''];
+  const hue = useCourseColours().get(courseId ?? '');
+  const lessonBars = useMemo(() => {
+    const ids = new Set(lessonCards?.map((card) => card.id));
+    return bars?.filter((bar) => ids.has(bar.cardId)) ?? [];
+  }, [bars, lessonCards]);
+  const newCardRef = useRef<HTMLButtonElement>(null);
+  const awaitsFirstCard = focusNewCard && lessonCards?.length === 0;
+  useEffect(() => {
+    if (awaitsFirstCard) newCardRef.current?.focus();
+  }, [awaitsFirstCard]);
 
   const shortcutArchived = course?.archived === true;
   usePageShortcuts({
@@ -83,18 +95,14 @@ export function LessonView() {
   // Not found.
   if (lesson === null || course === null) {
     return (
-      <div className={`${COURSE_PAGE_FRAME} py-8`}>
-        <div className="rounded-3xl bg-surface p-10 card-surface">
-          <p className="mb-4 text-ink-soft">
-            {lesson === null
-              ? 'This lesson could not be found.'
-              : 'This course could not be found.'}
-          </p>
-          <Link to={courseId ? `/course/${courseId}` : '/'} className="text-accent-ink underline">
-            {courseId ? 'Back to course' : 'Back to Today'}
-          </Link>
-        </div>
-      </div>
+      <MissingRecord
+        message={
+          lesson === null ? 'This lesson could not be found.' : 'This course could not be found.'
+        }
+        to={courseId ? `/course/${courseId}` : '/'}
+      >
+        {courseId ? 'Back to course' : 'Back to Today'}
+      </MissingRecord>
     );
   }
 
@@ -109,126 +117,125 @@ export function LessonView() {
           })
       : undefined;
   const authoring = !archived && isLessonAuthoringMode(course);
-  const emptyAuthoring =
-    authoring && viewMode === 'edit' && lessonCards.length === 0 && notes.length === 0;
   const lessonPosition = lessons.findIndex((candidate) => candidate.id === lesson.id);
-  const lessonStudyPath = `/lesson/${encodeURIComponent(lesson.id)}/learn`;
+  const editing = viewMode === 'edit';
+  const hasCards = lessonCards.length > 0;
+  const notesView = (editing || notes.length > 0) && (
+    <LessonNotesCard lessonId={lesson.id} notes={notes} editable={editing} />
+  );
+  const newCard = (primary: boolean) => (
+    <Button
+      ref={newCardRef}
+      variant={primary ? 'primary' : 'ghost'}
+      size={primary ? 'lg' : undefined}
+      className={primary ? 'w-full max-w-md' : undefined}
+      onClick={() => navigate(`/course/${course.id}/lesson/${lesson.id}/cards/new`)}
+    >
+      New card
+    </Button>
+  );
 
   return (
-    <div key={lesson.id} className={`${COURSE_PAGE_FRAME} py-8`}>
-      <div className="flex flex-col gap-6">
-        <div data-page-part="">
-          <LessonHeader
-            title={lesson.name}
-            description={lesson.description || undefined}
-            onRename={
-              authoring
-                ? async (name) => {
-                    try {
-                      await updateLesson(lesson.id, { name });
-                    } catch (error) {
-                      notify(
-                        error instanceof Error ? error.message : 'Could not rename the lesson.',
-                        'negative',
-                      );
-                      throw error;
-                    }
-                  }
-                : undefined
-            }
-            actions={
-              authoring && courseId
-                ? (startRename) => (
-                    <LessonActionsMenu
-                      lesson={lesson}
-                      position={lessonPosition}
-                      count={lessons.length}
-                      handle={lessonMenu}
-                      onRename={startRename}
-                      onMove={(delta) => {
-                        const ids = lessons.map((candidate) => candidate.id);
-                        reorderLessons(
-                          courseId,
-                          moveLessonIds(ids, lesson.id, lessonPosition + delta),
-                        ).catch(() => notify('Lesson order could not be saved.', 'negative'));
-                      }}
-                      onDeleted={() => {
-                        void navigate(`/course/${courseId}`);
-                        focusAfterLessonDeletion(['#course-path-heading', 'main h1']);
-                      }}
-                    />
-                  )
-                : undefined
-            }
-            contextMenu={authoring ? lessonContextMenu(() => lessonMenu.current) : undefined}
-          >
-            {archived ? (
-              <ArchivedCourseRestoreNotice />
-            ) : emptyAuthoring ? null : (
-              <Button
-                variant="primary"
-                size="lg"
-                disabled={lessonCards.length === 0}
-                onClick={() => navigate(lessonStudyPath)}
-              >
-                {/* Named for its scope: course-level Study opens the session plan instead. */}
-                Study lesson
-                <ArrowRightIcon />
-              </Button>
-            )}
-          </LessonHeader>
-        </div>
-
-        {/* Empty notes stay below the cards; existing notes retain the reading layout. */}
+    <div
+      key={lesson.id}
+      data-lesson-workspace-mode={viewMode}
+      className="course-column course-body gap-6 pt-2"
+    >
+      <div>
         <div
-          data-page-part=""
-          data-lesson-workspace-mode={viewMode}
-          className="flex flex-col gap-6"
+          className="lesson-title"
+          {...(authoring ? lessonContextMenu(() => lessonMenu.current) : undefined)}
         >
-          <div
-            className={`flex items-start gap-6 ${notes.length === 0 ? 'flex-col' : 'flex-wrap'}`}
-          >
-            {lessonId && (viewMode === 'edit' || notes.length > 0) && (
-              <LessonNotesCard
-                lessonId={lessonId}
-                notes={notes}
-                editable={viewMode === 'edit'}
-                className={notes.length === 0 ? 'order-2 w-full' : 'flex-[3_1_560px]'}
-              />
-            )}
-            {courseId && lessonId && (
-              <LessonCardsList
-                courseId={courseId}
-                lessonId={lessonId}
-                cards={lessonCards}
-                editable={viewMode === 'edit'}
-                onNavigate={navigate}
-                onSwitchToEdit={switchToEdit}
-                focusNewCard={focusNewCard && lessonCards.length === 0}
-                prominentNewCard={emptyAuthoring}
-                className={notes.length === 0 ? 'w-full' : 'flex-[2_1_340px]'}
-                find={
-                  <DeckFind key={lesson.id} cards={lessonCards} course={course} lesson={lesson} />
-                }
-                footer={
-                  <>
-                    {authoring && <LessonSpellingControl lesson={lesson} />}
-                    {!archived && lessonCards.length > 0 && (
-                      <SimpleLearnOptions
-                        key={lesson.id}
-                        courseId={course.id}
-                        initialLessonId={lesson.id}
-                      />
-                    )}
-                  </>
-                }
-              />
-            )}
-          </div>
-
-          {courseId && lessonId && <RelatedQuestionSets courseId={courseId} lessonId={lessonId} />}
+          <EditableName
+            name={lesson.name}
+            label="Lesson name"
+            startSignal={renames}
+            onRename={authoring ? (name) => updateLesson(lesson.id, { name }) : undefined}
+          />
+          <DeckFind cards={lessonCards} course={course} lesson={lesson} />
+          {authoring && (
+            <LessonActionsMenu
+              lesson={lesson}
+              position={lessonPosition}
+              count={lessons.length}
+              handle={lessonMenu}
+              onRename={() => setRenames((count) => count + 1)}
+              onMove={(delta) => {
+                const ids = lessons.map((candidate) => candidate.id);
+                reorderLessons(
+                  course.id,
+                  moveLessonIds(ids, lesson.id, lessonPosition + delta),
+                ).catch(() => notify('Lesson order could not be saved.', 'negative'));
+              }}
+              onDeleted={() => {
+                void navigate(`/course/${course.id}`);
+                focusAfterLessonDeletion(['#course-path-heading', 'main h1']);
+              }}
+            />
+          )}
         </div>
+        {lesson.description && <p className="mt-2 text-ink-soft">{lesson.description}</p>}
+        {archived && <ArchivedCourseRestoreNotice />}
       </div>
+
+      {hasCards && (
+        <CardStrip
+          courseId={`${course.id}:${lesson.id}`}
+          bars={lessonBars}
+          hue={hue}
+          className="lesson-strip"
+        />
+      )}
+      {notes.length > 0 && notesView}
+      {hasCards ? (
+        <LessonCardsList
+          courseId={course.id}
+          lessonId={lesson.id}
+          cards={lessonCards}
+          editable={editing}
+        />
+      ) : (
+        <p className="text-ink-soft">No cards yet.</p>
+      )}
+      {notes.length === 0 && notesView}
+      {(authoring || (!archived && hasCards)) && (
+        <div>
+          {authoring && <LessonSpellingControl lesson={lesson} />}
+          {!archived && hasCards && (
+            <SimpleLearnOptions courseId={course.id} initialLessonId={lesson.id} />
+          )}
+        </div>
+      )}
+      <RelatedQuestionSets courseId={course.id} lessonId={lesson.id} />
+
+      {!archived && (hasCards || editing || switchToEdit) && (
+        <CourseFoot
+          more={
+            <>
+              {editing && hasCards && newCard(false)}
+              {!editing && switchToEdit && (
+                <Button variant="ghost" onClick={switchToEdit}>
+                  Edit
+                </Button>
+              )}
+            </>
+          }
+        >
+          {hasCards ? (
+            // Named for its scope: course-level Study opens the session plan instead.
+            <Button
+              variant="primary"
+              size="lg"
+              className="w-full max-w-md"
+              onClick={() => navigate(`/lesson/${encodeURIComponent(lesson.id)}/learn`)}
+            >
+              Study lesson
+            </Button>
+          ) : (
+            editing && newCard(true)
+          )}
+        </CourseFoot>
+      )}
     </div>
   );
 }

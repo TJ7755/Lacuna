@@ -101,7 +101,7 @@ describe('CardList rendering', () => {
 
   it('renders empty state when no cards', () => {
     render(<CardList cards={[]} context={mockContext} onEditCard={vi.fn()} />);
-    expect(screen.getByText('No cards yet.')).toBeInTheDocument();
+    expect(screen.getByText('No cards yet')).toBeInTheDocument();
   });
 
   it('hydrates canonical history for an expanded raw card even when its reps projection is zero', async () => {

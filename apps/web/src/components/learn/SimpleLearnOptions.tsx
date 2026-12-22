@@ -22,7 +22,7 @@ export function SimpleLearnOptions({
 
   if (initialLessonId)
     return (
-      <div className={cn('border-t border-line pt-4', className)}>
+      <div className={cn('pt-2', className)}>
         <ExpandingCreateControl
           label="Practise until all correct"
           closedWidth={240}

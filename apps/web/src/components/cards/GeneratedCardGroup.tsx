@@ -63,8 +63,8 @@ export function GeneratedCardGroup({
   const { Icon, editLabel } = KIND_META[kind];
 
   return (
-    <div className="mb-4 rounded-2xl bg-ink/[0.035]">
-      <div className="flex items-center justify-between gap-3 py-1 pl-4 pr-1">
+    <div className="mb-4">
+      <div className="flex items-center justify-between gap-3 px-3.5 py-1">
         <div className="flex min-w-0 items-center gap-2 text-sm">
           <Icon width={15} height={15} className="shrink-0 text-ink-faint" />
           <span className="truncate font-semibold text-ink">{owner.name}</span>
@@ -83,7 +83,7 @@ export function GeneratedCardGroup({
           </Button>
         )}
       </div>
-      <div className="px-2 pb-2">
+      <div className="pb-2">
         <CardListBody
           cards={cards}
           schedulingConfig={schedulingConfig}

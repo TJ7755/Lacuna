@@ -1,0 +1,114 @@
+/* The Study page's column, for pages that scroll as a whole. */
+.course-column,
+.course-page .missing-record {
+  width: min(760px, 100% - 40px);
+  margin-inline: auto;
+}
+@media (min-width: 1024px) {
+  .course-column,
+  .course-page .missing-record {
+    width: min(760px, 100% - 264px - 64px);
+    margin-left: max(264px + 32px, 50% - 380px);
+  }
+}
+.course-page {
+  display: flex;
+  flex-direction: column;
+  min-height: 100%;
+}
+.course-page > [data-course-content],
+.course-page [data-route-content]:not([inert]),
+.course-page [data-route-content]:not([inert]) > div,
+.course-page [data-page-arrival],
+.course-body {
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+}
+.course-page [data-page-arrival],
+.course-body {
+  min-width: 0;
+}
+.course-head {
+  position: sticky;
+  z-index: 6;
+  top: 0;
+  display: flex;
+  flex: none;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 6px 12px;
+  min-height: 44px;
+  padding: 14px 0 14px;
+  background: hsl(var(--paper));
+}
+/* Rows reach past the column when they are picked out, so the paper does too. */
+.course-head::before {
+  content: '';
+  position: absolute;
+  z-index: -1;
+  inset: 0 -20px;
+  background: inherit;
+}
+.course-head > :is(h1, p, input) {
+  font:
+    600 1.3125rem/1.3 'Instrument Sans',
+    sans-serif;
+  letter-spacing: -0.01em;
+}
+@media (min-width: 1024px) {
+  .course-head {
+    padding: 24px 0 20px;
+  }
+}
+/* The button that opens the list sits over this corner on narrow screens. */
+@media (max-width: 1023px) {
+  .course-head > :is(h1, p) {
+    padding-left: max(0px, 58px - max(20px, (100vw - 760px) / 2));
+  }
+}
+@media (max-width: 639px) {
+  .course-head > :is(h1, p) {
+    display: flex;
+    width: 100%;
+    min-height: 44px;
+    align-items: center;
+  }
+  .course-head > input {
+    margin-left: 28px;
+  }
+}
+
+/* The next step waits at the foot of the page, over whatever scrolls behind it. */
+.course-foot {
+  position: sticky;
+  z-index: 5;
+  bottom: 0;
+  display: grid;
+  flex: none;
+  gap: 6px;
+  justify-items: center;
+  margin: auto -20px 0;
+  padding: 36px 20px max(20px, env(safe-area-inset-bottom));
+  background: linear-gradient(transparent, hsl(var(--paper)) 32px);
+  pointer-events: none;
+}
+.course-foot > * {
+  pointer-events: auto;
+}
+.course-foot[data-hidden] > * {
+  opacity: 0;
+  pointer-events: none;
+}
+.course-foot-more {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: center;
+}
+@media (min-width: 1024px) and (min-height: 641px) {
+  .course-foot {
+    padding-bottom: max(32px, env(safe-area-inset-bottom));
+  }
+}

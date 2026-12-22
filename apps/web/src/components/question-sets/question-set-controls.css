@@ -209,13 +209,8 @@
   display: flex;
   justify-content: space-between;
   gap: 16px;
-  margin-top: 24px;
-  padding: 16px 20px;
-  border-radius: 24px;
-  background: hsl(var(--surface));
-  font-size: 14px;
-  border: var(--card-border);
-  box-shadow: none;
+  padding: 10px 0;
+  font-size: 15px;
 }
 .qs-legacy-link span {
   color: hsl(var(--accent-ink));

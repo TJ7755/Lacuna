@@ -2,7 +2,11 @@
 // the attempt to resume, drawn from the learner's own attempts.
 
 import type { QuestionSetAttemptRecord } from '@lacuna/core/questions/questionSetAttempts';
-import { summariseSelfMarking } from '@lacuna/core/questions/questionSets';
+import {
+  summariseSelfMarking,
+  type QuestionSet,
+  type QuestionSetQuestion,
+} from '@lacuna/core/questions/questionSets';
 
 /** The history shows this many of the most recent completed attempts. */
 const SCORE_HISTORY_LENGTH = 5;
@@ -35,4 +39,39 @@ export function questionSetProgress(
     lastTriedAt: newestFirst[0]?.updatedAt,
     open: newestFirst.find((attempt) => attempt.status !== 'complete'),
   };
+}
+
+function allocationsOf(question: QuestionSetQuestion) {
+  const parts = question.parts.flatMap((part) => [part, ...part.subparts]);
+  return [question, ...parts].flatMap((node) => node.answer?.allocations ?? []);
+}
+
+/**
+ * The share of each question's marks won when it was last marked, in the set's order.
+ * Practising one question on its own leaves the others as they were.
+ */
+export function questionShares(
+  set: QuestionSet,
+  attempts: readonly QuestionSetAttemptRecord[] = [],
+): (number | undefined)[] {
+  const shares = new Map<string, number>();
+  const finished = attempts
+    .filter((attempt) => attempt.status === 'complete' && attempt.undoneAt === undefined)
+    .sort((a, b) => a.updatedAt - b.updatedAt);
+  for (const { receipt, decisions } of finished) {
+    const awarded = new Map(
+      decisions.map((decision) => [
+        decision.allocationId,
+        decision.status === 'awarded' ? decision.marks : 0,
+      ]),
+    );
+    for (const question of receipt.questions) {
+      const allocations = allocationsOf(question);
+      const available = allocations.reduce((sum, { maxMarks }) => sum + maxMarks, 0);
+      if (available === 0) continue;
+      const won = allocations.reduce((sum, { id }) => sum + (awarded.get(id) ?? 0), 0);
+      shares.set(question.id, won / available);
+    }
+  }
+  return set.questions.map((question) => shares.get(question.id));
 }

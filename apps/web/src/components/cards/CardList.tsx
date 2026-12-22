@@ -1,5 +1,6 @@
+import './cardRows.css';
 import { Input, fieldLabelClassName } from '../ui/Field';
-import { useEffect, useMemo, useState, type ReactNode } from 'react';
+import { useEffect, useEffectEvent, useMemo, useState, type ReactNode } from 'react';
 
 import { AnimatePresence, m as motion } from 'motion/react';
 import { Button } from '../ui/Button';
@@ -130,21 +131,27 @@ export function CardList({
     handleDeleteOne,
   } = useCardListActions({ cards, linkedCardIds, assignableLessons, courseId });
   useCardSectionActivity(selectMode || expandedCardId !== null);
+  // Bulk actions leave selection too, not only the button.
+  const reportSelectMode = useEffectEvent((on: boolean) => onSelectModeChange?.(on));
+  useEffect(() => {
+    if (!selectMode) return;
+    reportSelectMode(true);
+    return () => reportSelectMode(false);
+  }, [selectMode]);
 
   const selectControl =
     selectableCards.length > 0 ? (
       <Button
         ref={selectButton}
-        variant={selectMode ? 'primary' : 'ghost'}
+        variant="ghost"
         size="sm"
+        className="last:-mr-3.5"
         onClick={() => {
           if (selectMode) {
             exitSelect();
-            onSelectModeChange?.(false);
           } else {
             setSelectMode(true);
             setExpandedCardId(null);
-            onSelectModeChange?.(true);
           }
         }}
       >
@@ -161,10 +168,7 @@ export function CardList({
           className={cn(
             'mb-2 flex flex-wrap items-center gap-2',
             hideHeader && !heading && 'justify-end',
-            // Sits under the 64px course bar, on the panel's own surface so rows pass beneath.
-            // Phones keep it in the flow: there it wraps to two rows beneath the app bar.
-            stickyHeader &&
-              'sm:sticky sm:top-16 sm:z-[15] sm:-mx-4 sm:bg-surface/95 sm:px-4 sm:py-1 sm:backdrop-blur-md md:-mx-5 md:px-5',
+            stickyHeader && 'card-list-head',
           )}
         >
           {heading ??

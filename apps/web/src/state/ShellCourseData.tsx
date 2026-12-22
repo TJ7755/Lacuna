@@ -364,12 +364,6 @@ export function useSidebarData(): SidebarData | undefined {
   return useShellCourseData()?.sidebar;
 }
 
-/** One course's keep-to-schedule forecast, or undefined outside the app shell. */
-export function useCourseForecast(courseId: string | undefined): CourseForecast | undefined {
-  const data = useContext(ShellCourseDataContext);
-  return courseId && data ? data.sidebar.forecasts[courseId] : undefined;
-}
-
 /** The shared snapshot, or undefined while loading and outside the app shell. */
 export function useOptionalSidebarData(): SidebarData | undefined {
   return useContext(ShellCourseDataContext)?.sidebar;

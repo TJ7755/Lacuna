@@ -176,7 +176,7 @@ describe('CourseSettings', () => {
     expect(screen.queryByLabelText('Target retention')).not.toBeInTheDocument();
     expect(screen.queryByRole('button', { name: /^Advanced scheduling/ })).not.toBeInTheDocument();
     expect(screen.getByLabelText(/New cards per day/)).toBeInTheDocument();
-    expect(screen.getByRole('heading', { name: 'Assessments' })).toBeInTheDocument();
+    expect(screen.getByRole('heading', { name: 'Exams' })).toBeInTheDocument();
     expect(mockUpdateCourse).not.toHaveBeenCalled();
 
     plain.unmount();
@@ -199,7 +199,7 @@ describe('CourseSettings', () => {
     mockMotion.multiplier = 0;
     renderPage();
     expect(screen.queryByLabelText('Course name')).not.toBeInTheDocument();
-    expect(screen.getByRole('heading', { name: 'Study goal and dates' })).toBeInTheDocument();
+    expect(screen.getByRole('heading', { name: 'Exams' })).toBeInTheDocument();
     expect(screen.getByRole('heading', { name: 'Daily workload' })).toBeInTheDocument();
     await vi.waitFor(() => expect(screen.getByLabelText(/New cards per day/)).toBeVisible());
     expect(screen.getByLabelText('Target retention')).toBeVisible();

@@ -24,7 +24,7 @@ it.each(['edit', 'study'] as const)(
       expect(screen.getByText(/Question 1: Explain selective permeability/)).toBeVisible();
       expect(screen.queryByRole('button', { name: 'Attempt' })).not.toBeInTheDocument();
     } else {
-      expect(await screen.findByRole('heading', { name: 'No matching sets' })).toBeVisible();
+      expect(await screen.findByText('No matching sets')).toBeVisible();
       expect(screen.queryByText('Unpublished cell paper')).not.toBeInTheDocument();
       expect(screen.queryByText(/Explain selective permeability/)).not.toBeInTheDocument();
     }
@@ -93,7 +93,7 @@ it.each([
         expect(await screen.findByRole('heading', { name: 'Published paper' })).toBeVisible();
         expect(screen.getByText(label)).toBeVisible();
       } else {
-        expect(await screen.findByRole('heading', { name: 'No matching sets' })).toBeVisible();
+        expect(await screen.findByText('No matching sets')).toBeVisible();
         expect(screen.queryByText(label)).not.toBeInTheDocument();
       }
     }
@@ -110,7 +110,7 @@ it.each([
       await waitFor(() =>
         expect(screen.queryByText(/Selective permeability/)).not.toBeInTheDocument(),
       );
-      expect(await screen.findByRole('heading', { name: 'No matching sets' })).toBeVisible();
+      expect(await screen.findByText('No matching sets')).toBeVisible();
     }
   },
 );

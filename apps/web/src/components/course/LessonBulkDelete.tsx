@@ -221,12 +221,14 @@ export function LessonBulkBar({
   allSelected,
   onToggleAll,
   onDelete,
+  onDone,
 }: {
   open: boolean;
   selectedCount: number;
   allSelected: boolean;
   onToggleAll: () => void;
   onDelete: () => void;
+  onDone?: () => void;
 }) {
   return (
     <CardBulkBar open={open} label="Selected lessons">
@@ -238,6 +240,7 @@ export function LessonBulkBar({
       <BulkBarButton danger disabled={selectedCount === 0} onClick={onDelete}>
         Delete
       </BulkBarButton>
+      {onDone && <BulkBarButton onClick={onDone}>Done</BulkBarButton>}
     </CardBulkBar>
   );
 }

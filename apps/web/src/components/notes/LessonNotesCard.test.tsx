@@ -50,9 +50,9 @@ describe('LessonNotesCard', () => {
     await act(async () => new Promise((resolve) => setTimeout(resolve, 350)));
   });
 
-  it('names an empty notes card beside its Add note action', () => {
+  it('offers only Add note where there are no notes', () => {
     render(<LessonNotesCard lessonId="l1" notes={[]} editable />);
-    expect(screen.getByRole('heading', { name: 'Notes' })).toBeInTheDocument();
+    expect(screen.queryByRole('heading')).not.toBeInTheDocument();
     expect(screen.getByRole('button', { name: 'Add note' })).toBeInTheDocument();
   });
 

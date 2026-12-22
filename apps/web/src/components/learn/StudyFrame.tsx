@@ -11,6 +11,7 @@ import type { CourseBar } from '../../state/courseBars';
 import { useImmersive } from '../../state/immersive';
 import { speedMultiplier, useMotionSpeed } from '../../state/motionSpeed';
 import { CardStrip } from '../course/CardStrip';
+import { CourseName } from '../course/CourseName';
 import { CourseTabs } from '../course/CourseTabs';
 import { AppLink } from '../ui/AppLink';
 import { countOf } from '../../utils/plural';
@@ -79,7 +80,8 @@ export function StudyFrame({
     () => ({ courseId, started, start: onStart, actions, leaveLabel, predict, show, setBare }),
     [courseId, started, onStart, actions, leaveLabel, predict, setBare],
   );
-  const name = view?.title ?? data?.courses.find((course) => course.id === courseId)?.name;
+  const course = data?.courses.find((entry) => entry.id === courseId);
+  const name = view?.title ?? course?.name;
   const due = bars.filter((bar) => bar.state === 'due').length;
   const strip = (
     <CardStrip
@@ -99,11 +101,11 @@ export function StudyFrame({
         style={{ '--study-motion': speedMultiplier(speed) } as CSSProperties}
       >
         <header className="study-page-head">
-          <h1>{name ?? '\u00a0'}</h1>
+          {started || view ? <h1>{name ?? '\u00a0'}</h1> : <CourseName course={course} />}
           {started ? (
             <span ref={setActions} className="study-acts" />
           ) : (
-            <CourseTabs courseId={courseId} page />
+            <CourseTabs courseId={courseId} />
           )}
         </header>
         {bars.length > 0 &&

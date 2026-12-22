@@ -2,7 +2,6 @@ import { MissingRecord } from '../components/course/MissingRecord';
 // Course-scoped analytics page.
 // Route: /course/:courseId/analytics
 
-import { COURSE_PAGE_FRAME } from '../components/course/coursePageLayout';
 import { PageLoading } from '../components/ui/PageLoadingBoundary';
 import { useId, useMemo, useRef, useState, type ReactNode } from 'react';
 import { useParams, useSearchParams } from 'react-router-dom';
@@ -136,11 +135,9 @@ export function CourseAnalytics() {
         : undefined;
 
   return (
-    <div className={`${COURSE_PAGE_FRAME} flex flex-col gap-4 pb-8 md:gap-6`}>
-      <Rise index={0} className="flex flex-wrap items-center justify-between gap-3 pt-6 md:pt-8">
-        <h1 className="font-display text-4xl font-semibold tracking-tight md:text-[44px]">
-          Progress
-        </h1>
+    <div className="course-column course-body gap-4 pb-12 md:gap-6">
+      <Rise index={0}>
+        <h2 className="sr-only">Progress</h2>
         <ProgressScopeSelect
           report={report}
           assessments={assessments}

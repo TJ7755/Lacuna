@@ -5,6 +5,7 @@
 
 import type { ButtonHTMLAttributes, ReactNode } from 'react';
 import { AnimatePresence, m as motion } from 'motion/react';
+import '../course/coursePage.css';
 import { cn } from '../ui/cn';
 import { scaledSpring } from '../ui/motion';
 import { speedMultiplier, useMotionSpeed } from '../../state/motionSpeed';
@@ -32,19 +33,22 @@ export function CardBulkBar({
           animate={{ opacity: 1, y: 0 }}
           exit={m > 0 ? { opacity: 0, y: 48 } : undefined}
           transition={scaledSpring(m, 420, 32)}
-          className="pointer-events-none fixed inset-x-0 bottom-6 z-40 flex flex-col items-center gap-3 px-4"
+          className="pointer-events-none fixed inset-x-0 bottom-6 z-40"
         >
-          {panel && (
-            <div className="pointer-events-auto w-full max-w-md rounded-3xl bg-surface p-5 card-surface">
-              {panel}
+          {/* Centred on the cards it acts on, which sit in the same column. */}
+          <div className="course-column flex flex-col items-center gap-3">
+            {panel && (
+              <div className="pointer-events-auto w-full max-w-md rounded-3xl bg-surface p-5 card-surface">
+                {panel}
+              </div>
+            )}
+            <div
+              role="toolbar"
+              aria-label={label}
+              className="pointer-events-auto flex max-w-full flex-wrap items-center justify-center gap-1.5 rounded-[28px] border border-line-strong bg-surface-raised p-2 text-ink shadow-[0_12px_32px_hsl(var(--ink)/0.14)] dark:shadow-[0_12px_32px_rgba(0,0,0,0.45)]"
+            >
+              {children}
             </div>
-          )}
-          <div
-            role="toolbar"
-            aria-label={label}
-            className="pointer-events-auto flex max-w-full flex-wrap items-center justify-center gap-1.5 rounded-[28px] border border-line-strong bg-surface-raised p-2 text-ink shadow-[0_12px_32px_hsl(var(--ink)/0.14)] dark:shadow-[0_12px_32px_rgba(0,0,0,0.45)]"
-          >
-            {children}
           </div>
         </motion.div>
       )}

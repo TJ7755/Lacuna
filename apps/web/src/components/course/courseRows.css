@@ -1,0 +1,178 @@
+/* Rows of a course: a name, then its cards or marks as bars. */
+.course-rows {
+  display: grid;
+  gap: 6px;
+  margin: 0 -14px;
+  padding: 0;
+  list-style: none;
+}
+.course-rows > li {
+  position: relative;
+  min-width: 0;
+}
+.course-row {
+  display: grid;
+  width: 100%;
+  gap: 10px;
+  padding: 14px;
+  border-radius: 18px;
+  color: hsl(var(--ink));
+  text-align: left;
+  transition: background 0.16s;
+}
+.course-row:not(:disabled):hover,
+.course-row:focus-visible,
+.course-rows > li:has([aria-expanded='true']) .course-row {
+  background: hsl(var(--ink) / 0.045);
+}
+.course-row[aria-pressed='true'] {
+  background: hsl(var(--ink) / 0.09);
+}
+.course-row:disabled {
+  cursor: default;
+}
+.course-row-name {
+  display: flex;
+  min-width: 0;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 4px 16px;
+  font-size: 1.125rem;
+  font-weight: 550;
+  overflow-wrap: anywhere;
+}
+.course-row-name > :first-child {
+  min-width: 0;
+}
+.course-row-name > small {
+  flex: none;
+  max-width: 55%;
+  color: hsl(var(--ink-soft));
+  font-size: 0.9375rem;
+  font-weight: 400;
+}
+.course-row[data-quiet] .course-row-name {
+  color: hsl(var(--ink-soft));
+  font-size: 1rem;
+}
+.course-row > .card-strip {
+  height: 34px;
+  gap: 2px;
+}
+.course-row[data-menu] .course-row-name {
+  padding-right: 40px;
+}
+.course-row[data-action] .course-row-name {
+  padding-right: 96px;
+}
+.course-row-action {
+  position: absolute;
+  z-index: 2;
+  top: 6px;
+  right: 0;
+}
+.course-row[data-drag-lifted] {
+  background: hsl(var(--surface-raised));
+  box-shadow: inset 0 0 0 1px hsl(var(--line));
+}
+.course-row[data-drag-refused] {
+  box-shadow: inset 0 0 0 1px hsl(var(--negative) / 0.5);
+}
+.course-row-more {
+  position: absolute;
+  z-index: 2;
+  top: 5px;
+  right: 8px;
+  opacity: 0;
+  transition: opacity 0.16s;
+}
+.course-rows > li:is(:hover, :focus-within) .course-row-more,
+.course-row-more:has([aria-expanded='true']) {
+  opacity: 1;
+}
+@media (hover: none) {
+  .course-row-more {
+    opacity: 1;
+  }
+}
+/* A long course: one line for each lesson. */
+.course-rows[data-many] {
+  gap: 0;
+}
+.course-rows[data-many] .course-row[data-lesson] {
+  grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+  align-items: center;
+  gap: 20px;
+  min-height: 44px;
+  padding: 8px 14px;
+}
+.course-rows[data-many] .course-row[data-lesson][data-menu] {
+  padding-right: 54px;
+}
+.course-rows[data-many] .course-row-name {
+  padding-right: 0;
+  font-size: 1.0625rem;
+}
+.course-rows[data-many] .card-strip {
+  height: 24px;
+}
+.course-rows[data-many] .card-strip i {
+  max-width: 12px;
+}
+.course-rows[data-many] .course-row-more {
+  top: max(0px, 50% - 22px);
+}
+.course-heading {
+  margin: 28px 0 6px;
+  color: hsl(var(--ink-soft));
+  font-size: 0.9375rem;
+  font-weight: 550;
+}
+.course-empty {
+  padding: clamp(20px, 9vh, 90px) 0 24px;
+  font:
+    600 2.125rem/1.2 'Instrument Sans',
+    sans-serif;
+  letter-spacing: -0.02em;
+}
+@media (max-width: 639px) {
+  .course-empty {
+    font-size: 1.625rem;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .course-row,
+  .course-row-more {
+    transition: none;
+  }
+}
+
+/* A field that finds things in the list beneath it. */
+.course-find {
+  display: flex;
+  min-width: 0;
+  min-height: 44px;
+  flex: 1;
+  align-items: center;
+  gap: 10px;
+  color: hsl(var(--ink-soft));
+}
+.course-body > .course-find {
+  flex: none;
+}
+.course-find input {
+  flex: 1;
+  min-width: 0;
+  height: 44px;
+  background: none;
+  color: hsl(var(--ink));
+  font-size: 1.125rem;
+  outline: none;
+}
+.course-find input::placeholder {
+  color: hsl(var(--ink-faint));
+  opacity: 1;
+}
+.course-find:focus-within svg {
+  color: hsl(var(--ink));
+}

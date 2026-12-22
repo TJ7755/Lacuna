@@ -1,0 +1,152 @@
+/* Cards as rows: the question, then its answer, then when it next comes up. */
+.card-rows {
+  display: grid;
+  margin: 0 -14px;
+  padding: 0;
+  list-style: none;
+}
+.card-row {
+  position: relative;
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(0, 1fr) minmax(56px, auto);
+  gap: 24px;
+  align-items: start;
+  padding: 11px 14px;
+  border-radius: 18px;
+  font-size: 1.0625rem;
+  line-height: 1.45;
+  transition: background 0.16s;
+}
+.card-row:hover,
+.card-row:has(:focus-visible) {
+  background: hsl(var(--ink) / 0.045);
+}
+.card-row-open {
+  position: absolute;
+  inset: 0;
+  border-radius: inherit;
+}
+.card-row-open:focus-visible {
+  outline: 2px solid hsl(var(--accent-ink));
+  outline-offset: -2px;
+}
+/* The whole row opens the card, except where a side has its own controls. */
+.card-row-side {
+  position: relative;
+  min-width: 0;
+  max-height: 4.4em;
+  overflow: hidden;
+  color: hsl(var(--ink));
+  font-weight: 550;
+  overflow-wrap: anywhere;
+  pointer-events: none;
+}
+.card-row-side + .card-row-side {
+  color: hsl(var(--ink-soft));
+  font-weight: 400;
+}
+.card-row-side :is(a, button, audio, video) {
+  pointer-events: auto;
+}
+.card-row-end {
+  position: relative;
+  display: grid;
+  min-height: 1.45em;
+  align-items: center;
+  justify-items: end;
+  pointer-events: none;
+}
+.card-row-end > * {
+  grid-area: 1 / 1;
+  transition: opacity 0.16s;
+}
+.card-row-edit {
+  display: grid;
+  width: 44px;
+  height: 44px;
+  margin: -10px -12px -10px 0;
+  place-items: center;
+  border-radius: 50%;
+  color: hsl(var(--ink-soft));
+  opacity: 0;
+  pointer-events: auto;
+}
+.card-row-edit:hover {
+  color: hsl(var(--ink));
+}
+.card-row-edit:focus-visible {
+  outline: 2px solid hsl(var(--accent-ink));
+  outline-offset: -4px;
+}
+.card-row[data-editable]:is(:hover, :focus-within) .card-row-end > * {
+  opacity: 0;
+}
+.card-row[data-editable]:is(:hover, :focus-within) .card-row-edit {
+  opacity: 1;
+}
+/* Without a pointer to hover with, the row itself leads to the editor. */
+@media (hover: none) {
+  .card-row-edit {
+    display: none;
+  }
+  .card-row[data-editable] .card-row-end > * {
+    opacity: 1 !important;
+  }
+}
+.card-rows-all {
+  display: inline-flex;
+  min-height: 44px;
+  align-items: center;
+  border-radius: 12px;
+  color: hsl(var(--ink-soft));
+  font-size: 0.9375rem;
+}
+.card-rows-all:hover {
+  color: hsl(var(--ink));
+}
+.card-rows-all:focus-visible {
+  outline: 2px solid hsl(var(--accent-ink));
+}
+@media (max-width: 639px) {
+  .card-row {
+    grid-template-columns: minmax(0, 1fr) auto;
+    gap: 2px 16px;
+  }
+  .card-row-side + .card-row-side {
+    grid-row: 2;
+    grid-column: 1 / -1;
+  }
+  .card-row-end {
+    grid-row: 1;
+    grid-column: 2;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .card-row,
+  .card-row-end > * {
+    transition: none;
+  }
+}
+
+/* A lesson's name stays in view beneath the course's own heading. */
+.card-list-head {
+  min-height: 48px;
+}
+@media (min-width: 640px) {
+  .card-list-head {
+    position: sticky;
+    z-index: 5;
+    top: 72px;
+    margin-inline: -14px;
+    padding-inline: 14px;
+    background: hsl(var(--paper));
+  }
+}
+@media (min-width: 1024px) {
+  .card-list-head {
+    top: 88px;
+  }
+}
+.cards-strip {
+  height: 72px;
+}

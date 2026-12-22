@@ -1,6 +1,6 @@
-// The lesson's notes as one large reading card. Several notes become underlined
+// The lesson's notes, read straight from the page. Several notes become underlined
 // text tabs; a single note shows its name as the heading instead. In View mode
-// the card is read-only; in Edit mode the same card gains add, edit, delete and
+// they are read-only; in Edit mode the same view gains add, edit, delete and
 // reorder controls that fade in without moving the text (the action row keeps its
 // height in both modes). Replaces the old collapsible NoteRow list.
 
@@ -84,16 +84,11 @@ export function LessonNotesCard({ lessonId, notes, editable, className }: Lesson
   const showTabs = sortedNotes.length > 1;
 
   return (
-    <article
-      className={cn(
-        'flex min-w-0 flex-col rounded-3xl bg-surface p-6 text-[17px] leading-[1.65] card-surface md:px-12 md:py-10',
-        className,
-      )}
-    >
+    <article className={cn('flex min-w-0 flex-col text-[17px] leading-[1.65]', className)}>
       {/* A single note in View mode needs neither tabs nor controls, so the row
           folds away rather than leaving an empty band above the text. */}
       <AnimatedDisclosure open={showTabs || editable}>
-        <div data-note-bar="" className="pb-5">
+        <div data-note-bar="" className={sortedNotes.length > 0 ? 'pb-3' : undefined}>
           <div className="flex min-h-11 items-center justify-between gap-3 text-[15px] leading-normal">
             {showTabs ? (
               <div role="tablist" aria-label="Notes" className="flex min-w-0 gap-5 overflow-x-auto">
@@ -129,11 +124,14 @@ export function LessonNotesCard({ lessonId, notes, editable, className }: Lesson
                   })}
                 </LayoutGroup>
               </div>
-            ) : sortedNotes.length === 0 ? (
-              // Names the empty card, as its neighbour names the cards.
-              <h2 className="font-display text-lg font-semibold tracking-tight text-ink">Notes</h2>
             ) : (
-              <span />
+              activeNote &&
+              !editingActive &&
+              !addingNote && (
+                <h2 className="min-w-0 font-display text-[22px] font-semibold leading-tight tracking-tight text-ink">
+                  {activeNote.name}
+                </h2>
+              )
             )}
 
             <AnimatePresence initial={false}>
@@ -200,8 +198,9 @@ export function LessonNotesCard({ lessonId, notes, editable, className }: Lesson
                     </ConfirmInlineSwap>
                   )}
                   <Button
-                    variant="secondary"
+                    variant="ghost"
                     size="sm"
+                    className={sortedNotes.length === 0 ? '-ml-4' : undefined}
                     onClick={() => {
                       setAddingNote(true);
                       setEditingNoteId(null);
@@ -225,36 +224,33 @@ export function LessonNotesCard({ lessonId, notes, editable, className }: Lesson
         />
       )}
 
-      {!addingNote &&
-        (activeNote ? (
-          <motion.div
-            key={`${activeNote.id}-${editingActive ? 'edit' : 'read'}`}
-            initial={m > 0 ? { opacity: 0, y: 8 } : false}
-            animate={{ opacity: 1, y: 0 }}
-            transition={motionTransition('local', m, 'emphasised')}
-            className="flex flex-col gap-5"
-          >
-            {editingActive ? (
-              <LessonNoteEditor
-                note={activeNote}
-                onSave={(data) => handleEditNote(activeNote.id, data)}
-                onCancel={() => setEditingNoteId(null)}
-                busy={noteBusy}
-              />
-            ) : (
-              <>
-                {!showTabs && (
-                  <h2 className="font-display text-[28px] font-semibold leading-tight tracking-tight text-ink">
-                    {activeNote.name}
-                  </h2>
-                )}
-                <AnnotatedNoteContent note={activeNote} />
-              </>
-            )}
-          </motion.div>
-        ) : (
-          <p className="py-4 text-sm text-ink-soft">No notes yet.</p>
-        ))}
+      {!addingNote && activeNote && (
+        <motion.div
+          key={`${activeNote.id}-${editingActive ? 'edit' : 'read'}`}
+          initial={m > 0 ? { opacity: 0, y: 8 } : false}
+          animate={{ opacity: 1, y: 0 }}
+          transition={motionTransition('local', m, 'emphasised')}
+          className="flex flex-col gap-5"
+        >
+          {editingActive ? (
+            <LessonNoteEditor
+              note={activeNote}
+              onSave={(data) => handleEditNote(activeNote.id, data)}
+              onCancel={() => setEditingNoteId(null)}
+              busy={noteBusy}
+            />
+          ) : (
+            <>
+              {!showTabs && !editable && (
+                <h2 className="font-display text-[22px] font-semibold leading-tight tracking-tight text-ink">
+                  {activeNote.name}
+                </h2>
+              )}
+              <AnnotatedNoteContent note={activeNote} />
+            </>
+          )}
+        </motion.div>
+      )}
     </article>
   );
 }

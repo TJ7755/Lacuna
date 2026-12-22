@@ -181,7 +181,7 @@ describe('LessonView arrival', () => {
     mockNotes = [];
     view.refresh();
     expect(screen.getByRole('heading', { name: lesson.name })).toBeVisible();
-    expect(screen.getByRole('heading', { name: 'Notes' })).toBeVisible();
+    expect(screen.getByRole('button', { name: 'Add note' })).toBeVisible();
     expect(screen.getByRole('heading', { name: 'Cards in this lesson' })).toBeVisible();
     // Backing scheduling configuration remains undefined in this fixture: it must not block arrival.
     expect(screen.getByRole('button', { name: 'New card' })).toBeEnabled();
@@ -192,7 +192,7 @@ describe('LessonView View mode', () => {
   it('offers the way into Edit when a lesson has no cards yet', async () => {
     mockLessonCards = [];
     renderPage();
-    fireEvent.click(screen.getByRole('button', { name: 'Switch to Edit to add cards' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Edit' }));
     await waitFor(() =>
       expect(mockUpdateCourse).toHaveBeenCalledWith('course-1', { lessonViewMode: 'edit' }),
     );
@@ -211,12 +211,11 @@ describe('LessonView View mode', () => {
 
     const { container } = renderPage();
 
-    expect(screen.getByText('Archived course')).toBeInTheDocument();
     expectAppDestination(screen.getByRole('link', { name: 'Archived courses' }), '/archived');
     expect(screen.queryByRole('navigation', { name: 'Course sections' })).not.toBeInTheDocument();
     expect(screen.queryByRole('button', { name: /^Study/ })).not.toBeInTheDocument();
     expect(screen.queryByRole('button', { name: 'Review due cards' })).not.toBeInTheDocument();
-    expect(screen.queryByRole('button', { name: 'Edit mode' })).not.toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: 'Edit' })).not.toBeInTheDocument();
     expect(screen.queryByRole('button', { name: /^Lesson actions/ })).not.toBeInTheDocument();
     expect(screen.queryByRole('button', { name: 'Add' })).not.toBeInTheDocument();
     expect(container.querySelector('[data-lesson-workspace-mode="study"]')).not.toBeNull();
@@ -224,16 +223,15 @@ describe('LessonView View mode', () => {
     expect(mockUpdateLesson).not.toHaveBeenCalled();
   });
 
-  it('marks the course link as the route back from a lesson', () => {
+  it('leads back to the course’s lessons', () => {
     renderPage();
-    const back = screen.getByRole('link', { name: 'Test course' });
-    expectAppDestination(back, '/course/course-1');
+    expectAppDestination(screen.getByRole('link', { name: 'Lessons' }), '/course/course-1');
   });
 
   it('offers the shared Edit mode on a normal lesson route', () => {
     renderPage();
 
-    fireEvent.click(screen.getByRole('button', { name: 'Edit mode' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Edit' }));
 
     expect(mockUpdateCourse).toHaveBeenCalledWith('course-1', { lessonViewMode: 'edit' });
   });
@@ -253,10 +251,6 @@ describe('LessonView View mode', () => {
     renderPage();
     expect(screen.getByRole('heading', { name: 'Cards in this lesson' })).toBeInTheDocument();
     expect(screen.getByText('front')).toBeInTheDocument();
-    expect(screen.getByRole('img', { name: 'Front / back' })).toHaveAttribute(
-      'title',
-      'Front / back',
-    );
     expect(screen.getAllByText('New').length).toBeGreaterThan(0);
     expect(screen.queryByRole('link', { name: 'Edit card' })).not.toBeInTheDocument();
     expect(screen.queryByRole('button', { name: 'New card' })).not.toBeInTheDocument();
@@ -306,11 +300,7 @@ describe('LessonView View mode', () => {
 
     renderPage();
 
-    expectAppDestination(
-      screen.getByRole('link', { name: 'Authoring is locked for shared courses' }),
-      '/course/course-1/settings',
-    );
-    expect(screen.queryByRole('button', { name: 'Edit mode' })).not.toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: 'Edit' })).not.toBeInTheDocument();
     expect(screen.queryByRole('button', { name: 'Add lesson' })).not.toBeInTheDocument();
     expect(screen.queryByRole('button', { name: 'Add' })).not.toBeInTheDocument();
     expect(screen.queryByRole('button', { name: /^Lesson actions/ })).not.toBeInTheDocument();
@@ -320,16 +310,16 @@ describe('LessonView View mode', () => {
 });
 
 describe('LessonView workspace', () => {
-  it('leaves out an empty notes panel in View mode but keeps it in Edit', () => {
+  it('offers to add notes only in Edit', () => {
     mockNotes = [];
     const { unmount } = renderPage();
-    expect(screen.queryByRole('heading', { name: 'Notes' })).not.toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: 'Add note' })).not.toBeInTheDocument();
     expect(screen.getByRole('heading', { name: 'Cards in this lesson' })).toBeInTheDocument();
     unmount();
 
     mockCourse = { ...course, lessonViewMode: 'edit' };
     renderPage();
-    expect(screen.getByRole('heading', { name: 'Notes' })).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: 'Add note' })).toBeInTheDocument();
   });
 
   it('shows the course navigation with a Settings link', () => {

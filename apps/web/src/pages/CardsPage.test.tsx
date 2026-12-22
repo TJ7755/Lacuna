@@ -250,12 +250,8 @@ describe('CardsPage', () => {
     mockLessons = [];
     mockCards = [];
     renderPage();
-    const emptyMessage = screen.getByText('This course has no cards yet.');
-    const emptyPanel = emptyMessage.parentElement;
-    expect(emptyPanel).not.toBeNull();
+    expect(screen.getByText('No cards yet')).toBeInTheDocument();
     expect(screen.getAllByRole('button', { name: 'New card' })).toHaveLength(1);
-    expect(within(emptyPanel!).queryByRole('button')).not.toBeInTheDocument();
-    expect(within(emptyPanel!).queryByRole('link')).not.toBeInTheDocument();
   });
 
   it('opens the card editor from the single New card action', () => {
@@ -279,15 +275,14 @@ describe('CardsPage', () => {
       makeCard({ id: 'c3', primaryLessonId: 'lesson-2' }),
     ];
     renderPage();
-    expect(screen.getByRole('heading', { name: /Demand/ })).toBeInTheDocument();
-    expect(screen.getByRole('heading', { name: /Supply/ })).toBeInTheDocument();
-    expect(screen.getByText('(2)', { exact: false })).toBeInTheDocument();
+    expect(screen.getByRole('heading', { name: 'Demand 2' })).toBeInTheDocument();
+    expect(screen.getByRole('heading', { name: 'Supply 1' })).toBeInTheDocument();
   });
 
   it.each([
-    { locked: true, archived: false, order: ['Supply (1)', 'Demand (1)'] },
-    { locked: false, archived: false, order: ['Demand (1)', 'Supply (1)'] },
-    { locked: true, archived: true, order: ['Demand (1)', 'Supply (1)'] },
+    { locked: true, archived: false, order: ['Cards', 'Supply 1', 'Demand 1'] },
+    { locked: false, archived: false, order: ['Cards', 'Demand 1', 'Supply 1'] },
+    { locked: true, archived: true, order: ['Cards', 'Demand 1', 'Supply 1'] },
   ])('orders lessons when locked=$locked and archived=$archived', ({ locked, archived, order }) => {
     mockCourse = {
       ...course,
@@ -329,7 +324,7 @@ describe('CardsPage', () => {
     });
     expect(await screen.findByText('1 card')).toBeInTheDocument();
     expect(screen.getByRole('heading', { name: /Topic 99/ })).toBeInTheDocument();
-    expect(screen.getAllByRole('heading', { level: 2 })).toHaveLength(1);
+    expect(screen.queryAllByRole('heading', { name: /Topic/ })).toHaveLength(1);
   });
 
   it('hands each group heading to its card list, sharing a row with the list actions', () => {
@@ -339,7 +334,7 @@ describe('CardsPage', () => {
     renderPage();
     const list = screen.getByTestId('card-list');
     expect(within(list).getByRole('heading', { name: /Demand/ })).toBeInTheDocument();
-    expect(within(list).getByRole('link', { name: 'Open lesson' })).toBeInTheDocument();
+    expect(within(list).getByRole('link', { name: /Demand/ })).toBeInTheDocument();
   });
 
   it('shows an Unassigned bucket for cards with no primaryLessonId', () => {
@@ -532,7 +527,7 @@ describe('CardsPage', () => {
     fireEvent.click(screen.getByRole('button', { name: /Leech/ }));
     const search = screen.getByRole('searchbox', { name: 'Search all cards' });
     fireEvent.change(search, { target: { value: 'missing' } });
-    expect(screen.getByText(/No cards match/)).toBeInTheDocument();
+    expect(screen.getByText('No matching cards')).toBeInTheDocument();
     fireEvent.click(screen.getByRole('button', { name: 'Clear search and filters' }));
     expect(search).toHaveValue('');
     expect(screen.getByRole('button', { name: /Leech/ })).toHaveAttribute('aria-pressed', 'false');

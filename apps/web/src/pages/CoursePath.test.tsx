@@ -40,15 +40,15 @@ describe('CoursePath View mode', () => {
       },
     ];
     renderPage();
-    const deadlines = screen.getByRole('region', { name: 'Assessments' });
+    const deadlines = screen.getByRole('region', { name: 'Exams' });
     expect(
-      within(deadlines).getByRole('button', { name: /^1\s*Jan\s*Zoned exam/ }),
+      within(deadlines).getByRole('button', { name: /^Zoned exam\s*1 Jan/ }),
     ).toBeInTheDocument();
-    expect(within(deadlines).queryByText(/Ongoing revision/)).not.toBeInTheDocument();
+    expect(within(deadlines).queryByText('Ongoing')).not.toBeInTheDocument();
   });
 
   it.each(['Steady retention', 'Keep my biology fresh'])(
-    'explains no-date revision beside the saved assessment title "%s"',
+    'marks no-date revision beside the saved assessment title "%s"',
     (name) => {
       pathState.mockCourse = { ...course, schedulingMode: 'steady', examDate: undefined };
       pathState.mockAssessments = [
@@ -68,11 +68,10 @@ describe('CoursePath View mode', () => {
 
       renderPage();
 
-      const assessments = screen.getByRole('region', { name: 'Assessments' });
+      const assessments = screen.getByRole('region', { name: 'Exams' });
       const revision = within(assessments).getByRole('button', { name: new RegExp(name) });
       expect(within(revision).getByText(name, { exact: true })).toBeVisible();
-      expect(within(revision).getByText('All lessons')).toBeVisible();
-      expect(within(revision).getByText('Ongoing revision with no exam date.')).toBeVisible();
+      expect(within(revision).getByText('Ongoing')).toBeVisible();
     },
   );
 
@@ -144,13 +143,12 @@ describe('CoursePath View mode', () => {
 
     renderPage();
 
-    expect(screen.getByText('Archived course')).toBeInTheDocument();
     expectAppDestination(screen.getByRole('link', { name: 'Archived courses' }), '/archived');
     expect(screen.queryByRole('navigation', { name: 'Course sections' })).not.toBeInTheDocument();
     expect(screen.queryByRole('button', { name: 'Study' })).not.toBeInTheDocument();
     expect(screen.queryByRole('button', { name: 'Other ways to study' })).not.toBeInTheDocument();
-    expect(screen.queryByRole('button', { name: 'Edit mode' })).not.toBeInTheDocument();
-    expect(screen.queryByRole('button', { name: 'Rename course' })).not.toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: 'Edit' })).not.toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: course.name })).not.toBeInTheDocument();
     fireEvent.click(screen.getByRole('button', { name: 'Kinematics' }));
     expect(mockNavigate).toHaveBeenCalledWith('/course/course-1/lesson/lesson-1');
     const previouslyLockedLesson = screen.getByRole('button', { name: 'Dynamics' });
@@ -160,30 +158,17 @@ describe('CoursePath View mode', () => {
     expect(mockUpdateCourse).not.toHaveBeenCalled();
   });
 
-  it('offers one explicit Edit mode beside the course sections', () => {
+  it('offers one explicit way to edit', () => {
     renderPage();
 
-    fireEvent.click(screen.getByRole('button', { name: 'Edit mode' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Edit' }));
 
     expect(mockUpdateCourse).toHaveBeenCalledWith('course-1', { lessonViewMode: 'edit' });
   });
 
-  it('keeps course figures in one compact card under the lessons, not under the title', () => {
-    pathState.mockCourseCards = [makeCard('card-1', 'lesson-1')];
-    renderPage();
-
-    const summary = screen.getByRole('region', { name: 'Course summary' });
-    expect(summary).toHaveTextContent('Exam-day recall');
-    expect(summary).toHaveTextContent(/1\s*Card(?!s)/);
-    expect(screen.queryByText(/cards? in \d+ lessons?/)).not.toBeInTheDocument();
-  });
-
-  it.each([1, 2])('opens the course session plan from Study and S with %i lessons', (count) => {
+  it.each([1, 2])('opens the course session plan from S with %i lessons', (count) => {
     pathState.mockLessons = [lesson1, lesson2].slice(0, count);
     renderPage();
-    fireEvent.click(screen.getByRole('button', { name: 'Study' }));
-    expect(mockOpenStudySheet).toHaveBeenCalledWith('course-1');
-    mockOpenStudySheet.mockClear();
     fireEvent.keyDown(window, { key: 's' });
     expect(mockOpenStudySheet).toHaveBeenCalledWith('course-1');
   });
@@ -272,8 +257,7 @@ describe('CoursePath View mode', () => {
 
       renderPage();
 
-      expect(screen.getByRole('button', { name: 'Study' })).toBeEnabled();
-      fireEvent.click(screen.getByRole('button', { name: 'Study' }));
+      fireEvent.keyDown(window, { key: 's' });
       expect(mockOpenStudySheet).toHaveBeenCalledWith('course-1');
       expect(screen.queryByText(/next lesson available/i)).not.toBeInTheDocument();
     },
@@ -300,8 +284,7 @@ describe('CoursePath View mode', () => {
     if (count === 0) expect(screen.getByText('This course has no lessons yet.')).toBeVisible();
     else expect(screen.getByRole('button', { name: 'Kinematics' })).toBeInTheDocument();
     expect(screen.queryByRole('button', { name: 'Add' })).not.toBeInTheDocument();
-    expect(screen.queryByRole('button', { name: 'Add first lesson' })).not.toBeInTheDocument();
-    expect(screen.queryByRole('button', { name: 'Rename course' })).not.toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: 'New lesson' })).not.toBeInTheDocument();
   });
 
   it('keeps published content read-only while offering personal checkpoints', () => {
@@ -332,16 +315,9 @@ describe('CoursePath View mode', () => {
 
     renderPage();
 
-    expect(
-      screen.getByRole('link', { name: 'Authoring is locked for shared courses' }),
-    ).toHaveAttribute('title', 'Authoring is locked for shared courses');
-    expectAppDestination(
-      screen.getByRole('link', { name: 'Authoring is locked for shared courses' }),
-      '/course/course-1/settings',
-    );
-    expect(screen.queryByRole('button', { name: 'Edit mode' })).not.toBeInTheDocument();
-    expect(screen.queryByRole('button', { name: 'Add lesson' })).not.toBeInTheDocument();
-    expect(screen.queryByRole('button', { name: 'Rename course' })).not.toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: 'Edit' })).not.toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: 'New lesson' })).not.toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: course.name })).not.toBeInTheDocument();
     expect(screen.getByRole('button', { name: 'Open checkpoint: Paper 1' })).toBeInTheDocument();
     expect(
       screen.queryByRole('button', { name: 'Edit checkpoint: Paper 1' }),

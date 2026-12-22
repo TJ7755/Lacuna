@@ -119,7 +119,6 @@ function renderRow(authoring: boolean, activity = node, reorder?: LessonReorderI
             <ToastProvider>
               <QuestionSetCourseRow
                 node={activity}
-                index={0}
                 authoring={authoring}
                 lessons={[]}
                 reorder={reorder}
@@ -182,7 +181,7 @@ describe('QuestionSetCourseRow', () => {
     const added = screen.getByRole('button', { name: 'Practice questions: Ecology' });
     expect(completed).toBeEnabled();
     expect(added).toBeEnabled();
-    expect(completed).toHaveTextContent('1/1 answered');
+    expect(completed).toHaveTextContent('1/1');
     expect(added).toHaveTextContent('Practice questions');
 
     fireEvent.click(added);

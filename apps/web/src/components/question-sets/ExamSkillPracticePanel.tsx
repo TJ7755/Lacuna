@@ -9,12 +9,10 @@ import { undoConceptPracticeAttempt } from '../../questions/conceptPractice';
 import type { TechniqueId } from '@lacuna/core/questions/techniqueTags';
 import type { QuestionBankMetadata } from '@lacuna/core/questions/bankMetadata';
 import type { QuestionSetAttemptRecord } from '@lacuna/core/questions/questionSetAttempts';
-import { CourseCardHeading } from '../course/CourseCardParts';
 import { Button } from '../ui/Button';
 import { Field } from '../ui/Field';
-import { ArrowRightIcon, ChevronRightIcon } from '../ui/icons';
-import { SectionCard } from '../ui/SectionCard';
 import { Select } from '../ui/Select';
+import '../course/courseRows.css';
 
 function skillSummary(skill: ExamSkillPracticeItem): string {
   const parts: string[] = [];
@@ -101,23 +99,20 @@ export function ExamSkillPracticePanel({
       setBusy(false);
     }
   };
+  if (!available.length && !unfinished && !recent && !error) return null;
   return (
-    <SectionCard
-      aria-label="Exam-skill practice"
-      aria-busy={busy}
-      className="mb-6 min-w-0 px-5 pb-4 pt-6 md:px-7 md:pt-7"
-    >
-      <CourseCardHeading id="exam-skill-practice-heading" title="Exam-skill practice">
+    <section aria-label="Exam-skill practice" aria-busy={busy} className="mt-6 min-w-0">
+      <div className="flex min-h-11 items-center justify-between gap-3">
+        <h2 className="text-[15px] font-semibold text-ink-soft">Exam skills</h2>
         <Button
-          variant="primary"
+          variant="ghost"
           aria-label="Practise exam skills"
           disabled={disabled || busy || !available.length}
           onClick={() => void start()}
         >
           Practise
-          <ArrowRightIcon />
         </Button>
-      </CourseCardHeading>
+      </div>
       {blueprints.length > 0 && (
         <details className="mt-3 text-sm">
           <summary className="cursor-pointer select-none text-ink-soft hover:text-ink">
@@ -162,10 +157,7 @@ export function ExamSkillPracticePanel({
           </div>
         </details>
       )}
-      {!available.length && (
-        <p className="mt-3 text-sm text-ink-soft">No tagged exam skills yet.</p>
-      )}
-      <ul className="-mx-3 mt-3 list-none p-0 empty:hidden">
+      <ul className="course-rows empty:hidden">
         {available.slice(0, 6).map((skill) => {
           const summaryId = `exam-skill-summary-${skill.techniqueId}`;
           return (
@@ -176,26 +168,20 @@ export function ExamSkillPracticePanel({
                 aria-describedby={summaryId}
                 disabled={disabled || busy}
                 onClick={() => void start(skill.techniqueId)}
-                className="group flex w-full items-center gap-4 rounded-2xl px-3 py-3 text-left text-ink transition-colors hover:bg-ink/[0.03] disabled:cursor-default disabled:opacity-50"
+                data-quiet=""
+                className="course-row"
               >
-                <span className="flex min-w-0 flex-1 flex-col gap-0.5">
-                  <span className="break-words font-bold">{skill.name}</span>
-                  <span id={summaryId} className="text-sm text-ink-faint">
-                    {skillSummary(skill)}
-                  </span>
+                <span className="course-row-name">
+                  <span>{skill.name}</span>
+                  <small id={summaryId}>{skillSummary(skill)}</small>
                 </span>
-                <ChevronRightIcon
-                  width={16}
-                  height={16}
-                  className="shrink-0 text-ink-faint transition-transform duration-200 group-hover:translate-x-0.5"
-                />
               </button>
             </li>
           );
         })}
       </ul>
       {available.length > 6 && (
-        <div className="mt-4 flex flex-wrap items-end gap-3 border-t border-line pt-4">
+        <div className="mt-4 flex flex-wrap items-end gap-3">
           <Field label="All skills" className="min-w-0 max-w-full flex-1 basis-64">
             <Select
               className="mt-2 block w-full min-w-0 max-w-full"
@@ -283,6 +269,6 @@ export function ExamSkillPracticePanel({
           {error}
         </p>
       )}
-    </SectionCard>
+    </section>
   );
 }

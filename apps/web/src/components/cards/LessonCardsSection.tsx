@@ -20,6 +20,7 @@ export function LessonCardsSection({
   linkedCardIds,
   renderHeader,
   renderCards,
+  onSelectModeChange,
 }: {
   courseId: string;
   lessonId: string;
@@ -33,6 +34,7 @@ export function LessonCardsSection({
     settingsControl: ReactNode;
   }) => ReactNode;
   renderCards: NonNullable<ComponentProps<typeof CardList>['renderCards']>;
+  onSelectModeChange?: (selecting: boolean) => void;
 }) {
   const { notify } = useToast();
   const navigate = useNavigate();
@@ -88,6 +90,7 @@ export function LessonCardsSection({
       heading={renderHeader ? undefined : settingsControl}
       onSelectModeChange={(active) => {
         if (active) setSettingsOpen(false);
+        onSelectModeChange?.(active);
       }}
       renderHeader={
         renderHeader

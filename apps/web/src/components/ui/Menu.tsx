@@ -40,6 +40,8 @@ interface MenuProps {
   items: MenuItem[];
   /** Which edge of the trigger the panel aligns to. */
   align?: 'start' | 'end';
+  /** Open upwards, for a trigger at the foot of the page. */
+  up?: boolean;
   /** Show a chevron after the trigger contents that turns as the menu opens. */
   chevron?: boolean;
   /** Trigger height and weight: the compact toolbar size, or a full-size control. */
@@ -62,6 +64,7 @@ export function Menu({
   label,
   items,
   align = 'end',
+  up = false,
   chevron = false,
   size = 'sm',
   className,
@@ -258,7 +261,8 @@ export function Menu({
         }}
         transition={transition}
         className={cn(
-          'absolute top-0 overflow-hidden border',
+          'absolute overflow-hidden border',
+          up ? 'bottom-0' : 'top-0',
           // An icon-only trigger repeats down lists, so it stays unframed until opened.
           triggerWidth && !open ? 'bg-transparent hover:bg-ink/5' : 'bg-surface-raised',
           align === 'end' ? 'right-0' : 'left-0',
@@ -278,7 +282,8 @@ export function Menu({
           data-press="none"
           transition={transition}
           className={cn(
-            'absolute top-0 inline-flex items-center justify-center gap-2 whitespace-nowrap rounded-full text-sm font-semibold text-ink focus-visible:outline-offset-[-3px]',
+            'absolute inline-flex items-center justify-center gap-2 whitespace-nowrap rounded-full text-sm font-semibold text-ink focus-visible:outline-offset-[-3px]',
+            up ? 'bottom-0' : 'top-0',
             size === 'md' ? 'min-h-12' : 'min-h-11',
             triggerWidth ? 'px-0' : size === 'md' ? 'px-5' : 'px-4',
             align === 'end' ? 'right-0' : 'left-0',
@@ -320,7 +325,7 @@ export function Menu({
                 animate={{ opacity: 1 }}
                 exit={multiplier > 0 ? { opacity: 0 } : undefined}
                 transition={{ duration: 0.12 * multiplier }}
-                style={{ top: triggerHeight }}
+                style={{ [up ? 'bottom' : 'top']: triggerHeight }}
                 className={cn(
                   'absolute p-1.5',
                   panelIndex === null ? 'w-[214px]' : 'w-[min(318px,calc(100vw-34px))]',

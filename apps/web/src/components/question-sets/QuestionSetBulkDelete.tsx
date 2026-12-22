@@ -181,12 +181,14 @@ export function QuestionSetBulkBar({
   allSelected,
   onToggleAll,
   onDelete,
+  onDone,
 }: {
   open: boolean;
   selectedCount: number;
   allSelected: boolean;
   onToggleAll: () => void;
   onDelete: () => void;
+  onDone: () => void;
 }) {
   return (
     <CardBulkBar open={open} label="Selected question sets">
@@ -198,6 +200,7 @@ export function QuestionSetBulkBar({
       <BulkBarButton danger disabled={selectedCount === 0} onClick={onDelete}>
         Delete
       </BulkBarButton>
+      <BulkBarButton onClick={onDone}>Done</BulkBarButton>
     </CardBulkBar>
   );
 }

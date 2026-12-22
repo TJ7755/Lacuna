@@ -1,107 +1,44 @@
-import { act, renderHook, waitFor } from '@testing-library/react';
-import { afterEach, expect, it, vi } from 'vitest';
-import { useCourseTitleInView } from './CourseSectionNavigation';
+import { render, screen } from '@testing-library/react';
+import { MemoryRouter } from 'react-router-dom';
+import { beforeEach, expect, it, vi } from 'vitest';
+import { CourseSectionNavigation } from './CourseSectionNavigation';
 
-let report: (entries: Array<{ isIntersecting: boolean }>) => void = () => {};
+const state = vi.hoisted(() => ({ course: undefined as object | null | undefined }));
+vi.mock('../../state/useCourseData', () => ({ useCourse: () => state.course }));
+vi.mock('../../routes/useIdleRoutePrefetch', () => ({ useIdleRoutePrefetch: () => {} }));
 
-afterEach(() => {
-  document.body.innerHTML = '';
-  vi.unstubAllGlobals();
-});
-
-it('tracks whether the route’s course title is on screen', () => {
-  vi.stubGlobal(
-    'IntersectionObserver',
-    class {
-      constructor(callback: typeof report) {
-        report = callback;
-      }
-      observe() {}
-      disconnect() {}
-    },
+const show = (pathname: string) =>
+  render(
+    <MemoryRouter initialEntries={[pathname]}>
+      <CourseSectionNavigation courseId="c1" pathname={pathname} />
+    </MemoryRouter>,
   );
-  document.body.innerHTML =
-    '<div data-route-content="/course/c1"><h1 data-course-title>Biology</h1></div>';
-  const { result } = renderHook(() => useCourseTitleInView('/course/c1'));
-  act(() => report([{ isIntersecting: true }]));
-  expect(result.current).toBe(true);
-  act(() => report([{ isIntersecting: false }]));
-  expect(result.current).toBe(false);
+
+beforeEach(() => {
+  state.course = { id: 'c1', name: 'Biology' };
 });
 
-it('reports no title on pages without one', () => {
-  document.body.innerHTML = '<div data-route-content="/course/c1/cards"><h1>Cards</h1></div>';
-  const { result } = renderHook(() => useCourseTitleInView('/course/c1/cards'));
-  expect(result.current).toBe(false);
+it('heads a course’s pages with its name', () => {
+  show('/course/c1/cards');
+  expect(screen.getByRole('heading', { level: 1, name: 'Biology' })).toBeInTheDocument();
+  expect(screen.getByRole('link', { name: 'Cards' })).toBeInTheDocument();
 });
 
-it('observes the course title when asynchronous route content arrives', async () => {
-  const observe = vi.fn();
-  vi.stubGlobal(
-    'IntersectionObserver',
-    class {
-      constructor(callback: typeof report) {
-        report = callback;
-      }
-      observe = observe;
-      disconnect() {}
-    },
-  );
-  document.body.innerHTML = '<div data-route-content="/course/c1"><p>Loading…</p></div>';
-  const { result } = renderHook(() => useCourseTitleInView('/course/c1'));
-  const title = document.createElement('h1');
-  title.dataset.courseTitle = '';
-  title.textContent = 'Biology';
-  document.querySelector('[data-route-content]')!.append(title);
-  await waitFor(() => expect(observe).toHaveBeenCalledWith(title));
-  act(() => report([{ isIntersecting: true }]));
-  expect(result.current).toBe(true);
+it('leaves a lesson’s page to be headed by the lesson', () => {
+  show('/course/c1/lesson/l1');
+  expect(screen.queryByRole('heading')).not.toBeInTheDocument();
+  expect(screen.getByRole('button', { name: 'Biology' })).toBeInTheDocument();
 });
 
-it('keeps the course identity available for an inline lesson without a course heading', () => {
-  vi.stubGlobal(
-    'IntersectionObserver',
-    class {
-      observe() {}
-      disconnect() {}
-    },
-  );
-  document.body.innerHTML = '<div data-route-content="/course/c1"><h1>Lesson one</h1></div>';
-  const { result } = renderHook(() => useCourseTitleInView('/course/c1'));
-  expect(result.current).toBe(false);
+it('leads an archived course back to the archive, with nothing to rename', () => {
+  state.course = { id: 'c1', name: 'Biology', archived: true };
+  show('/course/c1');
+  expect(screen.getByRole('link', { name: 'Archived courses' })).toBeInTheDocument();
+  expect(screen.queryByRole('link', { name: 'Cards' })).not.toBeInTheDocument();
+  expect(screen.queryByRole('button')).not.toBeInTheDocument();
 });
 
-it('keeps the name out of the bar while an entered Path is still loading', async () => {
-  vi.stubGlobal(
-    'IntersectionObserver',
-    class {
-      observe() {}
-      disconnect() {}
-    },
-  );
-  document.body.innerHTML = '<div data-route-content="/course/c1"><p>Loading…</p></div>';
-  const { result } = renderHook(() => useCourseTitleInView('/course/c1'));
-  expect(result.current).toBe(true);
-  // An inline single-lesson course settles without a course heading.
-  const lesson = document.createElement('h1');
-  lesson.textContent = 'Lesson one';
-  document.querySelector('[data-route-content]')!.append(lesson);
-  await waitFor(() => expect(result.current).toBe(false));
-});
-
-it('keeps the name in the bar while returning to a loading Path', () => {
-  vi.stubGlobal(
-    'IntersectionObserver',
-    class {
-      observe() {}
-      disconnect() {}
-    },
-  );
-  document.body.innerHTML = '<div data-route-content="/course/c1/cards"><h1>Cards</h1></div>';
-  const { result, rerender } = renderHook(({ pathname }) => useCourseTitleInView(pathname), {
-    initialProps: { pathname: '/course/c1/cards' },
-  });
-  document.body.innerHTML = '<div data-route-content="/course/c1"><p>Loading…</p></div>';
-  rerender({ pathname: '/course/c1' });
-  expect(result.current).toBe(false);
+it('shows nothing for a course that is gone', () => {
+  state.course = null;
+  expect(show('/course/c1').container).toBeEmptyDOMElement();
 });

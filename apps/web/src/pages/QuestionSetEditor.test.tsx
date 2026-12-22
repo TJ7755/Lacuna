@@ -61,7 +61,7 @@ describe('Paper question set authoring', () => {
     await waitFor(() => expect(heading).toHaveFocus());
     expect(screen.queryByRole('button', { name: 'Try again' })).not.toBeInTheDocument();
     fireEvent.click(screen.getByRole('link', { name: 'Back to Questions' }));
-    expect(await screen.findByRole('heading', { name: 'Questions' })).toBeVisible();
+    expect(await screen.findByRole('heading', { name: 'Question sets' })).toBeVisible();
   });
 
   it('indents an empty row, moves its parent scheme and offers a working Undo', async () => {
@@ -300,7 +300,7 @@ describe('Paper question set authoring', () => {
       targetConceptId: concept.id,
     });
     open(course.id, 'questions?view=individual');
-    expect(await screen.findByRole('heading', { name: 'Questions' })).toBeVisible();
+    expect(await screen.findByRole('heading', { name: 'Question sets' })).toBeVisible();
     expect(await screen.findByRole('heading', { name: 'Cell calculation' })).toBeVisible();
     expect(screen.queryByRole('link', { name: /Individual questions/ })).not.toBeInTheDocument();
   });

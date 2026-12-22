@@ -2,13 +2,13 @@ import { cn } from '../ui/cn';
 import type { CardScheduleTone } from './lessonCardRow';
 
 const SCHEDULE_CHIP_CLASS: Record<CardScheduleTone, string> = {
-  new: 'bg-accent-soft text-accent-ink',
-  due: 'bg-warning/15 text-ink',
-  scheduled: 'bg-positive/10 text-ink-soft',
-  paused: 'bg-ink/5 text-ink-faint',
+  new: 'text-ink-faint',
+  due: 'text-ink',
+  scheduled: 'text-ink-faint',
+  paused: 'text-ink-faint',
 };
 
-/** When a card next comes up, as a small pill shared by every card list. */
+/** When a card next comes up, in the words shared by every card list. */
 export function ScheduleChip({
   schedule,
 }: {
@@ -17,7 +17,7 @@ export function ScheduleChip({
   return (
     <span
       className={cn(
-        'shrink-0 whitespace-nowrap rounded-full px-2 py-0.5 text-xs font-semibold tabular-nums',
+        'shrink-0 whitespace-nowrap text-[13px] tabular-nums',
         SCHEDULE_CHIP_CLASS[schedule.tone],
       )}
     >

@@ -23,7 +23,7 @@ export function LessonSpellingControl({ lesson }: { lesson: Lesson }) {
   }
 
   return (
-    <div className="border-t border-line py-4">
+    <div className="py-2">
       <Toggle
         label="Require correct spelling"
         checked={lesson.requireCorrectSpelling === true}

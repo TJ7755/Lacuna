@@ -1,0 +1,24 @@
+.lesson-title {
+  display: flex;
+  min-width: 0;
+  align-items: flex-start;
+  gap: 4px;
+}
+.lesson-title > :is(h1, input) {
+  flex: 1;
+  color: hsl(var(--ink));
+  font:
+    600 2.125rem/1.2 'Instrument Sans',
+    sans-serif;
+  letter-spacing: -0.02em;
+}
+.lesson-strip.card-strip {
+  height: 50px;
+  gap: 2px;
+}
+@media (max-width: 639px) {
+  .lesson-title > :is(h1, input) {
+    font-size: 1.625rem;
+    line-height: 1.35;
+  }
+}

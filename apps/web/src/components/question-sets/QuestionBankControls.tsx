@@ -57,8 +57,8 @@ export function QuestionBankControls({
     }
   };
   return (
-    <section aria-label="Question banks" className="ml-auto min-w-0 max-w-full" aria-busy={busy}>
-      <div className="flex min-h-12 flex-wrap items-center gap-2">
+    <section aria-label="Question banks" className="-ml-3.5 min-w-0" aria-busy={busy}>
+      <div className="flex flex-wrap items-center">
         <Button
           variant="ghost"
           size="sm"

@@ -9,31 +9,24 @@ import { localLessonOrderUnavailableReason } from '../course/lessonOrder';
 // Route: /course/:courseId
 // British English throughout.
 
-import { COURSE_PAGE_FRAME } from '../components/course/coursePageLayout';
 import { PageLoading } from '../components/ui/PageLoadingBoundary';
 import { useCallback, useEffect, useMemo, useState } from 'react';
 import { useNavigate, useParams, useSearchParams } from 'react-router-dom';
 import { AppLink as Link } from '../components/ui/AppLink';
 import { AnimatePresence } from 'motion/react';
 import { usePendingMergeReview } from '../state/useCourseData';
-import { useCourseForecast } from '../state/ShellCourseData';
+import { useCourseColours, useOptionalSidebarData } from '../state/ShellCourseData';
 import { useCoursePathRecords } from '../state/useCourseStudyFlowRecords';
-import { progressValue } from '@lacuna/core/fsrs/objective';
 import { lessonEffectiveReleaseDates } from '../course/path';
-import { courseHeaderStats } from '../course/headerStats';
 import { PracticeNodeEditor } from '../components/course/PracticeNodeEditor';
 import { QuestionSetPathEditor } from '../components/course/QuestionSetPathEditor';
 import { AssessmentPathEditor } from '../components/course/AssessmentPathEditor';
 import { lockHintFor } from '../components/course/lockHint';
-import { CourseHeader } from '../components/course/CourseHeader';
+import { canEditLessons } from '../course/lessonViewMode';
 import { useStudySheet } from '../components/learn/StudySheetContext';
 import { CourseOverview } from '../components/course/CourseOverview';
 import { useCoursePathData } from '../components/course/useCoursePathData';
 import { ArchivedCourseRestoreNotice } from '../components/course/ArchivedCourseState';
-import { CourseStudyActions } from '../components/course/CourseStudyActions';
-import { CourseSummaryCard } from '../components/course/CourseSummaryCard';
-import { forecastStatus } from '../components/dashboard/forecastStatus';
-import { startOfDay } from '@lacuna/core/utils/datetime';
 
 import { updateCourse } from '../db/courseRepository';
 import { useCoursePathReorder } from '../components/course/useCoursePathReorder';
@@ -85,12 +78,10 @@ export function CoursePath() {
     assessments,
     practiceNodes,
     lessonLinks,
-    coreMastery,
     archived,
     authoring,
     dataLoaded,
     lessonCardsById,
-    now,
     examDateContext,
     dueReviewCardIds,
     practiceProgressByKey,
@@ -118,8 +109,17 @@ export function CoursePath() {
     [lessonPrefetchKey],
   );
   const pendingUpdate = usePendingMergeReview(courseId);
-  // The keep-to-schedule forecast, shared with Today and the sidebar.
-  const forecast = useCourseForecast(courseId);
+  const bars = useOptionalSidebarData()?.bars[courseId ?? ''];
+  const hue = useCourseColours().get(courseId ?? '');
+  const lessonBars = useMemo(() => {
+    const byCard = new Map(bars?.map((bar) => [bar.cardId, bar]));
+    return new Map(
+      [...lessonCardsById].map(([id, cards]) => [
+        id,
+        cards.flatMap((card) => byCard.get(card.id) ?? []),
+      ]),
+    );
+  }, [bars, lessonCardsById]);
   const notifyReorderError = useCallback(
     (message: string) => notify(message, 'negative'),
     [notify],
@@ -214,110 +214,30 @@ export function CoursePath() {
     </AnimatePresence>
   );
 
-  const dueCardCount = dueReviewCardIds.size;
-  // Course cards reviewed since the start of today fill the ring beside Study.
-  const todayStart = startOfDay(now, course.timeZone);
-  const doneToday = (courseCards ?? []).filter(
-    (card) => card.lastReviewed !== null && card.lastReviewed >= todayStart,
-  ).length;
-  const studyActions = (disabled = false) => (
-    <CourseStudyActions
-      courseId={course.id}
-      dueCount={dueCardCount}
-      doneToday={doneToday}
-      disabled={disabled}
-      onStudy={() => openStudySheet(courseId)}
-    />
-  );
-
   // Release-date map for the "locked" hint (see lockHintFor below) — only
   // consulted under `linear` unlock mode.
   const effectiveDates = lessonEffectiveReleaseDates(course, lessons);
 
-  // Core mastery stands in for the forecast until it loads.
-  const { mastery } = courseHeaderStats(course, assessments, coreMastery, now);
-
-  // Selected lesson detail includes linked cards, due reviews and mastery.
   const detailForLesson = (lessonId: string) => {
     const cards = lessonCardsById.get(lessonId) ?? [];
     return {
       cardCount: cards.length,
       dueCount: cards.filter((card) => dueReviewCardIds.has(card.id)).length,
-      masteryPct: (() => {
-        const value = progressValue(cards, course, now, examDateContext);
-        return value === null ? null : Math.round(value * 100);
-      })(),
     };
   };
-  const hasStudyContent =
-    lessons.length > 0 ||
-    courseCards.length > 0 ||
-    Boolean(records?.questionPractice?.some((item) => item.availableCount > 0));
-  const cardTotal = courseCards.length;
-  const lessonTotal = lessons.filter((lesson) => !lesson.isExtension).length;
-  const status = forecast ? forecastStatus(forecast) : undefined;
-  const recall = forecast ? forecast.ifStopped : mastery;
-  const forecastPct = recall === null ? null : Math.round(recall * 100);
   return (
-    <div key={course.id} className={`${COURSE_PAGE_FRAME} flex flex-col gap-8 pb-12`}>
+    <div key={course.id} className="course-column course-body">
       {orderNotice}
-      <header
-        data-page-part=""
-        className="flex flex-wrap items-start justify-between gap-4 pt-6 md:pt-8"
-      >
-        <CourseHeader
-          className="min-w-0 flex-[1_1_320px]"
-          title={course.name}
-          onRename={
-            authoring
-              ? async (name) => {
-                  try {
-                    await updateCourse(course.id, { name });
-                  } catch (error) {
-                    notify(
-                      error instanceof Error ? error.message : 'Could not rename the course.',
-                      'negative',
-                    );
-                    throw error;
-                  }
-                }
-              : undefined
-          }
-          renameLabel="course"
-        />
-        {!archived && hasStudyContent && studyActions()}
-      </header>
       {!archived && pendingUpdate && (
         <Link
           to={`/course/${courseId}/updates`}
-          className="self-start rounded-full bg-accent-soft px-4 py-2 text-sm font-semibold text-accent-ink"
+          className="mb-3 self-start rounded-full bg-accent-soft px-4 py-2 text-sm font-semibold text-accent-ink"
         >
           Review updates
         </Link>
       )}
       {archived && <ArchivedCourseRestoreNotice />}
       <CourseOverview
-        summary={(cardClassName) =>
-          hasStudyContent && (
-            <CourseSummaryCard
-              className={cardClassName}
-              recallPct={forecastPct}
-              recallLabel={
-                assessments.some((assessment) => assessment.coverageMode === 'specification')
-                  ? course.examObjective === 'securedTopics'
-                    ? 'Secured cards'
-                    : 'Predicted recall'
-                  : (forecast?.hasExam ??
-                      (course.examDate !== undefined && course.examDate > Date.now()))
-                    ? 'Exam-day recall'
-                    : 'Recall in four weeks'
-              }
-              status={status ?? 'steady'}
-              cards={cardTotal}
-              lessons={lessonTotal}
-            />
-          )
-        }
         courseId={course.id}
         nodes={visibleNodes}
         lessonCount={lessons.length}
@@ -331,6 +251,17 @@ export function CoursePath() {
         reorderFor={lessonReorder.interactionFor}
         onLessonMove={lessonReorder.moveBy}
         detailForLesson={detailForLesson}
+        barsForLesson={(id) => lessonBars.get(id) ?? []}
+        hue={hue}
+        onEdit={
+          !archived && !authoring && canEditLessons(course)
+            ? () => {
+                void updateCourse(course.id, { lessonViewMode: 'edit' }).catch(() =>
+                  notify('Could not turn on editing. Try again.', 'negative'),
+                );
+              }
+            : undefined
+        }
         lockHint={(id) => lockHintFor(course, id, effectiveDates)}
         practiceProgress={practiceProgressByKey}
         onLessonOpen={(id) => navigate(`/course/${courseId}/lesson/${id}`)}

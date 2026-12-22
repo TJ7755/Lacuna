@@ -5,6 +5,9 @@ import { parseAudioCardFront } from '../../media/audio';
 import type { Card, Occlusion } from '@lacuna/core/db/types';
 
 /** Human label for a card's kind, covering generated and structured cards. */
+/** The ordinary kind, which lists of cards leave unsaid. */
+export const PLAIN_CARD_KIND = 'Front / back';
+
 export function cardKindLabel(card: Card): string {
   if (card.sequenceItemId !== undefined && card.sequenceItemId !== null) return 'Sequence';
   if (card.occlusionRegionId !== undefined && card.occlusionRegionId !== null) return 'Occlusion';
@@ -13,7 +16,7 @@ export function cardKindLabel(card: Card): string {
   if (parseAudioCardFront(card.front) !== null) return 'Audio';
   if (card.type === 'cloze') return 'Cloze';
   if (card.type === 'basic_reversed') return 'Reversed';
-  return 'Front / back';
+  return PLAIN_CARD_KIND;
 }
 
 /** Markdown and cloze notation reduced to the words a reader would see. */

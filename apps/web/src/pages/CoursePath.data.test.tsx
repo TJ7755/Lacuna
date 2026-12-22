@@ -1,8 +1,8 @@
 import 'fake-indexeddb/auto';
-import { render, screen } from '@testing-library/react';
+import { render, screen, waitFor } from '@testing-library/react';
 import { MemoryRouter, Route, Routes } from 'react-router-dom';
 import { beforeEach, expect, it, vi } from 'vitest';
-import { createCourse, createCourseCard, createLesson } from '../db/repository';
+import { createCourse, createLesson, createLessonCard } from '../db/repository';
 import { db } from '../db/schema';
 import { ToastProvider } from '../components/ui/Toast';
 import { CoursePath } from './CoursePath';
@@ -15,13 +15,6 @@ vi.mock('../components/learn/StudySheetContext', () => ({
   useStudySheet: () => ({ openStudySheet: vi.fn() }),
 }));
 vi.mock('../components/cards/LessonCardsSection', () => ({ LessonCardsSection: () => null }));
-vi.mock('../components/course/CourseHeader', () => ({
-  CourseHeader: ({ children }: { children: React.ReactNode }) => <header>{children}</header>,
-}));
-vi.mock('../components/course/CoursePathSegment', () => ({
-  PathNodeWithLine: () => null,
-  lockHintFor: () => undefined,
-}));
 
 beforeEach(async () => {
   vi.restoreAllMocks();
@@ -30,9 +23,9 @@ beforeEach(async () => {
 
 it('opens the Path with live due counts without reading review history', async () => {
   const course = await createCourse('Biology', { dailyReviewGoal: 2 });
-  await createLesson(course.id, 'Cells');
+  const lesson = await createLesson(course.id, 'Cells');
   await createLesson(course.id, 'Genetics');
-  const card = await createCourseCard(course.id, 'front_back', 'Cell', 'Unit of life');
+  const card = await createLessonCard(course.id, lesson.id, 'front_back', 'Cell', 'Unit of life');
   await db.cards.update(card.id, { state: 2, due: Date.now() - 1 });
   const history = vi.spyOn(db.reviewHistory, 'where');
   const activity = vi.spyOn(db.reviewActivity, 'toArray');
@@ -45,13 +38,13 @@ it('opens the Path with live due counts without reading review history', async (
       </ToastProvider>
     </MemoryRouter>,
   );
-  await screen.findByRole('button', { name: 'Study' });
-  expect(screen.getByRole('img', { name: '1 card due today' })).toBeInTheDocument();
+  const row = await screen.findByRole('button', { name: 'Cells' });
+  await waitFor(() => expect(row).toHaveAttribute('aria-description', '1 card, 1 due'));
   expect.soft(history).not.toHaveBeenCalled();
   expect.soft(activity).not.toHaveBeenCalled();
 
   await db.cards.update(card.id, { suspended: true });
-  expect(await screen.findByRole('img', { name: 'Nothing due today' })).toBeInTheDocument();
+  await waitFor(() => expect(row).toHaveAttribute('aria-description', '1 card'));
 });
 
 it('renders a revisited course immediately while its live query revalidates', async () => {
@@ -70,8 +63,8 @@ it('renders a revisited course immediately while its live query revalidates', as
     );
   }
   const first = render(<Page />);
-  await screen.findByRole('button', { name: 'Study' });
+  await screen.findByRole('button', { name: 'Cells' });
   first.unmount();
   render(<Page />);
-  expect(screen.getByRole('button', { name: 'Study' })).toBeInTheDocument();
+  expect(screen.getByRole('button', { name: 'Cells' })).toBeInTheDocument();
 });

@@ -331,7 +331,6 @@ describe('CourseAnalytics', () => {
       </MemoryRouter>,
     );
 
-    expect(screen.getByText('Archived course')).toBeInTheDocument();
     expectAppDestination(screen.getByRole('link', { name: 'Archived courses' }), '/archived');
     expect(screen.queryByText('Course tabs')).not.toBeInTheDocument();
     expect(screen.queryByRole('button', { name: 'Study' })).not.toBeInTheDocument();

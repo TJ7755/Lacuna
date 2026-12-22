@@ -73,7 +73,7 @@ describe('bulk question set selection and deletion', () => {
     await db.courses.update(course.id, { lessonViewMode: 'edit' });
 
     renderQuestionsPage(course.id);
-    await screen.findByRole('heading', { name: 'No question sets yet' });
+    await screen.findByText('No question sets yet');
     expect(screen.queryByRole('button', { name: 'Select' })).not.toBeInTheDocument();
 
     await seedPublishedSet(course.id, 'set-1', 'Cells');

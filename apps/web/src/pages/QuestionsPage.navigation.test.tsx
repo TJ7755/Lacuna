@@ -56,8 +56,8 @@ vi.mock('../questions/questionSetProgress', () => ({
   questionSetProgress: (attempts: Array<{ score: number }>) => ({
     history: attempts.map((attempt) => attempt.score),
     latest: attempts.at(-1)?.score,
-    lastTriedAt: Date.now() - 3 * 86_400_000,
   }),
+  questionShares: () => [],
 }));
 
 function Location() {
@@ -263,11 +263,8 @@ describe('QuestionsPage navigation', () => {
         </Routes>
       </MemoryRouter>,
     );
-    expect(
-      screen.getByRole('img', { name: 'Latest score 72%. Recent scores: 48%, 72%' }),
-    ).toBeInTheDocument();
-    expect(screen.getByText(/last tried 3 days ago/)).toBeInTheDocument();
-    expect(screen.getByText('No score yet')).toBeInTheDocument();
+    expect(screen.getByRole('link', { name: /Cell structure/ })).toHaveTextContent('72%');
+    expect(screen.getByRole('link', { name: /Osmosis/ })).not.toHaveTextContent('%');
     fireEvent.click(screen.getAllByRole('button', { name: 'Attempt' })[1]);
     expect(startAttempt).toHaveBeenCalledWith('set-new', 'practice');
     await waitFor(() =>

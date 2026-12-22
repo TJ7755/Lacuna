@@ -110,11 +110,10 @@ export function GroupedCardList({
   return (
     <>
       {cards.length === 0 ? (
-        <div className="rounded-2xl border border-dashed border-line-strong py-16 text-center">
-          <p className="text-ink-soft">No cards yet.</p>
-        </div>
+        <p className="py-4 text-ink-soft">No cards yet</p>
       ) : (
-        <>
+        // Rows reach past the column when picked out, so their words keep its edges.
+        <div className="-mx-3.5">
           <CardSections
             entranceWindowMs={420 * motionMultiplier}
             sections={[
@@ -173,7 +172,7 @@ export function GroupedCardList({
               )
             }
           </CardSections>
-        </>
+        </div>
       )}
     </>
   );

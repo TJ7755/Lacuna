@@ -1,3 +1,4 @@
+import './studyTarget.css';
 import { fieldLabelClassName, inputFrameClassName } from '../ui/Field';
 import {
   lazy,

@@ -33,7 +33,7 @@ import { OverlayLoadBoundary } from './OverlayLoadBoundary';
 import { QuickSearchPending } from './QuickSearchPending';
 import { StudySheetProvider, useStudySheetState } from '../learn/StudySheetContext';
 import { CourseSectionBar } from '../course/CourseSectionBar';
-import { courseIdFromPath, ownsPageFrame } from '../course/courseSections';
+import { courseIdFromPath, headedCourseId, ownsPageFrame } from '../course/courseSections';
 import { cn } from '../ui/cn';
 import { useCourseSectionSwipe } from '../course/useCourseSectionSwipe';
 import { LacunaIcon } from '../ui/icons';
@@ -155,7 +155,7 @@ function AppShellLayout() {
   }, [home]);
   // The section bar only exists inside a course, so only those pages need to clear it.
   const inCourse = courseIdFromPath(location.pathname) !== null;
-  const framed = ownsPageFrame(location.pathname);
+  const framed = ownsPageFrame(location.pathname) || headedCourseId(location.pathname) !== null;
   const studySheet = useStudySheetState();
   const mobileNavigationSwipe = useMobileNavigationSwipe({
     enabled: !mobileOpen && !paletteOpen && !hintsOpen && !studySheet.open,

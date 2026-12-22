@@ -17,7 +17,7 @@ import { resolveOcclusionAnswerText } from '../../db/occlusionGeneration';
 import type { Card, Occlusion, SchedulerConfig } from '@lacuna/core/db/types';
 import { GeneratedCardBadge } from './GeneratedCardBadge';
 import { ExpandedCardAnalytics } from './ExpandedCardAnalytics';
-import { cardKindLabel, cardScheduleLabel } from './lessonCardRow';
+import { cardKindLabel, cardScheduleLabel, PLAIN_CARD_KIND } from './lessonCardRow';
 import { CardKindIcon } from './CardKindIcon';
 import { ScheduleChip } from './ScheduleChip';
 import { OcclusionThumbnail } from './OcclusionThumbnail';
@@ -136,7 +136,7 @@ export const CardRow = React.memo(function CardRow({
   return (
     <div
       data-card-row={card.id}
-      className={cn('group relative rounded-2xl bg-surface transition-colors duration-200')}
+      className={cn('group relative rounded-2xl bg-paper transition-colors duration-200')}
     >
       {/* Action tray revealed behind the card on swipe-left */}
       <motion.div
@@ -209,12 +209,12 @@ export const CardRow = React.memo(function CardRow({
         onPointerCancel={handlePointerCancel}
         data-card-id={card.id}
         className={cn(
-          'relative z-10 cursor-pointer rounded-2xl px-4 py-3 transition-[background-color,box-shadow]',
+          'relative z-10 cursor-pointer rounded-2xl px-3.5 py-3 transition-[background-color,box-shadow]',
           // The tint is an inset shadow over an opaque surface: a translucent background
           // would show the swipe tray behind the row on hover.
           selected
-            ? 'bg-accent-soft'
-            : 'bg-surface hover:shadow-[inset_0_0_0_100vmax_hsl(var(--ink)/0.04)] active:shadow-[inset_0_0_0_100vmax_hsl(var(--ink)/0.07)]',
+            ? 'bg-paper shadow-[inset_0_0_0_100vmax_hsl(var(--ink)/0.09)]'
+            : 'bg-paper hover:shadow-[inset_0_0_0_100vmax_hsl(var(--ink)/0.04)] active:shadow-[inset_0_0_0_100vmax_hsl(var(--ink)/0.07)]',
         )}
       >
         <button
@@ -237,17 +237,17 @@ export const CardRow = React.memo(function CardRow({
             <OcclusionThumbnail card={card} occlusion={occlusion} />
           )}
 
-          <div className="min-w-0 flex-1">
-            {/* Two lines of question and one of answer, clamped by line so maths keeps its height. */}
+          <div className="grid min-w-0 flex-1 gap-x-6 sm:grid-cols-2">
+            {/* Two lines each of question and answer, clamped by line so maths keeps its height. */}
             <PageLoadingBoundary animateArrival={!skipAnimation}>
-              <div className="card-row-clamp line-clamp-2 max-h-[3.75rem] text-[15px] font-semibold text-ink">
+              <div className="card-row-clamp line-clamp-2 max-h-[3.75rem] text-[17px] font-medium text-ink">
                 <CardContent card={card} side="front" />
               </div>
             </PageLoadingBoundary>
             <PageLoadingBoundary animateArrival={!skipAnimation}>
               <div
                 data-card-answer
-                className="card-row-clamp mt-0.5 line-clamp-1 max-h-8 text-[13px] text-ink-soft"
+                className="card-row-clamp line-clamp-2 max-h-[3.75rem] text-[17px] text-ink-soft"
               >
                 {occlusionAnswer !== undefined ? (
                   occlusionAnswer
@@ -257,7 +257,7 @@ export const CardRow = React.memo(function CardRow({
               </div>
             </PageLoadingBoundary>
             {tags.length > 0 && (
-              <div className="mt-2 flex flex-wrap items-center gap-1.5">
+              <div className="mt-2 flex flex-wrap items-center gap-1.5 sm:col-span-2">
                 <TagIcon width={13} height={13} className="text-ink-faint" />
                 {tags.map((t) => (
                   <span
@@ -275,7 +275,7 @@ export const CardRow = React.memo(function CardRow({
               swaps one for the other, so the actions take no width of their own. */}
           <div
             className={cn(
-              'grid shrink-0 justify-items-end',
+              'grid min-w-24 shrink-0 justify-items-end max-sm:min-w-0',
               compactMetadata ? 'items-start' : 'items-center',
             )}
           >
@@ -318,7 +318,7 @@ export const CardRow = React.memo(function CardRow({
                     (isOcclusionGenerated ? (
                       <GeneratedCardBadge kind="occlusion" />
                     ) : (
-                      <span>{cardKindLabel(card)}</span>
+                      cardKindLabel(card) !== PLAIN_CARD_KIND && <span>{cardKindLabel(card)}</span>
                     ))}
                 </span>
               )}

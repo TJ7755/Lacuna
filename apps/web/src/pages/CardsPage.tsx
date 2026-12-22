@@ -1,6 +1,4 @@
-import { StudyDrawing } from '../components/ui/StudyDrawing';
 import { MissingRecord } from '../components/course/MissingRecord';
-import { CreateButton } from '../components/ui/CreateButton';
 import { useScopedFindShortcut } from '../hooks/useScopedFindShortcut';
 // Course Cards — all cards in a course, organised by lesson, with an
 // "Unassigned" bucket for cards not yet assigned to a lesson. A toolbar searches and
@@ -8,11 +6,10 @@ import { useScopedFindShortcut } from '../hooks/useScopedFindShortcut';
 // Route: /course/:courseId/cards
 // British English throughout.
 
-import {
-  COURSE_PAGE_FRAME,
-  COURSE_PAGE_HEADER,
-  COURSE_PAGE_TITLE,
-} from '../components/course/coursePageLayout';
+import { CardStrip } from '../components/course/CardStrip';
+import { CourseFoot } from '../components/course/CourseFoot';
+import { Button } from '../components/ui/Button';
+import { useCourseColours, useOptionalSidebarData } from '../state/ShellCourseData';
 import { PageLoading } from '../components/ui/PageLoadingBoundary';
 import {
   startTransition,
@@ -35,7 +32,6 @@ import {
   useCourseBankBackingDecks,
 } from '../state/useCourseData';
 import { CardsResults } from '../components/cards/CardsResults';
-import { PlusIcon } from '../components/ui/icons';
 import { CardsToolbar, CARD_FILTER_CHIPS } from '../components/cards/CardsToolbar';
 import {
   filterSessionCardPool,
@@ -48,6 +44,7 @@ import { usePageShortcuts } from '../hooks/usePageShortcuts';
 import { speedMultiplier, useMotionSpeed } from '../state/motionSpeed';
 import type { Card } from '@lacuna/core/db/types';
 import { courseLessonOrderPreference, resolveLessonOrder } from '@lacuna/core/course/lessonOrder';
+import '../components/course/courseRows.css';
 
 /**
  * Navigate from Cards so the destination's Back returns here with the same search,
@@ -114,6 +111,14 @@ export function CardsPage() {
   const multiplier = speedMultiplier(motionSpeed);
 
   const course = useCourse(courseId);
+  const bars = useOptionalSidebarData()?.bars[courseId ?? ''];
+  const hue = useCourseColours().get(courseId ?? '');
+  // Each lesson keeps its own selection, so several can be selecting at once.
+  const [selecting, setSelecting] = useState(0);
+  const onSelectModeChange = useCallback(
+    (on: boolean) => setSelecting((count) => count + (on ? 1 : -1)),
+    [],
+  );
   // Course identity and preferences are already live in the shell. Reuse the
   // same lesson read as Course Path instead of loading its assessments again.
   const publishedLessons = useLessons(courseId);
@@ -298,62 +303,47 @@ export function CardsPage() {
   }
 
   return (
-    <div className={`${COURSE_PAGE_FRAME} pb-12`}>
-      <header className={`${COURSE_PAGE_HEADER} [&>*]:self-center`}>
-        <h1 className={COURSE_PAGE_TITLE}>Cards</h1>
-        <CreateButton onClick={() => go(`/course/${courseId}/cards/new`)}>
-          <PlusIcon width={18} height={18} />
-          New card
-        </CreateButton>
-      </header>
-
+    <div className="course-column course-body gap-4">
+      <h2 className="sr-only">Cards</h2>
       {!isEmpty && (
-        <div
-          className="mb-6"
-          onKeyDown={(event) => {
-            if (event.key === 'Escape' && event.target === searchRef.current) {
-              event.preventDefault();
-              if (search === '' && !pending) findReturnFocus.current?.focus();
-              else setSearch('', true);
-            }
-          }}
-        >
-          <CardsToolbar
-            search={search}
-            searchRef={searchRef}
-            onSearch={setSearch}
-            filters={filters}
-            onToggleFilter={toggleFilter}
-            counts={filterCounts}
-            shown={waitingForFirstResult ? undefined : shownCount}
-            pending={pending}
-          />
-        </div>
+        <>
+          {bars && bars.length > 0 && (
+            <CardStrip courseId={course.id} bars={bars} hue={hue} className="cards-strip" />
+          )}
+          <div
+            onKeyDown={(event) => {
+              if (event.key === 'Escape' && event.target === searchRef.current) {
+                event.preventDefault();
+                if (search === '' && !pending) findReturnFocus.current?.focus();
+                else setSearch('', true);
+              }
+            }}
+          >
+            <CardsToolbar
+              search={search}
+              searchRef={searchRef}
+              onSearch={setSearch}
+              filters={filters}
+              onToggleFilter={toggleFilter}
+              counts={filterCounts}
+              shown={waitingForFirstResult ? undefined : shownCount}
+              pending={pending}
+            />
+          </div>
+        </>
       )}
 
       {isEmpty ? (
-        <div className={`${BUCKET_CLASS} p-6 text-center md:p-8`}>
-          <StudyDrawing kind="course" className="mx-auto mb-5" />
-          <h2 className="mb-2 font-display text-xl font-semibold tracking-tight">
-            This course has no cards yet.
-          </h2>
-          <p className="text-sm text-ink-soft">Choose New card to start building your recall.</p>
-        </div>
+        <p className="course-empty">No cards yet</p>
       ) : waitingForFirstResult ? (
         <PageLoading />
       ) : noMatches ? (
-        <div className={`${BUCKET_CLASS} p-6 text-center md:p-8`}>
-          <StudyDrawing kind="search" className="mx-auto mb-5" />
-          <p className="text-ink-soft">
-            {currentResult?.query ? (
-              <>No cards match &ldquo;{currentResult.query}&rdquo;.</>
-            ) : (
-              'No cards match.'
-            )}
-          </p>
+        <div className="flex flex-wrap items-center gap-2 py-4 text-ink-soft">
+          <p>No matching cards</p>
           {hasCriteria && (
-            <button
-              type="button"
+            <Button
+              variant="ghost"
+              size="sm"
               onClick={() => {
                 setParams(
                   (previous) => {
@@ -365,14 +355,13 @@ export function CardsPage() {
                   { replace: true },
                 );
               }}
-              className="mt-3 inline-flex min-h-11 items-center rounded-full px-4 text-sm font-semibold text-ink underline-offset-4 hover:underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent-ink"
             >
               Clear search and filters
-            </button>
+            </Button>
           )}
         </div>
       ) : (
-        <div className={`${BUCKET_CLASS} flex flex-col`} inert={pending}>
+        <div inert={pending}>
           <CardsResults
             courseId={courseId!}
             courseName={course.name}
@@ -385,13 +374,21 @@ export function CardsPage() {
             assignableLessons={assignableLessons}
             sequences={sequences}
             occlusions={occlusions}
+            onSelectModeChange={onSelectModeChange}
             go={go}
           />
         </div>
       )}
+      <CourseFoot hidden={selecting > 0}>
+        <Button
+          variant="primary"
+          size="lg"
+          className="w-full max-w-md"
+          onClick={() => go(`/course/${courseId}/cards/new`)}
+        >
+          New card
+        </Button>
+      </CourseFoot>
     </div>
   );
 }
-
-/** The course's cards share one flat hairline surface; lessons are divided within it. */
-const BUCKET_CLASS = 'rounded-3xl bg-surface p-4 card-surface md:p-5';

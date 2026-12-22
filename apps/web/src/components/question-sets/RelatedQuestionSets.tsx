@@ -43,13 +43,13 @@ export function RelatedQuestionSets({
         : 'Back to Cards',
   };
   return (
-    <section className="mt-6" aria-label="Practice questions">
-      <h3 className="text-sm font-medium text-ink">Practice questions</h3>
-      <ul className="mt-2 divide-y divide-line">
+    <section aria-label="Practice questions">
+      <h3 className="text-[15px] font-semibold text-ink-soft">Practice questions</h3>
+      <ul className="mt-1">
         {sets.map((set) => (
           <li key={set.id}>
             <Link
-              className="block py-3 text-sm text-ink underline decoration-line underline-offset-4 hover:decoration-ink"
+              className="-mx-3.5 block rounded-2xl px-3.5 py-2.5 text-ink transition-colors hover:bg-ink/[0.045]"
               to={`/course/${courseId}/question-sets/${set.id}`}
               state={state}
               onClick={() => onNavigate?.()}

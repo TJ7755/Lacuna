@@ -194,7 +194,6 @@ it('shows new parts after a real update extends a completed set, including a rep
       <ToastProvider>
         <QuestionSetCourseRow
           node={pathNode(course.id, ['set-a'])}
-          index={0}
           authoring={false}
           lessons={[]}
         />
@@ -202,8 +201,8 @@ it('shows new parts after a real update extends a completed set, including a rep
     </MemoryRouter>,
   );
   const row = await screen.findByRole('button', { name: 'Practice questions: Paper set-a' });
-  await waitFor(() => expect(row).toHaveTextContent('1/1 answered'));
-  expect(row).not.toHaveTextContent('new part');
+  await waitFor(() => expect(row).toHaveTextContent('1/1'));
+  expect(row).not.toHaveTextContent('new');
 
   const extended = payload({
     at: 3_000,
@@ -220,11 +219,10 @@ it('shows new parts after a real update extends a completed set, including a rep
     ],
   });
   await mergeLineageUpdate(course.id, extended);
-  await waitFor(() => expect(row).toHaveTextContent('1/1 answered (1 new part)'));
-  expect(row.querySelector('.origin-left')).toHaveStyle({ width: '50%' });
+  await waitFor(() => expect(row).toHaveTextContent('1/1 (1 new)'));
 
   await mergeLineageUpdate(course.id, { ...extended, rv: 3 });
-  await waitFor(() => expect(row).toHaveTextContent('1/1 answered (1 new part)'));
+  await waitFor(() => expect(row).toHaveTextContent('1/1 (1 new)'));
   expect(await db.questionSetAttempts.get(completed.id)).toEqual(completed);
 });
 
@@ -266,7 +264,6 @@ it.each(['Concept', 'exam-skill'] as const)(
         <ToastProvider>
           <QuestionSetCourseRow
             node={pathNode(course.id, ['set-a'])}
-            index={0}
             authoring={false}
             lessons={[]}
           />
@@ -274,9 +271,8 @@ it.each(['Concept', 'exam-skill'] as const)(
       </MemoryRouter>,
     );
     const row = await screen.findByRole('button', { name: 'Practice questions: Paper set-a' });
-    await waitFor(() => expect(row).toHaveTextContent('2/2 answered'));
-    expect(row).not.toHaveTextContent('new part');
-    expect(row.querySelector('.origin-left')).toHaveStyle({ width: '100%' });
+    await waitFor(() => expect(row).toHaveTextContent('2/2'));
+    expect(row).not.toHaveTextContent('new');
 
     await mergeLineageUpdate(
       course.id,
@@ -295,8 +291,7 @@ it.each(['Concept', 'exam-skill'] as const)(
         ],
       }),
     );
-    await waitFor(() => expect(row).toHaveTextContent('2/2 answered (1 new part)'));
-    expect(row.querySelector('.origin-left')).toHaveStyle({ width: '67%' });
+    await waitFor(() => expect(row).toHaveTextContent('2/2 (1 new)'));
     expect(await db.questionSetAttempts.get(completed.id)).toEqual(completed);
     expect(await db.questionSetAttempts.get(partial.id)).toEqual(partial);
   },

@@ -23,8 +23,21 @@ export function CourseContextMenu({
   position,
   trigger,
   onClose,
+  onRename,
+  onSettings,
   onArchive,
-}: CourseMenuState & { onClose: (restoreFocus?: boolean) => void; onArchive: () => void }) {
+}: CourseMenuState & {
+  onClose: (restoreFocus?: boolean) => void;
+  /** Left out for a shared copy, whose name belongs to its author. */
+  onRename?: () => void;
+  onSettings: () => void;
+  onArchive: () => void;
+}) {
+  const actions = [
+    ...(onRename ? [{ label: 'Rename', run: onRename }] : []),
+    { label: 'Course settings', run: onSettings },
+    { label: 'Archive', run: onArchive },
+  ];
   const menuRef = useRef<HTMLDivElement>(null);
   const [clampedPosition, setClampedPosition] = useState(position);
 
@@ -85,16 +98,36 @@ export function CourseContextMenu({
           onClose();
         }
         if (event.key === 'Tab') onClose();
+        const items = [
+          ...event.currentTarget.querySelectorAll<HTMLButtonElement>('[role="menuitem"]'),
+        ];
+        const at = items.indexOf(document.activeElement as HTMLButtonElement);
+        const next =
+          event.key === 'ArrowDown'
+            ? (at + 1) % items.length
+            : event.key === 'ArrowUp'
+              ? (at - 1 + items.length) % items.length
+              : event.key === 'Home'
+                ? 0
+                : event.key === 'End'
+                  ? items.length - 1
+                  : null;
+        if (next === null) return;
+        event.preventDefault();
+        items[next].focus();
       }}
     >
-      <button
-        type="button"
-        role="menuitem"
-        className="flex min-h-11 w-full items-center rounded-xl px-3 py-2 text-left text-sm text-ink transition-colors hover:bg-ink/5 focus-visible:bg-ink/5 focus-visible:outline-none"
-        onClick={onArchive}
-      >
-        Archive
-      </button>
+      {actions.map(({ label, run }) => (
+        <button
+          key={label}
+          type="button"
+          role="menuitem"
+          className="flex min-h-11 w-full items-center rounded-xl px-3 py-2 text-left text-sm text-ink transition-colors hover:bg-ink/5 focus-visible:bg-ink/5 focus-visible:outline-none"
+          onClick={run}
+        >
+          {label}
+        </button>
+      ))}
     </div>,
     document.body,
   );

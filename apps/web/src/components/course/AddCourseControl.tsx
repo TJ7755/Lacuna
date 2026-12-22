@@ -32,9 +32,11 @@ const options = [
 export function AddCourseControl({
   onAdd,
   kinds,
+  up,
 }: {
   onAdd: (kind: CourseAddKind) => void;
   kinds?: readonly CourseAddKind[];
+  up?: boolean;
 }) {
   const [speed] = useMotionSpeed();
   const multiplier = speedMultiplier(speed);
@@ -42,6 +44,8 @@ export function AddCourseControl({
   return (
     <Menu
       label="Add"
+      up={up}
+      align={up ? 'start' : 'end'}
       items={visible.map(({ kind, name, description, Icon }) => ({
         label: name,
         description,

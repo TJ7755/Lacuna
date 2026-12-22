@@ -4,6 +4,7 @@ import { AnimatePresence, m as motion } from 'motion/react';
 import type { Course } from '@lacuna/core/db/types';
 import { claimRouteImportFailure } from '../../pwa/routeImportFailures';
 import { usePageShortcuts } from '../../hooks/usePageShortcuts';
+import { canEditLessons } from '../../course/lessonViewMode';
 import { speedMultiplier, useMotionSpeed } from '../../state/motionSpeed';
 import { useCourseColours, useSidebarData } from '../../state/ShellCourseData';
 import { loadBindings } from '../../state/shortcutBindings';
@@ -17,6 +18,7 @@ import {
 } from '../dashboard/CourseActions';
 import { useToday } from '../dashboard/useTodayRows';
 import { AppLink } from '../ui/AppLink';
+import { NameInput } from '../ui/EditableName';
 import { contextMenuHandlers } from '../ui/contextMenu';
 import { PlusIcon, SearchIcon, SettingsIcon } from '../ui/icons';
 import { scaledSpring } from '../ui/motion';
@@ -52,6 +54,8 @@ export function TodaySidebar({
   const [menu, setMenu] = useState<CourseMenuState | null>(null);
   const [archiving, setArchiving] = useState<{ course: Course; trigger: HTMLElement } | null>(null);
 
+  const focusRow = useRef<string | null>(null);
+  const [renaming, setRenaming] = useState<string | null>(null);
   const nav = useRef<HTMLElement>(null);
   const navigate = useNavigate();
   const openCourse = courseIdFromPath(pathname);
@@ -139,7 +143,8 @@ export function TodaySidebar({
               onContextMenu={(event) => {
                 if (window.getSelection()?.toString()) return;
                 event.preventDefault();
-                const link = event.currentTarget.querySelector('a')!;
+                const link = event.currentTarget.querySelector('a');
+                if (!link) return;
                 // Keyboards report no point, so the menu opens under the row.
                 openMenu(
                   row.id,
@@ -151,15 +156,37 @@ export function TodaySidebar({
               }}
             >
               {current && place}
-              <AppLink
-                to={`/course/${row.id}/${onProgress ? 'analytics' : 'study'}`}
-                aria-current={current ? 'page' : undefined}
-                aria-label={row.due ? `${row.name}, ${row.due} due` : row.name}
-                aria-haspopup="menu"
-              >
-                {row.name}
-              </AppLink>
-              {row.hasPendingUpdate ? (
+              {renaming === row.id ? (
+                <NameInput
+                  name={row.name}
+                  label="Course name"
+                  onSave={(name) =>
+                    import('../../db/courseRepository').then(({ updateCourse }) =>
+                      updateCourse(row.id, { name }),
+                    )
+                  }
+                  onDone={(keyboard) => {
+                    setRenaming(null);
+                    if (keyboard) focusRow.current = row.id;
+                  }}
+                />
+              ) : (
+                <AppLink
+                  ref={(link: HTMLAnchorElement | null) => {
+                    if (!link || focusRow.current !== row.id) return;
+                    focusRow.current = null;
+                    link.focus();
+                  }}
+                  to={`/course/${row.id}/${onProgress ? 'analytics' : 'study'}`}
+                  className="today-name"
+                  aria-current={current ? 'page' : undefined}
+                  aria-label={row.due ? `${row.name}, ${row.due} due` : row.name}
+                  aria-haspopup="menu"
+                >
+                  {row.name}
+                </AppLink>
+              )}
+              {renaming === row.id ? null : row.hasPendingUpdate ? (
                 <AppLink
                   to={`/course/${row.id}/updates`}
                   className="today-update"
@@ -170,7 +197,7 @@ export function TodaySidebar({
               ) : (
                 <span />
               )}
-              <span aria-hidden="true">
+              <span aria-hidden="true" hidden={renaming === row.id}>
                 {settings.showDueCounts && row.due > 0 ? row.due : null}
               </span>
               {!settings.compactMode && row.bars.length > 0 && (
@@ -219,6 +246,18 @@ export function TodaySidebar({
           onClose={(restoreFocus = true) => {
             setMenu(null);
             if (restoreFocus) menu.trigger.focus();
+          }}
+          onRename={
+            canEditLessons(menu.course)
+              ? () => {
+                  setMenu(null);
+                  setRenaming(menu.course.id);
+                }
+              : undefined
+          }
+          onSettings={() => {
+            setMenu(null);
+            void navigate(`/course/${menu.course.id}/settings`);
           }}
           onArchive={() => {
             setMenu(null);

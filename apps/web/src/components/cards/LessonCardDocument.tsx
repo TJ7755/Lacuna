@@ -103,12 +103,8 @@ export function LessonCardDocument({
             }
       }
       className={cn(
-        'lesson-card-document group relative rounded-2xl px-5 py-4 card-surface outline-none transition-colors focus-visible:ring-2 focus-visible:ring-accent-ink',
-        isSelected
-          ? 'bg-accent-soft'
-          : selectable
-            ? 'bg-surface hover:bg-ink/[0.03]'
-            : 'bg-surface hover:bg-surface-raised',
+        'lesson-card-document group relative rounded-[18px] px-3.5 py-3.5 outline-none transition-colors focus-visible:ring-2 focus-visible:ring-accent-ink',
+        isSelected ? 'bg-ink/[0.09]' : 'hover:bg-ink/[0.045]',
         nonSelectable && 'opacity-45',
       )}
     >
@@ -161,10 +157,10 @@ export function LessonCardDocument({
             </div>
           ) : (
             <>
-              <section aria-label="Front" className="min-w-0 text-[15px] font-semibold text-ink">
+              <section aria-label="Front" className="min-w-0 text-[17px] font-semibold text-ink">
                 <CardContent card={card} side="front" enlargeImages />
               </section>
-              <section aria-label="Back" className="mt-1.5 min-w-0 text-sm text-ink-soft">
+              <section aria-label="Back" className="mt-1 min-w-0 text-base text-ink-soft">
                 {card.payload ? (
                   <StructuredCardAnswer payload={card.payload} />
                 ) : (

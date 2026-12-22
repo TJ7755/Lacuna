@@ -18,3 +18,18 @@
 .lesson-card-document .prose-lacuna {
   overflow-wrap: anywhere;
 }
+
+.lesson-cards-title {
+  min-width: 0;
+  flex: 1;
+  font:
+    600 1.625rem/1.3 'Instrument Sans',
+    sans-serif;
+  letter-spacing: -0.015em;
+  overflow-wrap: anywhere;
+}
+.lesson-card-documents {
+  display: grid;
+  gap: 2px;
+  margin: 0 -14px;
+}

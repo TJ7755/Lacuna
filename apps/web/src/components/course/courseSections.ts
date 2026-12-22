@@ -46,10 +46,15 @@ export function ownsPageFrame(pathname: string): boolean {
   return pathname === '/' || isStudyRoute(pathname);
 }
 
-/** The course's own page, whose heading is the course name. */
-export function isCourseHome(pathname: string): boolean {
-  const match = matchCourseSection(pathname);
-  return match !== null && COURSE_SECTIONS[match.index].suffix === '';
+const LESSON_ROUTE = /^\/course\/([^/]+)\/lesson\/[^/]+(?:\/cards)?$/;
+
+/**
+ * The course whose name and sections head this page. The Study page draws its own, and the
+ * editors have none.
+ */
+export function headedCourseId(pathname: string): string | null {
+  if (isStudyRoute(pathname)) return null;
+  return matchCourseSection(pathname)?.courseId ?? LESSON_ROUTE.exec(pathname)?.[1] ?? null;
 }
 
 const COURSE_ROOT = /^\/course\/([^/]+)/;

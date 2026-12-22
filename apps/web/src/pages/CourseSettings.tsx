@@ -1,11 +1,8 @@
 import { MissingRecord } from '../components/course/MissingRecord';
 import { PillToggleGroup } from '../components/cards/PillToggleGroup';
 import { Input, fieldLabelClassName } from '../components/ui/Field';
-import {
-  COURSE_PAGE_FRAME,
-  COURSE_PAGE_HEADER,
-  COURSE_PAGE_TITLE,
-} from '../components/course/coursePageLayout';
+import { canEditLessons, resolveLessonViewMode } from '../course/lessonViewMode';
+import './courseSettings.css';
 import { PageLoading } from '../components/ui/PageLoadingBoundary';
 import { useAdvancedDetails } from '../state/advancedDetails';
 import { useNavigate, useParams, useSearchParams } from 'react-router-dom';
@@ -41,7 +38,6 @@ import { AppLink } from '../components/ui/AppLink';
 import { buttonClassName } from '../components/ui/Button';
 
 import { useCourseSettingsForm } from './settings/useCourseSettingsForm';
-import { formatDate } from '../utils/datetime';
 import { CourseSettingsArchive } from './settings/CourseSettingsArchive';
 import { CourseSettingsDisclosure } from './settings/CourseSettingsDisclosure';
 import { CourseInsightsSection, useCourseInsightsSummary } from './settings/CourseInsightsSection';
@@ -111,27 +107,30 @@ export function CourseSettings() {
   }
 
   return (
-    <div className={`${COURSE_PAGE_FRAME} pb-12`}>
-      <header className={COURSE_PAGE_HEADER}>
-        <h1 className={COURSE_PAGE_TITLE}>Course settings</h1>
-      </header>
+    <div className="course-column course-body course-settings">
+      <h2 className="sr-only">Course settings</h2>
       <SettingsArrivalProvider>
-        <div className="grid items-stretch gap-5 min-[1100px]:grid-cols-[1.15fr_1fr] [&>section]:mb-0">
-          <SettingsCard
-            id="course-settings-goal"
-            className={showAdvancedDetails ? 'min-w-0 min-[1100px]:row-span-2' : 'min-w-0'}
-          >
-            <h2 className="mb-6 font-display text-2xl font-semibold tracking-tight">
-              Study goal and dates
-            </h2>
+        <div className="course-settings-main">
+          {!course.archived && canEditLessons(course) && (
+            <SettingRow label="Editing">
+              <PillSwitch
+                checked={resolveLessonViewMode(course) === 'edit'}
+                onChange={(checked) =>
+                  void updateCourse(course.id, { lessonViewMode: checked ? 'edit' : 'study' })
+                }
+                ariaLabel="Editing"
+              />
+            </SettingRow>
+          )}
+          <SettingsCard id="course-settings-goal" className="min-w-0">
             <div className="flex flex-col gap-6">
               <div>
-                <p className="text-sm text-ink-soft">Final exam</p>
-                <p className="mt-2 font-display text-4xl font-semibold tracking-tight">
-                  {course.examDate === undefined
-                    ? 'Steady retention'
-                    : formatDate(course.examDate, course.timeZone ?? timeZone)}
-                </p>
+                <h3 className="course-settings-heading mb-3">Exams</h3>
+                <ExamDatesSection
+                  courseId={course.id}
+                  timeZone={timeZone}
+                  editFinalOnMount={searchParams.get('editFinalExam') === '1'}
+                />
               </div>
               <div>
                 <SettingRow label="Exam objective">
@@ -153,21 +152,10 @@ export function CourseSettings() {
                   <p className="text-sm text-ink-soft">Targets 90% recall on more cards.</p>
                 )}
               </div>
-
-              <div className="border-t border-ink/10 pt-6">
-                <h3 className="mb-4 font-semibold text-ink">Assessments</h3>
-                <ExamDatesSection
-                  courseId={course.id}
-                  timeZone={timeZone}
-                  editFinalOnMount={searchParams.get('editFinalExam') === '1'}
-                />
-              </div>
             </div>
           </SettingsCard>
           <SettingsCard id="course-settings-study" className="min-w-0">
-            <h2 className="mb-5 font-display text-2xl font-semibold tracking-tight">
-              Daily workload
-            </h2>
+            <h3 className="course-settings-heading mb-1">Daily workload</h3>
             <SchedulingFieldsSection {...schedulingFields} section="workload" />
           </SettingsCard>
           {showAdvancedDetails && (
@@ -185,7 +173,7 @@ export function CourseSettings() {
             </SettingsCard>
           )}
         </div>
-        <div className="mt-7 flex flex-col gap-2">
+        <div className="mt-7 flex flex-col">
           <CourseSettingsDisclosure
             title="Course details"
             summary={

@@ -68,7 +68,7 @@ it('renders authored exam skills and starts their actual saved questions with ex
       </MemoryRouter>,
     );
   let mounted = view();
-  expect(screen.getByRole('heading', { name: 'Exam-skill practice' })).toBeVisible();
+  expect(screen.getByRole('heading', { name: 'Exam skills' })).toBeVisible();
   expect(screen.queryByText('ADH release')).not.toBeInTheDocument();
   expect(screen.queryByText(/skills due/)).not.toBeInTheDocument();
   expect(
@@ -93,12 +93,11 @@ it('renders authored exam skills and starts their actual saved questions with ex
   mounted.unmount();
 });
 
-it('explains an untagged bank and disables starting practice', () => {
-  render(
+it('shows nothing for an untagged bank', () => {
+  const { container } = render(
     <MemoryRouter>
       <ExamSkillPracticePanel courseId="course" skills={[]} disabled={false} />
     </MemoryRouter>,
   );
-  expect(screen.getByText('No tagged exam skills yet.')).toBeVisible();
-  expect(screen.getByRole('button', { name: 'Practise exam skills' })).toBeDisabled();
+  expect(container).toBeEmptyDOMElement();
 });

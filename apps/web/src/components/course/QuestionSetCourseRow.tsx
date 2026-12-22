@@ -4,30 +4,26 @@ import { m as motion } from 'motion/react';
 import { useLocation, useNavigate } from 'react-router-dom';
 import type { QuestionSetPathNode } from '../../course/path';
 import type { Lesson } from '@lacuna/core/db/types';
-import { cn } from '../ui/cn';
 import { PathNodeActionsMenu } from './PathNodeActionsMenu';
 import {
   questionSetAddedParts,
   questionSetPathProgress,
 } from '../../questions/questionSetPathProgress';
 import { speedMultiplier, useMotionSpeed } from '../../state/motionSpeed';
-import { MOTION_EASING } from '../ui/motion';
-import { ChevronRightIcon } from '../ui/icons';
-import { QuestionSetBadge, SelectionMark } from './CourseCardParts';
+import { SelectionMark } from './CourseCardParts';
 import { QuestionSetPathEditor } from './QuestionSetPathEditor';
 import { useQuestionSetPathData } from './useQuestionSetPathData';
+import './courseRows.css';
 
 /** A Practice questions stop in the course's lesson list; it opens the sets directly. */
 export function QuestionSetCourseRow({
   node,
-  index,
   authoring,
   lessons,
   reorder,
   selection,
 }: {
   node: QuestionSetPathNode;
-  index: number;
   authoring: boolean;
   lessons: Lesson[];
   reorder?: LessonReorderInteraction;
@@ -60,22 +56,19 @@ export function QuestionSetCourseRow({
   return (
     <>
       {multiple && !authoring && (
-        <p className="px-3 pb-1 pt-2 text-sm text-ink-faint">{node.practiceNode.name}</p>
+        <p className="px-3.5 pb-1 pt-3 text-sm text-ink-soft">{node.practiceNode.name}</p>
       )}
       {rows.map((entry) => {
         const name = entry?.content?.title ?? node.practiceNode.name;
         const unavailable = entry !== undefined && !entry.content;
         const progress = entry ? questionSetPathProgress(entry.attempt) : null;
         const addedParts = entry?.content ? questionSetAddedParts(entry.content, entry.attempt) : 0;
-        const pct = progress?.totalParts
-          ? Math.round((progress.answeredParts / (progress.totalParts + addedParts)) * 100)
-          : 0;
         const state = activityRow
           ? `${node.questionSetIds.length} question sets`
           : unavailable
             ? 'Unavailable'
             : progress
-              ? `${progress.answeredParts}/${progress.totalParts} answered${addedParts ? ` (${addedParts} new ${addedParts === 1 ? 'part' : 'parts'})` : ''}`
+              ? `${progress.answeredParts}/${progress.totalParts}${addedParts ? ` (${addedParts} new)` : ''}`
               : 'Practice questions';
         return (
           <motion.button
@@ -109,51 +102,22 @@ export function QuestionSetCourseRow({
             }}
             data-press={authoring ? 'none' : ''}
             whileTap={m && !reorder?.lifted && !authoring ? { scale: 0.99 } : undefined}
-            className={cn(
-              authoring && !selecting && 'pr-[60px]',
-              reorder?.lifted && 'bg-surface path-editor-shadow',
-              reorder?.refused && 'ring-1 ring-negative/40',
-              isSelected ? 'bg-accent-soft' : 'hover:bg-ink/[0.03]',
-              'group flex w-full items-center gap-[18px] rounded-2xl px-3 py-3.5 text-left text-ink transition-colors disabled:cursor-default',
-            )}
+            data-menu={(authoring && !selecting) || undefined}
+            data-quiet=""
+            className="course-row"
           >
-            {selecting && <SelectionMark selected={isSelected} />}
-            <QuestionSetBadge />
-            <span className="flex min-w-0 flex-1 flex-col gap-1.5">
-              <span className="flex flex-wrap items-baseline justify-between gap-x-3 gap-y-0.5">
-                <span className="line-clamp-2 min-w-[8rem] flex-[1_1_8rem] break-words font-bold">
-                  {name}
-                </span>
-                <span className="shrink-0 whitespace-nowrap text-sm text-ink-faint">{state}</span>
+            <span className="course-row-name">
+              <span className="flex items-center gap-3">
+                {selecting && <SelectionMark selected={isSelected} />}
+                <span className="min-w-0">{name}</span>
               </span>
-              {!activityRow && (
-                <span aria-hidden="true" className="block h-1 overflow-hidden rounded-full bg-line">
-                  <motion.span
-                    className="block h-1 origin-left rounded-full bg-ink"
-                    style={{ width: `${pct}%` }}
-                    initial={m > 0 ? { scaleX: 0 } : false}
-                    animate={{ scaleX: 1 }}
-                    transition={{
-                      duration: 0.7 * m,
-                      delay: (0.15 + Math.min(index, 8) * 0.04) * m,
-                      ease: MOTION_EASING.emphasised,
-                    }}
-                  />
-                </span>
-              )}
+              <small>{state}</small>
             </span>
-            {!authoring && !selecting && (
-              <ChevronRightIcon
-                width={16}
-                height={16}
-                className="shrink-0 text-ink-faint transition-transform duration-200 group-hover:translate-x-0.5"
-              />
-            )}
           </motion.button>
         );
       })}
       {authoring && !selecting && (
-        <div className="absolute right-1.5 top-1/2 -translate-y-1/2">
+        <div className="course-row-more">
           <PathNodeActionsMenu node={node} lessons={lessons} onEdit={() => setEditing(true)} />
         </div>
       )}

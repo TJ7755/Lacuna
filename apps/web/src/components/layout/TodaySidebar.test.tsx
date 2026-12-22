@@ -126,7 +126,7 @@ it.each(['ContextMenu', 'F10'])('opens the menu with %s and hands focus back', a
   const link = screen.getByRole('link', { name: 'Biology, 2 due' });
   act(() => link.focus());
   fireEvent.keyDown(link, { key, shiftKey: key === 'F10' });
-  const item = await screen.findByRole('menuitem', { name: 'Archive' });
+  const item = await screen.findByRole('menuitem', { name: 'Rename' });
   expect(item).toHaveFocus();
   fireEvent.keyDown(item, { key: 'Escape' });
   expect(screen.queryByRole('menu')).not.toBeInTheDocument();

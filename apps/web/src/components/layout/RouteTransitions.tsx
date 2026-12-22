@@ -1,10 +1,7 @@
 import { forwardRef, useCallback, useEffect, useLayoutEffect, useRef, type ReactNode } from 'react';
 import { AnimatePresence, m as motion, useIsPresent } from 'motion/react';
-import { CourseTitleTransition } from '../course/CourseTitleTransition';
 import { CourseSectionNavigation } from '../course/CourseSectionNavigation';
-import { matchCourseSection, ownsPageFrame } from '../course/courseSections';
-
-const COURSE_CHROME_ROUTE = /^\/course\/([^/]+)\/(?:analytics|lesson\/[^/]+(?:\/cards)?)$/;
+import { headedCourseId, ownsPageFrame } from '../course/courseSections';
 
 /** How far a course tab drifts as it fades in: a nudge that says which way, not a full slide. */
 const TAB_DRIFT_PX = 24;
@@ -40,31 +37,18 @@ export function RouteTransitions({
   useEffect(() => {
     mounted.current = true;
   }, []);
-  const section = matchCourseSection(pathname);
-  // Lessons keep the same chrome during loading; they remain deeper destinations, not tabs.
   const framed = ownsPageFrame(pathname);
-  const barCourseId = framed
-    ? undefined
-    : (section?.courseId ?? COURSE_CHROME_ROUTE.exec(pathname)?.[1]);
+  const headed = headedCourseId(pathname);
   return (
-    <>
-      {barCourseId && (
-        <CourseSectionNavigation key={barCourseId} courseId={barCourseId} pathname={pathname} />
-      )}
-      {barCourseId && (
-        <CourseTitleTransition
-          key={`title-${barCourseId}`}
-          courseId={barCourseId}
-          pathname={pathname}
-          multiplier={multiplier}
-        />
-      )}
+    <div className={framed ? 'h-full' : headed ? 'course-page' : 'min-h-full'}>
+      {headed && <CourseSectionNavigation key={headed} courseId={headed} pathname={pathname} />}
       {/* The persistent chrome stays outside this clipped viewport. The departing page
           leaves at once, so popLayout never shows two pages at the same time.
           AnimatePresence supplies the latest direction to the departing page too. */}
       <div
+        data-course-content={headed ? '' : undefined}
         className={
-          framed ? 'relative h-full' : section ? 'relative overflow-x-clip' : 'relative min-h-full'
+          framed ? 'relative h-full' : headed ? 'relative overflow-x-clip' : 'relative min-h-full'
         }
       >
         <AnimatePresence custom={direction} mode="popLayout">
@@ -79,7 +63,7 @@ export function RouteTransitions({
           </RoutePage>
         </AnimatePresence>
       </div>
-    </>
+    </div>
   );
 }
 

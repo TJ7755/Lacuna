@@ -1,0 +1,21 @@
+/* One column of settings: headings and space part them, not boxes. */
+.course-settings {
+  padding-bottom: 48px;
+}
+.course-settings .card-surface {
+  margin: 0;
+  padding: 0;
+  border: 0;
+  border-radius: 0;
+  background: none;
+  box-shadow: none;
+}
+.course-settings-main {
+  display: grid;
+  gap: 36px;
+}
+.course-settings-heading {
+  color: hsl(var(--ink-soft));
+  font-size: 0.9375rem;
+  font-weight: 550;
+}

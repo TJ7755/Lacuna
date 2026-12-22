@@ -286,8 +286,7 @@ describe('CoursePath Edit mode', () => {
   it('creates a lesson from an empty path', async () => {
     pathState.mockLessons = [];
     renderPage();
-    fireEvent.click(screen.getByRole('button', { name: 'Add' }));
-    fireEvent.click(screen.getByRole('menuitem', { name: 'Lesson' }));
+    fireEvent.click(screen.getByRole('button', { name: 'New lesson' }));
     fireEvent.click(screen.getByRole('button', { name: 'Create lesson' }));
 
     await waitFor(() => {
@@ -298,8 +297,7 @@ describe('CoursePath Edit mode', () => {
 
   it('creates a lesson from a populated path', async () => {
     renderPage();
-    fireEvent.click(screen.getByRole('button', { name: 'Add' }));
-    fireEvent.click(screen.getByRole('menuitem', { name: 'Lesson' }));
+    fireEvent.click(screen.getByRole('button', { name: 'New lesson' }));
     fireEvent.click(screen.getByRole('button', { name: 'Create lesson' }));
 
     await waitFor(() => {
@@ -310,7 +308,7 @@ describe('CoursePath Edit mode', () => {
 
   it('renames the course from its header', async () => {
     renderPage();
-    fireEvent.click(screen.getByRole('button', { name: 'Rename course' }));
+    fireEvent.click(screen.getByRole('button', { name: course.name }));
     const input = screen.getByRole('textbox', { name: 'Course name' });
     fireEvent.change(input, { target: { value: 'Further mechanics' } });
     fireEvent.blur(input);

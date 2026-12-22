@@ -27,6 +27,7 @@ export const CardsResults = memo(function CardsResults({
   assignableLessons,
   sequences,
   occlusions,
+  onSelectModeChange,
   go,
 }: {
   courseId: string;
@@ -40,6 +41,7 @@ export const CardsResults = memo(function CardsResults({
   assignableLessons: AssignableLesson[];
   sequences: Sequence[];
   occlusions: Occlusion[];
+  onSelectModeChange: (selectMode: boolean) => void;
   go: (to: string) => void;
 }) {
   return (
@@ -72,7 +74,7 @@ export const CardsResults = memo(function CardsResults({
               assignableLessons={assignableLessons}
               sequences={sequences.filter((s) => s.primaryLessonId === lesson.id)}
               occlusions={occlusions.filter((o) => o.primaryLessonId === lesson.id)}
-              divided={index > 0}
+              onSelectModeChange={onSelectModeChange}
               go={go}
             />
           ) : (
@@ -84,7 +86,7 @@ export const CardsResults = memo(function CardsResults({
               assignableLessons={assignableLessons}
               sequences={sequences.filter((s) => s.primaryLessonId === null)}
               occlusions={occlusions.filter((o) => o.primaryLessonId === null)}
-              divided={index > 0}
+              onSelectModeChange={onSelectModeChange}
               go={go}
             />
           )}
@@ -94,9 +96,7 @@ export const CardsResults = memo(function CardsResults({
   );
 });
 
-/** Lessons after the first are divided by a rule; the motion wrapper is each one's parent. */
-const LESSON_SECTION_CLASS = 'pt-2';
-const DIVIDED_SECTION_CLASS = 'mt-3 border-t border-line !pt-5';
+const SECTION_CLASS = 'pb-6';
 
 interface AssignableLesson {
   id: string;
@@ -111,7 +111,7 @@ function LessonBucket({
   assignableLessons,
   sequences,
   occlusions,
-  divided,
+  onSelectModeChange,
   go,
 }: {
   courseId: string;
@@ -121,24 +121,21 @@ function LessonBucket({
   assignableLessons: AssignableLesson[];
   sequences: Sequence[];
   occlusions: Occlusion[];
-  divided: boolean;
+  onSelectModeChange: (selectMode: boolean) => void;
   go: (to: string) => void;
 }) {
   const heading = (
-    <div className="flex min-w-0 flex-1 items-center gap-1 px-1 max-sm:basis-full max-sm:justify-between">
-      <h2 className="min-w-0 font-display text-xl font-semibold tracking-tight">
-        {lesson.name} <span className="font-normal text-ink-faint">({cards.length})</span>
-      </h2>
+    <h2 className="min-w-0 flex-1 text-[15px] font-semibold text-ink-soft">
       <Link
         to={`/course/${courseId}/lesson/${lesson.id}`}
-        className="inline-flex min-h-11 shrink-0 items-center rounded-full px-3 text-sm font-semibold text-ink-soft transition-colors hover:text-ink focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent-ink"
+        className="inline-flex min-h-11 items-center gap-2 rounded-lg hover:text-ink focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent-ink"
       >
-        Open lesson
+        {lesson.name} <span className="font-normal tabular-nums">{cards.length}</span>
       </Link>
-    </div>
+    </h2>
   );
   return (
-    <section className={`${LESSON_SECTION_CLASS} ${divided ? DIVIDED_SECTION_CLASS : ''}`}>
+    <section className={SECTION_CLASS}>
       {deck ? (
         <CardList
           heading={heading}
@@ -151,6 +148,7 @@ function LessonBucket({
           })}
           hideHeader
           stickyHeader
+          onSelectModeChange={onSelectModeChange}
           courseId={courseId}
           assignableLessons={assignableLessons}
           onEditCard={(card) => go(`/course/${courseId}/lesson/${lesson.id}/cards/${card.id}/edit`)}
@@ -174,7 +172,7 @@ function UnassignedBucket({
   assignableLessons,
   sequences,
   occlusions,
-  divided,
+  onSelectModeChange,
   go,
 }: {
   courseId: string;
@@ -184,16 +182,16 @@ function UnassignedBucket({
   assignableLessons: AssignableLesson[];
   sequences: Sequence[];
   occlusions: Occlusion[];
-  divided: boolean;
+  onSelectModeChange: (selectMode: boolean) => void;
   go: (to: string) => void;
 }) {
   const heading = (
-    <h2 className="px-1 font-display text-xl font-semibold tracking-tight">
-      Unassigned <span className="font-normal text-ink-faint">({cards.length})</span>
+    <h2 className="flex min-h-11 items-center gap-2 text-[15px] font-semibold text-ink-soft">
+      Unassigned <span className="font-normal tabular-nums">{cards.length}</span>
     </h2>
   );
   return (
-    <section className={`${LESSON_SECTION_CLASS} ${divided ? DIVIDED_SECTION_CLASS : ''}`}>
+    <section className={SECTION_CLASS}>
       {deck ? (
         <CardList
           heading={heading}
@@ -206,6 +204,7 @@ function UnassignedBucket({
           })}
           hideHeader
           stickyHeader
+          onSelectModeChange={onSelectModeChange}
           courseId={courseId}
           assignableLessons={assignableLessons}
           onEditCard={(card) => go(`/course/${courseId}/cards/${card.id}/edit`)}

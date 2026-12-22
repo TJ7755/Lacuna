@@ -1,3 +1,4 @@
+import './forecast.css';
 import { useMemo } from 'react';
 import { urgencyOrder } from '../../state/dashboardForecasts';
 import { forecastWindow, useForecastRange } from '../../state/forecastRange';

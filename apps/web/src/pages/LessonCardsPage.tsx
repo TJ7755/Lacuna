@@ -1,4 +1,4 @@
-import { useEffect, useRef, type ComponentProps, type ReactNode } from 'react';
+import { useEffect, useRef, useState, type ComponentProps, type ReactNode } from 'react';
 import { AnimatePresence } from 'motion/react';
 import {
   useLocation,
@@ -15,11 +15,11 @@ import { originFrom, useReturn } from '../utils/editorOrigin';
 import { orderOcclusionSiblings } from '../components/cards/lessonCardRow';
 import { LessonCardDocument } from '../components/cards/LessonCardDocument';
 import { LessonCardsSection } from '../components/cards/LessonCardsSection';
-import { COURSE_PAGE_FRAME, COURSE_PAGE_TITLE } from '../components/course/coursePageLayout';
+import { CourseFoot } from '../components/course/CourseFoot';
 import { MissingRecord } from '../components/course/MissingRecord';
 import { AppLink } from '../components/ui/AppLink';
 import { Button } from '../components/ui/Button';
-import { ChevronLeftIcon, PlusIcon } from '../components/ui/icons';
+import { ChevronLeftIcon } from '../components/ui/icons';
 import { PageLoading } from '../components/ui/PageLoadingBoundary';
 import './lessonCards.css';
 
@@ -35,6 +35,7 @@ export function LessonCardsPage() {
   const navigate = useNavigate();
   const documentRef = useRef<HTMLDivElement>(null);
   const selected = params.get('card');
+  const [selecting, setSelecting] = useState(false);
   const focusedOnArrival = useRef(false);
   const skipEntrance = useRef(navigation === 'POP');
   const returnTo = useReturn({
@@ -108,7 +109,7 @@ export function LessonCardsPage() {
     );
 
   const renderDocument = (selection?: ComponentProps<typeof LessonCardDocument>['selection']) => (
-    <div ref={documentRef} className="flex flex-col gap-3" data-page-part="">
+    <div ref={documentRef} className="lesson-card-documents" data-page-part="">
       <AnimatePresence>
         {ordered.map((card, index) => (
           <LessonCardDocument
@@ -131,32 +132,38 @@ export function LessonCardsPage() {
     </div>
   );
 
-  const newCardButton = editable ? (
-    <Button
-      variant="primary"
-      onClick={() =>
-        void navigate(`/course/${courseId}/lesson/${lessonId}/cards/new`, {
-          state: originFrom(location, 'Lesson cards'),
-        })
-      }
-    >
-      <PlusIcon width={18} height={18} />
-      New card
-    </Button>
-  ) : null;
+  const foot = editable && (
+    <CourseFoot hidden={selecting}>
+      <Button
+        variant="primary"
+        size="lg"
+        className="w-full max-w-md"
+        onClick={() =>
+          void navigate(`/course/${courseId}/lesson/${lessonId}/cards/new`, {
+            state: originFrom(location, 'Lesson cards'),
+          })
+        }
+      >
+        New card
+      </Button>
+    </CourseFoot>
+  );
 
   const renderPageHeader = (actions?: ReactNode) => (
-    <header className="mb-6 flex flex-wrap items-center justify-between gap-4" data-page-part="">
-      <h1 className={COURSE_PAGE_TITLE}>{lesson.name}</h1>
-      {actions && <div className="flex flex-wrap items-center gap-2.5">{actions}</div>}
+    <header
+      className="mb-4 flex flex-wrap items-center justify-between gap-x-4 gap-y-2"
+      data-page-part=""
+    >
+      <h1 className="lesson-cards-title">{lesson.name}</h1>
+      {actions && <div className="flex flex-wrap items-center gap-1">{actions}</div>}
     </header>
   );
 
   return (
-    <div className={`${COURSE_PAGE_FRAME} pb-24 pt-6`}>
+    <div className="course-column course-body">
       <AppLink
         {...returnTo.linkProps}
-        className="mb-3 inline-flex min-h-11 items-center gap-1.5 rounded-md text-sm text-ink-soft hover:text-ink focus-visible:ring-2 focus-visible:ring-accent-ink"
+        className="inline-flex min-h-11 items-center gap-1.5 self-start rounded-md text-sm text-ink-soft hover:text-ink focus-visible:ring-2 focus-visible:ring-accent-ink"
       >
         <ChevronLeftIcon width={14} height={14} />
         {returnTo.label}
@@ -174,18 +181,19 @@ export function LessonCardsPage() {
               <>
                 {selectButton}
                 {!selectMode && settingsControl}
-                {!selectMode && newCardButton}
               </>,
             )
           }
           renderCards={renderDocument}
+          onSelectModeChange={setSelecting}
         />
       ) : (
         <>
-          {renderPageHeader(newCardButton)}
+          {renderPageHeader()}
           {renderDocument()}
         </>
       )}
+      {foot}
     </div>
   );
 }
