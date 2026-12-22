@@ -1,0 +1,461 @@
+/* PROTOTYPE, throwaway. Downloads. Everything stands on the page's two edges. */
+.dl-get {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 14px 12px;
+  margin-top: 36px;
+}
+.dl-get > [role='radiogroup'] {
+  margin: 0 0 0 auto !important;
+}
+.dl-stage {
+  position: relative;
+  margin-top: 44px;
+}
+.dl-window {
+  position: absolute;
+  left: 0;
+  top: 0;
+  overflow: hidden;
+  contain: layout paint;
+  border-radius: 14px;
+  background: var(--bg);
+  box-shadow: inset 0 0 0 1px hsl(var(--ink) / 0.16);
+  transition: border-radius 0.3s;
+}
+.dl-window::after {
+  content: '';
+  position: absolute;
+  inset: 0;
+  z-index: 4;
+  border-radius: inherit;
+  box-shadow: inset 0 0 0 1px hsl(var(--ink) / 0.16);
+  pointer-events: none;
+}
+.dl-window:has([data-on='windows']) {
+  border-radius: 8px;
+}
+.dl-app {
+  position: absolute;
+  left: 0;
+  top: 0;
+  z-index: 1;
+  transform-origin: 0 0;
+  overflow: hidden;
+  background: var(--bg);
+  will-change: transform;
+}
+
+/* Three buttons, one set of shapes. Each is a full-width rail, so it can travel from one end to the other on a transform. */
+.dl-bar {
+  position: absolute;
+  z-index: 3;
+  inset: 0 0 auto;
+  height: 44px;
+  pointer-events: none;
+}
+.dl-bar > i {
+  position: absolute;
+  inset: 0;
+  --x: 18px;
+  transform: translateX(var(--x));
+  transition: transform calc(0.46s * var(--m, 1)) cubic-bezier(0.34, 1.2, 0.5, 1);
+}
+.dl-bar u {
+  position: absolute;
+  left: 0;
+  top: 16px;
+  width: 12px;
+  height: 12px;
+  border-radius: 6px;
+  background: hsl(var(--ink) / 0.3);
+  box-shadow: inset 0 0 0 0 var(--text);
+  transition: all calc(0.34s * var(--m, 1)) var(--ease);
+}
+.dl-bar[data-on='macos'] u + u {
+  background: transparent;
+}
+.dl-bar [data-b='min'] {
+  --x: 38px;
+}
+.dl-bar [data-b='max'] {
+  --x: 58px;
+}
+.dl-bar:is([data-on='windows'], [data-on='linux']) {
+  & [data-b='close'] {
+    --x: calc(100% - 30px);
+  }
+  & [data-b='max'] {
+    --x: calc(100% - 64px);
+    transition-delay: calc(0.03s * var(--m, 1));
+  }
+  & [data-b='min'] {
+    --x: calc(100% - 98px);
+    transition-delay: calc(0.06s * var(--m, 1));
+  }
+  & [data-b='close'] u {
+    top: 21px;
+    height: 1.5px;
+    width: 14px;
+    left: -1px;
+    background: var(--text);
+    rotate: 45deg;
+  }
+  & [data-b='close'] u + u {
+    rotate: -45deg;
+  }
+  & [data-b='min'] u {
+    top: 21px;
+    height: 1.5px;
+    border-radius: 0;
+    background: var(--text);
+  }
+  & [data-b='max'] u {
+    border-radius: 1px;
+    background: transparent;
+    box-shadow: inset 0 0 0 1.5px var(--text);
+  }
+}
+.dl-bar > span {
+  position: absolute;
+  inset: 0;
+  display: grid;
+  place-items: center;
+  font-size: 0.9375rem;
+  font-weight: 550;
+  color: var(--quiet);
+  animation: in calc(0.2s * var(--m, 1)) both;
+}
+.dl-bar[data-on='windows'] > span {
+  justify-items: start;
+  padding-left: 20px;
+  animation-delay: calc(0.2s * var(--m, 1)); /* the buttons cross here first */
+}
+
+.dl-first,
+.dl-step {
+  position: absolute;
+  inset: 0;
+}
+.dl-first {
+  opacity: 0;
+  transition: opacity calc(0.12s * var(--m, 1));
+}
+[data-steps] .dl-first {
+  opacity: 1;
+  transition-delay: calc(0.2s * var(--m, 1));
+}
+.dl-step {
+  background: hsl(var(--ink) / 0.045);
+  padding: 44px 28px 28px;
+  display: flex;
+  flex-direction: column;
+  animation: in calc(0.24s * var(--m, 1)) both;
+}
+.dl-step p {
+  font-size: 1.375rem;
+  font-weight: 550;
+  line-height: 1.25;
+  letter-spacing: -0.01em;
+  text-wrap: balance;
+}
+.dl-picture {
+  flex: 1;
+  display: flex;
+  align-items: center;
+  gap: 28px;
+}
+.dl-tile {
+  flex: none;
+  display: grid;
+  place-items: center;
+  width: 92px;
+  height: 92px;
+  border-radius: 22px;
+  background: #0b0c0a;
+  box-shadow: 0 0 0 1px hsl(var(--ink) / 0.16);
+}
+.dl-tile svg {
+  width: 60px;
+  height: 60px;
+}
+.dl-way {
+  position: relative;
+  flex: 1;
+  max-width: 110px;
+  height: 3px;
+  border-radius: 2px;
+  background: var(--rest);
+  transform-origin: left;
+}
+.dl-way::after {
+  content: '';
+  position: absolute;
+  right: 1px;
+  top: -5px;
+  width: 13px;
+  height: 13px;
+  border: solid var(--rest);
+  border-width: 3px 3px 0 0;
+  border-radius: 2px;
+  rotate: 45deg;
+}
+.dl-drop {
+  position: relative;
+  display: grid;
+  justify-items: center;
+  font-size: 1rem;
+  font-weight: 550;
+  margin-bottom: -28px;
+  gap: 4px;
+}
+.dl-folder {
+  width: 104px;
+  fill: var(--rest);
+}
+.dl-press {
+  padding: 14px 26px;
+  border-radius: 12px;
+  background: var(--text);
+  color: var(--bg);
+  font-size: 1.125rem;
+  font-weight: 600;
+}
+.dl-allow {
+  display: flex;
+  align-items: center;
+  gap: 16px;
+  font-size: 1.0625rem;
+  line-height: 1.3;
+}
+.dl-allow i {
+  position: relative;
+  flex: none;
+  width: 52px;
+  height: 30px;
+  border-radius: 15px;
+  background: var(--text);
+}
+.dl-allow i::after {
+  content: '';
+  position: absolute;
+  left: 25px;
+  top: 3px;
+  width: 24px;
+  height: 24px;
+  border-radius: 12px;
+  background: var(--bg);
+}
+/* The arrow draws itself out of the icon once, and the folder takes the hit. */
+[data-steps] .dl-way {
+  animation: dl-way calc(0.42s * var(--m, 1)) calc(0.4s * var(--m, 1)) var(--ease) both;
+}
+@keyframes dl-way {
+  from {
+    transform: scaleX(0);
+  }
+}
+[data-steps] .dl-folder {
+  transform-origin: bottom;
+  animation: dl-hit calc(0.4s * var(--m, 1)) calc(0.62s * var(--m, 1)) ease-out both;
+}
+@keyframes dl-hit {
+  35% {
+    transform: scale(1.07, 0.9);
+  }
+  70% {
+    transform: scale(0.98, 1.03);
+  }
+}
+[data-steps] .dl-allow i::after {
+  animation: dl-on calc(0.32s * var(--m, 1)) calc(0.45s * var(--m, 1))
+    cubic-bezier(0.34, 1.3, 0.5, 1) both;
+}
+@keyframes dl-on {
+  from {
+    transform: translateX(-22px);
+  }
+}
+
+.dl-mini {
+  --lift: 0%;
+  height: 100%;
+  display: flex;
+}
+.dark .dl-mini {
+  --lift: 34%;
+}
+.dl-mini em {
+  font-style: normal;
+}
+.dl-mini b {
+  font:
+    600 1.125rem 'Space Grotesk',
+    sans-serif;
+}
+.dl-list {
+  flex: none;
+  width: 232px;
+  padding: 58px 12px 0;
+  background: var(--side);
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+.dl-list > b {
+  padding: 0 12px 10px;
+}
+.dl-list > div {
+  padding: 9px 12px 10px;
+  border-radius: 16px;
+  font-size: 0.9375rem;
+  font-weight: 550;
+}
+.dl-list > [data-on] {
+  background: var(--pick);
+}
+.dl-list span {
+  display: flex;
+  justify-content: space-between;
+}
+.dl-list em {
+  font-weight: 400;
+  color: var(--quiet);
+}
+.dl-list svg {
+  display: block;
+  width: 100%;
+  height: 13px;
+  margin-top: 6px;
+}
+.dl-page {
+  flex: 1;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  padding: 58px 56px 44px;
+}
+.dl-chart {
+  flex: 1;
+  min-height: 0;
+  display: flex;
+  gap: 14px;
+  margin: 20px 0 26px;
+}
+.dl-chart > div {
+  flex: 1 1 0;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+.dl-chart span {
+  flex: 1;
+  min-height: 0;
+  display: flex;
+  align-items: flex-end;
+  gap: 2px;
+}
+.dl-chart i {
+  flex: 1;
+  min-width: 0;
+  background: var(--rest);
+  transform-origin: bottom;
+  animation: dl-rise calc(0.56s * var(--m, 1)) calc(0.11s * var(--at) * var(--m, 1))
+    cubic-bezier(0.34, 1.25, 0.5, 1) both;
+}
+.dl-chart [data-due] {
+  background: color-mix(in oklch, var(--hue), white var(--lift));
+}
+.dl-chart em {
+  font-size: 0.875rem;
+  color: var(--quiet);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.dl-page strong {
+  font-size: 1.75rem;
+  font-weight: 600;
+  letter-spacing: -0.02em;
+  line-height: 1.2;
+}
+@keyframes dl-rise {
+  from {
+    transform: scaleY(0);
+  }
+}
+.dl-also {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0 28px;
+  margin-top: 26px;
+}
+.dl-also a {
+  padding-block: 8px;
+  font-size: 1rem;
+  text-decoration: none !important;
+  color: var(--quiet) !important;
+}
+.dl-also a:hover {
+  color: var(--text) !important;
+}
+@media (max-width: 760px) {
+  .dl-get .start {
+    flex: 1;
+    min-width: 0;
+    padding-inline: 14px;
+    font-size: 1rem;
+    white-space: nowrap;
+  }
+  .dl-get > [role='radiogroup'] {
+    width: 100%;
+  }
+  .dl-get > [role='radiogroup'] > * {
+    flex: 1;
+  }
+  .dl-list {
+    display: none;
+  }
+  .dl-page {
+    padding: 56px 20px 24px;
+  }
+  .dl-chart {
+    gap: 8px;
+  }
+  .dl-chart span {
+    gap: 1px;
+  }
+  .dl-chart em {
+    font-size: 0.75rem;
+  }
+  .dl-step {
+    padding: 44px 20px 20px;
+  }
+  .dl-step p {
+    font-size: 1.1875rem;
+  }
+  .dl-tile {
+    width: 76px;
+    height: 76px;
+    border-radius: 18px;
+  }
+  .dl-tile svg {
+    width: 50px;
+    height: 50px;
+  }
+  .dl-folder {
+    width: 84px;
+  }
+  .dl-picture {
+    gap: 18px;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .dl-stage *,
+  .dl-stage *::after {
+    animation: none !important;
+    transition: none !important;
+  }
+}

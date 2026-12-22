@@ -1,0 +1,584 @@
+/* PROTOTYPE, throwaway. Pages that open over a course. */
+.mote {
+  position: fixed;
+  z-index: 5;
+  pointer-events: none;
+  transform-origin: left top;
+  will-change: transform;
+  border-radius: 1px;
+}
+.over {
+  display: contents;
+}
+.group .-ml-3 {
+  margin-left: -0.75rem;
+}
+main .making {
+  font-weight: 600;
+}
+/* The cards a course is made of, by lesson, and the code they become. */
+.parcels i[data-first] {
+  margin-left: 10px;
+}
+.parcels[data-many] i[data-first] {
+  margin-left: 5px;
+}
+.sent-link {
+  flex: 1;
+  min-height: 0;
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  align-items: start;
+  gap: 40px;
+}
+.sent-link .qr {
+  margin-top: clamp(28px, 11vh, 110px);
+  transition:
+    opacity 0.2s,
+    scale 0.2s var(--ease);
+}
+.sent-link .qr:disabled {
+  opacity: 0.3;
+}
+.sending {
+  min-height: 98px;
+  align-content: start;
+}
+.address {
+  user-select: all;
+  overflow-wrap: anywhere;
+}
+.qr {
+  display: block;
+  padding: 12px;
+  border-radius: 20px;
+  background: #fff;
+  box-shadow: 0 0 0 1px hsl(var(--line));
+}
+.qr svg {
+  display: block;
+}
+button.qr {
+  transition: scale 0.2s var(--ease);
+}
+button.qr:hover {
+  scale: 1.03;
+}
+.board {
+  margin: auto;
+  background: none;
+  border: 0;
+  outline: 0;
+  text-align: center;
+  max-width: none;
+  max-height: none;
+  overflow: visible;
+  color: #fff;
+}
+.board::backdrop {
+  background: rgb(0 0 0 / 0.82);
+}
+.board .qr {
+  width: min(72vh, 86vw);
+  height: min(72vh, 86vw);
+  padding: 4vmin;
+  border-radius: 36px;
+  box-shadow: none;
+}
+.board p {
+  margin-top: 24px;
+  font:
+    600 clamp(1.5rem, 4.4vh, 3rem)/1.1 'Instrument Sans',
+    sans-serif;
+  letter-spacing: -0.01em;
+}
+.sent {
+  flex: 0 1 auto;
+  margin-top: 8px;
+}
+.sent .row:hover {
+  background: none;
+}
+.from {
+  flex: none;
+  margin-top: 18px;
+  color: var(--quiet);
+}
+.dated {
+  position: relative;
+}
+.dated input {
+  position: absolute;
+  inset: auto 0 0;
+  width: 100%;
+  height: 0;
+  opacity: 0;
+  pointer-events: none;
+}
+/* Changes: what goes is struck out, what comes is marked. */
+.strip.few {
+  gap: 6px;
+}
+.strip.few i {
+  max-width: none;
+}
+.words .where {
+  display: block;
+  margin-bottom: 14px;
+  color: var(--quiet);
+  font-size: 1.0625rem;
+}
+.words del {
+  color: hsl(var(--ink-faint));
+  text-decoration: line-through 2px hsl(var(--negative));
+}
+.words ins {
+  text-decoration: none;
+  background: color-mix(in srgb, var(--c) 22%, transparent);
+  border-radius: 6px;
+  padding: 1px 3px;
+  margin: 0 -3px;
+  box-decoration-break: clone;
+}
+.choose.wide {
+  width: 100%;
+  max-width: 28rem;
+}
+.choose.wide > :nth-child(n) {
+  flex: 1;
+}
+/* Merging: a lesson that is not coming fades with its bars. */
+.lessons .row.tick {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  min-height: 48px;
+  padding-block: 8px;
+}
+.tick .name {
+  position: relative;
+}
+.tick .name::after {
+  content: '';
+  position: absolute;
+  inset: auto 0 -3px;
+  height: 2px;
+  background: var(--c);
+  transform-origin: left;
+  transition: scale 0.25s var(--ease);
+}
+.tick[aria-checked='false'] {
+  color: hsl(var(--ink-faint));
+}
+.tick[aria-checked='false'] .name {
+  font-weight: 400;
+}
+.tick[aria-checked='false'] .name::after {
+  scale: 0 1;
+}
+.tick > span + span {
+  color: var(--quiet);
+}
+.chart + .lessons {
+  margin-top: 18px;
+}
+.over .lessons {
+  flex: 1 1 0;
+  min-height: 0;
+  align-content: start;
+}
+/* Classes. */
+.code {
+  width: 100%;
+  background: none;
+  outline: 0;
+  font:
+    600 clamp(2.5rem, 9vh, 4.5rem)/1.1 'Instrument Sans',
+    sans-serif;
+  letter-spacing: 0.01em;
+  caret-color: var(--c);
+}
+.code:focus-visible {
+  box-shadow: none;
+}
+.code::placeholder {
+  color: hsl(var(--ink) / 0.16);
+  opacity: 1;
+}
+.words .hush {
+  font-size: 1.125rem;
+  color: var(--quiet);
+  max-width: 32em;
+}
+.terms {
+  display: grid;
+  gap: 8px;
+  margin: 20px 0 26px;
+  line-height: 1.45;
+}
+.terms > div {
+  display: grid;
+  grid-template-columns: 232px 1fr;
+}
+.terms dt {
+  font-weight: 650;
+}
+.terms dd {
+  margin: 0;
+  text-wrap: pretty;
+}
+.seen {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  gap: 2px 24px;
+  padding: 10px 0;
+  transition: opacity 0.2s;
+}
+.seen b {
+  font-weight: 550;
+}
+.seen p {
+  grid-column: 1;
+  color: var(--quiet);
+}
+.seen .marks {
+  grid-column: 2;
+  grid-row: 1 / 3;
+  margin: 0;
+  align-self: center;
+}
+.sees[data-off] .seen {
+  opacity: 0.5;
+}
+/* Bringing cards in: words above, cards below, bars at the top. */
+.pour-in {
+  flex: 1;
+  min-height: 0;
+  display: flex;
+  flex-direction: column;
+  padding-top: 24px;
+}
+.pour-in textarea {
+  flex: 0 1 auto;
+  width: 100%;
+  min-height: 96px;
+  max-height: 32vh;
+  field-sizing: content;
+  resize: none;
+  outline: 0;
+  padding: 18px 20px;
+  border-radius: 26px;
+  background: var(--pick);
+  font-size: 1.0625rem;
+  line-height: 1.6;
+  tab-size: 6;
+}
+.pour-in textarea[data-full] {
+  min-height: min(320px, 46vh);
+  font-size: 1.1875rem;
+}
+.pour-in textarea::placeholder,
+.script-in textarea::placeholder {
+  color: hsl(var(--ink-faint));
+  opacity: 1;
+}
+.pour-in textarea:focus-visible,
+.script-in textarea:focus-visible {
+  box-shadow: none;
+}
+.how-in,
+.deck-in {
+  flex: none;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px 22px;
+  min-height: 52px;
+}
+.how-in > button:first-child {
+  margin-left: -12px;
+}
+.how-in .aside {
+  margin-left: auto;
+}
+.deck-in {
+  min-height: 64px;
+  padding: 8px 12px 8px 20px;
+  border-radius: 26px;
+  background: var(--pick);
+}
+.deck-in b {
+  font-weight: 550;
+  margin-right: auto;
+}
+.flat-rows {
+  margin-top: 0;
+}
+.flat-rows > div {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 28px;
+  padding: 9px 0;
+  font-size: 1.0625rem;
+  line-height: 1.45;
+  animation: in 0.2s both;
+}
+.flat-rows span {
+  overflow-wrap: anywhere;
+}
+.flat-rows span:first-child {
+  font-weight: 550;
+}
+.flat-rows span + span {
+  color: var(--quiet);
+}
+.flat-rows [data-off] {
+  opacity: 0.4;
+}
+.last.two {
+  align-items: center;
+}
+.sending > .under {
+  color: var(--quiet);
+  display: grid;
+  place-items: center;
+  min-height: 44px;
+  font-size: 0.9375rem;
+  text-align: center;
+}
+/* Word for word. The bar draws back to the right as its words come out from the left. */
+.script-in {
+  flex: 1;
+  min-height: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+  padding-top: 24px;
+}
+.script-in textarea {
+  flex: 1 1 auto;
+  min-height: 120px;
+  width: 100%;
+  resize: none;
+  outline: 0;
+  padding: 20px 22px;
+  border-radius: 26px;
+  background: var(--pick);
+  font-size: 1.1875rem;
+  line-height: 1.65;
+}
+.script-in .group {
+  flex: none;
+}
+.script-in .how {
+  overflow: auto;
+  scrollbar-width: none;
+}
+.verses {
+  flex: 1;
+  min-height: 0;
+  overflow: auto;
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  padding: clamp(16px, 6vh, 60px) 14px 16px;
+  margin: 0 -14px;
+}
+.verses .words {
+  padding-top: 24px;
+}
+.verses > :is(.verse, .cue) {
+  flex: none;
+}
+.lead {
+  flex: none;
+  padding-top: clamp(16px, 6vh, 60px);
+  font-size: 0.9375rem;
+  color: var(--quiet);
+}
+.lead + .verses {
+  padding-top: 10px;
+}
+.lead + .page {
+  margin-top: 0;
+}
+.lead + .page .notes {
+  padding-top: 10px;
+}
+.verse {
+  position: relative;
+  display: block;
+  padding: 5px 10px;
+  margin-left: -10px;
+  border-radius: 12px;
+  text-align: left;
+  font:
+    500 1.4375rem/1.35 'Instrument Sans',
+    sans-serif;
+  letter-spacing: -0.01em;
+}
+.verse[data-gap],
+.cue[data-gap] {
+  margin-top: 20px;
+}
+.verse > span {
+  display: inline-block;
+  clip-path: inset(0 100% 0 0);
+  transition:
+    clip-path 0.34s cubic-bezier(0.4, 0, 0.2, 1),
+    color 0.2s;
+}
+.verse::before {
+  content: '';
+  position: absolute;
+  inset: calc(50% - 0.3em) 10px;
+  border-radius: 6px;
+  background: var(--rest);
+  transform-origin: right;
+  transition:
+    transform 0.34s cubic-bezier(0.4, 0, 0.2, 1),
+    background 0.3s;
+}
+.verse[data-new]::before {
+  background: var(--c);
+}
+.verse[data-open] > span {
+  clip-path: inset(0 0 0 0);
+}
+.verse[data-open]::before {
+  transform: scaleX(0);
+}
+.verse:not(:disabled):hover {
+  background: var(--pick);
+}
+.verse > span {
+  background: linear-gradient(hsl(var(--negative)), hsl(var(--negative))) 0 56% / 0 2px no-repeat;
+  transition:
+    clip-path 0.34s cubic-bezier(0.4, 0, 0.2, 1),
+    color 0.2s,
+    background-size 0.24s var(--ease);
+}
+.verse[data-miss] > span {
+  color: hsl(var(--ink-faint));
+  background-size: 100% 2px;
+}
+.cue {
+  margin: 10px 0 6px;
+  font-size: 1.0625rem;
+  line-height: 1.45;
+  color: var(--quiet);
+}
+.cue b {
+  font-weight: 600;
+  margin-right: 10px;
+  color: var(--text);
+}
+/* Help. */
+.topics {
+  flex: 1;
+  min-height: 0;
+  overflow: auto;
+  margin: 10px -14px 0;
+  padding: 0 14px 24px;
+}
+.topics section + section {
+  margin-top: 22px;
+}
+.topics h2 {
+  font-size: 0.9375rem;
+  color: var(--quiet);
+  margin-bottom: 4px;
+}
+.topic {
+  margin: 0 -14px;
+  border-radius: 18px;
+  transition: background 0.2s;
+}
+.topic > button {
+  display: block;
+  width: 100%;
+  min-height: 44px;
+  padding: 9px 14px;
+  border-radius: 18px;
+  text-align: left;
+  font-size: 1.125rem;
+  font-weight: 550;
+}
+.topic > button:is(:hover, :focus-visible),
+.topic[data-open] {
+  background: var(--pick);
+  box-shadow: none;
+}
+.told {
+  display: grid;
+  grid-template-rows: 0fr;
+  transition: grid-template-rows 0.28s var(--ease);
+}
+.told > div {
+  overflow: hidden;
+  padding: 0 14px;
+}
+.topic[data-open] .told {
+  grid-template-rows: 1fr;
+}
+.told p {
+  max-width: 38em;
+  font-size: 1.0625rem;
+  line-height: 1.5;
+  text-wrap: pretty;
+}
+.told button {
+  margin: 12px 0 14px;
+}
+.told p:last-child {
+  margin-bottom: 14px;
+}
+/* A gap in the bars, which closes. */
+.gapped [data-gap] {
+  background: none;
+  flex-grow: 2.4;
+  max-width: 58px;
+  transition:
+    flex-grow 0.2s var(--ease),
+    max-width 0.2s var(--ease);
+}
+.gapped[data-shut] [data-gap] {
+  flex-grow: 0;
+  max-width: 0;
+}
+@media (max-height: 700px) {
+  .sent-link .qr svg {
+    width: 148px;
+    height: 148px;
+  }
+  .verses {
+    padding-top: 8px;
+  }
+  .verse {
+    font-size: 1.25rem;
+    padding-block: 3px;
+  }
+  .pour-in,
+  .script-in {
+    padding-top: 12px;
+  }
+  .terms {
+    margin: 10px 0 14px;
+    gap: 4px;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .verse > span,
+  .verse::before,
+  .told,
+  .topic,
+  .tick .name::after,
+  .gapped [data-gap],
+  button.qr,
+  .seen {
+    transition: none !important;
+  }
+  .flat-rows > div {
+    animation: none;
+  }
+}

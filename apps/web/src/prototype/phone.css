@@ -1,0 +1,260 @@
+/* PROTOTYPE, throwaway. The phone layout of every page in the app: one column, with the list a tap away. */
+.to-list {
+  display: none;
+}
+@media (max-width: 760px) {
+  .to-list {
+    position: fixed;
+    z-index: 9;
+    top: 14px;
+    left: 8px;
+    width: 44px;
+    height: 44px;
+    display: flex;
+    align-items: flex-end;
+    justify-content: center;
+    gap: 3px;
+    padding-bottom: 13px;
+    border-radius: 14px;
+  }
+  .to-list i {
+    width: 5px;
+    height: 18px;
+    background: var(--text);
+    transform-origin: bottom;
+    transition: transform 0.3s var(--ease);
+  }
+  .to-list i:nth-child(1) {
+    transform: scaleY(0.5);
+  }
+  .to-list i:nth-child(3) {
+    transform: scaleY(0.72);
+  }
+  [data-list-open] .to-list i {
+    transform: scaleY(0.22);
+  }
+  html body nav {
+    width: 100%;
+    z-index: 8;
+    padding: 14px 10px 16px;
+    transform: translateX(-101%) !important;
+    visibility: hidden;
+    transition:
+      transform 0.38s cubic-bezier(0.3, 1.15, 0.4, 1),
+      visibility 0s 0.38s;
+  }
+  html[data-list-open] body nav {
+    transform: none !important;
+    visibility: visible;
+    transition-delay: 0s;
+  }
+  nav .day {
+    padding-left: 48px !important;
+  }
+  html body main {
+    width: calc(100% - 40px);
+    margin-inline: 20px;
+    padding: 14px 0 20px;
+  }
+  main header {
+    margin-bottom: 14px;
+  }
+  main header h1 {
+    padding-left: 38px;
+  }
+  main header .acts {
+    margin-left: auto;
+  }
+  main header .acts:has([role='radiogroup']) {
+    width: 100%;
+    margin: 0;
+  }
+  main header [role='radiogroup'] {
+    display: flex;
+    width: 100%;
+  }
+  main header [role='radio'] {
+    flex: 1 1 auto;
+    padding-inline: 7px;
+  }
+  main .views[role='radiogroup'] {
+    display: flex;
+    width: 100%;
+  }
+  main .views [role='radio'],
+  .set [role='radio'] {
+    flex: 1 1 auto;
+    padding-inline: 4px;
+  }
+  main header h1 {
+    min-width: 0;
+    overflow: hidden;
+    text-overflow: ellipsis;
+  }
+  main header {
+    position: relative;
+  }
+  main header .acts:has([role='radiogroup']) > button {
+    position: absolute;
+    top: 0;
+    right: -16px;
+  }
+  main header [role='radio'],
+  main .views [role='radio'] {
+    font-size: 0.8125rem;
+    padding-inline: 5px;
+  }
+  main header h1 {
+    white-space: normal;
+    text-wrap: balance;
+  }
+  body:has(nav[inert]) .to-list {
+    display: none;
+  }
+  body:has(nav[inert]) main header h1 {
+    padding-left: 0;
+  }
+  .words {
+    padding-top: 24px;
+  }
+  .words h2,
+  .words .q {
+    font-size: 1.625rem;
+  }
+  .words p,
+  .words .a {
+    font-size: 1.1875rem;
+    margin-top: 16px;
+  }
+  .two {
+    width: 100%;
+  }
+  .two > :first-child {
+    min-width: 0;
+    flex: 1;
+  }
+  .last {
+    width: 100%;
+  }
+  .two > input[hidden] + button {
+    flex: 1;
+  }
+  .skillmap:has(button:nth-of-type(6)) .tag {
+    visibility: hidden;
+    height: 0;
+    padding: 0;
+  }
+  .palette {
+    margin-top: 12vh;
+  }
+  .keys[open] {
+    grid-template-columns: 1fr;
+    gap: 20px;
+  }
+  .set {
+    grid-template-columns: minmax(0, 1fr) !important;
+    gap: 4px !important;
+    align-content: start;
+    margin-bottom: 14px;
+  }
+  .set .what {
+    padding-top: 0 !important;
+  }
+  .set .how {
+    flex-wrap: wrap;
+  }
+  .sets .permit {
+    margin-left: 0;
+  }
+  .set [role='radiogroup'] {
+    width: 100%;
+    display: flex;
+  }
+  .slip {
+    grid-template-columns: minmax(0, 1fr);
+    gap: 20px;
+    padding: 12px 0 20px;
+  }
+  .slip .qr {
+    justify-self: start;
+  }
+  .slip-link .two {
+    width: 100%;
+  }
+  .slip-link .two > * {
+    flex: 1;
+  }
+  .sent-link {
+    grid-template-columns: minmax(0, 1fr);
+    align-content: start;
+    gap: 24px;
+  }
+  .sent-link .qr {
+    justify-self: center;
+    margin: 0;
+  }
+  .terms > div {
+    grid-template-columns: 76px 1fr;
+  }
+  .questions > button {
+    grid-template-columns: minmax(0, 1fr) 84px 44px;
+    gap: 12px;
+    padding: 0 14px;
+  }
+  .plot.pupils {
+    grid-template-rows: none;
+    grid-auto-flow: row;
+    grid-auto-columns: auto;
+    grid-template-columns: minmax(0, 1fr);
+  }
+  .given {
+    grid-template-columns: minmax(0, 1fr) 90px 44px;
+    gap: 12px;
+  }
+  .last .two,
+  .last.two {
+    align-items: center;
+  }
+  .two > * {
+    white-space: nowrap;
+  }
+  .lessons .row {
+    padding-inline: 14px;
+  }
+  .board {
+    max-width: 100vw;
+  }
+  .board p {
+    font-size: 1.375rem;
+  }
+  .act.walk {
+    height: auto;
+  }
+  .walk .aside-act {
+    grid-area: 2 / 1;
+    justify-self: center;
+  }
+  .board .qr {
+    margin-inline: auto;
+  }
+  /* Room for the prototype's own yellow buttons. */
+  body:has(#bar) main {
+    padding-bottom: 60px;
+  }
+  body:has(#bar) nav {
+    padding-bottom: 60px;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  html body nav,
+  .to-list i {
+    transition: none !important;
+  }
+}
+
+@media (max-width: 760px) {
+  .recovery {
+    font-size: 1.8rem !important;
+    column-gap: 0.9rem;
+  }
+}

@@ -1,0 +1,296 @@
+/* PROTOTYPE, throwaway. The teacher's side. Rows of words with a space for bars, which are drawn behind them. */
+nav .day h2 {
+  padding-block: 0;
+}
+.acts.tight {
+  align-items: center;
+  gap: 4px;
+  margin-right: -12px;
+}
+.crumb button {
+  text-decoration: underline 2px var(--c);
+  text-underline-offset: 5px;
+}
+.plot {
+  position: relative;
+  flex: 1 1 0;
+  min-height: 0;
+  display: grid;
+  grid-auto-rows: minmax(0, 1fr);
+  margin: 0 -14px;
+}
+.slot {
+  display: block;
+  align-self: end;
+  height: 100%;
+  min-width: 0;
+}
+.plot > button {
+  min-height: 0;
+  border-radius: 18px;
+  text-align: left;
+}
+.plot > button:is(:hover, :focus-visible) {
+  background: var(--pick);
+  box-shadow: none;
+}
+.plot .n {
+  color: var(--quiet);
+  text-align: right;
+  white-space: nowrap;
+}
+.questions > button {
+  display: grid;
+  grid-template-columns: 290px minmax(0, 1fr) 48px;
+  gap: 24px;
+  align-items: center;
+  padding: 0 14px;
+  font-size: 1.0625rem;
+  line-height: 1.3;
+  max-height: 76px;
+}
+.questions > button .name {
+  font-weight: 550;
+  text-wrap: pretty;
+}
+.questions .slot,
+.given .slot {
+  height: min(44px, 100% - 12px);
+  align-self: center;
+}
+.plot.questions {
+  align-content: center;
+  grid-auto-rows: minmax(0, 76px);
+}
+.plot.pupils {
+  grid-template-rows: repeat(12, minmax(0, 1fr));
+  grid-auto-flow: column;
+  grid-auto-columns: minmax(0, 1fr);
+  column-gap: 20px;
+}
+.pupils > button {
+  display: grid;
+  grid-template-columns: 124px minmax(0, 1fr) 44px;
+  gap: 12px;
+  align-items: center;
+  padding: 0 14px;
+}
+.pupils .name {
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.pupils .slot {
+  height: min(28px, 100% - 8px);
+  align-self: center;
+}
+.plot.days {
+  grid-auto-flow: column;
+  grid-template-rows: minmax(0, 1fr);
+  grid-auto-columns: minmax(0, 1fr);
+  gap: 0;
+  margin: 0 -3px;
+}
+.days > button {
+  display: grid;
+  grid-template-rows: minmax(0, 1fr) 30px;
+  padding: 0 3px;
+  border-radius: 8px;
+}
+.plot.days > button:hover {
+  background: none;
+}
+.days small {
+  font-size: 0.875rem;
+  color: var(--quiet);
+  text-align: center;
+  padding-top: 8px;
+}
+.days [aria-pressed='true'] small {
+  color: var(--text);
+  font-weight: 600;
+}
+.put {
+  flex: none;
+  font:
+    600 1.75rem/1.2 'Instrument Sans',
+    sans-serif;
+  letter-spacing: -0.02em;
+  text-wrap: pretty;
+  padding: 8px 0 18px;
+  animation: in 0.2s both;
+}
+.plot.opened {
+  grid-auto-rows: minmax(0, 92px);
+  align-content: start;
+}
+.given {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) 260px 48px;
+  gap: 24px;
+  align-items: center;
+  padding: 0 14px;
+  animation: in 0.2s both;
+}
+.given b,
+.given small {
+  display: block;
+  font-size: 1.0625rem;
+  line-height: 1.35;
+  text-wrap: pretty;
+}
+.given b {
+  font-weight: 550;
+}
+.given small {
+  margin-top: 2px;
+  color: var(--quiet);
+  font-size: 0.9375rem;
+}
+.plot[data-kind='pupils'].opened .given {
+  grid-template-columns: minmax(0, 1fr) 26px 48px;
+}
+.none {
+  align-self: center;
+  font-size: 1.1875rem;
+  color: var(--quiet);
+  padding: 0 14px;
+}
+.walk {
+  display: grid;
+  align-items: end;
+  justify-items: center;
+}
+.walk > * {
+  grid-area: 1 / 1;
+}
+.days-by {
+  display: flex;
+  align-items: center;
+}
+.days-by > button:nth-child(2) {
+  min-width: 208px;
+  min-height: 44px;
+  text-align: center;
+  font-weight: 550;
+  border-radius: 18px;
+}
+.days-by > button:nth-child(2):hover {
+  background: var(--pick);
+}
+.aside-act {
+  justify-self: end;
+  margin-right: -16px;
+}
+.room-code {
+  font-size: 3.25rem;
+  letter-spacing: 0.01em;
+}
+.code.long {
+  font-size: clamp(1.5rem, 4vh, 2rem);
+  letter-spacing: 0.02em;
+}
+.sample {
+  margin: 18px 0 0 -16px;
+}
+.recovery {
+  display: grid;
+  grid-template-columns: repeat(3, max-content);
+  gap: 10px 32px;
+  font-size: 2.5rem !important;
+  letter-spacing: 0.04em !important;
+  user-select: all;
+}
+.keepers {
+  justify-content: start;
+  margin-top: 28px;
+}
+.keepers > :first-child {
+  min-width: 0;
+}
+@media (max-height: 700px) {
+  .say {
+    height: 104px;
+    padding-top: 12px;
+  }
+  .say h2 {
+    font-size: 1.5rem;
+  }
+  .put {
+    font-size: 1.375rem;
+    padding: 0 0 8px;
+  }
+  .questions > button {
+    font-size: 1rem;
+    line-height: 1.2;
+  }
+  .pupils > button {
+    font-size: 0.9375rem;
+  }
+  .terms {
+    display: grid;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .put,
+  .given {
+    animation: none;
+  }
+}
+/* The bars lie behind the page, so a row marks itself with a line and never covers them. */
+.plot > button:is(:hover, :focus-visible) {
+  background: none;
+}
+.plot > button .name {
+  background: linear-gradient(var(--c), var(--c)) 0 100% / 0 2px no-repeat;
+  transition: background-size 0.25s var(--ease);
+}
+.plot > button:is(:hover, :focus-visible) .name {
+  background-size: 100% 2px;
+}
+.plot > button:focus-visible {
+  box-shadow: inset 0 0 0 2px var(--c);
+}
+/* The class code, with its QR beside it. */
+.slip {
+  flex: none;
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  align-items: center;
+  gap: 32px;
+  padding: clamp(24px, 7vh, 64px) 0 clamp(20px, 5vh, 44px);
+}
+.slip-link b {
+  display: inline-grid;
+  font:
+    600 1.75rem/1.2 'Instrument Sans',
+    sans-serif;
+  letter-spacing: -0.02em;
+  user-select: all;
+}
+.slip-line {
+  height: 5px;
+  margin-top: 8px;
+  border-radius: 3px;
+  background: var(--c);
+}
+.slip-link p {
+  margin: 14px 0 22px;
+  color: var(--quiet);
+  text-wrap: pretty;
+}
+.slip-link .two {
+  justify-content: start;
+}
+.slip-link .two > :first-child {
+  min-width: 0;
+}
+@media (max-height: 700px) {
+  .slip {
+    padding: 14px 0;
+  }
+  .slip .qr svg {
+    width: 108px;
+    height: 108px;
+  }
+}
