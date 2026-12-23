@@ -108,7 +108,6 @@ function AppShellLayout({
     () => !!window.electronAPI?.isElectron && window.electronAPI.platform !== 'darwin',
   );
   const navigationCourses = useNavigationCourses();
-  const [desktop, setDesktop] = useState(() => window.matchMedia?.(DESKTOP_QUERY)?.matches ?? true);
   const [mobileOpen, setMobileOpen] = useState(false);
   const [paletteOpen, setPaletteOpen] = useState(false);
   const [hintsOpen, setHintsOpen] = useState(false);
@@ -176,7 +175,6 @@ function AppShellLayout({
     const query = window.matchMedia?.(DESKTOP_QUERY);
     if (!query) return;
     const onChange = () => {
-      setDesktop(query.matches);
       if (query.matches) setMobileOpen(false);
     };
     onChange();
@@ -312,18 +310,16 @@ function AppShellLayout({
       </div>
       <div ref={shellBodyRef} className="relative flex flex-1 overflow-hidden">
         {/* The list of courses, put away while a session is under way. */}
-        {desktop && (
-          <motion.div
-            className="absolute inset-y-0 left-0 z-10 hidden lg:block"
-            initial={false}
-            animate={{ x: immersive ? '-100%' : 0 }}
-            transition={expandingActionSpring(m)}
-            inert={immersive || mobileOpen}
-            aria-hidden={immersive || mobileOpen || undefined}
-          >
-            <TodaySidebar onSearch={openPalette} />
-          </motion.div>
-        )}
+        <motion.div
+          className="absolute inset-y-0 left-0 z-10 hidden lg:block"
+          initial={false}
+          animate={{ x: immersive ? '-100%' : 0 }}
+          transition={expandingActionSpring(m)}
+          inert={immersive || mobileOpen}
+          aria-hidden={immersive || mobileOpen || undefined}
+        >
+          <TodaySidebar onSearch={openPalette} />
+        </motion.div>
 
         {/* Mobile drawer */}
         <AnimatePresence>

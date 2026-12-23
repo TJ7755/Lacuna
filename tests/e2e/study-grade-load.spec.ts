@@ -269,8 +269,8 @@ test('rapid keyboard grades avoid a blank study area and background course hydra
     'Course-read probe is active',
   ).toBe(true);
   expect(
-    entryReads.some((probe) => probe.courseHistoryReads > 0),
-    'Course history probe is active',
+    entryReads.every((probe) => probe.courseHistoryReads === 0),
+    'Study entry avoids full course history hydration',
   ).toBe(true);
   const began = await page.evaluate(() => performance.now());
   const samples: (KeyboardGradeSample & { grade: number })[] = [];
