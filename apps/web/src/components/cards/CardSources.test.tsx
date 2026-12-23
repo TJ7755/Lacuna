@@ -1,7 +1,6 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { fireEvent, render, screen, waitFor } from '@testing-library/react';
 import { CardSources } from './CardSources';
-import { CardTypePicker } from './CardTypePicker';
 import type { CardImportContent } from '../../db/cardImport';
 import type { Card } from '@lacuna/core/db/types';
 
@@ -77,30 +76,6 @@ beforeEach(() => {
 });
 
 describe('CardSources', () => {
-  it('offers import beside More while lesson linking waits for the further types', () => {
-    render(
-      <CardTypePicker
-        value="front_back"
-        onChange={vi.fn()}
-        sources={(revealed) => (
-          <CardSources
-            courseId="course-1"
-            lessonId="lesson-1"
-            targetName="Cells"
-            showLink={revealed}
-            onAdded={vi.fn()}
-          />
-        )}
-      />,
-    );
-    expect(screen.queryByRole('button', { name: 'Link existing cards' })).not.toBeInTheDocument();
-    fireEvent.click(screen.getByRole('button', { name: 'Import cards' }));
-    expect(screen.getByRole('dialog')).toBeInTheDocument();
-    fireEvent.click(screen.getByRole('button', { name: 'More card types' }));
-    expect(screen.getByRole('button', { name: 'Link existing cards' })).toBeInTheDocument();
-    expect(screen.getByRole('button', { name: 'Basic (reversed)' })).toHaveFocus();
-  });
-
   it('imports into the lesson, preparing an empty lesson first, then hands back', async () => {
     const onAdded = renderSources();
     fireEvent.click(screen.getByRole('button', { name: 'Import cards' }));

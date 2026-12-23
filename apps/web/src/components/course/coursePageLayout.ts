@@ -7,4 +7,3 @@ export const COURSE_PAGE_FRAME = PAGE_FRAME;
 /** Consistent heading rhythm across the course's peer sections. */
 export const PAGE_HEADER = 'mb-8 flex flex-wrap items-start justify-between gap-4 pt-6 md:pt-8';
 export const PAGE_TITLE = 'font-display text-4xl font-semibold tracking-tight md:text-[44px]';
-export const COURSE_PAGE_TITLE = PAGE_TITLE;

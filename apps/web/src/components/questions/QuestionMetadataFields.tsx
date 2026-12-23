@@ -1,23 +1,20 @@
-import { fieldLabelClassName, inputFrameClassName } from '../ui/Field';
 // The Question editor's metadata: name, lesson, the primary skill practised and optional
 // prerequisites. It follows the prompt and answer, so ordinary entry starts with content.
 
 import type { Ref } from 'react';
 import type { Lesson } from '@lacuna/core/db/types';
 import type { Concept } from '@lacuna/core/questions/types';
+import { inputFrameClassName } from '../ui/Field';
+import { SheetName } from '../editor/SheetName';
 import { Button } from '../ui/Button';
-import { PlusIcon } from '../ui/icons';
+import { Select } from '../ui/Select';
 import type { QuestionAuthoringState } from '../../pages/questionDraft';
-
-const questionInputClass = `${inputFrameClassName} min-h-11 w-full aria-[invalid=true]:border-negative`;
-export const questionLabelClass = `${fieldLabelClassName} mb-2`;
-const questionCardClass = 'rounded-3xl bg-surface card-surface';
 
 /** A field's validation message, linked to its control by `id`. */
 export function FieldError({ id, message }: { id: string; message?: string }) {
   if (!message) return null;
   return (
-    <p id={id} className="mt-1.5 text-sm text-negative">
+    <p id={id} className="sheet-fault">
       {message}
     </p>
   );
@@ -53,112 +50,108 @@ export function QuestionMetadataFields({
   const { name, newConceptName = '', lessonId, targetConceptId, prerequisiteConceptIds } = state;
   const prerequisites = concepts.filter((concept) => concept.id !== targetConceptId);
   return (
-    <section className={`grid gap-5 p-5 md:grid-cols-2 md:p-6 ${questionCardClass}`}>
-      <label className="block md:col-span-2">
-        <span className={questionLabelClass}>Name</span>
-        <input
-          ref={nameRef}
-          value={name}
-          onChange={(event) => update({ name: event.target.value })}
-          placeholder="Completing the square"
-          className={questionInputClass}
-          aria-invalid={errors.name ? true : undefined}
-          aria-describedby={errors.name ? 'question-name-error' : undefined}
-        />
-        <FieldError id="question-name-error" message={errors.name} />
-      </label>
-      <label className="block">
-        <span className={questionLabelClass}>Lesson</span>
-        <select
-          value={lessonId}
-          onChange={(event) => update({ lessonId: event.target.value })}
-          className={questionInputClass}
-        >
-          <option value="">No primary Lesson</option>
-          {lessons.map((lesson) => (
-            <option key={lesson.id} value={lesson.id}>
-              {lesson.name}
-            </option>
-          ))}
-        </select>
-      </label>
-      <label className="block">
-        <span className={questionLabelClass}>Primary skill practised</span>
-        <select
-          ref={conceptRef}
-          value={targetConceptId}
-          onChange={(event) => {
-            const nextTarget = event.target.value;
-            update((current) => ({
-              targetConceptId: nextTarget,
-              prerequisiteConceptIds: current.prerequisiteConceptIds.filter(
-                (id) => id !== nextTarget,
-              ),
-            }));
-          }}
-          className={questionInputClass}
-          aria-invalid={errors.concept ? true : undefined}
-          aria-describedby={errors.concept ? 'question-concept-error' : undefined}
-        >
-          <option value="">Choose a Concept</option>
-          {concepts.map((concept) => (
-            <option key={concept.id} value={concept.id}>
-              {concept.name}
-            </option>
-          ))}
-        </select>
-        <FieldError id="question-concept-error" message={errors.concept} />
-      </label>
-      <div className="md:col-span-2">
-        <span className={questionLabelClass}>Add a Concept</span>
-        <div className="flex gap-2">
-          <input
-            value={newConceptName}
-            onChange={(event) => update({ newConceptName: event.target.value })}
-            placeholder="A single piece of knowledge"
-            className={questionInputClass}
-          />
-          <Button
-            type="button"
-            onClick={onAddConcept}
-            disabled={!editable || !newConceptName.trim()}
+    <>
+      <SheetName
+        id="question-name"
+        value={name}
+        onChange={(value) => update({ name: value })}
+        placeholder="Completing the square"
+        error={errors.name}
+        autoFocus={false}
+        inputRef={nameRef}
+      />
+      <div className="sheet-settings">
+        <label>
+          <span>Lesson</span>
+          <Select value={lessonId} onChange={(event) => update({ lessonId: event.target.value })}>
+            <option value="">No primary Lesson</option>
+            {lessons.map((lesson) => (
+              <option key={lesson.id} value={lesson.id}>
+                {lesson.name}
+              </option>
+            ))}
+          </Select>
+        </label>
+        <div>
+          <label htmlFor="question-concept">Primary skill practised</label>
+          <Select
+            id="question-concept"
+            ref={conceptRef}
+            value={targetConceptId}
+            onChange={(event) => {
+              const nextTarget = event.target.value;
+              update((current) => ({
+                targetConceptId: nextTarget,
+                prerequisiteConceptIds: current.prerequisiteConceptIds.filter(
+                  (id) => id !== nextTarget,
+                ),
+              }));
+            }}
+            aria-invalid={errors.concept ? true : undefined}
+            aria-describedby={errors.concept ? 'question-concept-error' : undefined}
           >
-            <PlusIcon width={16} height={16} />
-            Add
-          </Button>
+            <option value="">Choose a Concept</option>
+            {concepts.map((concept) => (
+              <option key={concept.id} value={concept.id}>
+                {concept.name}
+              </option>
+            ))}
+          </Select>
+          {errors.concept && (
+            <p id="question-concept-error" className="w-full text-sm text-negative">
+              {errors.concept}
+            </p>
+          )}
         </div>
-      </div>
-      {prerequisites.length > 0 && (
-        <fieldset className="md:col-span-2">
-          <legend className={questionLabelClass}>Prerequisite Concepts</legend>
-          <div className="flex flex-wrap gap-2">
-            {prerequisites.map((concept) => {
-              const selected = prerequisiteConceptIds.includes(concept.id);
-              return (
-                <button
-                  key={concept.id}
-                  type="button"
-                  aria-pressed={selected}
-                  onClick={() =>
-                    update((current) => ({
-                      prerequisiteConceptIds: selected
-                        ? current.prerequisiteConceptIds.filter((id) => id !== concept.id)
-                        : [...current.prerequisiteConceptIds, concept.id],
-                    }))
-                  }
-                  className={`min-h-11 rounded-full px-4 text-sm font-semibold transition ${
-                    selected
-                      ? 'bg-accent-soft text-accent-ink'
-                      : 'bg-ink/[0.06] text-ink-soft hover:text-ink'
-                  }`}
-                >
-                  {concept.name}
-                </button>
-              );
-            })}
+        <div>
+          <label htmlFor="question-new-concept">New Concept</label>
+          <span className="flex min-w-0 flex-1 justify-end gap-2">
+            <input
+              id="question-new-concept"
+              value={newConceptName}
+              onChange={(event) => update({ newConceptName: event.target.value })}
+              placeholder="A single piece of knowledge"
+              className={`${inputFrameClassName} min-h-11 w-full max-w-[280px]`}
+            />
+            <Button
+              type="button"
+              onClick={onAddConcept}
+              disabled={!editable || !newConceptName.trim()}
+            >
+              Add
+            </Button>
+          </span>
+        </div>
+        {prerequisites.length > 0 && (
+          <div role="group" aria-labelledby="question-prerequisites">
+            <span id="question-prerequisites">Prerequisite Concepts</span>
+            <span className="flex max-h-56 flex-wrap gap-2 overflow-y-auto">
+              {prerequisites.map((concept) => {
+                const selected = prerequisiteConceptIds.includes(concept.id);
+                return (
+                  <button
+                    key={concept.id}
+                    type="button"
+                    aria-pressed={selected}
+                    onClick={() =>
+                      update((current) => ({
+                        prerequisiteConceptIds: selected
+                          ? current.prerequisiteConceptIds.filter((id) => id !== concept.id)
+                          : [...current.prerequisiteConceptIds, concept.id],
+                      }))
+                    }
+                    className={`min-h-11 rounded-full px-4 text-sm font-semibold transition ${
+                      selected ? 'bg-ink text-paper' : 'bg-ink/[0.06] text-ink-soft hover:text-ink'
+                    }`}
+                  >
+                    {concept.name}
+                  </button>
+                );
+              })}
+            </span>
           </div>
-        </fieldset>
-      )}
-    </section>
+        )}
+      </div>
+    </>
   );
 }

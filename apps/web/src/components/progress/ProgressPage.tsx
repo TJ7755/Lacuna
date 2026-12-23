@@ -306,7 +306,7 @@ export function ProgressPage({
           <Button
             variant="primary"
             size="lg"
-            className="w-full max-w-md"
+            className="foot-main"
             onClick={() => void navigate(action.to)}
           >
             <span className="truncate">{action.label}</span>
@@ -360,18 +360,19 @@ function nextAction({
   const weak = weakest(active.flatMap((course) => course.cards)).slice(0, WEAK);
 
   if (!single) {
+    if (view !== 'weakest' && view !== 'coming') return undefined;
     const score = (course: ProgressCourse) =>
       view === 'weakest'
         ? weak.filter((card) => card.courseId === course.id).length
-        : view === 'exams'
-          ? -(course.exams[0]?.date ?? Number.MAX_VALUE)
-          : dueIn(course);
+        : dueIn(course);
     const course = active.reduce((best, next) => (score(next) > score(best) ? next : best));
+    if (!score(course)) return undefined;
     return { label: `Study ${course.name}`, to: `/course/${course.id}/study` };
   }
 
   const [course] = active;
   const study = `/course/${course.id}/study`;
+  if (!course.cards.length && !exam) return { label: 'Study', to: study };
   if (view === 'weakest') {
     const cards = weak.filter((card) => card.practise);
     if (cards.length)
@@ -386,9 +387,9 @@ function nextAction({
       to: `${study}?assessmentId=${encodeURIComponent(exam.id)}`,
     };
   const due = dueIn(course);
-  return due && !exam
+  return due && !exam && view === 'coming'
     ? { label: `Study ${countOf(due, 'due card')}`, to: `${study}?review=due` }
-    : { label: 'Study', to: study };
+    : undefined;
 }
 
 /** Goes down to the figures and back up to the chart. */

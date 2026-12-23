@@ -5,6 +5,7 @@
   useMemo,
   useRef,
   useState,
+  type CSSProperties,
   type KeyboardEvent,
 } from 'react';
 import { useParams } from 'react-router-dom';
@@ -25,10 +26,8 @@ import {
 import { pruneUnchangedCardConflicts } from '../../db/mergeReview';
 import { useActionFocus } from '../../hooks/useActionFocus';
 import { useVirtualList } from '../../hooks/useVirtualList';
-import { COURSE_PAGE_FRAME, COURSE_PAGE_TITLE } from '../course/coursePageLayout';
-import { AppLink } from '../ui/AppLink';
+import { EditorHead } from '../editor/EditorHead';
 import { Button } from '../ui/Button';
-import { ChevronLeftIcon } from '../ui/icons';
 import { MeasuredHeight } from '../ui/MeasuredHeight';
 import { PageLoading } from '../ui/PageLoadingBoundary';
 import { StepSwap, type StepDeparture } from '../ui/StepSwap';
@@ -248,24 +247,21 @@ export function MergeReviewPanel() {
     : `Revision ${review?.revision}`;
   const hasBulkChanges = rows.updates.length + rows.removals.length > 0;
   return (
-    <div className={`${COURSE_PAGE_FRAME} py-6 md:py-8`}>
-      <AppLink
-        ref={back}
-        to={courseId ? `/course/${courseId}` : '/'}
-        className="mb-6 inline-flex min-h-11 items-center gap-1.5 text-sm text-ink-faint transition-colors hover:text-ink active:text-ink"
-      >
-        <ChevronLeftIcon width={16} height={16} />
-        Back to course
-      </AppLink>
+    <div
+      className="course-column course-body"
+      data-wide
+      style={{ '--wide': '1000px' } as CSSProperties}
+    >
+      <EditorHead
+        title={course?.name ?? 'Course update'}
+        backLabel="Back to course"
+        link={{ to: courseId ? `/course/${courseId}` : '/' }}
+        linkRef={back}
+      />
       <p role="status" className="sr-only">
         {announcement}
       </p>
-      {review && (
-        <header className="mb-8">
-          <h1 className={COURSE_PAGE_TITLE}>{course?.name ?? 'Course update'}</h1>
-          <p className="mt-1 text-sm text-ink-soft">{headerLine}</p>
-        </header>
-      )}
+      {review && <p className="mb-5 text-ink-soft">{headerLine}</p>}
       {createdCount > 0 && (
         <p className="mb-8 text-sm text-ink-faint">
           {createdCount} new item{createdCount === 1 ? ' was' : 's were'} added automatically.
@@ -340,8 +336,8 @@ export function MergeReviewPanel() {
           </div>
         </section>
       ) : (
-        <div className="rounded-3xl bg-surface card-surface p-6 text-center md:p-8">
-          <p className="text-sm text-ink-soft">
+        <div className="sheet p-6 text-center md:p-8">
+          <p className="text-ink-soft">
             {review
               ? 'Everything in this update has been reviewed.'
               : 'This course is up to date. There is nothing to review.'}

@@ -11,12 +11,14 @@ import {
   type KeyboardEvent,
   type PointerEvent as ReactPointerEvent,
 } from 'react';
+import { PillToggleGroup } from '../cards/PillToggleGroup';
 import { Button } from '../ui/Button';
 import { ConfirmInline } from '../ui/ConfirmInline';
 import { UploadIcon } from '../ui/icons';
 import { cn } from '../ui/cn';
 import { OcclusionMaskLayer, type OcclusionMaskRegion } from './OcclusionMaskLayer';
 import type { OcclusionRegion } from '@lacuna/core/db/types';
+import './occlusion.css';
 
 /** Ignore drags shorter than this fraction of the image in either dimension — a tap or
  *  jitter should never create a sliver region. */
@@ -182,24 +184,19 @@ export function OcclusionCanvas({
   }
 
   return (
-    <div className="min-w-0 bg-surface">
-      <div className="flex flex-wrap items-center gap-1.5 border-b border-line px-3 py-2">
-        <ToolButton
-          label="Draw label box"
-          active={tool === 'label'}
-          onClick={() => onToolChange('label')}
+    <div className="min-w-0">
+      <div className="occlusion-tools">
+        <PillToggleGroup<OcclusionDrawTool>
+          label="Tool"
+          size="sm"
+          value={tool}
+          onChange={onToolChange}
+          options={[
+            { value: 'label', label: 'Draw label box' },
+            { value: 'feature', label: 'Draw feature' },
+            { value: 'select', label: 'Select' },
+          ]}
         />
-        <ToolButton
-          label="Draw feature"
-          active={tool === 'feature'}
-          onClick={() => onToolChange('feature')}
-        />
-        <ToolButton
-          label="Select"
-          active={tool === 'select'}
-          onClick={() => onToolChange('select')}
-        />
-        <div className="flex-1" />
         {confirmingReplace ? (
           <ConfirmInline
             message="Regenerate every card in this occlusion?"
@@ -231,7 +228,7 @@ export function OcclusionCanvas({
         )}
       </div>
 
-      <div className="p-3">
+      <div className="occlusion-picture">
         {assetUrl ? (
           <div
             ref={containerRef}
@@ -260,9 +257,7 @@ export function OcclusionCanvas({
             />
           </div>
         ) : (
-          <div className="grid aspect-[16/10] place-items-center rounded-xl border border-dashed border-line-strong text-center text-sm text-ink-faint">
-            Upload a diagram to begin.
-          </div>
+          <p>Upload a diagram to begin.</p>
         )}
       </div>
     </div>
@@ -271,30 +266,4 @@ export function OcclusionCanvas({
 
 function clamp01(n: number): number {
   return Math.max(0, Math.min(1, n));
-}
-
-function ToolButton({
-  label,
-  active,
-  onClick,
-}: {
-  label: string;
-  active: boolean;
-  onClick: () => void;
-}) {
-  return (
-    <button
-      type="button"
-      onClick={onClick}
-      aria-pressed={active}
-      className={cn(
-        'min-h-11 rounded-full border px-2.5 py-1.5 text-xs font-medium transition-colors',
-        active
-          ? 'border-accent bg-accent-soft text-accent-ink'
-          : 'border-line text-ink-soft hover:border-line-strong hover:text-ink',
-      )}
-    >
-      {label}
-    </button>
-  );
 }

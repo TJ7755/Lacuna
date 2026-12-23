@@ -2,7 +2,7 @@ import { useEffect, useRef, type ReactNode } from 'react';
 import { AppLink as Link } from '../ui/AppLink';
 import { Button, buttonClassName } from '../ui/Button';
 import { PageLoading } from '../ui/PageLoadingBoundary';
-import { SectionCard } from '../ui/SectionCard';
+import { COURSE_PAGE_FRAME } from '../course/coursePageLayout';
 
 export function QuestionSetLoading() {
   return <PageLoading />;
@@ -29,16 +29,16 @@ export function QuestionSetUnavailable({
   }, []);
 
   return (
-    <div className="qs-editor qs-composer">
-      <SectionCard className="mx-auto max-w-2xl space-y-5 p-6 md:p-8">
+    <div className={`missing-record ${COURSE_PAGE_FRAME} py-6 md:py-8`}>
+      <div className="space-y-5">
         <h1
           ref={heading}
           tabIndex={-1}
-          className="font-display text-3xl font-semibold shadow-none outline-none"
+          className="font-display text-xl text-ink shadow-none outline-none"
         >
           {title}
         </h1>
-        <p className="text-sm leading-6 text-ink-soft">{children}</p>
+        <p className="text-ink-soft">{children}</p>
         <div className="flex flex-wrap items-center gap-3">
           {onRetry && (
             <Button variant="primary" onClick={onRetry}>
@@ -55,7 +55,7 @@ export function QuestionSetUnavailable({
             <p className="mt-2 whitespace-pre-wrap break-words">{detail}</p>
           </details>
         )}
-      </SectionCard>
+      </div>
     </div>
   );
 }

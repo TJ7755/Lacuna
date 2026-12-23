@@ -126,9 +126,9 @@ export function LessonView() {
   const newCard = (primary: boolean) => (
     <Button
       ref={newCardRef}
-      variant={primary ? 'primary' : 'ghost'}
-      size={primary ? 'lg' : undefined}
-      className={primary ? 'w-full max-w-md' : undefined}
+      variant={primary ? 'primary' : 'secondary'}
+      size="lg"
+      className={primary ? 'foot-main' : undefined}
       onClick={() => navigate(`/course/${course.id}/lesson/${lesson.id}/cards/new`)}
     >
       New card
@@ -226,7 +226,7 @@ export function LessonView() {
             <Button
               variant="primary"
               size="lg"
-              className="w-full max-w-md"
+              className="foot-main"
               onClick={() => navigate(`/lesson/${encodeURIComponent(lesson.id)}/learn`)}
             >
               Study lesson

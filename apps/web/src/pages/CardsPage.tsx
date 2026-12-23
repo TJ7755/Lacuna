@@ -383,7 +383,7 @@ export function CardsPage() {
         <Button
           variant="primary"
           size="lg"
-          className="w-full max-w-md"
+          className="foot-main"
           onClick={() => go(`/course/${courseId}/cards/new`)}
         >
           New card

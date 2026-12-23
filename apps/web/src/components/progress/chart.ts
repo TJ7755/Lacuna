@@ -118,5 +118,8 @@ export const SHORT = { day: 'numeric', month: 'short' } as const;
 export const LONG = { weekday: 'long', day: 'numeric', month: 'long' } as const;
 
 export const toneOf = (item: ProgressCard) => (item.due ? 'due' : item.done ? 'done' : 'rest');
+/** Bars slope from the best remembered down to the least, as they do everywhere else. */
+export const strongest = (items: readonly Item[]) =>
+  [...items].sort((a, b) => b.recall - a.recall || (a.id < b.id ? -1 : 1));
 /** The space between bars closes as they thin, so a large course keeps its colour. */
 export const apart = (pitch: number) => (pitch > 5 ? 2 : pitch > 2.5 ? 1 : 0);

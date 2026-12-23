@@ -223,8 +223,6 @@ export function renderEditingViaLesson(state?: unknown) {
 
 // The rarer types wait behind More until asked for.
 export function chooseType(name: string) {
-  const more = screen.queryByRole('button', { name: 'More card types' });
-  if (more) fireEvent.click(more);
   fireEvent.click(screen.getByRole('button', { name }));
 }
 

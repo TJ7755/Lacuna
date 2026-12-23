@@ -7,26 +7,22 @@
 // Route: course/:courseId/sequence/new, course/:courseId/sequence/:sequenceId/edit,
 // and the lesson-scoped course/:courseId/lesson/:lessonId/sequence/new variant.
 
-import {
-  Disclosure,
-  SequenceOptions,
-  SequenceIdentity,
-  SequenceItems,
-  SequencePreview,
-} from './SequenceEditorViews';
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { useParams } from 'react-router-dom';
-import { COURSE_PAGE_FRAME } from '../components/course/coursePageLayout';
+import { MissingRecord } from '../components/course/MissingRecord';
+import { EditorFoot } from '../components/editor/EditorFoot';
+import { EditorHead } from '../components/editor/EditorHead';
+import { EditorKinds } from '../components/editor/EditorKinds';
+import { SheetFold } from '../components/editor/SheetFold';
+import { SheetName } from '../components/editor/SheetName';
 import { compactSections, type Outline } from '../components/sequences/sequenceOutline';
-import { AppLink as Link } from '../components/ui/AppLink';
 import { Button } from '../components/ui/Button';
 import { PageLoading } from '../components/ui/PageLoadingBoundary';
 import { useToast } from '../components/ui/Toast';
-import { ChevronLeftIcon } from '../components/ui/icons';
 import { canEditLessons } from '../course/lessonViewMode';
 import { makeId } from '../db/schema';
 import { generateCards } from '../db/sequenceGeneration';
-import { getPreset, presetForSequence } from '../db/sequencePresets';
+import { SEQUENCE_PRESETS, getPreset, presetForSequence } from '../db/sequencePresets';
 import {
   createSequence,
   deleteSequence,
@@ -40,6 +36,7 @@ import { useEditorKeys } from '../hooks/dialogKeys';
 import { useCourse, useLesson, useSequence } from '../state/useCourseData';
 import { useReturn } from '../utils/editorOrigin';
 import { DEFAULT_RECITATION_CHUNK_SIZE, hasStanzas } from './learn/recitation/recitationFlow';
+import { SequenceItems, SequenceOptions, SequencePreview } from './SequenceEditorViews';
 import { DangerZoneSection } from './settings/DangerZoneSection';
 import { useEditorLeaveGuard } from './useEditorLeaveGuard';
 
@@ -222,41 +219,26 @@ export function SequenceEditor() {
   }
   if (course === null) {
     return (
-      <div className={`${COURSE_PAGE_FRAME} py-10`}>
-        <p className="mb-4 text-ink-soft">This course could not be found.</p>
-        <Link
-          to="/"
-          className="inline-flex min-h-11 items-center text-sm text-ink-faint transition-colors hover:text-ink"
-        >
-          Back to Today
-        </Link>
-      </div>
+      <MissingRecord message="This course could not be found." to="/">
+        Back to Today
+      </MissingRecord>
     );
   }
   if (lessonMode && lesson === null) {
     return (
-      <div className={`${COURSE_PAGE_FRAME} py-10`}>
-        <p className="mb-4 text-ink-soft">This lesson could not be found.</p>
-        <Link
-          to={courseId ? `/course/${courseId}` : '/'}
-          className="inline-flex min-h-11 items-center text-sm text-ink-faint transition-colors hover:text-ink"
-        >
-          {courseId ? 'Back to course' : 'Back to Today'}
-        </Link>
-      </div>
+      <MissingRecord
+        message="This lesson could not be found."
+        to={courseId ? `/course/${courseId}` : '/'}
+      >
+        {courseId ? 'Back to course' : 'Back to Today'}
+      </MissingRecord>
     );
   }
   if (editing && sequence === null) {
     return (
-      <div className={`${COURSE_PAGE_FRAME} py-10`}>
-        <p className="mb-4 text-ink-soft">This sequence could not be found.</p>
-        <Link
-          to={backPath}
-          className="inline-flex min-h-11 items-center text-sm text-ink-faint transition-colors hover:text-ink"
-        >
-          Back to {backLabel}
-        </Link>
-      </div>
+      <MissingRecord message="This sequence could not be found." to={backPath}>
+        Back to {backLabel}
+      </MissingRecord>
     );
   }
 
@@ -286,7 +268,7 @@ export function SequenceEditor() {
       return;
     }
     if (missingSpeaker) {
-      partRef.current?.querySelector('input')?.focus();
+      partRef.current?.querySelector<HTMLElement>('[role="radio"][tabindex="0"]')?.focus();
       return;
     }
     if (missingCards) return;
@@ -328,88 +310,18 @@ export function SequenceEditor() {
         : String(DEFAULT_RECITATION_CHUNK_SIZE);
 
   return (
-    <div className={`${COURSE_PAGE_FRAME} pb-10 pt-8`} {...editorKeys}>
+    <div className="course-column course-body" {...editorKeys}>
       {leaveGuard.dialog}
-      <header className="mb-8">
-        <Link
-          {...leaveGuard.linkProps}
-          className="mb-3 inline-flex min-h-11 items-center gap-1.5 text-sm text-ink-faint transition-colors hover:text-ink"
-        >
-          <ChevronLeftIcon width={16} height={16} />
-          Back to {backLabel}
-        </Link>
-        <h1 className="font-display text-4xl font-semibold tracking-tight md:text-[44px]">
-          {editing ? 'Edit sequence' : 'New sequence'}
-        </h1>
-      </header>
-
-      <div className="flex flex-col gap-5">
-        <SequenceIdentity
-          preset={preset}
-          presetId={presetId}
-          selectPreset={selectPreset}
-          editing={editing}
-          name={name}
-          setName={setName}
-          nameError={nameError}
-          setNameError={setNameError}
-        />
-
-        <SequenceItems
-          itemPlural={itemPlural}
-          saved={saved}
-          usesSpeakers={usesSpeakers}
-          partRef={partRef}
-          speakers={speakers}
-          mySpeaker={mySpeaker}
-          setMySpeaker={setMySpeaker}
-          setSpeakerError={setSpeakerError}
-          setSaveError={setSaveError}
-          speakerError={speakerError}
-          outline={outline}
-          setOutline={setOutline}
-          preset={preset}
-          generateLabelCards={generateLabelCards}
-          saveRef={saveRef}
-        />
-
-        <Disclosure
-          title="Options"
-          summary={`Cue: ${cueWindow} ${cueWindow === 1 ? itemTerm : itemPlural.toLowerCase()}`}
-          open={optionsOpen}
-          onToggle={() => setOptionsOpen((open) => !open)}
-        >
-          <SequenceOptions
-            description={description}
-            setDescription={setDescription}
-            cueWindow={cueWindow}
-            setCueWindow={setCueWindow}
-            saved={saved}
-            itemTerm={itemTerm}
-            itemPlural={itemPlural}
-            mode={mode}
-            chunkChoice={chunkChoice}
-            setRecitationChunkSize={setRecitationChunkSize}
-            chunkLabel={chunkLabel}
-            generateLabelCards={generateLabelCards}
-            setGenerateLabelCards={setGenerateLabelCards}
-          />
-        </Disclosure>
-
-        <Disclosure
-          title="Preview"
-          summary={cardCount}
-          open={previewOpen}
-          onToggle={() => setPreviewOpen((open) => !open)}
-        >
-          <SequencePreview preview={preview} itemPlural={itemPlural} />
-        </Disclosure>
-
+      <EditorHead
+        title={editing ? 'Edit sequence' : 'New sequence'}
+        backLabel={backLabel}
+        link={leaveGuard.linkProps}
+      >
         {editable && editing && sequence && (
           <DangerZoneSection
+            bare
             entityLabel="sequence"
             entityName={sequence.name}
-            description="Deletes this sequence and every card it generated."
             snapshot={() => snapshotSequence(sequence.id)}
             onDelete={() => deleteSequence(sequence.id)}
             onRestore={(snap) => restoreSequence(snap as SequenceSnapshot)}
@@ -419,40 +331,99 @@ export function SequenceEditor() {
             }}
           />
         )}
-      </div>
+      </EditorHead>
 
-      {/* Sticky action bar */}
-      <div
-        role="region"
-        aria-label="Sequence editor actions"
-        // Bleeds to exactly the page frame's padding at each width (PAGE_FRAME), so it never
-        // overhangs the page when that padding is fixed and the text is enlarged.
-        className="pointer-events-none sticky bottom-0 z-30 -mx-[18px] mt-8 bg-gradient-to-t from-paper via-paper to-transparent px-[18px] pb-5 pt-12 min-[481px]:-mx-6 min-[481px]:px-6 md:-mx-10 md:px-10"
-      >
-        <div className="pointer-events-auto ml-auto flex w-fit max-w-full flex-wrap items-center justify-end gap-3">
-          {saveError ? (
-            <p role="alert" className="max-w-xs text-right text-sm text-negative">
-              {saveError}
-            </p>
-          ) : (
-            <p aria-live="polite" className="text-sm tabular-nums text-ink-faint">
-              {cardCount}
-            </p>
-          )}
-          <Button variant="ghost" onClick={leaveGuard.requestLeave} disabled={saving}>
-            Cancel
-          </Button>
-          <Button
-            ref={saveRef}
-            variant="primary"
-            onClick={handleSave}
-            disabled={!editable || saving}
-            className="whitespace-nowrap"
+      <div className="editor-body">
+        {!editing && (
+          <EditorKinds<SequencePresetId>
+            label="Type"
+            value={presetId}
+            options={SEQUENCE_PRESETS.map((option) => ({
+              value: option.id,
+              label: option.name,
+              description: option.description,
+            }))}
+            onChange={selectPreset}
+          />
+        )}
+        <div className="sheet">
+          <SheetName
+            id="sequence-name"
+            label="Sequence name"
+            value={name}
+            onChange={(value) => {
+              setName(value);
+              if (value.trim()) setNameError(null);
+            }}
+            aside={editing ? preset.name : undefined}
+            error={nameError}
+            placeholder="e.g. The Krebs cycle"
+          />
+          <SequenceItems
+            itemPlural={itemPlural}
+            saved={saved}
+            usesSpeakers={usesSpeakers}
+            partRef={partRef}
+            speakers={speakers}
+            mySpeaker={mySpeaker}
+            setMySpeaker={setMySpeaker}
+            setSpeakerError={setSpeakerError}
+            setSaveError={setSaveError}
+            speakerError={speakerError}
+            outline={outline}
+            setOutline={setOutline}
+            preset={preset}
+            generateLabelCards={generateLabelCards}
+            saveRef={saveRef}
+          />
+          <SheetFold
+            title="Options"
+            summary={`Cue: ${cueWindow} ${cueWindow === 1 ? itemTerm : itemPlural.toLowerCase()}`}
+            open={optionsOpen}
+            onToggle={() => setOptionsOpen((open) => !open)}
           >
-            {editing ? 'Save changes' : 'Add sequence'}
-          </Button>
+            <SequenceOptions
+              description={description}
+              setDescription={setDescription}
+              cueWindow={cueWindow}
+              setCueWindow={setCueWindow}
+              saved={saved}
+              itemTerm={itemTerm}
+              itemPlural={itemPlural}
+              mode={mode}
+              chunkChoice={chunkChoice}
+              setRecitationChunkSize={setRecitationChunkSize}
+              chunkLabel={chunkLabel}
+              generateLabelCards={generateLabelCards}
+              setGenerateLabelCards={setGenerateLabelCards}
+            />
+          </SheetFold>
+          <SheetFold
+            title="Preview"
+            summary={cardCount}
+            open={previewOpen}
+            onToggle={() => setPreviewOpen((open) => !open)}
+          >
+            <SequencePreview preview={preview} itemPlural={itemPlural} />
+          </SheetFold>
         </div>
       </div>
+
+      <EditorFoot label="Sequence editor actions" error={saveError} tally={cardCount}>
+        <Button
+          ref={saveRef}
+          variant="primary"
+          size="lg"
+          data-lead=""
+          onClick={handleSave}
+          disabled={!editable || saving}
+        >
+          {editing ? 'Save changes' : 'Add sequence'}
+        </Button>
+        <Button variant="ghost" size="lg" onClick={leaveGuard.requestLeave} disabled={saving}>
+          Cancel
+        </Button>
+      </EditorFoot>
     </div>
   );
 }

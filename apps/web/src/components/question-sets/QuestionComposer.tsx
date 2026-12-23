@@ -197,7 +197,7 @@ export function QuestionComposer({
     move,
   });
   return (
-    <div className="qs-composer-sheet rounded-3xl bg-surface card-surface" ref={root}>
+    <div className="qs-composer-sheet" ref={root}>
       <div className="qs-composer-captions font-display text-xs text-ink-faint" aria-hidden="true">
         <span />
         <span>Question</span>

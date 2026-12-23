@@ -465,6 +465,57 @@ export function QuestionsPage() {
       {canAuthor && (
         <CourseFoot
           hidden={selection.selectMode}
+          form={
+            <AnimatedDisclosure open={createOpen} className="w-full max-w-md">
+              <form
+                aria-label="New question set"
+                className="grid gap-3 rounded-3xl bg-surface p-4 card-surface"
+                onSubmit={(event) => {
+                  event.preventDefault();
+                  void create();
+                }}
+                onKeyDown={(event) => {
+                  if (event.key !== 'Escape') return;
+                  event.preventDefault();
+                  closeCreate();
+                }}
+              >
+                <Field label="Name">
+                  <Input
+                    autoFocus
+                    value={name}
+                    onChange={(event) => setName(event.target.value)}
+                    placeholder="e.g. Cell biology practice"
+                    disabled={creating}
+                  />
+                </Field>
+                <Field label="Question form">
+                  <select
+                    className={inputClassName}
+                    value={generated ? 'generated' : 'fixed'}
+                    disabled={creating}
+                    onChange={(event) => setGenerated(event.target.value === 'generated')}
+                  >
+                    <option value="fixed">Fixed questions</option>
+                    <option value="generated">Generated family</option>
+                  </select>
+                </Field>
+                <div className="flex gap-2">
+                  <Button
+                    type="submit"
+                    variant="primary"
+                    aria-busy={creating}
+                    disabled={creating || !name.trim()}
+                  >
+                    Create
+                  </Button>
+                  <Button variant="ghost" type="button" disabled={creating} onClick={closeCreate}>
+                    Cancel
+                  </Button>
+                </div>
+              </form>
+            </AnimatedDisclosure>
+          }
           more={
             !createOpen &&
             author &&
@@ -482,63 +533,14 @@ export function QuestionsPage() {
           {!createOpen && (
             <Button
               ref={createButton}
-              variant="primary"
+              variant={data.sets.length > 0 ? 'secondary' : 'primary'}
               size="lg"
-              className="w-full max-w-md"
+              className="foot-main"
               onClick={() => void openCreate()}
             >
               New question set
             </Button>
           )}
-          <AnimatedDisclosure open={createOpen} className="w-full max-w-md">
-            <form
-              aria-label="New question set"
-              className="grid gap-3 rounded-3xl bg-surface p-4 card-surface"
-              onSubmit={(event) => {
-                event.preventDefault();
-                void create();
-              }}
-              onKeyDown={(event) => {
-                if (event.key !== 'Escape') return;
-                event.preventDefault();
-                closeCreate();
-              }}
-            >
-              <Field label="Name">
-                <Input
-                  autoFocus
-                  value={name}
-                  onChange={(event) => setName(event.target.value)}
-                  placeholder="e.g. Cell biology practice"
-                  disabled={creating}
-                />
-              </Field>
-              <Field label="Question form">
-                <select
-                  className={inputClassName}
-                  value={generated ? 'generated' : 'fixed'}
-                  disabled={creating}
-                  onChange={(event) => setGenerated(event.target.value === 'generated')}
-                >
-                  <option value="fixed">Fixed questions</option>
-                  <option value="generated">Generated family</option>
-                </select>
-              </Field>
-              <div className="flex gap-2">
-                <Button
-                  type="submit"
-                  variant="primary"
-                  aria-busy={creating}
-                  disabled={creating || !name.trim()}
-                >
-                  Create
-                </Button>
-                <Button variant="ghost" type="button" disabled={creating} onClick={closeCreate}>
-                  Cancel
-                </Button>
-              </div>
-            </form>
-          </AnimatedDisclosure>
         </CourseFoot>
       )}
     </div>

@@ -5,19 +5,36 @@ import { MarkdownEditor } from '../../components/markdown/MarkdownEditor';
 import { NumericAnswerEditor } from '../../components/items/NumericAnswerEditor';
 import { MarkSchemeEditor } from '../../components/items/MarkSchemeEditor';
 import { TagInput } from '../../components/ui/TagInput';
-import { ContentDisclosure } from '../../components/ui/ContentDisclosure';
 import { Select } from '../../components/ui/Select';
+import { Toggle } from '../../components/ui/Toggle';
 import { CheckIcon } from '../../components/ui/icons';
 import { cn } from '../../components/ui/cn';
 import { scaledSpring } from '../../components/ui/motion';
 import { useToast } from '../../components/ui/Toast';
 import { buildMarkSchemeDraftPrompt } from '../../items/prompts';
-import type { PreviewSide } from '../../components/cards/CardPreview';
 import type { CardEditorDraft } from './useCardEditorDraft';
 import type { CardEditorFocus } from './useCardEditorFocus';
 import type { CardEditorSave } from './useCardEditorSave';
 
-const CARD_SURFACE = 'card-surface';
+/** Pops onto the sheet's corner as a card is saved; the status text says it aloud. */
+function SavedTick({ shown, m }: { shown: boolean; m: number }) {
+  return (
+    <AnimatePresence>
+      {shown && (
+        <motion.span
+          aria-hidden="true"
+          initial={m > 0 ? { scale: 0, rotate: -20, opacity: 0 } : false}
+          animate={{ scale: 1, rotate: 0, opacity: 1 }}
+          exit={m > 0 ? { scale: 0.6, opacity: 0 } : undefined}
+          transition={scaledSpring(m, 520, 16)}
+          className="pointer-events-none absolute -right-2 -top-3 z-10 grid h-10 w-10 place-items-center rounded-full bg-positive text-paper"
+        >
+          <CheckIcon width={20} height={20} strokeWidth={1.6} />
+        </motion.span>
+      )}
+    </AnimatePresence>
+  );
+}
 
 export function CardAuthoringFields({
   draft,
@@ -25,7 +42,6 @@ export function CardAuthoringFields({
   save,
   editing,
   courseId,
-  previewSide,
   tagSuggestions,
   m,
 }: {
@@ -34,7 +50,6 @@ export function CardAuthoringFields({
   save: CardEditorSave;
   editing: boolean;
   courseId: string | undefined;
-  previewSide: PreviewSide;
   tagSuggestions: string[];
   m: number;
 }) {
@@ -97,17 +112,15 @@ export function CardAuthoringFields({
   }
 
   return (
-    <section
-      aria-label="Card content"
-      className={`flex min-w-0 flex-col gap-5 rounded-3xl bg-surface p-5 md:p-7 lg:col-span-3 ${CARD_SURFACE}`}
-    >
+    <section aria-label="Card content" className="sheet">
+      <SavedTick shown={save.showSaved} m={m} />
       <AnimatePresence initial={false}>
         <motion.div
           key={formKind}
           initial={m > 0 ? { opacity: 0, x: 16 * formDirection } : false}
           animate={{ opacity: 1, x: 0 }}
           transition={scaledSpring(m, 380, 38)}
-          className="flex flex-col gap-5"
+          className="sheet-rows"
         >
           {isCloze ? (
             <>
@@ -118,24 +131,23 @@ export function CardAuthoringFields({
                 )}
               >
                 <MarkdownEditor
-                  compactToolbar
-                  hidePreview
+                  inline
                   key={`cloze-${formKey}`}
                   inputRef={frontRef}
                   autoFocus={!editing}
-                  label="Text (use the Cloze button to hide answers)"
+                  label="Text"
                   value={front}
                   onChange={(value) => modifyDraftField(setFront, value)}
                   minRows={8}
                   allowCloze
-                  clozePreview={previewSide === 'back' ? 'back' : 'front'}
+                  clozePreview="front"
                   placeholder="The chemical symbol for water is {{c1::H2O}}."
                   onError={(m) => notify(m, 'negative')}
                   onTabForward={focusSaveButton}
                 />
               </div>
               {!clozeValid && front.trim().length > 0 && (
-                <p className="text-sm text-negative">
+                <p className="sheet-pad text-sm text-negative">
                   Add at least one cloze deletion using the Cloze button, e.g.{' '}
                   <code className="font-mono">{'{{c1::answer}}'}</code>.
                 </p>
@@ -164,8 +176,7 @@ export function CardAuthoringFields({
             <>
               <div key="front" className={cn(shakeField === 'front' ? 'shake-field' : '')}>
                 <MarkdownEditor
-                  compactToolbar
-                  hidePreview
+                  inline
                   key={`structured-front-${formKey}`}
                   inputRef={frontRef}
                   autoFocus={!editing}
@@ -214,8 +225,7 @@ export function CardAuthoringFields({
             <>
               <div key="front" className={cn(shakeField === 'front' ? 'shake-field' : '')}>
                 <MarkdownEditor
-                  compactToolbar
-                  hidePreview
+                  inline
                   key={`front-${formKey}`}
                   inputRef={frontRef}
                   autoFocus={!editing}
@@ -230,8 +240,7 @@ export function CardAuthoringFields({
               </div>
               <div key="back" className={cn(shakeField === 'back' ? 'shake-field' : '')}>
                 <MarkdownEditor
-                  compactToolbar
-                  hidePreview
+                  inline
                   inputRef={backRef}
                   label="Back"
                   value={back}
@@ -248,110 +257,67 @@ export function CardAuthoringFields({
         </motion.div>
       </AnimatePresence>
 
-      {!isStructured && (
-        <div className="border-t border-line pt-5">
-          <CardAnswerModeField
-            courseId={courseId}
-            value={answerMode}
-            onChange={(value) => modifyDraftField(setAnswerMode, value)}
+      <div className="sheet-options">
+        <div className="sheet-tags">
+          <TagInput
+            tags={tags}
+            onChange={(nextTags) => {
+              setTags(nextTags);
+              setDraftDirty(true);
+            }}
+            suggestions={tagSuggestions}
+            placeholder="Add tags"
           />
         </div>
-      )}
-
-      <ContentDisclosure
-        label={
-          canReverse && alsoReverse
-            ? 'Card options (reverse on)'
-            : tags.length > 0
-              ? `Card options (${tags.length} ${tags.length === 1 ? 'tag' : 'tags'})`
-              : 'Card options'
-        }
-        defaultOpen={editing && tags.length > 0}
-        className="border-t border-line pt-2"
-      >
-        {/* Leave room for the extended hit areas of tag suggestions and the spelling switch. */}
-        <div className="flex flex-col gap-5 pt-3">
-          <div>
-            <div className="mb-2 text-sm text-ink-soft">Tags</div>
-            <TagInput
-              tags={tags}
-              onChange={(nextTags) => {
-                setTags(nextTags);
-                setDraftDirty(true);
-              }}
-              suggestions={tagSuggestions}
-              placeholder="Add tags"
-            />
-          </div>
-
-          {canConfigureSpelling && (
-            <label className="flex min-w-0 flex-col gap-2 text-sm font-semibold text-ink">
-              <span>Spelling</span>
-              <Select
-                className="w-full min-w-0"
-                value={
-                  requireCorrectSpelling === undefined ? 'inherit' : String(requireCorrectSpelling)
-                }
-                onChange={(event) => {
-                  const value = event.target.value;
-                  modifyDraftField(
-                    setRequireCorrectSpelling,
-                    value === 'inherit' ? undefined : value === 'true',
-                  );
-                }}
-              >
-                <option value="inherit">Lesson default</option>
-                <option value="true">Require correct spelling</option>
-                <option value="false">Allow spelling mistakes</option>
-              </Select>
-            </label>
-          )}
-
-          {canReverse && (
-            <div className="pb-1">
-              <motion.button
-                type="button"
-                onClick={() => {
-                  setAlsoReverse((v) => !v);
-                  setDraftDirty(true);
-                }}
-                data-press=""
-                whileTap={m > 0 ? { scale: 0.96 } : undefined}
-                aria-pressed={alsoReverse}
-                title="Also create a card testing the back side"
-                className={cn(
-                  'inline-flex min-h-11 items-center gap-2.5 rounded-full border px-3.5 py-2.5 text-sm transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent-ink active:bg-ink/10',
-                  alsoReverse
-                    ? 'border-accent/30 bg-accent-soft text-accent-ink'
-                    : 'border-line bg-surface text-ink hover:border-ink/40',
-                )}
-              >
-                <span
-                  className={cn(
-                    'grid h-4 w-4 shrink-0 place-items-center rounded-full transition-colors',
-                    alsoReverse ? 'bg-accent text-accent-fg' : 'bg-ink/15',
-                  )}
+        {(!isStructured || canConfigureSpelling || canReverse) && (
+          <div className="sheet-choices">
+            {!isStructured && (
+              <CardAnswerModeField
+                courseId={courseId}
+                value={answerMode}
+                onChange={(value) => modifyDraftField(setAnswerMode, value)}
+              />
+            )}
+            {canConfigureSpelling && (
+              <label className="sheet-choice">
+                <span>Spelling</span>
+                <Select
+                  value={
+                    requireCorrectSpelling === undefined
+                      ? 'inherit'
+                      : String(requireCorrectSpelling)
+                  }
+                  onChange={(event) => {
+                    const value = event.target.value;
+                    modifyDraftField(
+                      setRequireCorrectSpelling,
+                      value === 'inherit' ? undefined : value === 'true',
+                    );
+                  }}
                 >
-                  <AnimatePresence>
-                    {alsoReverse && (
-                      <motion.span
-                        initial={m > 0 ? { scale: 0, rotate: -25 } : false}
-                        animate={{ scale: 1, rotate: 0 }}
-                        exit={m > 0 ? { scale: 0 } : undefined}
-                        transition={scaledSpring(m, 600, 16)}
-                        className="inline-flex"
-                      >
-                        <CheckIcon width={11} height={11} />
-                      </motion.span>
-                    )}
-                  </AnimatePresence>
-                </span>
-                Also create reverse
-              </motion.button>
-            </div>
-          )}
-        </div>
-      </ContentDisclosure>
+                  <option value="inherit">Lesson default</option>
+                  <option value="true">Must be correct</option>
+                  <option value="false">Mistakes allowed</option>
+                </Select>
+              </label>
+            )}
+            {canReverse && (
+              <div className="sheet-choice">
+                <label htmlFor="also-reverse">Also create reverse</label>
+                <Toggle
+                  id="also-reverse"
+                  checked={alsoReverse}
+                  onChange={() => {
+                    setAlsoReverse((v) => !v);
+                    setDraftDirty(true);
+                  }}
+                  ariaLabel="Also create reverse"
+                />
+              </div>
+            )}
+          </div>
+        )}
+      </div>
     </section>
   );
 }

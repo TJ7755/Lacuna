@@ -2,13 +2,13 @@ import { useLiveQuery } from 'dexie-react-hooks';
 import { MissingRecord } from '../components/course/MissingRecord';
 import { useState } from 'react';
 import { useLocation, useNavigate, useParams } from 'react-router-dom';
-import { PillToggleGroup } from '../components/cards/PillToggleGroup';
+import { EditorFoot } from '../components/editor/EditorFoot';
+import { EditorHead } from '../components/editor/EditorHead';
+import { EditorKinds } from '../components/editor/EditorKinds';
 import { QuestionSetAttemptList } from '../components/question-sets/QuestionSetAttemptList';
 import { QuestionSetEvidencePanel } from '../components/question-sets/QuestionSetEvidencePanel';
 import { questionSetReturn } from '../questions/questionSetNavigation';
 import { Button, buttonClassName } from '../components/ui/Button';
-import { ArrowRightIcon } from '../components/ui/icons';
-import { SectionCard } from '../components/ui/SectionCard';
 import {
   QuestionSetLoading,
   QuestionSetUnavailable,
@@ -26,7 +26,6 @@ import { useCourse } from '../state/useCourseData';
 import { canEditLessons, resolveLessonViewMode } from '../course/lessonViewMode';
 import { MarkdownView } from '../components/markdown/MarkdownView';
 import '../components/question-sets/question-sets.css';
-import '../components/question-sets/question-composer.css';
 
 const MODE_OPTIONS = [
   { value: 'practice', label: 'Practice', description: 'Feedback after each question' },
@@ -51,32 +50,27 @@ export function QuestionSetOverview() {
     );
   if (content === undefined || course === undefined || !attempts) return <QuestionSetLoading />;
   const retainedAttempts = attempts.filter((attempt) => attempt.courseId === courseId);
-  const back = (
-    <Link className="qs-back" to={origin?.questionSetReturnTo ?? `/course/${courseId}/questions`}>
-      ← {origin?.questionSetReturnLabel ?? 'Question sets'}
-    </Link>
-  );
+  const back = {
+    backLabel: origin?.questionSetReturnLabel ?? 'Questions',
+    link: { to: origin?.questionSetReturnTo ?? `/course/${courseId}/questions` },
+  };
   if (!content && retainedAttempts.length)
     return (
-      <div className="qs-editor qs-composer">
-        {back}
-        <header className="qs-composer-header">
-          <div className="min-w-0">
-            <h1 className="font-display text-4xl font-semibold tracking-tight">
-              {retainedAttempts[0].receipt.title}
-            </h1>
-            <p className="mt-2 text-sm text-ink-soft">
-              This set was removed. Your saved attempts and their original questions are still
-              available below.
-            </p>
-          </div>
-        </header>
-        <SectionCard className="px-5 pb-6 pt-6 md:px-7 md:pt-7" aria-labelledby="attempts-heading">
-          <h2 id="attempts-heading" className="mb-3.5 font-display text-[22px]">
-            Attempts
-          </h2>
-          <QuestionSetAttemptList attempts={retainedAttempts} origin={origin} />
-        </SectionCard>
+      <div className="course-column course-body">
+        <EditorHead title={retainedAttempts[0].receipt.title} {...back} />
+        <div className="editor-body">
+          <p className="text-ink-soft">This set was removed. Your attempts are still here.</p>
+          <section className="sheet" aria-labelledby="attempts-heading">
+            <div>
+              <div className="sheet-line">
+                <h2 id="attempts-heading">Attempts</h2>
+              </div>
+              <div className="px-5 pb-3">
+                <QuestionSetAttemptList attempts={retainedAttempts} origin={origin} />
+              </div>
+            </div>
+          </section>
+        </div>
       </div>
     );
   if (!content || content.courseId !== courseId)
@@ -98,20 +92,13 @@ export function QuestionSetOverview() {
   // Attempts retain their original questions and marking. A later edit needs a fresh attempt.
   const previousVersion =
     unfinished && unfinished.receipt.contentRevisionId !== content.contentRevisionId;
+  const resuming = unfinished && !previousVersion;
   const marks = questionSetMarks(content);
   const openAttempt = (id: string) =>
     navigate(`/course/${courseId}/question-sets/${setId}/attempts/${id}`, { state: origin });
   return (
-    <div className="qs-editor qs-composer">
-      {back}
-      <header className="qs-composer-header">
-        <div className="min-w-0">
-          <h1 className="font-display text-4xl font-semibold tracking-tight">{content.title}</h1>
-          <p className="mt-2 text-sm text-ink-faint">
-            {content.questions.length} {content.questions.length === 1 ? 'question' : 'questions'},{' '}
-            {marks} {marks === 1 ? 'mark' : 'marks'}
-          </p>
-        </div>
+    <div className="course-column course-body">
+      <EditorHead title={content.title} data-tight {...back}>
         {canEditLessons(course) && resolveLessonViewMode(course) === 'edit' && !course.archived && (
           <Link
             className={buttonClassName('ghost', 'md')}
@@ -121,96 +108,40 @@ export function QuestionSetOverview() {
             Edit
           </Link>
         )}
-      </header>
-      <div className="mb-7 flex flex-wrap items-center justify-between gap-4">
-        <div className="flex flex-wrap items-center gap-x-4 gap-y-2">
-          {unfinished && !previousVersion ? (
-            <p className="text-sm text-ink-soft">
-              {unfinished.mode === 'paper' ? 'Paper attempt' : 'Practice attempt'}
-            </p>
-          ) : (
-            <PillToggleGroup
-              label="Attempt mode"
-              size="sm"
-              options={MODE_OPTIONS}
-              value={mode}
-              onChange={setMode}
-            />
-          )}
-        </div>
-        <div className="flex flex-wrap items-center gap-3">
-          {previousVersion && (
-            <Button
-              variant="ghost"
-              disabled={starting || course.archived}
-              onClick={() => void openAttempt(unfinished.id)}
-            >
-              Resume previous version
-            </Button>
-          )}
-          <Button
-            variant="primary"
-            size="lg"
-            hoverScale={false}
-            aria-busy={starting}
-            disabled={starting || course.archived}
-            onClick={() => {
-              if (unfinished && !previousVersion) {
-                void openAttempt(unfinished.id);
-                return;
-              }
-              setStarting(true);
-              setError('');
-              void startQuestionSetAttempt(setId!, mode)
-                .then((attempt) => openAttempt(attempt.id))
-                .catch((cause) => {
-                  setError(
-                    cause instanceof Error ? cause.message : 'Could not start this attempt.',
-                  );
-                  setStarting(false);
-                });
-            }}
-          >
-            {previousVersion ? 'Start latest version' : unfinished ? 'Resume' : 'Start'}
-            <ArrowRightIcon aria-hidden="true" />
-          </Button>
-        </div>
-      </div>
-      {error && (
-        <p className="qs-error" role="alert">
-          {error}
-        </p>
-      )}
-      <div className="flex flex-wrap items-start gap-6">
-        <div className="flex min-w-0 flex-[2_1_520px] flex-col gap-6">
-          <SectionCard
-            className="min-w-0 px-5 pb-3 pt-6 md:px-7 md:pt-7"
-            aria-labelledby="questions-heading"
-          >
-            <h2 id="questions-heading" className="mb-2 font-display text-[22px]">
-              Questions
-            </h2>
-            <ol className="m-0 list-none p-0">
+      </EditorHead>
+      <div className="editor-body">
+        {!resuming && (
+          <EditorKinds
+            label="Attempt mode"
+            semantics="pressed"
+            options={MODE_OPTIONS}
+            value={mode}
+            onChange={setMode}
+          />
+        )}
+        <section className="sheet" aria-labelledby="questions-heading">
+          <div>
+            <div className="sheet-line">
+              <h2 id="questions-heading">Questions</h2>
+              <span className="sheet-count pr-2">
+                {marks} {marks === 1 ? 'mark' : 'marks'}
+              </span>
+            </div>
+            <ol className="px-5 pb-3">
               {flattenQuestionSet(content).map((row) => {
                 const marks = nodeMarks(row.node);
                 return (
                   <li
                     key={row.id}
-                    className="flex min-w-0 items-center gap-3 px-0 py-3.5"
+                    className="flex min-w-0 items-baseline gap-3 py-2.5"
                     style={{ marginLeft: row.depth * 20 }}
                   >
-                    <span
-                      className={
-                        row.depth === 0
-                          ? 'w-9 shrink-0 text-center text-sm font-semibold text-ink-soft tabular-nums'
-                          : 'w-9 shrink-0 text-center text-sm text-ink-soft'
-                      }
-                    >
+                    <span className="w-8 shrink-0 text-sm text-ink-faint tabular-nums">
                       {row.label}
                     </span>
                     <MarkdownView
                       source={row.node.prompt}
-                      className={`qs-question-line min-w-0 flex-1 ${row.depth ? 'text-sm' : 'font-medium'}`}
+                      className="qs-question-line min-w-0 flex-1"
                     />
                     <span className="shrink-0 whitespace-nowrap text-sm text-ink-faint tabular-nums">
                       {marks} {marks === 1 ? 'mark' : 'marks'}
@@ -219,23 +150,67 @@ export function QuestionSetOverview() {
                 );
               })}
             </ol>
-          </SectionCard>
-        </div>
+          </div>
+        </section>
         {retainedAttempts.length > 0 && (
-          <aside className="flex min-w-0 flex-[1_1_300px] flex-col gap-4">
-            <SectionCard
-              className="flex flex-col gap-3.5 px-5 pb-6 pt-6 md:px-7 md:pt-7"
-              aria-labelledby="attempts-heading"
-            >
-              <h2 id="attempts-heading" className="font-display text-[22px]">
-                Attempts
-              </h2>
-              <QuestionSetAttemptList attempts={retainedAttempts} origin={origin} />
-              <QuestionSetEvidencePanel content={content} attempts={retainedAttempts} />
-            </SectionCard>
-          </aside>
+          <section className="sheet" aria-labelledby="attempts-heading">
+            <div>
+              <div className="sheet-line">
+                <h2 id="attempts-heading">Attempts</h2>
+              </div>
+              <div className="px-5 pb-4">
+                <QuestionSetAttemptList attempts={retainedAttempts} origin={origin} />
+                <QuestionSetEvidencePanel content={content} attempts={retainedAttempts} />
+              </div>
+            </div>
+          </section>
         )}
       </div>
+      <EditorFoot
+        label="Attempt this set"
+        error={error}
+        tally={
+          resuming
+            ? unfinished.mode === 'paper'
+              ? 'Paper attempt'
+              : 'Practice attempt'
+            : undefined
+        }
+      >
+        <Button
+          variant="primary"
+          size="lg"
+          data-lead
+          aria-busy={starting}
+          disabled={starting || course.archived}
+          onClick={() => {
+            if (resuming) {
+              void openAttempt(unfinished.id);
+              return;
+            }
+            setStarting(true);
+            setError('');
+            void startQuestionSetAttempt(setId!, mode)
+              .then((attempt) => openAttempt(attempt.id))
+              .catch((cause) => {
+                setError(cause instanceof Error ? cause.message : 'Could not start this attempt.');
+                setStarting(false);
+              });
+          }}
+        >
+          {previousVersion ? 'Start latest version' : unfinished ? 'Resume' : 'Start'}
+        </Button>
+        {previousVersion && (
+          <Button
+            variant="ghost"
+            size="lg"
+            disabled={starting || course.archived}
+            onClick={() => void openAttempt(unfinished.id)}
+          >
+            Resume previous version
+          </Button>
+        )}
+      </EditorFoot>
     </div>
   );
 }

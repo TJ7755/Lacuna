@@ -6,9 +6,9 @@ import { StructuredCardAnswer } from '../../components/items/StructuredCardAnswe
 import { MarkdownEditor } from '../../components/markdown/MarkdownEditor';
 import { MarkdownView } from '../../components/markdown/MarkdownView';
 import { Button } from '../../components/ui/Button';
-import { Field, Input } from '../../components/ui/Field';
+import { SheetName } from '../../components/editor/SheetName';
 import { MeasuredHeight } from '../../components/ui/MeasuredHeight';
-import { SectionCard } from '../../components/ui/SectionCard';
+import '../../components/editor/editor.css';
 import { StepSwap } from '../../components/ui/StepSwap';
 import { assetUrl } from '../../db/assets';
 import { resolveAssetUrl } from '../../db/assetCache';
@@ -130,7 +130,7 @@ export function MergeItemEditor({
     );
 
   return (
-    <SectionCard compact className="min-w-0 space-y-5 rounded-2xl! md:p-7">
+    <section className="sheet min-w-0 p-5 md:p-6 [&>*+*]:mt-5 [&>*]:border-0!">
       {sharedTitle && (
         <div className="text-xl font-semibold leading-snug text-ink">
           {note ? (
@@ -249,15 +249,15 @@ export function MergeItemEditor({
               <h2 className="mb-4 text-sm font-medium text-ink-soft">Result</h2>
               <StepSwap stepKey={edit ? 'edit' : 'preview'}>
                 {edit ? (
-                  <div className="space-y-4">
+                  <div className="sheet sheet-inset">
                     {note ? (
-                      <Field label="Note title">
-                        <Input
-                          autoFocus
-                          value={(result ?? incoming.content).title}
-                          onChange={(event) => withResult({ title: event.target.value })}
-                        />
-                      </Field>
+                      <SheetName
+                        id="merge-note-title"
+                        label="Note title"
+                        autoFocus
+                        value={(result ?? incoming.content).title}
+                        onChange={(title) => withResult({ title })}
+                      />
                     ) : (
                       <MarkdownEditor
                         label="Front"
@@ -266,8 +266,7 @@ export function MergeItemEditor({
                         onChange={(title) => withResult({ title })}
                         allowImages={false}
                         allowCloze={cloze}
-                        compactToolbar
-                        hidePreview
+                        inline
                         minRows={3}
                       />
                     )}
@@ -289,8 +288,7 @@ export function MergeItemEditor({
                         value={(result ?? incoming.content).body}
                         onChange={(body) => withResult({ body })}
                         allowImages={false}
-                        compactToolbar
-                        hidePreview
+                        inline
                         minRows={4}
                       />
                     )}
@@ -327,7 +325,7 @@ export function MergeItemEditor({
           ))}
         </MeasuredHeight>
       </div>
-    </SectionCard>
+    </section>
   );
 }
 

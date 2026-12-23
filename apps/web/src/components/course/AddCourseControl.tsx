@@ -45,6 +45,7 @@ export function AddCourseControl({
     <Menu
       label="Add"
       up={up}
+      quiet={up}
       align={up ? 'start' : 'end'}
       items={visible.map(({ kind, name, description, Icon }) => ({
         label: name,

@@ -28,7 +28,7 @@ describe('NumericAnswerEditor', () => {
     });
     expect(screen.queryByText(/Enter at least one valid/)).not.toBeInTheDocument();
 
-    fireEvent.click(screen.getAllByRole('button', { name: 'Remove answer' })[0]);
+    fireEvent.click(screen.getByRole('button', { name: 'Remove answer 1' }));
     expect(screen.getByRole('textbox', { name: 'Accepted answer 1' })).toHaveValue('0.75');
   });
 });

@@ -138,12 +138,16 @@ export function StagedItemEditor({ candidate, onApply, onCancel }: StagedItemEdi
       <MeasuredHeight>
         <StepSwap stepKey={kind}>
           {kind === 'numeric' ? (
-            <NumericAnswerEditor value={answer} onChange={setAnswer} />
+            <div className="sheet sheet-inset">
+              <NumericAnswerEditor value={answer} onChange={setAnswer} />
+            </div>
           ) : (
-            <>
-              <MarkSchemeEditor value={scheme} onChange={setScheme} />
+            <div className="space-y-5">
+              <div className="sheet sheet-inset">
+                <MarkSchemeEditor value={scheme} onChange={setScheme} />
+              </div>
               <FixtureEditor fixtures={fixtures} onChange={setFixtures} />
-            </>
+            </div>
           )}
         </StepSwap>
       </MeasuredHeight>

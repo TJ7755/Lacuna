@@ -95,6 +95,7 @@ export function TagInput({ tags, onChange, suggestions = [], placeholder }: TagI
             <button
               key={s}
               type="button"
+              onMouseDown={(event) => event.preventDefault()}
               onClick={() => addTag(s)}
               className="relative min-w-11 rounded-full border border-line px-2 py-0.5 text-xs text-ink-soft transition-colors before:absolute before:inset-x-0 before:-inset-y-3 before:content-[''] hover:border-accent hover:text-accent-ink active:border-accent active:text-accent-ink"
             >

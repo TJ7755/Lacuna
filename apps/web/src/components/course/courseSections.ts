@@ -48,6 +48,14 @@ export function ownsPageFrame(pathname: string): boolean {
 
 const LESSON_ROUTE = /^\/course\/([^/]+)\/lesson\/[^/]+(?:\/cards)?$/;
 
+const EDITOR_ROUTE =
+  /^\/course\/[^/]+\/(?:merge|updates|(?:lesson\/[^/]+\/)?(?:cards|sequence|occlusion|questions|question-sets)\/(?:new|[^/]+\/edit)|question-sets\/[^/]+)$/;
+
+/** Pages for making or changing one thing, with a heading of their own. */
+function isEditorRoute(pathname: string): boolean {
+  return EDITOR_ROUTE.test(pathname);
+}
+
 /**
  * The course whose name and sections head this page. The Study page draws its own, and the
  * editors have none.
@@ -59,7 +67,12 @@ export function headedCourseId(pathname: string): string | null {
 
 /** Pages with a column and a heading of their own, whatever they are about. */
 export function drawsOwnColumn(pathname: string): boolean {
-  return pathname === '/analytics' || pathname === '/settings' || headedCourseId(pathname) !== null;
+  return (
+    pathname === '/analytics' ||
+    pathname === '/settings' ||
+    isEditorRoute(pathname) ||
+    headedCourseId(pathname) !== null
+  );
 }
 
 const COURSE_ROOT = /^\/course\/([^/]+)/;

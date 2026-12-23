@@ -168,23 +168,20 @@ describe('OcclusionEditor', () => {
     expect(screen.queryByDisplayValue('Other course diagram')).not.toBeInTheDocument();
   });
 
-  it.each(['Cancel', 'Back to Cards'])(
-    'keeps unsaved work until %s is confirmed',
-    async (action) => {
-      mockCourse = course;
-      renderNew();
-      const name = screen.getByRole('textbox', { name: 'Name' });
-      fireEvent.change(name, { target: { value: 'Plant cell' } });
-      const target = screen.getByRole(action === 'Cancel' ? 'button' : 'link', { name: action });
-      fireEvent.click(target);
-      expect(screen.getByRole('dialog', { name: 'Discard changes?' })).toBeInTheDocument();
-      fireEvent.click(screen.getByRole('button', { name: 'Keep editing' }));
-      expect(name).toHaveValue('Plant cell');
-      fireEvent.click(target);
-      fireEvent.click(screen.getByRole('button', { name: 'Discard changes' }));
-      await screen.findByText('Cards');
-    },
-  );
+  it.each(['Cancel', 'Cards'])('keeps unsaved work until %s is confirmed', async (action) => {
+    mockCourse = course;
+    renderNew();
+    const name = screen.getByRole('textbox', { name: 'Name' });
+    fireEvent.change(name, { target: { value: 'Plant cell' } });
+    const target = screen.getByRole(action === 'Cancel' ? 'button' : 'link', { name: action });
+    fireEvent.click(target);
+    expect(screen.getByRole('dialog', { name: 'Discard changes?' })).toBeInTheDocument();
+    fireEvent.click(screen.getByRole('button', { name: 'Keep editing' }));
+    expect(name).toHaveValue('Plant cell');
+    fireEvent.click(target);
+    fireEvent.click(screen.getByRole('button', { name: 'Discard changes' }));
+    await screen.findByText('Cards');
+  });
 
   it.each(['button'])(
     'restores deleted regions and pairings with %s without losing later edits',
@@ -278,7 +275,7 @@ describe('OcclusionEditor', () => {
   it('offers one destination-aware Back link', () => {
     mockCourse = course;
     renderNew();
-    const back = screen.getByRole('link', { name: 'Back to Cards' });
+    const back = screen.getByRole('link', { name: 'Cards' });
     expectAppDestination(back, '/course/course-1/cards');
     expect(screen.getAllByRole('link')).toHaveLength(1);
     expect(screen.queryByRole('navigation')).not.toBeInTheDocument();
@@ -318,17 +315,14 @@ describe('OcclusionEditor', () => {
     const { container } = renderNew();
     await uploadDiagram();
 
-    expect(screen.getByText('0 cards will be generated')).toBeInTheDocument();
+    expect(screen.getByText('0 cards')).toBeInTheDocument();
 
     drawBox(container, [40, 30], [200, 180]);
-    expect(screen.getByText('1 card will be generated')).toBeInTheDocument();
+    expect(screen.getByText('1 card')).toBeInTheDocument();
 
     fireEvent.click(screen.getByRole('button', { name: 'Draw feature' }));
     drawBox(container, [250, 30], [350, 130]);
-    expect(screen.getByText('2 cards will be generated')).toBeInTheDocument();
-    expect(
-      screen.getByText('1 label, 1 feature — read-only in the card editor'),
-    ).toBeInTheDocument();
+    expect(screen.getByText('2 cards')).toBeInTheDocument();
   });
 
   it('draws a label and a feature region, pairs them, and saves the expected shape', async () => {
@@ -465,11 +459,11 @@ describe('OcclusionEditor', () => {
     renderEdit();
     await screen.findByRole('img');
 
-    fireEvent.click(screen.getByText('Delete occlusion'));
+    fireEvent.click(screen.getByRole('button', { name: 'Delete occlusion' }));
     expect(snapshotOcclusion).not.toHaveBeenCalled();
 
     await act(async () => {
-      fireEvent.click(screen.getByText('Delete occlusion'));
+      fireEvent.click(screen.getByRole('button', { name: 'Delete occlusion' }));
       await vi.waitFor(() => expect(snapshotOcclusion).toHaveBeenCalledWith('occ-1'));
       await Promise.resolve(snapshotOcclusion.mock.results[0]?.value);
       await vi.waitFor(() => expect(deleteOcclusion).toHaveBeenCalledWith('occ-1'));

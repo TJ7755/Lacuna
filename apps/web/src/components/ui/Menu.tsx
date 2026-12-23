@@ -49,6 +49,8 @@ interface MenuProps {
   className?: string;
   /** Optional fixed trigger width for compact icon-only controls. */
   triggerWidth?: number;
+  /** Unframed until opened, beside other ghost buttons. */
+  quiet?: boolean;
   handle?: Ref<MenuHandle>;
   triggerTabIndex?: number;
 }
@@ -69,6 +71,7 @@ export function Menu({
   size = 'sm',
   className,
   triggerWidth,
+  quiet = Boolean(triggerWidth),
   handle,
   triggerTabIndex,
 }: MenuProps) {
@@ -264,9 +267,9 @@ export function Menu({
           'absolute overflow-hidden border',
           up ? 'bottom-0' : 'top-0',
           // An icon-only trigger repeats down lists, so it stays unframed until opened.
-          triggerWidth && !open ? 'bg-transparent hover:bg-ink/5' : 'bg-surface-raised',
+          quiet && !open ? 'bg-transparent hover:bg-ink/5' : 'bg-surface-raised',
           align === 'end' ? 'right-0' : 'left-0',
-          open ? 'card-surface' : triggerWidth ? 'border-transparent' : 'border-line-strong',
+          open ? 'card-surface' : quiet ? 'border-transparent' : 'border-line-strong',
         )}
       >
         <motion.button

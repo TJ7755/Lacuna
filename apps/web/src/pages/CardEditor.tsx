@@ -1,10 +1,8 @@
 import { NavigationGuard, type NavigationGuardHandle } from '../components/ui/NavigationGuard';
 import { MissingRecord } from '../components/course/MissingRecord';
-import { COURSE_PAGE_FRAME } from '../components/course/coursePageLayout';
 import { PageLoading } from '../components/ui/PageLoadingBoundary';
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { useLocation, useNavigate, useParams } from 'react-router-dom';
-import { AppLink as Link } from '../components/ui/AppLink';
 import { AnimatePresence, m as motion } from 'motion/react';
 import { useCard } from '../state/useData';
 import {
@@ -19,12 +17,10 @@ import {
 } from '../state/useCourseData';
 import { Button } from '../components/ui/Button';
 import { CardTypePicker } from '../components/cards/CardTypePicker';
+import { CardEditorActions } from '../components/cards/CardEditorActions';
+import { EditorHead } from '../components/editor/EditorHead';
 import { CardSources } from '../components/cards/CardSources';
-import type { PreviewSide } from '../components/cards/CardPreview';
-import { riseIn } from '../components/course/riseIn';
 import { checkDuplicate } from '../db/cardRepository';
-import { ChevronLeftIcon, TrashIcon } from '../components/ui/icons';
-import { cn } from '../components/ui/cn';
 import { useMotionSpeed, speedMultiplier } from '../state/motionSpeed';
 import { useIsTouchMode } from '../state/inputMode';
 import { draftKey } from '../utils/drafts';
@@ -34,14 +30,11 @@ import { useCardEditorDraft } from './cardEditor/useCardEditorDraft';
 import { useCardEditorSave } from './cardEditor/useCardEditorSave';
 import { useCardEditorFocus } from './cardEditor/useCardEditorFocus';
 import { CardAuthoringFields } from './cardEditor/CardAuthoringFields';
-import { CardAuthoringPreview } from './cardEditor/CardAuthoringPreview';
 import { GeneratedCardPreview } from './cardEditor/GeneratedCardPreview';
 
 /**
- * Full-page card composer for both creating and editing a card. Replaces the old
- * cramped modal with a spacious editing surface: a roomy Markdown editor with a live
- * preview and a sticky action bar. The route shape (.../cards/new vs .../cards/:id/edit)
- * decides the mode.
+ * Creating and editing a card: one sheet to write on, with the save actions beneath it.
+ * The route shape (.../cards/new vs .../cards/:id/edit) decides the mode.
  */
 export function CardEditor() {
   const { cardId, courseId, lessonId } = useParams<{
@@ -100,7 +93,6 @@ export function CardEditor() {
   const deleteButton = useRef<HTMLButtonElement>(null);
   const leaveGuard = useRef<NavigationGuardHandle>(null);
   const requestLeave = () => leaveGuard.current?.requestLeave();
-  const [previewSide, setPreviewSide] = useState<PreviewSide>('front');
   const [duplicateWarning, setDuplicateWarning] = useState<Card | null>(null);
   const duplicateTimer = useRef<number | undefined>(undefined);
   const [motionSpeed] = useMotionSpeed();
@@ -210,7 +202,7 @@ export function CardEditor() {
 
   return (
     <div
-      className={cn(COURSE_PAGE_FRAME, 'pt-8', isTouchMode ? 'pb-40' : 'pb-10')}
+      className="course-column course-body"
       onKeyDown={(e) => {
         if (e.defaultPrevented || e.nativeEvent.isComposing || e.nativeEvent.keyCode === 229)
           return;
@@ -234,68 +226,82 @@ export function CardEditor() {
         onConfirm={draft.clearSavedDraft}
         onExplicitLeave={returnTo.goBack}
       />
-      <div className="flex flex-col gap-6">
-        <motion.header
-          {...riseIn(0, m)}
-          className="flex flex-col gap-2"
-          onKeyDown={(event) => {
-            if (event.altKey || event.ctrlKey || event.metaKey || event.shiftKey) return;
-            const remove = deleteButton.current;
-            if (!remove || remove.disabled) return;
-            if (event.key === 'ArrowRight' && event.target === backLink.current) {
-              event.preventDefault();
-              remove.focus();
-            } else if (event.key === 'ArrowLeft' && event.target === remove) {
-              event.preventDefault();
-              backLink.current?.focus();
-            }
-          }}
-        >
-          <Link
-            {...returnTo.linkProps}
-            ref={backLink}
-            onClick={(event) => {
-              if (
-                event.button !== 0 ||
-                event.metaKey ||
-                event.ctrlKey ||
-                event.shiftKey ||
-                event.altKey
-              )
-                return;
-              event.preventDefault();
-              requestLeave();
-            }}
-            className="inline-flex min-h-11 items-center gap-1.5 self-start text-sm text-ink-soft transition-colors hover:text-ink focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent-ink"
+      <EditorHead
+        title={editing ? 'Edit card' : 'New card'}
+        backLabel={backLabel ?? 'Back'}
+        linkRef={backLink}
+        link={{
+          ...returnTo.linkProps,
+          onClick: (event) => {
+            if (
+              event.button !== 0 ||
+              event.metaKey ||
+              event.ctrlKey ||
+              event.shiftKey ||
+              event.altKey
+            )
+              return;
+            event.preventDefault();
+            requestLeave();
+          },
+        }}
+        onKeyDown={(event) => {
+          if (event.altKey || event.ctrlKey || event.metaKey || event.shiftKey) return;
+          const remove = deleteButton.current;
+          if (!remove || remove.disabled) return;
+          if (event.key === 'ArrowRight' && event.target === backLink.current) {
+            event.preventDefault();
+            remove.focus();
+          } else if (event.key === 'ArrowLeft' && event.target === remove) {
+            event.preventDefault();
+            backLink.current?.focus();
+          }
+        }}
+      >
+        {save.handleDelete && (
+          <Button
+            ref={deleteButton}
+            variant="ghost"
+            size="sm"
+            tabIndex={-1}
+            aria-keyshortcuts="ArrowRight"
+            aria-label="Delete card"
+            className="hover:bg-negative/10 hover:text-negative"
+            disabled={save.saving || save.mediaBusy || draftPrompt}
+            onClick={save.handleDelete}
           >
-            <ChevronLeftIcon width={14} height={14} />
-            {backLabel ?? 'Back'}
-          </Link>
-          <div className="flex items-center justify-between gap-4">
-            <h1 className="font-display text-4xl font-semibold leading-[1.02] tracking-tight md:text-[44px]">
-              {editing ? 'Edit card' : 'New card'}
-            </h1>
-            {save.handleDelete && (
-              <Button
-                ref={deleteButton}
-                variant="ghost"
-                tabIndex={-1}
-                aria-keyshortcuts="ArrowRight"
-                className="hover:bg-negative/10 hover:text-negative"
-                disabled={save.saving || save.mediaBusy || draftPrompt}
-                onClick={save.handleDelete}
-              >
-                <TrashIcon width={16} height={16} />
-                Delete card
-              </Button>
-            )}
-          </div>
-          {/* Announces a save to assistive technology; the sighted cue is the tick on the preview. */}
-          <span role="status" className="sr-only">
-            {showSaved ? 'Saved' : ''}
-          </span>
-        </motion.header>
+            Delete
+          </Button>
+        )}
+        {!editing &&
+          !draftPrompt &&
+          (lessonMode
+            ? lesson &&
+              lessonCards && (
+                <CardSources
+                  courseId={courseId!}
+                  lessonId={lesson.id}
+                  targetName={lesson.name}
+                  lessonCards={lessonCards}
+                  schedulingUnitId={lessonDeck?.id}
+                  onAdded={() => leaveForm(returnTo.goBack)}
+                />
+              )
+            : course && (
+                <CardSources
+                  courseId={course.id}
+                  targetName={course.name}
+                  schedulingUnitId={bankDeck?.id}
+                  onAdded={() => leaveForm(returnTo.goBack)}
+                />
+              ))}
+      </EditorHead>
+      {/* Announces a save to assistive technology; the sighted cue is the tick on the sheet. */}
+      <span role="status" className="sr-only">
+        {showSaved ? 'Saved' : ''}
+      </span>
 
+      <div className="editor-body">
         <AnimatePresence>
           {draftPrompt && (
             <motion.div
@@ -303,12 +309,10 @@ export function CardEditor() {
               animate={{ opacity: 1 }}
               exit={m > 0 ? { opacity: 0 } : undefined}
               transition={{ duration: 0.18 * m, ease: [0.16, 1, 0.3, 1] }}
-              className="flex flex-wrap items-center gap-3 rounded-2xl bg-accent-soft px-4 py-3"
+              className="editor-note"
             >
-              <span className="text-sm text-accent-ink">
-                A saved draft from a previous session was found.
-              </span>
-              <div className="ml-auto flex items-center gap-1">
+              <span>A saved draft from a previous session was found.</span>
+              <div className="flex items-center gap-1">
                 <Button variant="ghost" size="sm" onClick={discardDraft}>
                   Discard
                 </Button>
@@ -327,17 +331,10 @@ export function CardEditor() {
               animate={{ opacity: 1 }}
               exit={m > 0 ? { opacity: 0 } : undefined}
               transition={{ duration: 0.18 * m, ease: [0.16, 1, 0.3, 1] }}
-              className="flex items-center gap-3 rounded-2xl bg-warning/10 px-4 py-3"
+              className="editor-note"
             >
-              <span className="text-sm text-warning-fg">
-                A card with identical content already exists in this course.
-              </span>
-              <Button
-                variant="ghost"
-                size="sm"
-                className="ml-auto"
-                onClick={() => setDuplicateWarning(null)}
-              >
+              <span>A card with identical content already exists in this course.</span>
+              <Button variant="ghost" size="sm" onClick={() => setDuplicateWarning(null)}>
                 Dismiss
               </Button>
             </motion.div>
@@ -350,66 +347,39 @@ export function CardEditor() {
           className="contents"
           aria-label="Card authoring"
         >
-          <motion.div {...riseIn(1, m)}>
-            <CardTypePicker
-              value={type}
-              onChange={draft.changeType}
-              onNewSequence={editing ? undefined : () => openOtherEditor('sequence')}
-              onNewOcclusion={editing ? undefined : () => openOtherEditor('occlusion')}
-              sources={
-                editing
-                  ? undefined
-                  : (revealed) =>
-                      lessonMode
-                        ? lesson &&
-                          lessonCards && (
-                            <CardSources
-                              courseId={courseId!}
-                              lessonId={lesson.id}
-                              targetName={lesson.name}
-                              lessonCards={lessonCards}
-                              schedulingUnitId={lessonDeck?.id}
-                              showLink={revealed}
-                              onAdded={() => leaveForm(returnTo.goBack)}
-                            />
-                          )
-                        : course && (
-                            <CardSources
-                              courseId={course.id}
-                              targetName={course.name}
-                              schedulingUnitId={bankDeck?.id}
-                              onAdded={() => leaveForm(returnTo.goBack)}
-                            />
-                          )
-              }
-            />
-          </motion.div>
-
-          <motion.div {...riseIn(2, m)} className="grid items-start gap-6 lg:grid-cols-5">
-            <CardAuthoringFields
-              draft={draft}
-              focus={focus}
-              save={save}
-              editing={editing}
-              courseId={courseId}
-              previewSide={previewSide}
-              tagSuggestions={tagSuggestions}
-              m={m}
-            />
-
-            <CardAuthoringPreview
-              draft={draft}
-              focus={focus}
-              save={save}
-              editing={editing}
-              previewSide={previewSide}
-              setPreviewSide={setPreviewSide}
-              isTouchMode={isTouchMode}
-              onCancel={requestLeave}
-            />
-          </motion.div>
+          <CardTypePicker
+            value={type}
+            onChange={draft.changeType}
+            onNewSequence={editing ? undefined : () => openOtherEditor('sequence')}
+            onNewOcclusion={editing ? undefined : () => openOtherEditor('occlusion')}
+          />
+          <CardAuthoringFields
+            draft={draft}
+            focus={focus}
+            save={save}
+            editing={editing}
+            courseId={courseId}
+            tagSuggestions={tagSuggestions}
+            m={m}
+          />
         </fieldset>
       </div>
+      <fieldset
+        disabled={save.saving || draftPrompt}
+        inert={save.saving || draftPrompt}
+        className="contents"
+      >
+        <CardEditorActions
+          editing={editing}
+          canSave={save.canSave && !save.saving}
+          addedCount={save.addedCount}
+          isTouchMode={isTouchMode}
+          onCancel={requestLeave}
+          onSave={(andAnother) => void handleSave(andAnother)}
+          saveAddRef={focus.saveAddRef}
+          saveRef={focus.saveRef}
+        />
+      </fieldset>
     </div>
   );
 }

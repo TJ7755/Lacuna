@@ -3,8 +3,9 @@ import { Button } from '../ui/Button';
 import type { NumericAnswerSpec } from '@lacuna/core/db/types';
 import { numericAnswerSpecIsValid } from '../../items/numericAnswerSpec';
 import { MathsAnswerInput } from './MathsAnswerInput';
-import { cn } from '../ui/cn';
-import { fieldLabelClassName, inputFrameClassName } from '../ui/Field';
+import { CloseIcon, PlusIcon } from '../ui/icons';
+import '../editor/editor.css';
+import { inputFrameClassName } from '../ui/Field';
 import { PillToggleGroup } from '../cards/PillToggleGroup';
 import { StepSwap } from '../ui/StepSwap';
 import { MeasuredHeight } from '../ui/MeasuredHeight';
@@ -91,20 +92,12 @@ export function NumericAnswerEditor({
     onChange({ ...value, values });
   };
 
+  const typed = value.kind === 'matches-one-of' ? value.values.some(Boolean) : Boolean(value.value);
+
   return (
-    <section
-      className={cn(
-        'rounded-3xl border bg-surface p-5 md:p-6',
-        invalid ? 'border-negative' : 'border-line',
-      )}
-      aria-labelledby="numeric-answer-heading"
-    >
-      <div className="mb-4 flex flex-wrap items-end justify-between gap-3">
-        <div>
-          <h2 id="numeric-answer-heading" className={fieldLabelClassName}>
-            Accepted answer
-          </h2>
-        </div>
+    <section data-answer-editor="" aria-labelledby="numeric-answer-heading">
+      <div className="sheet-line">
+        <h2 id="numeric-answer-heading">Answer</h2>
         <PillToggleGroup
           label="Answer check"
           options={ANSWER_KINDS}
@@ -117,10 +110,11 @@ export function NumericAnswerEditor({
       <MeasuredHeight>
         <StepSwap stepKey={value.kind}>
           {value.kind === 'matches-one-of' ? (
-            <div className="space-y-4">
+            <>
               {value.values.map((candidate, index) => (
-                <div key={index} className="relative">
+                <div key={index} className="sheet-answer">
                   <MathsAnswerInput
+                    inline
                     ref={alternativeRefs[index]}
                     onTabForward={onTabForward}
                     onTabBackward={onTabBackward}
@@ -131,34 +125,35 @@ export function NumericAnswerEditor({
                   {value.values.length > 1 && (
                     <Button
                       type="button"
-                      variant="danger"
+                      variant="ghost"
                       size="sm"
+                      aria-label={`Remove answer ${index + 1}`}
                       onClick={() =>
                         onChange({ ...value, values: value.values.filter((_, i) => i !== index) })
                       }
-                      className="mt-2"
                     >
-                      Remove answer
+                      <CloseIcon width={14} height={14} />
                     </Button>
                   )}
                 </div>
               ))}
-              <Button
-                type="button"
-                variant="secondary"
-                onClick={() => onChange({ ...value, values: [...value.values, ''] })}
-              >
-                Add accepted answer
-              </Button>
-            </div>
+              <div className="sheet-add">
+                <Button
+                  type="button"
+                  variant="ghost"
+                  size="sm"
+                  aria-label="Add accepted answer"
+                  onClick={() => onChange({ ...value, values: [...value.values, ''] })}
+                >
+                  <PlusIcon width={14} height={14} />
+                  Add answer
+                </Button>
+              </div>
+            </>
           ) : (
-            <div
-              className={cn(
-                value.kind === 'within' &&
-                  'grid grid-cols-1 gap-4 md:grid-cols-[minmax(0,1fr)_9rem]',
-              )}
-            >
+            <div className="sheet-answer">
               <MathsAnswerInput
+                inline
                 ref={value.kind === 'exact' ? exactRef : withinRef}
                 onTabForward={onTabForward}
                 onTabBackward={onTabBackward}
@@ -167,8 +162,8 @@ export function NumericAnswerEditor({
                 onChange={(next) => onChange({ ...value, value: next })}
               />
               {value.kind === 'within' && (
-                <label className="block">
-                  <span className={`${fieldLabelClassName} mb-2`}>Plus or minus</span>
+                <label className="sheet-choice">
+                  <span>Plus or minus</span>
                   <input
                     ref={toleranceRef}
                     type="number"
@@ -180,7 +175,7 @@ export function NumericAnswerEditor({
                       const raw = event.target.value;
                       onChange({ ...value, tolerance: raw === '' ? Number.NaN : Number(raw) });
                     }}
-                    className={`${inputFrameClassName} min-h-11 w-full font-mono text-base`}
+                    className={`${inputFrameClassName} min-h-11 w-24 text-base`}
                   />
                 </label>
               )}
@@ -189,10 +184,8 @@ export function NumericAnswerEditor({
         </StepSwap>
       </MeasuredHeight>
 
-      {!numericAnswerSpecIsValid(value) && (
-        <p className="mt-3 text-sm text-negative">
-          Enter at least one valid numeric answer without variables.
-        </p>
+      {(invalid || typed) && !numericAnswerSpecIsValid(value) && (
+        <p className="sheet-fault">Enter at least one valid numeric answer without variables.</p>
       )}
     </section>
   );

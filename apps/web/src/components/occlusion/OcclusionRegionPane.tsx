@@ -1,13 +1,11 @@
 import { PillToggleGroup } from '../cards/PillToggleGroup';
 import { Select } from '../ui/Select';
-import { fieldLabelClassName, inputFrameClassName } from '../ui/Field';
 // Region list and detail pane for the occlusion editor (Task 10, D1 adapted —
 // the occlusion editor source): role chips, inline pairing, and a detail pane for
 // role/answer text/back note. Region names default to "Box 1…n" (labels) and
 // "Region 1…n" (features) so the list stays navigable without typing.
 
 import { useLayoutEffect, useRef } from 'react';
-import { cn } from '../ui/cn';
 import { CloseIcon } from '../ui/icons';
 import type { OcclusionRegion } from '@lacuna/core/db/types';
 
@@ -65,36 +63,24 @@ export function OcclusionRegionPane({
   }, [regions, onEmptied]);
 
   return (
-    <div className="flex min-w-0 flex-col border-t border-line min-[760px]:border-l min-[760px]:border-t-0">
-      <div className="flex items-center justify-between border-b border-line px-5 py-4">
-        <h2 className="font-display text-lg text-ink">Regions</h2>
-        <span className="text-sm tabular-nums text-ink-soft">{regions.length}</span>
+    <div className="occlusion-regions">
+      <div className="sheet-line">
+        <h2>Regions</h2>
+        <span className="sheet-count">{regions.length || ''}</span>
       </div>
 
       {regions.length === 0 ? (
-        <p className="px-5 py-4 text-sm text-ink-faint">
-          Draw a box on the diagram to add a region.
-        </p>
+        <p className="sheet-empty">Draw a box on the diagram to add a region.</p>
       ) : (
-        <ul ref={listRef} className="flex max-h-56 flex-col gap-0.5 overflow-y-auto p-1.5">
+        <ul ref={listRef} className="occlusion-list">
           {regions.map((region, index) => {
             const name = names.get(region.id)!;
             const pairedName = region.pairedRegionId ? names.get(region.pairedRegionId) : undefined;
             const current = region.id === selectedRegionId;
             return (
-              <li key={region.id} className="flex items-center gap-1">
-                <button
-                  type="button"
-                  onClick={() => onSelect(region.id)}
-                  aria-current={current}
-                  className={cn(
-                    'flex min-w-0 flex-1 items-center gap-2 min-h-11 rounded-2xl px-3 py-2.5 text-left text-sm transition-colors',
-                    current
-                      ? 'bg-accent-soft text-accent-ink'
-                      : 'text-ink-soft hover:bg-ink/5 hover:text-ink',
-                  )}
-                >
-                  <span className="shrink-0 rounded-full bg-ink/5 px-2 py-1 text-xs text-ink-faint">
+              <li key={region.id}>
+                <button type="button" onClick={() => onSelect(region.id)} aria-current={current}>
+                  <span className="occlusion-role">
                     {region.role === 'label' ? 'Label' : 'Feature'}
                   </span>
                   <span className="min-w-0 flex-1 truncate">
@@ -120,30 +106,27 @@ export function OcclusionRegionPane({
         </ul>
       )}
 
-      {selected ? (
-        <div className="flex flex-col gap-3 border-t border-line p-5">
-          <div>
-            <p className={`${fieldLabelClassName} mb-2`}>Role</p>
-            <PillToggleGroup
-              label="Role"
-              value={selected.role}
-              onChange={(role) =>
-                onUpdate(
-                  selected.id,
-                  role === 'label' ? { role, pairedRegionId: undefined } : { role },
-                )
-              }
-              options={[
-                { value: 'label', label: 'Label box' },
-                { value: 'feature', label: 'Feature' },
-              ]}
-              size="sm"
-            />
-          </div>
+      {selected && (
+        <div className="occlusion-detail">
+          <PillToggleGroup
+            label="Role"
+            value={selected.role}
+            onChange={(role) =>
+              onUpdate(
+                selected.id,
+                role === 'label' ? { role, pairedRegionId: undefined } : { role },
+              )
+            }
+            options={[
+              { value: 'label', label: 'Label box' },
+              { value: 'feature', label: 'Feature' },
+            ]}
+            size="sm"
+          />
 
           {selected.role === 'feature' && (
-            <label className={`${fieldLabelClassName} flex flex-col gap-2`}>
-              <span className={fieldLabelClassName}>Paired label</span>
+            <label>
+              <span>Paired label</span>
               <Select
                 value={selected.pairedRegionId ?? ''}
                 onChange={(e) =>
@@ -161,38 +144,27 @@ export function OcclusionRegionPane({
           )}
 
           {(selected.role === 'label' || !selected.pairedRegionId) && (
-            <label className={`${fieldLabelClassName} flex flex-col gap-2`}>
-              <span className={fieldLabelClassName}>
-                Answer text <span className="text-ink-faint/70">(optional)</span>
-              </span>
+            <label>
+              <span>Answer</span>
               <input
                 type="text"
                 value={selected.answerText ?? ''}
                 onChange={(e) => onUpdate(selected.id, { answerText: e.target.value || undefined })}
-                placeholder="Only needed for typed mode"
-                className={`${inputFrameClassName} min-h-11 text-sm`}
+                placeholder="Only for typed answers"
               />
             </label>
           )}
 
-          <label className={`${fieldLabelClassName} flex flex-col gap-2`}>
-            <span className={fieldLabelClassName}>
-              Note on back <span className="text-ink-faint/70">(optional)</span>
-            </span>
+          <label>
+            <span>Note on back</span>
             <input
               type="text"
               value={selected.backNote ?? ''}
               onChange={(e) => onUpdate(selected.id, { backNote: e.target.value || undefined })}
-              className={`${inputFrameClassName} min-h-11 text-sm`}
+              placeholder="Optional"
             />
           </label>
         </div>
-      ) : (
-        regions.length > 0 && (
-          <p className="border-t border-line px-5 py-4 text-sm text-ink-faint">
-            Select a region to edit it.
-          </p>
-        )
       )}
     </div>
   );

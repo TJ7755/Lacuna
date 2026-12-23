@@ -1,6 +1,5 @@
 import { MarkdownView } from '../markdown/MarkdownView';
 import { Button } from '../ui/Button';
-import { SectionCard } from '../ui/SectionCard';
 import { MergeVersions } from './MergeVersions';
 import type { ReviewField, ReviewRowModel } from './mergeReviewRows';
 
@@ -21,7 +20,7 @@ export function MergeReviewRow({
   const content = sharedTitle ? row.fields.slice(1) : row.fields;
   const fields = content.filter((field) => field.state !== 'Unchanged' || field.markdown);
   return (
-    <SectionCard compact className="min-w-0 space-y-5 rounded-2xl! md:p-7">
+    <section className="sheet min-w-0 p-5 md:p-6 [&>*+*]:mt-5 [&>*]:border-0!">
       {sharedTitle && (
         <div className="text-xl font-semibold leading-snug text-ink">
           {first.markdown ? <MarkdownView source={first.before} enlargeImages /> : first.before}
@@ -52,7 +51,7 @@ export function MergeReviewRow({
           {incomingAction}
         </Button>
       </div>
-    </SectionCard>
+    </section>
   );
 }
 

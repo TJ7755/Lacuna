@@ -9,7 +9,6 @@ import { compileMarkScheme, serialiseMarkScheme } from '../../items/markSchemeCo
 import type { NumericAnswerSpec, ItemFixture } from '@lacuna/core/db/types';
 import { TagInput } from '../ui/TagInput';
 import { Button } from '../ui/Button';
-import { Toggle } from '../ui/Toggle';
 import { scaledSpring } from '../ui/motion';
 import { useToast } from '../ui/Toast';
 import { PillToggleGroup, type PillToggleOption } from './PillToggleGroup';
@@ -25,8 +24,8 @@ import { DialogHeader, DialogPanel } from '../ui/DialogPanel';
 /** The stored types this overlay can save, labelled as the full editor's picker labels them. */
 const CARD_TYPE_OPTIONS = [
   { value: 'front_back', label: 'Front / back' },
-  { value: 'cloze', label: 'Cloze deletion' },
-  { value: 'basic_reversed', label: 'Basic (reversed)' },
+  { value: 'cloze', label: 'Cloze' },
+  { value: 'basic_reversed', label: 'Reversed' },
 ] as const satisfies readonly PillToggleOption<CardType>[];
 
 interface CardEditOverlayProps {
@@ -63,7 +62,6 @@ export function CardEditOverlay({
   const [front, setFront] = useState(card.front);
   const [back, setBack] = useState(card.back);
   const [tags, setTags] = useState<string[]>(card.tags ?? []);
-  const [showBackCloze, setShowBackCloze] = useState(false);
   const [numericAnswer, setNumericAnswer] = useState<NumericAnswerSpec>(
     card.payload?.kind === 'numeric' ? card.payload.answer : { kind: 'exact', value: '' },
   );
@@ -240,15 +238,17 @@ export function CardEditOverlay({
       <fieldset
         disabled={saving}
         inert={saving}
-        className="flex min-w-0 flex-col gap-5 overflow-y-auto px-6 py-6"
+        className="sheet sheet-plain min-w-0 overflow-y-auto"
       >
         {!isStructured && (
-          <PillToggleGroup<CardType>
-            label="Card type"
-            options={CARD_TYPE_OPTIONS}
-            value={type}
-            onChange={changeType}
-          />
+          <div className="px-4 pb-1">
+            <PillToggleGroup<CardType>
+              label="Card type"
+              options={CARD_TYPE_OPTIONS}
+              value={type}
+              onChange={changeType}
+            />
+          </div>
         )}
 
         <AnimatePresence initial={false}>
@@ -257,17 +257,18 @@ export function CardEditOverlay({
             initial={m > 0 ? { opacity: 0, x: 16 * formDirection } : false}
             animate={{ opacity: 1, x: 0 }}
             transition={scaledSpring(m, 380, 38)}
-            className="flex flex-col gap-5"
+            className="sheet-rows"
           >
             {isStructured ? (
               <>
                 <MarkdownEditor
+                  inline
                   inputRef={frontRef}
                   autoFocus
                   label="Question"
                   value={front}
                   onChange={(value) => editDraft(setFront, value)}
-                  minRows={6}
+                  minRows={4}
                   onError={(message) => notify(message, 'negative')}
                 />
                 {isNumeric ? (
@@ -287,24 +288,20 @@ export function CardEditOverlay({
             ) : isCloze ? (
               <>
                 <MarkdownEditor
+                  inline
                   inputRef={frontRef}
                   autoFocus
-                  label="Text (use the Cloze button to hide answers)"
+                  label="Text"
                   value={front}
                   onChange={(value) => editDraft(setFront, value)}
-                  minRows={6}
+                  minRows={4}
                   allowCloze
-                  clozePreview={showBackCloze ? 'back' : 'front'}
+                  clozePreview="front"
                   placeholder="The chemical symbol for water is {{c1::H2O}}."
                   onError={(message) => notify(message, 'negative')}
                 />
-                <Toggle
-                  checked={showBackCloze}
-                  onChange={setShowBackCloze}
-                  label="Preview revealed answer"
-                />
                 {!clozeValid && front.trim().length > 0 && (
-                  <p className="text-sm text-negative">
+                  <p className="sheet-pad text-sm text-negative">
                     Add at least one cloze deletion using the Cloze button, e.g.{' '}
                     <code className="font-mono">{'{{c1::answer}}'}</code>.
                   </p>
@@ -313,22 +310,24 @@ export function CardEditOverlay({
             ) : (
               <>
                 <MarkdownEditor
+                  inline
                   inputRef={frontRef}
                   autoFocus
                   label="Front"
                   value={front}
                   onChange={(value) => editDraft(setFront, value)}
-                  minRows={6}
+                  minRows={4}
                   placeholder="Question or prompt"
                   onError={(message) => notify(message, 'negative')}
                   onTabForward={() => backRef.current?.focus()}
                 />
                 <MarkdownEditor
+                  inline
                   inputRef={backRef}
                   label="Back"
                   value={back}
                   onChange={(value) => editDraft(setBack, value)}
-                  minRows={6}
+                  minRows={4}
                   placeholder="Answer"
                   onError={(message) => notify(message, 'negative')}
                   onTabBackward={() => frontRef.current?.focus()}
@@ -338,9 +337,7 @@ export function CardEditOverlay({
           </motion.div>
         </AnimatePresence>
 
-        {/* Tags */}
-        <div>
-          <div className="mb-2 text-sm text-ink-soft">Tags</div>
+        <div className="sheet-options sheet-tags">
           <TagInput
             tags={tags}
             onChange={(value) => editDraft(setTags, value)}

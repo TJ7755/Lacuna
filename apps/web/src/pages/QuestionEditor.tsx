@@ -1,19 +1,15 @@
-import { AnimatePresence, m as motion } from 'motion/react';
 import { useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import { Navigate, useLocation, useNavigate, useParams } from 'react-router-dom';
 import { useLiveQuery } from 'dexie-react-hooks';
 import { db } from '../db/schema';
 import { loadDraft } from '../utils/drafts';
 import { MissingRecord } from '../components/course/MissingRecord';
-import { COURSE_PAGE_FRAME } from '../components/course/coursePageLayout';
+import { EditorFoot } from '../components/editor/EditorFoot';
+import { EditorHead } from '../components/editor/EditorHead';
+import { EditorKinds } from '../components/editor/EditorKinds';
 import { GeneratedQuestionConfiguration } from '../components/questions/GeneratedQuestionConfiguration';
-import {
-  QuestionMetadataFields,
-  questionLabelClass as labelClass,
-} from '../components/questions/QuestionMetadataFields';
-import { QuestionSegmented } from '../components/questions/QuestionSegmented';
+import { QuestionMetadataFields } from '../components/questions/QuestionMetadataFields';
 import { useCourseQuestionData, useQuestionRecord } from '../components/questions/useQuestionData';
-import { AppLink as Link } from '../components/ui/AppLink';
 import { Button } from '../components/ui/Button';
 import { ConfirmInlineSwap } from '../components/ui/ConfirmInline';
 import { PageLoading } from '../components/ui/PageLoadingBoundary';
@@ -22,8 +18,6 @@ import { StepSwap } from '../components/ui/StepSwap';
 import { TagInput } from '../components/ui/TagInput';
 import { useToast } from '../components/ui/Toast';
 import { Toggle } from '../components/ui/Toggle';
-import { ChevronLeftIcon, TrashIcon } from '../components/ui/icons';
-import { motionTransition } from '../components/ui/motion';
 import { canEditLessons } from '../course/lessonViewMode';
 import { useEditorKeys } from '../hooks/dialogKeys';
 import { compileMarkScheme } from '../items/markSchemeCompiler';
@@ -36,7 +30,6 @@ import {
   updateFixedQuestion,
   updateGeneratedQuestion,
 } from '../questions/repository';
-import { speedMultiplier, useMotionSpeed } from '../state/motionSpeed';
 import { useCourse, useLessons } from '../state/useCourseData';
 import { FixedQuestionFields } from './FixedQuestionFields';
 import {
@@ -138,8 +131,6 @@ function LegacyQuestionEditor({
     generatorConfig,
   } = draft.state;
   const [saving, setSaving] = useState(false);
-  const [motionSpeed] = useMotionSpeed();
-  const motionMultiplier = speedMultiplier(motionSpeed);
   const workingCompilation = useMemo(() => compileMarkScheme(workingSource), [workingSource]);
   const generator =
     record?.question.kind === 'generated'
@@ -355,7 +346,7 @@ function LegacyQuestionEditor({
       : 'Create Question';
 
   return (
-    <div className={`${COURSE_PAGE_FRAME} pb-10 pt-6 md:pt-8`} {...editorKeys}>
+    <div className="course-column course-body" {...editorKeys}>
       <NavigationGuard
         active={draft.shouldBlock}
         onAttempt={draft.flushDraft}
@@ -368,53 +359,65 @@ function LegacyQuestionEditor({
         leaveLabel={draft.storageFailed ? 'Discard changes' : 'Leave'}
         onConfirm={draft.storageFailed ? draft.finish : undefined}
       />
-      <Link
-        to={`/course/${courseId}/questions`}
-        className="mb-7 inline-flex min-h-11 items-center gap-1.5 text-sm text-ink-faint transition hover:text-ink"
+      <EditorHead
+        title={editing ? 'Edit question' : 'New question'}
+        backLabel="Questions"
+        link={{ to: `/course/${courseId}/questions` }}
       >
-        <ChevronLeftIcon width={16} height={16} />
-        Questions
-      </Link>
-
-      <header className="mb-8">
-        <h1 className="font-display text-4xl font-semibold tracking-tight md:text-[44px]">
-          {editing ? 'Edit Question' : 'Create a Question'}
-        </h1>
-      </header>
-
-      {draft.draftPrompt && (
-        <section
-          role="status"
-          className="mb-8 flex flex-col gap-4 rounded-3xl bg-accent-soft p-5 sm:flex-row sm:items-center sm:justify-between"
-        >
-          <p className="text-sm text-ink">A saved draft from a previous session was found.</p>
-          <div className="flex gap-2">
-            <Button type="button" variant="primary" onClick={draft.restoreDraft}>
-              Restore draft
-            </Button>
+        {editable && editing && !recoverAsCopy && (
+          <ConfirmInlineSwap
+            active={confirmingDelete}
+            message="Delete this Question definition? Its attempt evidence will be retained."
+            confirmLabel="Delete"
+            disabled={saving || draft.draftPrompt}
+            onConfirm={() => void remove()}
+            onCancel={() => setConfirmingDelete(false)}
+          >
             <Button
               type="button"
-              onClick={() => {
-                draft.discardDraft();
-                if (composerDestination) void navigate(composerDestination, { replace: true });
-              }}
+              variant="ghost"
+              size="sm"
+              className="hover:bg-negative/10 hover:text-negative"
+              disabled={saving || draft.draftPrompt}
+              onClick={() => setConfirmingDelete(true)}
             >
-              Discard draft
+              Delete
             </Button>
-          </div>
-        </section>
-      )}
+          </ConfirmInlineSwap>
+        )}
+      </EditorHead>
 
-      <fieldset
-        disabled={saving || draft.draftPrompt}
-        inert={saving || draft.draftPrompt}
-        className="min-w-0 space-y-8"
-      >
-        {!editing && (
-          <fieldset>
-            <legend className={labelClass}>Question form</legend>
-            <QuestionSegmented
+      <div className="editor-body">
+        {draft.draftPrompt && (
+          <section role="status" className="editor-note">
+            <p>A saved draft from a previous session was found.</p>
+            <div className="flex">
+              <Button
+                type="button"
+                variant="ghost"
+                size="sm"
+                onClick={() => {
+                  draft.discardDraft();
+                  if (composerDestination) void navigate(composerDestination, { replace: true });
+                }}
+              >
+                Discard draft
+              </Button>
+              <Button type="button" variant="secondary" size="sm" onClick={draft.restoreDraft}>
+                Restore draft
+              </Button>
+            </div>
+          </section>
+        )}
+        <fieldset
+          disabled={saving || draft.draftPrompt}
+          inert={saving || draft.draftPrompt}
+          className="editor-body min-w-0"
+        >
+          {!editing && (
+            <EditorKinds<typeof kind>
               label="Question form"
+              semantics="pressed"
               value={kind}
               onChange={(option) => draft.update({ kind: option })}
               options={[
@@ -422,126 +425,99 @@ function LegacyQuestionEditor({
                 { value: 'generated', label: 'Generated family' },
               ]}
             />
-          </fieldset>
-        )}
-
-        <StepSwap stepKey={kind} direction={kind === 'generated' ? 1 : -1} className="space-y-8">
-          {kind === 'fixed' ? (
-            <FixedQuestionFields
-              prompt={prompt}
-              explanation={explanation}
-              answerKind={answerKind}
-              numericAnswer={numericAnswer}
-              workingSource={workingSource}
-              workingFixtures={workingFixtures}
-              draft={draft}
-              notify={notify}
-              promptRef={promptRef}
-              answerRef={answerRef}
-              numericAnswerRef={numericAnswerRef}
-              explanationRef={explanationRef}
-              errors={errors}
-            />
-          ) : generator ? (
-            <GeneratedQuestionConfiguration
-              ref={configurationRef}
-              generator={generator}
-              configuration={generatorConfig}
-              onChange={(value) => draft.update({ generatorConfig: value })}
-              errors={attempted ? configurationErrors : undefined}
-            />
-          ) : null}
-        </StepSwap>
-
-        <QuestionMetadataFields
-          state={draft.state}
-          update={draft.update}
-          lessons={lessons}
-          concepts={data.concepts}
-          onAddConcept={() => void addConcept()}
-          editable={editable}
-          errors={errors}
-          nameRef={nameRef}
-          conceptRef={conceptRef}
-        />
-
-        <section>
-          <div className={labelClass}>Tags</div>
-          <TagInput
-            tags={tags}
-            onChange={(value) => draft.update({ tags: value })}
-            suggestions={tagSuggestions}
-            placeholder="Add tags…"
-          />
-        </section>
-        {editing && (
-          <Toggle
-            checked={suspended}
-            onChange={(suspended) => draft.update({ suspended })}
-            label="Suspend this Question"
-          />
-        )}
-      </fieldset>
-
-      <div className="pointer-events-none sticky bottom-0 z-20 -mx-[18px] mt-8 bg-gradient-to-t from-paper via-paper to-transparent px-[18px] pb-5 pt-12 min-[481px]:-mx-6 min-[481px]:px-6 md:-mx-10 md:px-10">
-        <div className="pointer-events-auto flex flex-wrap items-center justify-between gap-3">
-          {editable && editing && !recoverAsCopy ? (
-            <ConfirmInlineSwap
-              active={confirmingDelete}
-              message="Delete this Question definition? Its attempt evidence will be retained."
-              confirmLabel="Delete"
-              disabled={saving || draft.draftPrompt}
-              onConfirm={() => void remove()}
-              onCancel={() => setConfirmingDelete(false)}
-            >
-              <Button
-                type="button"
-                variant="danger"
-                disabled={saving || draft.draftPrompt}
-                onClick={() => setConfirmingDelete(true)}
-              >
-                <TrashIcon width={16} height={16} />
-                Delete
-              </Button>
-            </ConfirmInlineSwap>
-          ) : (
-            <span />
           )}
-          <div className="flex flex-wrap justify-end gap-2">
-            {!editing && (
-              <Button
-                type="button"
-                onClick={() => void save(true)}
-                disabled={!editable || saving || draft.draftPrompt}
-                title="Save and add another (Ctrl/Cmd+Enter)"
-              >
-                Save &amp; add another
-              </Button>
-            )}
-            <Button
-              type="button"
-              variant="primary"
-              onClick={() => void save()}
-              disabled={!editable || saving || draft.draftPrompt}
-              aria-label={saveLabel}
-              aria-busy={saving}
+          <div className="sheet">
+            <StepSwap
+              stepKey={kind}
+              direction={kind === 'generated' ? 1 : -1}
+              className="sheet-rows"
             >
-              <AnimatePresence initial={false} mode="popLayout">
-                <motion.span
-                  key={saveLabel}
-                  aria-hidden="true"
-                  initial={motionMultiplier > 0 ? { opacity: 0, y: 3 } : false}
-                  animate={{ opacity: 1, y: 0 }}
-                  exit={motionMultiplier > 0 ? { opacity: 0, y: -3 } : undefined}
-                  transition={motionTransition('feedback', motionMultiplier)}
-                >
-                  {saveLabel}
-                </motion.span>
-              </AnimatePresence>
-            </Button>
+              {kind === 'fixed' ? (
+                <FixedQuestionFields
+                  prompt={prompt}
+                  explanation={explanation}
+                  answerKind={answerKind}
+                  numericAnswer={numericAnswer}
+                  workingSource={workingSource}
+                  workingFixtures={workingFixtures}
+                  draft={draft}
+                  notify={notify}
+                  promptRef={promptRef}
+                  answerRef={answerRef}
+                  numericAnswerRef={numericAnswerRef}
+                  explanationRef={explanationRef}
+                  errors={errors}
+                />
+              ) : generator ? (
+                <GeneratedQuestionConfiguration
+                  ref={configurationRef}
+                  generator={generator}
+                  configuration={generatorConfig}
+                  onChange={(value) => draft.update({ generatorConfig: value })}
+                  errors={attempted ? configurationErrors : undefined}
+                />
+              ) : null}
+            </StepSwap>
+            <QuestionMetadataFields
+              state={draft.state}
+              update={draft.update}
+              lessons={lessons}
+              concepts={data.concepts}
+              onAddConcept={() => void addConcept()}
+              editable={editable}
+              errors={errors}
+              nameRef={nameRef}
+              conceptRef={conceptRef}
+            />
+            <div className="sheet-options sheet-tags">
+              <TagInput
+                tags={tags}
+                onChange={(value) => draft.update({ tags: value })}
+                suggestions={tagSuggestions}
+                placeholder="Add tags"
+              />
+            </div>
+            {editing && (
+              <div className="sheet-settings">
+                <div data-toggle="">
+                  <span>Suspend</span>
+                  <Toggle
+                    checked={suspended}
+                    onChange={(suspended) => draft.update({ suspended })}
+                    ariaLabel="Suspend this Question"
+                  />
+                </div>
+              </div>
+            )}
           </div>
-        </div>
+        </fieldset>
       </div>
+
+      <EditorFoot label="Question editor actions">
+        <Button
+          type="button"
+          variant="primary"
+          size="lg"
+          data-lead=""
+          onClick={() => void save()}
+          disabled={!editable || saving || draft.draftPrompt}
+          aria-busy={saving}
+        >
+          {saveLabel}
+        </Button>
+        {!editing && (
+          <Button
+            type="button"
+            variant="secondary"
+            size="lg"
+            onClick={() => void save(true)}
+            disabled={!editable || saving || draft.draftPrompt}
+            title="Save and add another (Ctrl/Cmd+Enter)"
+          >
+            Save &amp; add another
+          </Button>
+        )}
+      </EditorFoot>
     </div>
   );
 }

@@ -1,5 +1,4 @@
-import { fieldLabelClassName, inputFrameClassName } from '../ui/Field';
-import { useEffect, useRef, useState, type RefObject, type KeyboardEvent } from 'react';
+import { useEffect, useId, useRef, useState, type RefObject, type KeyboardEvent } from 'react';
 import { MAX_AUDIO_BYTES, storeAudioBlob } from '../../db/assets';
 import { resolveAssetUrl } from '../../db/assetCache';
 import { buildAudioCardFront, parseAudioCardFront } from '../../media/audio';
@@ -44,6 +43,7 @@ export function AudioCardEditor({
   onError: (message: string) => void;
   onBusyChange?: (busy: boolean) => void;
 }) {
+  const id = useId();
   const localPromptRef = useRef<HTMLTextAreaElement>(null);
   const localAnswerRef = useRef<HTMLTextAreaElement>(null);
   const promptInput = promptRef ?? localPromptRef;
@@ -189,10 +189,9 @@ export function AudioCardEditor({
   };
 
   return (
-    <div className="flex flex-col gap-5">
-      <div>
-        <h2 className="mb-2 font-display text-lg tracking-tight">Audio</h2>
-        <div className="flex flex-wrap items-center justify-end gap-3 rounded-xl border border-line bg-surface p-4">
+    <div className="sheet-rows">
+      <div className="sheet-pad">
+        <div className="flex flex-wrap items-center gap-3">
           {previewUrl && (
             <audio
               className="min-w-0 flex-1"
@@ -247,9 +246,10 @@ export function AudioCardEditor({
         </div>
       </div>
 
-      <label>
-        <span className={`${fieldLabelClassName} mb-2`}>Prompt (optional)</span>
+      <div className="sheet-field">
+        <label htmlFor={`${id}-prompt`}>Prompt (optional)</label>
         <textarea
+          id={`${id}-prompt`}
           ref={promptInput}
           onKeyDown={(event) =>
             handleTab(event, event.shiftKey ? undefined : () => answerInput.current?.focus())
@@ -260,13 +260,14 @@ export function AudioCardEditor({
             else onFrontChange(event.target.value);
           }}
           rows={3}
-          className={`${inputFrameClassName} w-full resize-y transition-colors placeholder:text-ink-faint`}
+          className="sheet-text"
         />
-      </label>
+      </div>
 
-      <label>
-        <span className={`${fieldLabelClassName} mb-2`}>Answer</span>
+      <div className="sheet-field">
+        <label htmlFor={`${id}-answer`}>Answer</label>
         <textarea
+          id={`${id}-answer`}
           ref={answerInput}
           onKeyDown={(event) =>
             handleTab(event, event.shiftKey ? () => promptInput.current?.focus() : onTabForward)
@@ -274,9 +275,9 @@ export function AudioCardEditor({
           value={back}
           onChange={(event) => onBackChange(event.target.value)}
           rows={5}
-          className={`${inputFrameClassName} w-full resize-y transition-colors placeholder:text-ink-faint`}
+          className="sheet-text"
         />
-      </label>
+      </div>
     </div>
   );
 }

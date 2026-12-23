@@ -1,11 +1,11 @@
-import { useLayoutEffect, useRef, useState } from 'react';
+import { useLayoutEffect, useRef, useState, type CSSProperties } from 'react';
 import { useLiveQuery } from 'dexie-react-hooks';
 import { useNavigate, useParams } from 'react-router-dom';
-import { COURSE_PAGE_FRAME, COURSE_PAGE_TITLE } from '../../components/course/coursePageLayout';
+import { EditorHead } from '../../components/editor/EditorHead';
+import { EditorFoot } from '../../components/editor/EditorFoot';
 import { MissingRecord } from '../../components/course/MissingRecord';
-import { AppLink } from '../../components/ui/AppLink';
-import { Button, buttonClassName } from '../../components/ui/Button';
-import { CheckIcon, ChevronLeftIcon, UploadIcon } from '../../components/ui/icons';
+import { Button } from '../../components/ui/Button';
+import { CheckIcon, UploadIcon } from '../../components/ui/icons';
 import { PageLoading } from '../../components/ui/PageLoadingBoundary';
 import { NavigationGuard, type NavigationGuardHandle } from '../../components/ui/NavigationGuard';
 import { AnimatedDisclosure } from '../../components/ui/AnimatedDisclosure';
@@ -104,7 +104,9 @@ function CourseMergePage({ courseId, courseName }: { courseId: string; courseNam
 
   return (
     <div
-      className={`${COURSE_PAGE_FRAME} pb-12 [&_:is(button,a):focus-visible]:ring-0! [&_:is(button,a):focus-visible]:ring-offset-0! [&_:is(button,a):focus-visible]:underline [&_:is(button,a):focus-visible]:decoration-2 [&_:is(button,a):focus-visible]:underline-offset-4`}
+      className="course-column course-body"
+      data-wide
+      style={{ '--wide': '1000px' } as CSSProperties}
     >
       <NavigationGuard
         ref={navigation}
@@ -118,32 +120,15 @@ function CourseMergePage({ courseId, courseName }: { courseId: string; courseNam
           setDraft(undefined);
         }}
       />
-      <StepSwap className="mt-5 w-fit" stepKey={step}>
-        {draft ? (
-          <Button
-            variant="ghost"
-            className="-ml-3 gap-1.5"
-            disabled={busy}
-            onClick={() => navigation.current?.requestLeave()}
-          >
-            <ChevronLeftIcon width={16} height={16} />
-            Sources
-          </Button>
-        ) : (
-          <AppLink to={settings} className={`${buttonClassName('ghost')} -ml-3 gap-1.5`}>
-            <ChevronLeftIcon width={16} height={16} />
-            Course settings
-          </AppLink>
-        )}
-      </StepSwap>
-      <h1
-        id="merge-title"
-        ref={pageTitle}
-        tabIndex={-1}
-        className={`${COURSE_PAGE_TITLE} my-8 break-words focus:shadow-none`}
-      >
-        Merge into {courseName}
-      </h1>
+      <EditorHead
+        title={`Merge into ${courseName}`}
+        titleRef={pageTitle}
+        backLabel={draft ? 'Sources' : 'Course settings'}
+        link={draft ? undefined : { to: settings }}
+        onBack={() => {
+          if (!busy) navigation.current?.requestLeave();
+        }}
+      />
       <MeasuredHeight>
         <StepSwap stepKey={step} direction={draft ? 1 : -1}>
           {draft ? (
@@ -159,7 +144,8 @@ function CourseMergePage({ courseId, courseName }: { courseId: string; courseNam
           ) : (
             <section aria-label="Merge sources">
               <form
-                className="space-y-7"
+                id="merge-sources"
+                className="editor-body"
                 onSubmit={(event) => {
                   event.preventDefault();
                   void preview();
@@ -167,7 +153,7 @@ function CourseMergePage({ courseId, courseName }: { courseId: string; courseNam
               >
                 <fieldset className="min-w-0">
                   <legend className="sr-only">Source courses</legend>
-                  <div className="overflow-hidden rounded-2xl bg-surface">
+                  <div className="sheet overflow-hidden">
                     {sources?.map((source) => {
                       const included = selected.includes(source.id);
                       return (
@@ -178,7 +164,7 @@ function CourseMergePage({ courseId, courseName }: { courseId: string; courseNam
                           style={{ transitionDuration: feedbackDuration }}
                           disabled={busy}
                           className={cn(
-                            'flex min-h-12 w-full items-center gap-3 px-4 py-3 text-left text-sm text-ink transition-colors',
+                            'flex min-h-14 w-full items-center gap-3 px-5 py-3 text-left text-ink transition-colors',
                             included ? 'bg-accent-soft' : 'hover:bg-ink/[0.03]',
                           )}
                           onClick={() =>
@@ -211,7 +197,7 @@ function CourseMergePage({ courseId, courseName }: { courseId: string; courseNam
                       );
                     })}
                     {sources?.length === 0 && (
-                      <p className="px-2 py-4 text-sm text-ink-soft">No other courses</p>
+                      <p className="px-5 py-4 text-ink-soft">No other courses</p>
                     )}
                   </div>
                 </fieldset>
@@ -230,13 +216,13 @@ function CourseMergePage({ courseId, courseName }: { courseId: string; courseNam
                 <div>
                   <MeasuredHeight>
                     {files.length > 0 && (
-                      <ul aria-label="Selected files" className="space-y-2 pb-7">
+                      <ul aria-label="Selected files" className="sheet mb-3">
                         {files.map((file, index) => (
                           <li
                             key={index}
-                            className="flex flex-wrap items-center justify-between gap-2"
+                            className="flex min-h-14 items-center justify-between gap-3 pl-5 pr-2"
                           >
-                            <span className="break-all text-sm text-ink">{file.name}</span>
+                            <span className="min-w-0 break-all text-ink">{file.name}</span>
                             <Button
                               type="button"
                               variant="ghost"
@@ -253,25 +239,15 @@ function CourseMergePage({ courseId, courseName }: { courseId: string; courseNam
                       </ul>
                     )}
                   </MeasuredHeight>
-                  <div className="flex flex-wrap items-center justify-between gap-3">
-                    <Button
-                      type="button"
-                      variant="ghost"
-                      className="-ml-3"
-                      disabled={busy}
-                      onClick={() => fileInput.current?.click()}
-                    >
-                      <UploadIcon width={16} height={16} />
-                      Upload course files
-                    </Button>
-                    <Button
-                      type="submit"
-                      variant="primary"
-                      disabled={busy || (!selected.length && !files.length)}
-                    >
-                      Review merge
-                    </Button>
-                  </div>
+                  <Button
+                    type="button"
+                    variant="ghost"
+                    disabled={busy}
+                    onClick={() => fileInput.current?.click()}
+                  >
+                    <UploadIcon width={16} height={16} />
+                    Upload course files
+                  </Button>
                 </div>
               </form>
             </section>
@@ -283,11 +259,26 @@ function CourseMergePage({ courseId, courseName }: { courseId: string; courseNam
           Working…
         </p>
       </AnimatedDisclosure>
-      <AnimatedDisclosure open={Boolean(error)} innerClassName="pt-4">
-        <p role="alert" className="text-sm text-negative">
-          {error}
-        </p>
-      </AnimatedDisclosure>
+      {draft ? (
+        <AnimatedDisclosure open={Boolean(error)} innerClassName="pt-4">
+          <p role="alert" className="text-sm text-negative">
+            {error}
+          </p>
+        </AnimatedDisclosure>
+      ) : (
+        <EditorFoot label="Review merge" error={error}>
+          <Button
+            type="submit"
+            form="merge-sources"
+            variant="primary"
+            size="lg"
+            data-lead
+            disabled={busy || (!selected.length && !files.length)}
+          >
+            Review merge
+          </Button>
+        </EditorFoot>
+      )}
     </div>
   );
 }

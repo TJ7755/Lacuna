@@ -2,7 +2,8 @@ import { useState } from 'react';
 import { useLiveQuery } from 'dexie-react-hooks';
 import { db } from '../../db/schema';
 import { createConcept } from '../../questions/repository.concepts';
-import { Field, Input, inputClassName } from '../ui/Field';
+import { Input } from '../ui/Field';
+import { Select } from '../ui/Select';
 import { Button } from '../ui/Button';
 import type { QuestionSet } from '@lacuna/core/questions/questionSets';
 import type { GeneratedQuestionSetDraft } from '../../questions/questionSetDraftMaintenance';
@@ -71,7 +72,7 @@ export function GeneratedSetConfiguration({
       </p>
     );
   return (
-    <div className="space-y-6">
+    <div className="sheet">
       <GeneratedQuestionConfiguration
         generator={generator}
         configuration={generated.configuration}
@@ -80,14 +81,15 @@ export function GeneratedSetConfiguration({
           attempted ? generatedConfigurationErrors(generator, generated.configuration) : undefined
         }
       />
-      <section className="rounded-3xl bg-surface p-6 space-y-5">
-        <Field
-          label="Primary skill practised"
-          error={attempted && !generated.targetConceptId ? 'Choose a Concept.' : undefined}
-        >
-          <select
-            className={inputClassName}
+      <div className="sheet-settings">
+        <div>
+          <label htmlFor="set-concept">Primary skill practised</label>
+          <Select
+            id="set-concept"
             aria-invalid={attempted && !generated.targetConceptId ? true : undefined}
+            aria-describedby={
+              attempted && !generated.targetConceptId ? 'set-concept-error' : undefined
+            }
             value={generated.targetConceptId}
             onChange={(event) =>
               session.updateGenerated({
@@ -104,31 +106,47 @@ export function GeneratedSetConfiguration({
                 {concept.name}
               </option>
             ))}
-          </select>
-        </Field>
-        <div className="flex items-end gap-3">
-          <Field label="Add a Concept" error={error} className="flex-1">
-            <Input value={name} onChange={(event) => setName(event.target.value)} />
-          </Field>
-          <Button
-            disabled={!name.trim()}
-            onClick={async () => {
-              try {
-                const concept = await createConcept(courseId, name);
-                session.updateGenerated({ targetConceptId: concept.id });
-                setName('');
-                setError('');
-              } catch (cause) {
-                setError(String(cause));
-              }
-            }}
-          >
-            Add
-          </Button>
+          </Select>
+          {attempted && !generated.targetConceptId && (
+            <p id="set-concept-error" className="w-full text-sm text-negative">
+              Choose a Concept.
+            </p>
+          )}
+        </div>
+        <div>
+          <label htmlFor="set-new-concept">Add a Concept</label>
+          <span className="flex min-w-0 flex-1 justify-end gap-2">
+            <Input
+              id="set-new-concept"
+              className="mt-0! w-full max-w-[280px]"
+              value={name}
+              onChange={(event) => setName(event.target.value)}
+            />
+            <Button
+              disabled={!name.trim()}
+              onClick={async () => {
+                try {
+                  const concept = await createConcept(courseId, name);
+                  session.updateGenerated({ targetConceptId: concept.id });
+                  setName('');
+                  setError('');
+                } catch (cause) {
+                  setError(String(cause));
+                }
+              }}
+            >
+              Add
+            </Button>
+          </span>
+          {error && (
+            <p role="alert" className="w-full text-sm text-negative">
+              {error}
+            </p>
+          )}
         </div>
         {!!concepts?.some((concept) => concept.id !== generated.targetConceptId) && (
-          <fieldset>
-            <legend className="mb-3 text-sm">Prerequisite Concepts</legend>
+          <fieldset className="py-3">
+            <legend className="float-left text-sm">Prerequisite Concepts</legend>
             <div className="flex flex-wrap gap-3">
               {concepts
                 .filter((concept) => concept.id !== generated.targetConceptId)
@@ -151,7 +169,7 @@ export function GeneratedSetConfiguration({
             </div>
           </fieldset>
         )}
-      </section>
+      </div>
     </div>
   );
 }

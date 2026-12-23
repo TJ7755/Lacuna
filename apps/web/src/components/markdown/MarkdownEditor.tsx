@@ -35,6 +35,8 @@ interface MarkdownEditorProps {
   clozePreview?: 'front' | 'back' | 'none';
   /** Leave out the side preview, for screens that already show their own preview. */
   hidePreview?: boolean;
+  /** Written straight on a sheet: no frame, a few tools, and the result beneath when it differs. */
+  inline?: boolean;
   onError?: (message: string) => void;
   /** Focus the textarea on mount (used by the quick-capture flow). */
   autoFocus?: boolean;
@@ -52,6 +54,9 @@ interface MarkdownEditorProps {
   ariaDescribedBy?: string;
 }
 
+/** Anything that reads differently from how it is typed. */
+const FORMATTED = /\*\S|_\S.*_|`|\$[^$]+\$|\]\(|\{\{|https?:\/\/|^\s*(?:#{1,6}|[-+*]|\d+\.)\s/m;
+
 export function MarkdownEditor({
   value,
   onChange,
@@ -59,12 +64,13 @@ export function MarkdownEditor({
   allowCloze = false,
   allowImages = true,
   layout = 'split',
-  compactToolbar = false,
+  compactToolbar: shortToolbar = false,
   allowEmbeds = false,
   minRows = 6,
   label,
   clozePreview = 'none',
-  hidePreview = false,
+  hidePreview: noPreview = false,
+  inline = false,
   onError,
   autoFocus = false,
   inputRef,
@@ -75,6 +81,8 @@ export function MarkdownEditor({
   ariaInvalid,
   ariaDescribedBy,
 }: MarkdownEditorProps) {
+  const compactToolbar = shortToolbar || inline;
+  const hidePreview = noPreview || inline;
   const textareaRef = useRef<HTMLTextAreaElement | null>(null);
 
   // Keep the internal ref (used by the toolbar) while also forwarding to the parent.
@@ -225,11 +233,26 @@ export function MarkdownEditor({
 
   return (
     // The whole field, toolbar included, marks focus in its text, as a plain input's border does.
-    <div className="rounded-xl border-[1.5px] border-line bg-surface transition-colors has-[textarea:focus]:border-accent">
+    <div
+      className={
+        inline
+          ? 'sheet-field'
+          : 'rounded-xl border-[1.5px] border-line bg-surface transition-colors has-[textarea:focus]:border-accent'
+      }
+      onClick={
+        inline
+          ? (event) => {
+              if (event.target === event.currentTarget) textareaRef.current?.focus();
+            }
+          : undefined
+      }
+    >
       {label && (
         <label
           htmlFor={labelId}
-          className={cn(fieldLabelClassName, 'border-b border-line px-3.5 py-2.5')}
+          className={
+            inline ? undefined : cn(fieldLabelClassName, 'border-b border-line px-3.5 py-2.5')
+          }
         >
           {label}
         </label>
@@ -237,10 +260,15 @@ export function MarkdownEditor({
 
       {/* Toolbar */}
       <div
-        className={cn(
-          'flex items-center gap-1 border-b border-line px-2 py-1.5',
-          compactToolbar && !moreTools ? 'flex-nowrap overflow-x-auto' : 'flex-wrap',
-        )}
+        data-all={(inline && moreTools) || undefined}
+        className={
+          inline
+            ? 'sheet-tools'
+            : cn(
+                'flex items-center gap-1 border-b border-line px-2 py-1.5',
+                compactToolbar && !moreTools ? 'flex-nowrap overflow-x-auto' : 'flex-wrap',
+              )
+        }
       >
         {actions
           .filter(
@@ -422,12 +450,21 @@ export function MarkdownEditor({
             aria-describedby={ariaDescribedBy}
             rows={rows}
             spellCheck
+            data-drag={dragOver || undefined}
+            data-seen={(inline && FORMATTED.test(value)) || undefined}
             className={cn(
-              'w-full resize-none bg-transparent px-4 py-3 font-mono text-sm leading-relaxed text-ink',
-              'placeholder:text-ink-faint focus:outline-none focus-visible:shadow-none',
-              dragOver && 'ring-2 ring-inset ring-accent/60',
+              inline && 'sheet-text',
+              !inline &&
+                'w-full resize-none bg-transparent px-4 py-3 font-mono text-sm leading-relaxed text-ink',
+              !inline && 'placeholder:text-ink-faint focus:outline-none focus-visible:shadow-none',
+              !inline && dragOver && 'ring-2 ring-inset ring-accent/60',
             )}
           />
+          <AnimatedDisclosure open={inline && FORMATTED.test(value)}>
+            <div role="group" aria-label="Preview" className="sheet-see">
+              <MarkdownView source={value} clozeMode={clozePreview} allowEmbeds={allowEmbeds} />
+            </div>
+          </AnimatedDisclosure>
           {/* Maths is written as $...$; show how it reads without leaving the Write tab. */}
           <AnimatedDisclosure open={showsMathsPreview}>
             <div

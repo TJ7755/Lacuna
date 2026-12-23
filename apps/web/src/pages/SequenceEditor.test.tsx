@@ -147,25 +147,22 @@ describe('SequenceEditor', () => {
     expect(screen.queryByDisplayValue('Private content')).not.toBeInTheDocument();
   });
 
-  it.each(['Cancel', 'Back to Cards'])(
-    'keeps unsaved work until %s is confirmed',
-    async (action) => {
-      mockCourse = course;
-      renderNew();
-      fireEvent.change(screen.getByLabelText('Sequence name'), {
-        target: { value: 'Respiration' },
-      });
-      type(1, 'Glycolysis');
-      const target = screen.getByRole(action === 'Cancel' ? 'button' : 'link', { name: action });
-      fireEvent.click(target);
-      expect(screen.getByRole('dialog', { name: 'Discard changes?' })).toBeInTheDocument();
-      fireEvent.click(screen.getByRole('button', { name: 'Keep editing' }));
-      expect(field(1)).toHaveValue('Glycolysis');
-      fireEvent.click(target);
-      fireEvent.click(screen.getByRole('button', { name: 'Discard changes' }));
-      await screen.findByText('Cards');
-    },
-  );
+  it.each(['Cancel', 'Cards'])('keeps unsaved work until %s is confirmed', async (action) => {
+    mockCourse = course;
+    renderNew();
+    fireEvent.change(screen.getByLabelText('Sequence name'), {
+      target: { value: 'Respiration' },
+    });
+    type(1, 'Glycolysis');
+    const target = screen.getByRole(action === 'Cancel' ? 'button' : 'link', { name: action });
+    fireEvent.click(target);
+    expect(screen.getByRole('dialog', { name: 'Discard changes?' })).toBeInTheDocument();
+    fireEvent.click(screen.getByRole('button', { name: 'Keep editing' }));
+    expect(field(1)).toHaveValue('Glycolysis');
+    fireEvent.click(target);
+    fireEvent.click(screen.getByRole('button', { name: 'Discard changes' }));
+    await screen.findByText('Cards');
+  });
 
   it('warns on reload only after an authoring change', () => {
     mockCourse = course;
@@ -238,7 +235,7 @@ describe('SequenceEditor', () => {
   it('offers one destination-aware Back link', () => {
     mockCourse = course;
     renderNew();
-    const back = screen.getByRole('link', { name: 'Back to Cards' });
+    const back = screen.getByRole('link', { name: 'Cards' });
     expectAppDestination(back, '/course/course-1/cards');
     expect(screen.getAllByRole('link')).toHaveLength(1);
     expect(screen.queryByRole('navigation')).not.toBeInTheDocument();
@@ -603,7 +600,7 @@ describe('SequenceEditor', () => {
       mockSequence = editingSequence;
       renderEdit({ origin: { path: '/course/course-1/lesson/lesson-1', label: 'Cells' } });
 
-      const link = screen.getByRole('link', { name: 'Back to Cells' });
+      const link = screen.getByRole('link', { name: 'Cells' });
       expectAppDestination(link, '/course/course-1/lesson/lesson-1');
     });
 
@@ -614,7 +611,7 @@ describe('SequenceEditor', () => {
       mockSequence = editingSequence;
       renderEdit();
 
-      const link = screen.getByRole('link', { name: 'Back to Cards' });
+      const link = screen.getByRole('link', { name: 'Cards' });
       expectAppDestination(link, '/course/course-1/cards');
     });
   });

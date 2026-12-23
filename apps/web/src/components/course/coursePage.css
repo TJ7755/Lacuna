@@ -10,6 +10,11 @@
     width: min(760px, 100% - 264px - 64px);
     margin-left: max(264px + 32px, 50% - 380px);
   }
+  /* Side-by-side work takes the room it needs, centred the same way. */
+  .course-column[data-wide] {
+    width: min(var(--wide, 1180px), 100% - 264px - 64px);
+    margin-left: max(264px + 32px, 50% - var(--wide, 1180px) / 2);
+  }
 }
 .course-page {
   display: flex;
@@ -62,8 +67,16 @@
     padding: 24px 0 20px;
   }
 }
+/* The column already sets the side edges. */
+.course-page .missing-record {
+  padding-inline: 0;
+}
+
 /* The button that opens the list sits over this corner on narrow screens. */
 @media (max-width: 1023px) {
+  .course-page .missing-record {
+    padding-top: 72px;
+  }
   .course-head > :is(h1, p) {
     padding-left: max(0px, 58px - max(20px, (100vw - 760px) / 2));
   }
@@ -101,11 +114,26 @@
   opacity: 0;
   pointer-events: none;
 }
-.course-foot-more {
+.course-foot-row {
   display: flex;
+  max-width: 100%;
   flex-wrap: wrap;
   align-items: center;
   justify-content: center;
+  gap: 4px 10px;
+}
+.course-foot-row .foot-main {
+  min-width: 260px;
+  max-width: 100%;
+}
+@media (max-width: 639px) {
+  .course-foot-row {
+    width: 100%;
+  }
+  .course-foot-row .foot-main {
+    flex: 1 0 auto;
+    min-width: min(200px, 100%);
+  }
 }
 @media (min-width: 1024px) and (min-height: 641px) {
   .course-foot {

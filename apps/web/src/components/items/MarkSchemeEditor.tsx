@@ -1,7 +1,4 @@
 import { AnimatedDisclosure } from '../ui/AnimatedDisclosure';
-import { MeasuredHeight } from '../ui/MeasuredHeight';
-import { StepSwap } from '../ui/StepSwap';
-import { fieldLabelClassName, inputFrameClassName } from '../ui/Field';
 import { useId, useMemo, useRef, useState, type Ref, type KeyboardEvent } from 'react';
 import type { ItemFixture, MarkSchemeLine } from '@lacuna/core/db/types';
 import {
@@ -16,6 +13,8 @@ import { runWorkingFixtures } from '../../items/fixtureRunner';
 import { makeId } from '../../utils/id';
 import { Button } from '../ui/Button';
 import { cn } from '../ui/cn';
+import { CloseIcon } from '../ui/icons';
+import '../editor/editor.css';
 
 interface MarkSchemeEditorProps {
   value: string;
@@ -128,38 +127,31 @@ export function MarkSchemeEditor({
   };
 
   return (
-    <section
-      aria-label="Mark scheme"
-      className={cn(
-        'rounded-3xl border bg-surface p-5 md:p-6',
-        invalid ? 'border-negative/60' : 'border-line',
-      )}
-    >
-      <div className="mb-5 flex flex-wrap items-end justify-between gap-3">
-        <div>
-          <h2 className="font-display text-xl text-ink">Mark scheme</h2>
-        </div>
-        <div className="flex flex-wrap items-center gap-2">
-          {onDraftMarkScheme && (
-            <Button
-              type="button"
-              size="sm"
-              variant="secondary"
-              disabled={draftDisabled}
-              onClick={onDraftMarkScheme}
-            >
-              Draft mark scheme
-            </Button>
-          )}
-          <div className="rounded-full bg-ink/5 px-3 py-1.5 text-sm tabular-nums text-ink-soft">
-            {compilation.totalMarks} {compilation.totalMarks === 1 ? 'mark' : 'marks'} total
+    <section data-answer-editor="" aria-label="Mark scheme" className="sheet-rows">
+      <div>
+        <div className="sheet-line">
+          <h2>Mark scheme</h2>
+          <div>
+            {compilation.lines.length > 0 && (
+              <span className="sheet-count">
+                {compilation.totalMarks} {compilation.totalMarks === 1 ? 'mark' : 'marks'} total
+              </span>
+            )}
+            {onDraftMarkScheme && (
+              <Button
+                type="button"
+                size="sm"
+                variant="ghost"
+                disabled={draftDisabled}
+                onClick={onDraftMarkScheme}
+              >
+                Draft mark scheme
+              </Button>
+            )}
           </div>
         </div>
-      </div>
-
-      <div className="grid gap-5 lg:grid-cols-2">
         <div className="relative">
-          <label htmlFor={sourceId} className={`${fieldLabelClassName} mb-2`}>
+          <label htmlFor={sourceId} className="sr-only">
             Scheme source
           </label>
           <textarea
@@ -178,19 +170,19 @@ export function MarkSchemeEditor({
             onClick={refreshCursor}
             onSelect={refreshCursor}
             onKeyDown={handleKeyDown}
-            rows={12}
             spellCheck={false}
             placeholder="[1] substitution :: 2x = 8"
             aria-controls={suggestions.length > 0 ? suggestionsId : undefined}
             aria-expanded={suggestions.length > 0}
-            className={`${inputFrameClassName} w-full resize-y font-mono text-sm leading-7 transition-colors`}
+            aria-invalid={invalid || undefined}
+            className="sheet-text sheet-code"
           />
           {suggestions.length > 0 && (
             <div
               id={suggestionsId}
               role="listbox"
               aria-label="Mark scheme suggestions"
-              className="absolute inset-x-0 top-full z-20 mt-2 overflow-hidden rounded-3xl bg-surface card-surface"
+              className="absolute inset-x-3 top-full z-20 overflow-hidden rounded-3xl bg-surface-raised shadow-lg"
             >
               {suggestions.map((suggestion, index) => (
                 <button
@@ -214,147 +206,102 @@ export function MarkSchemeEditor({
             </div>
           )}
         </div>
+        {compilation.lines.length > 0 && (
+          <ol className="sheet-lines">
+            {compilation.lines.map((line) =>
+              line.kind === 'compiled' ? (
+                <li key={line.lineNumber}>
+                  <span>{line.lineNumber}</span>
+                  <p>{renderLineAsEnglish(line.value)}</p>
+                </li>
+              ) : (
+                <SchemeError key={line.lineNumber} error={line} />
+              ),
+            )}
+          </ol>
+        )}
+      </div>
 
+      <div>
+        <div className="sheet-line">
+          <h3>Test answer</h3>
+          <div>
+            {testResult && testLines.length > 0 && (
+              <span className="sheet-count">
+                {testResult.marksEarned} / {testResult.marksAvailable} marks
+              </span>
+            )}
+            {onFixturesChange && (
+              <Button
+                type="button"
+                variant="ghost"
+                size="sm"
+                disabled={!testResult || testLines.length === 0}
+                onClick={() => {
+                  if (!testResult) return;
+                  onFixturesChange([
+                    ...fixtures,
+                    {
+                      id: makeId(),
+                      studentAnswer: testLines,
+                      expectedMarks: testResult.marksEarned,
+                    },
+                  ]);
+                }}
+              >
+                Pin as fixture
+              </Button>
+            )}
+          </div>
+        </div>
+        <label htmlFor={`${sourceId}-test`} className="sr-only">
+          Test student answer
+        </label>
+        <textarea
+          id={`${sourceId}-test`}
+          value={testAnswer}
+          onChange={(event) => setTestAnswer(event.target.value)}
+          placeholder={'2x = 8\nx = 4'}
+          className="sheet-text sheet-code"
+        />
+        {!schemeValid && testLines.length > 0 && (
+          <p className="sheet-fault">Fix every scheme error before testing answers.</p>
+        )}
+        <AnimatedDisclosure open={Boolean(testResult && testLines.length > 0)}>
+          <ol className="sheet-lines">
+            {testResult?.lineVerdicts.map((verdict, index) => (
+              <li
+                key={`${index}-${verdict.studentLine}`}
+                data-right={verdict.matchedLineIndex !== null}
+              >
+                <span>{verdict.marksEarned}</span>
+                <p className="font-mono">{verdict.studentLine}</p>
+              </li>
+            ))}
+          </ol>
+        </AnimatedDisclosure>
+      </div>
+
+      {onFixturesChange && fixtures.length > 0 && (
         <div>
-          <h3 className="mb-2 font-display text-lg text-ink">Compiled preview</h3>
-          <div className="min-h-[19rem] space-y-2 rounded-2xl bg-ink/[0.04] p-3">
-            {compilation.lines.length === 0 ? (
-              <div className="grid min-h-[17rem] place-items-center px-6 text-center text-sm text-ink-faint">
-                Compiled criteria will appear here.
-              </div>
-            ) : (
-              compilation.lines.map((line) =>
-                line.kind === 'compiled' ? (
-                  <div
-                    key={line.lineNumber}
-                    className="flex gap-3 rounded-2xl bg-surface px-4 py-3"
-                  >
-                    <span className="w-5 shrink-0 text-right font-mono text-xs text-ink-faint">
-                      {line.lineNumber}
-                    </span>
-                    <p className="text-sm leading-6 text-ink">{renderLineAsEnglish(line.value)}</p>
-                  </div>
-                ) : (
-                  <SchemeError key={line.lineNumber} error={line} />
-                ),
-              )
-            )}
+          <div className="sheet-line">
+            <h3>Pinned fixtures</h3>
           </div>
+          <ul className="sheet-lines">
+            {fixtures.map((fixture, index) => (
+              <FixtureRow
+                key={fixture.id}
+                fixture={fixture}
+                scheme={schemeValid ? scheme : null}
+                onRemove={() =>
+                  onFixturesChange(fixtures.filter((entry) => entry.id !== fixture.id))
+                }
+                index={index}
+              />
+            ))}
+          </ul>
         </div>
-      </div>
-
-      <div className="mt-5 border-t border-line pt-5">
-        <div className="mb-3 flex flex-wrap items-end justify-between gap-3">
-          <div>
-            <h3 className="font-display text-lg text-ink">Test answer</h3>
-          </div>
-          {testResult && (
-            <div className="rounded-full bg-ink/5 px-3 py-1.5 text-sm tabular-nums text-ink-soft">
-              {testResult.marksEarned} / {testResult.marksAvailable} marks
-            </div>
-          )}
-        </div>
-        <div className="grid gap-4 lg:grid-cols-[minmax(0,1fr)_minmax(16rem,0.75fr)]">
-          <div>
-            <label htmlFor={`${sourceId}-test`} className="sr-only">
-              Test student answer
-            </label>
-            <textarea
-              id={`${sourceId}-test`}
-              value={testAnswer}
-              onChange={(event) => setTestAnswer(event.target.value)}
-              rows={6}
-              placeholder="2x = 8\nx = 4"
-              className={`${inputFrameClassName} w-full resize-y font-mono text-sm leading-7 transition-colors`}
-            />
-            {!schemeValid && (
-              <p className="mt-2 text-xs text-negative">
-                Fix every scheme error before testing answers.
-              </p>
-            )}
-          </div>
-          <div className="rounded-2xl bg-ink/[0.04] p-3">
-            <MeasuredHeight>
-              <StepSwap stepKey={!testResult || testLines.length === 0 ? 'empty' : 'result'}>
-                {!testResult || testLines.length === 0 ? (
-                  <div className="grid min-h-32 place-items-center px-4 text-center text-sm text-ink-faint">
-                    Line-by-line verdicts will appear here.
-                  </div>
-                ) : (
-                  <div className="space-y-2">
-                    {testResult.lineVerdicts.map((verdict, index) => (
-                      <div
-                        key={`${index}-${verdict.studentLine}`}
-                        className="flex items-start gap-3 rounded-2xl bg-surface px-4 py-3"
-                      >
-                        <span
-                          className={cn(
-                            'mt-0.5 rounded-full px-2 py-0.5 text-xs tabular-nums',
-                            verdict.matchedLineIndex === null
-                              ? 'bg-negative/10 text-negative'
-                              : 'bg-positive/10 text-positive',
-                          )}
-                        >
-                          {verdict.marksEarned}
-                        </span>
-                        <span className="min-w-0 break-words font-mono text-sm text-ink">
-                          {verdict.studentLine}
-                        </span>
-                      </div>
-                    ))}
-                  </div>
-                )}
-              </StepSwap>
-            </MeasuredHeight>
-          </div>
-        </div>
-        {onFixturesChange && (
-          <div className="mt-4 flex justify-end">
-            <Button
-              type="button"
-              variant="secondary"
-              size="sm"
-              disabled={!testResult || testLines.length === 0}
-              onClick={() => {
-                if (!testResult) return;
-                onFixturesChange([
-                  ...fixtures,
-                  {
-                    id: makeId(),
-                    studentAnswer: testLines,
-                    expectedMarks: testResult.marksEarned,
-                  },
-                ]);
-              }}
-            >
-              Pin as fixture
-            </Button>
-          </div>
-        )}
-      </div>
-
-      <AnimatedDisclosure open={Boolean(onFixturesChange && fixtures.length > 0)}>
-        {onFixturesChange && fixtures.length > 0 && (
-          <div className="mt-5 border-t border-line pt-5">
-            <div className="mb-3 flex items-center justify-between gap-3">
-              <h3 className="font-display text-lg text-ink">Pinned fixtures</h3>
-            </div>
-            <div className="space-y-2">
-              {fixtures.map((fixture, index) => (
-                <FixtureRow
-                  key={fixture.id}
-                  fixture={fixture}
-                  scheme={schemeValid ? scheme : null}
-                  onRemove={() =>
-                    onFixturesChange(fixtures.filter((entry) => entry.id !== fixture.id))
-                  }
-                  index={index}
-                />
-              ))}
-            </div>
-          </div>
-        )}
-      </AnimatedDisclosure>
+      )}
     </section>
   );
 }
@@ -377,30 +324,23 @@ function FixtureRow({
   const matches = result?.passes ?? false;
 
   return (
-    <div className="flex flex-wrap items-center gap-3 rounded-2xl bg-ink/[0.04] px-4 py-3">
-      <div className="min-w-0 flex-1">
-        <div className="text-sm text-ink-soft">Fixture {index + 1}</div>
-        <div className="mt-1 truncate font-mono text-sm text-ink">{lines.join(', ')}</div>
-      </div>
-      <span className="text-sm tabular-nums text-ink-soft">
+    <li data-right={matches}>
+      <span>{index + 1}</span>
+      <p className="font-mono">{lines.join(', ')}</p>
+      <span className="sheet-count">
         Expected {fixture.expectedMarks}, got {result?.marksEarned ?? '—'}
       </span>
-      <span
-        className={cn(
-          'rounded-full px-3 py-1 text-xs font-semibold',
-          matches ? 'bg-positive/10 text-positive' : 'bg-negative/10 text-negative',
-        )}
-      >
-        {matches ? 'Pass' : 'Mismatch'}
-      </span>
-      <button
+      <strong>{matches ? 'Pass' : 'Mismatch'}</strong>
+      <Button
         type="button"
+        variant="ghost"
+        size="sm"
+        aria-label={`Remove fixture ${index + 1}`}
         onClick={onRemove}
-        className="hit-target rounded-full px-2 py-1 text-xs text-ink-faint hover:bg-ink/5 hover:text-ink"
       >
-        Remove
-      </button>
-    </div>
+        <CloseIcon width={14} height={14} />
+      </Button>
+    </li>
   );
 }
 
@@ -415,19 +355,19 @@ function SchemeError({ error }: { error: MarkSchemeCompileError }) {
   const start = Math.max(0, error.column - 1);
   const end = Math.min(error.source.length, start + error.length);
   return (
-    <div className="rounded-2xl bg-negative/5 px-4 py-3">
-      <div className="flex gap-3 font-mono text-sm leading-6 text-ink-soft">
-        <span className="w-5 shrink-0 text-right text-xs text-negative">{error.lineNumber}</span>
-        <code className="min-w-0 whitespace-pre-wrap break-words">
+    <li data-fault="">
+      <span>{error.lineNumber}</span>
+      <p>
+        <code>
           {error.source.slice(0, start)}
           <span className="text-negative underline decoration-negative decoration-wavy underline-offset-4">
             {error.source.slice(start, end) || ' '}
           </span>
           {error.source.slice(end)}
         </code>
-      </div>
-      <p className="ml-8 mt-1 text-xs text-negative">{error.message}</p>
-    </div>
+        <small>{error.message}</small>
+      </p>
+    </li>
   );
 }
 

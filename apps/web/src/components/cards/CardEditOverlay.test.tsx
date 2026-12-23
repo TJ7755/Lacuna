@@ -64,39 +64,23 @@ describe('CardEditOverlay type picker', () => {
       'aria-pressed',
       'true',
     );
-    expect(within(group).getByRole('button', { name: 'Cloze deletion' })).toHaveAttribute(
+    expect(within(group).getByRole('button', { name: 'Cloze' })).toHaveAttribute(
       'aria-pressed',
       'false',
     );
 
-    fireEvent.click(within(group).getByRole('button', { name: 'Cloze deletion' }));
+    fireEvent.click(within(group).getByRole('button', { name: 'Cloze' }));
 
-    expect(within(group).getByRole('button', { name: 'Cloze deletion' })).toHaveAttribute(
+    expect(within(group).getByRole('button', { name: 'Cloze' })).toHaveAttribute(
       'aria-pressed',
       'true',
     );
-    expect(getByLabelText('Text (use the Cloze button to hide answers)')).toHaveValue('Front');
+    expect(getByLabelText('Text')).toHaveValue('Front');
     expect(queryByLabelText('Back')).not.toBeInTheDocument();
   });
 });
 
 describe('CardEditOverlay draft scope', () => {
-  it('switches the cloze preview between the prompt and the revealed answer', () => {
-    const { getByRole, getByText, container } = render(
-      <CardEditOverlay
-        card={{ ...card, type: 'cloze', front: 'Water is {{c1::H2O}}.' }}
-        onSaved={vi.fn()}
-        onCancel={vi.fn()}
-      />,
-    );
-    const control = getByRole('switch', { name: 'Preview revealed answer' });
-    expect(container.querySelector('.cloze-blank')).toBeInTheDocument();
-    expect(container.querySelector('.cloze-reveal')).toBeNull();
-    fireEvent.click(control);
-    expect(control).toBeChecked();
-    expect(getByText('H2O')).toBeInTheDocument();
-    expect(container.querySelector('.cloze-blank')).toBeNull();
-  });
   it('wraps focus between the save and close controls', () => {
     const { getByRole } = render(
       <CardEditOverlay card={card} onSaved={vi.fn()} onCancel={vi.fn()} />,

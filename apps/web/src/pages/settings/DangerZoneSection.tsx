@@ -23,6 +23,8 @@ export interface DangerZoneSectionProps {
   onRestore: (snapshot: unknown) => Promise<void>;
   /** Called after deletion completes, typically to navigate away. */
   onDeleted: () => void;
+  /** Only the button, for an editor's heading; a settings row otherwise. */
+  bare?: boolean;
 }
 
 /**
@@ -37,6 +39,7 @@ export function DangerZoneSection({
   onDelete,
   onRestore,
   onDeleted,
+  bare = false,
 }: DangerZoneSectionProps) {
   const { notify } = useToast();
   const [confirming, setConfirming] = useState(false);
@@ -72,19 +75,29 @@ export function DangerZoneSection({
     }
   }
 
+  const action = (
+    <ConfirmInlineSwap
+      active={confirming}
+      message={`Delete '${entityName}' and its local study data?`}
+      confirmLabel={`Delete ${entityLabel}`}
+      onCancel={() => setConfirming(false)}
+      onConfirm={handleDelete}
+    >
+      <Button
+        variant={bare ? 'ghost' : 'danger'}
+        size="sm"
+        aria-label={`Delete ${entityLabel}`}
+        className={bare ? 'hover:bg-negative/10 hover:text-negative' : undefined}
+        onClick={() => setConfirming(true)}
+      >
+        {bare ? 'Delete' : `Delete ${entityLabel}`}
+      </Button>
+    </ConfirmInlineSwap>
+  );
+  if (bare) return action;
   return (
     <SettingRow label="Delete">
-      <ConfirmInlineSwap
-        active={confirming}
-        message={`Delete '${entityName}' and its local study data?`}
-        confirmLabel={`Delete ${entityLabel}`}
-        onCancel={() => setConfirming(false)}
-        onConfirm={handleDelete}
-      >
-        <Button variant="danger" size="sm" onClick={() => setConfirming(true)}>
-          Delete {entityLabel}
-        </Button>
-      </ConfirmInlineSwap>
+      {action}
       {description && <span className="setting-aside">{description}</span>}
     </SettingRow>
   );

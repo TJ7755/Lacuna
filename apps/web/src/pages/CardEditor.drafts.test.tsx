@@ -119,7 +119,7 @@ describe('CardEditor — draft autosave', () => {
     expect(loadDraft(draftKey('bank:course-1', 'card-1'))?.front).toBe('Changed by the author');
   });
 
-  it('does not treat a preview-only control as an authoring change', async () => {
+  it('does not treat opening a card as an authoring change', async () => {
     vi.useFakeTimers();
     editorState.card = {
       ...generatedCard,
@@ -130,7 +130,6 @@ describe('CardEditor — draft autosave', () => {
     };
     renderEditing();
 
-    fireEvent.click(screen.getByRole('button', { name: 'Answer' }));
     await act(async () => {
       vi.advanceTimersByTime(801);
     });

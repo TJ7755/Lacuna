@@ -14,6 +14,7 @@ import {
   percent,
   recallOf,
   SHORT,
+  strongest,
   toneOf,
   type Item,
   type Label,
@@ -28,6 +29,8 @@ import { calendarPlan, coverPlan } from './examPlans';
 export const WEAK = 10;
 /** A name with less room than this says nothing; the line below names what is pointed at. */
 const ROOM = 48;
+/** A row holds at least this many bars, so one card is never drawn as a slab. */
+const FEWEST = 8;
 
 /** Several dates can sit behind one figure, so a date is named only when there is one. */
 function when(items: readonly ProgressCard[]): string {
@@ -45,11 +48,10 @@ export const weakest = <T extends ProgressCard>(cards: readonly T[]): T[] =>
 function row(
   items: readonly Item[],
   { x, base, pitch, tall }: { x: number; base: number; pitch: number; tall: number },
-  recall = (item: Item) => item.recall,
   tone: (item: Item, index: number) => Mark['tone'] = toneOf,
 ): Mark[] {
   return items.map((item, index) => {
-    const h = tall * recall(item);
+    const h = tall * item.recall;
     return {
       key: item.id,
       x: x + index * pitch,
@@ -66,7 +68,12 @@ function row(
 function rowFrame(w: number, h: number, count: number, most: number) {
   const from = w < 520 ? 118 : 176;
   const height = Math.min(most, h / Math.max(1, count));
-  return { from, wide: w - from - 56, height, tall: Math.max(6, Math.min(height - 10, 44)) };
+  return {
+    from,
+    wide: w - from - 56,
+    height,
+    tall: Math.max(6, Math.min(height - 10, Math.max(44, height * 0.6))),
+  };
 }
 
 function weakestPlan(items: Item[], { single, w, h }: PlanInput): Plan {
@@ -74,7 +81,7 @@ function weakestPlan(items: Item[], { single, w, h }: PlanInput): Plan {
   const list = weakest(items).slice(0, Math.max(1, Math.floor(w / 6)));
   const pitch = Math.min(26, w / list.length);
   return {
-    marks: row(list, { x: 0, base: h - LABELS, pitch, tall: h - LABELS }, undefined, (_, index) =>
+    marks: row(list, { x: 0, base: h - LABELS, pitch, tall: h - LABELS }, (_, index) =>
       index < WEAK ? 'due' : 'rest',
     ),
     spots: list.map((item, index) => ({
@@ -228,7 +235,7 @@ function groupsPlan(
   let x = 0;
   for (const group of groups) {
     const wide = group.items.length ? group.items.length * pitch : empty;
-    marks.push(...row(group.items, { x, base: foot, pitch, tall: foot }));
+    marks.push(...row(strongest(group.items), { x, base: foot, pitch, tall: foot }));
     spots.push({ x: x - space / 2, y: 0, w: wide + space, h, ...group.spot });
     if (wide >= ROOM || groups.length <= FEW)
       labels.push({
@@ -339,14 +346,14 @@ function coursesPlan(byCourse: Map<string, Item[]>, input: PlanInput): Plan {
   const order = [...input.courses].sort(
     (a, b) => next(a) - next(b) || a.name.localeCompare(b.name),
   );
-  const { from, wide, height, tall } = rowFrame(w, h, order.length, 96);
+  const { from, wide, height, tall } = rowFrame(w, h, order.length, 150);
   const plan: Pick<Plan, 'marks' | 'spots' | 'labels'> = { marks: [], spots: [], labels: [] };
   // One scale for every row would leave a small course invisible beside a large one.
   order.forEach((course, index) => {
     const list = byCourse.get(course.id) ?? [];
     const base = (index + 1) * height - (height - tall) / 2;
-    const pitch = Math.min(12, wide / Math.max(1, list.length));
-    plan.marks.push(...row(list, { x: from, base, pitch, tall }));
+    const pitch = wide / Math.max(FEWEST, list.length);
+    plan.marks.push(...row(strongest(list), { x: from, base, pitch, tall }));
     plan.spots.push({
       x: 0,
       y: index * height,
@@ -385,21 +392,21 @@ function everyExamPlan(byCourse: Map<string, Item[]>, input: PlanInput): Plan {
     .sort((a, b) => (a.exam.date ?? Number.MAX_VALUE) - (b.exam.date ?? Number.MAX_VALUE));
   if (!all.length) return { ...NO_EXAMS, detail: 'Open a course to add one' };
   const list = all.slice(0, Math.max(1, Math.floor(h / 22)));
-  const { from, wide, height, tall } = rowFrame(w, h, list.length, 76);
+  const { from, wide, height, tall } = rowFrame(w, h, list.length, 120);
   const two = height >= 44;
   const taken = new Set<string>();
   const plan: Pick<Plan, 'marks' | 'spots' | 'labels'> = { marks: [], spots: [], labels: [] };
   list.forEach(({ course, exam }, index) => {
-    const mine = (byCourse.get(course.id) ?? []).filter(
-      (item) => exam.recall.has(item.id) && !taken.has(item.id),
+    const mine = strongest(
+      (byCourse.get(course.id) ?? [])
+        .filter((item) => exam.recall.has(item.id) && !taken.has(item.id))
+        .map((item) => ({ ...item, recall: exam.recall.get(item.id) ?? 0 })),
     );
     for (const item of mine) taken.add(item.id);
     const recall = [...exam.recall.values()];
     const base = (index + 1) * height - (height - tall) / 2;
-    const pitch = Math.min(12, wide / Math.max(1, mine.length));
-    plan.marks.push(
-      ...row(mine, { x: from, base, pitch, tall }, (item) => exam.recall.get(item.id) ?? 0),
-    );
+    const pitch = wide / Math.max(FEWEST, mine.length);
+    plan.marks.push(...row(mine, { x: from, base, pitch, tall }));
     plan.spots.push({
       x: 0,
       y: index * height,

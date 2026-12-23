@@ -8,6 +8,7 @@ import {
   percent,
   recallOf,
   SHORT,
+  strongest,
   toneOf,
   type Item,
   type Label,
@@ -108,7 +109,7 @@ function bars(
   { x, base, step, tall }: { x: number; base: number; step: number; tall: number },
   flat = false,
 ): Mark[] {
-  return items.map((item, index) => {
+  return strongest(items).map((item, index) => {
     const h = flat && !inside ? 2 : tall * item.recall;
     return {
       key: item.id,

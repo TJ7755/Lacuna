@@ -112,11 +112,15 @@ export function CoursePath() {
   const bars = useOptionalSidebarData()?.bars[courseId ?? ''];
   const hue = useCourseColours().get(courseId ?? '');
   const lessonBars = useMemo(() => {
-    const byCard = new Map(bars?.map((bar) => [bar.cardId, bar]));
+    const place = new Map(bars?.map((bar, index) => [bar.cardId, index]));
     return new Map(
       [...lessonCardsById].map(([id, cards]) => [
         id,
-        cards.flatMap((card) => byCard.get(card.id) ?? []),
+        // In the order the course draws them, so each lesson slopes as the course does.
+        cards
+          .flatMap((card) => place.get(card.id) ?? [])
+          .sort((a, b) => a - b)
+          .map((index) => bars![index]),
       ]),
     );
   }, [bars, lessonCardsById]);

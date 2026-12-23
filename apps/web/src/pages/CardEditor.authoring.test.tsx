@@ -34,7 +34,7 @@ describe('CardEditor — numeric items', () => {
 
   it('creates a numeric item with its answer in the structured payload', async () => {
     renderNew();
-    chooseType('Numeric answer');
+    chooseType('Number');
     fireEvent.change(screen.getByPlaceholderText(/Question or prompt/), {
       target: { value: 'What is 8 / 2?' },
     });
@@ -65,10 +65,7 @@ describe('CardEditor — numeric items', () => {
     };
     renderEditing();
 
-    expect(screen.getByRole('button', { name: 'Numeric answer' })).toHaveAttribute(
-      'aria-pressed',
-      'true',
-    );
+    expect(screen.getByRole('button', { name: 'Number' })).toHaveAttribute('aria-pressed', 'true');
     expect(screen.queryByPlaceholderText(/Answer\. Markdown/)).not.toBeInTheDocument();
     fireEvent.change(screen.getByRole('textbox', { name: 'Expected answer' }), {
       target: { value: '8 / 2' },
@@ -218,7 +215,7 @@ describe('CardEditor — real specialised authoring controls', () => {
 
   function fillNumeric() {
     renderNew();
-    chooseType('Numeric answer');
+    chooseType('Number');
     fireEvent.change(screen.getByRole('textbox', { name: 'Question' }), {
       target: { value: '2 + 2?' },
     });
@@ -261,7 +258,7 @@ describe('CardEditor — real specialised authoring controls', () => {
 
   it('focuses and explains the first invalid field on a save shortcut', async () => {
     renderNew();
-    chooseType('Numeric answer');
+    chooseType('Number');
     let prompt = screen.getByRole('textbox', { name: 'Question' });
     fireEvent.keyDown(prompt, { key: 'Enter', ctrlKey: true });
     await waitFor(() => expect(screen.getByRole('textbox', { name: 'Question' })).toHaveFocus());

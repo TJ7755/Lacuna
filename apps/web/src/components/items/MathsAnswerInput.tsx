@@ -23,6 +23,8 @@ interface MathsAnswerInputProps {
   disabled?: boolean;
   autoFocus?: boolean;
   className?: string;
+  /** Written straight on an editor's sheet, which has already named it. */
+  inline?: boolean;
   onTabForward?: () => void;
   onTabBackward?: () => void;
 }
@@ -53,6 +55,7 @@ export const MathsAnswerInput = forwardRef<HTMLInputElement, MathsAnswerInputPro
       disabled = false,
       autoFocus = false,
       className,
+      inline = false,
       onTabForward,
       onTabBackward,
     },
@@ -134,14 +137,23 @@ export const MathsAnswerInput = forwardRef<HTMLInputElement, MathsAnswerInputPro
     };
 
     return (
-      <div className={cn('group', className)}>
-        <label id={labelId} htmlFor={inputId} className={`${fieldLabelClassName} mb-2`}>
+      <div className={cn('group', inline && 'sheet-maths', className)}>
+        <label
+          id={labelId}
+          htmlFor={inputId}
+          className={inline ? 'sr-only' : `${fieldLabelClassName} mb-2`}
+        >
           {label}
         </label>
         <div
           className={cn(
-            'flex min-h-16 w-full items-stretch overflow-hidden rounded-2xl bg-ink/[0.04] transition-shadow focus-within:bg-ink/[0.06] focus-within:ring-2',
-            parsed?.ok === false ? 'focus-within:ring-negative/60' : 'focus-within:ring-accent/60',
+            'flex w-full items-stretch',
+            !inline &&
+              'min-h-16 overflow-hidden rounded-2xl bg-ink/[0.04] transition-shadow focus-within:bg-ink/[0.06] focus-within:ring-2',
+            !inline &&
+              (parsed?.ok === false
+                ? 'focus-within:ring-negative/60'
+                : 'focus-within:ring-accent/60'),
           )}
         >
           <input
@@ -159,13 +171,20 @@ export const MathsAnswerInput = forwardRef<HTMLInputElement, MathsAnswerInputPro
             autoFocus={autoFocus}
             aria-invalid={parsed?.ok === false || undefined}
             aria-describedby={parsed?.ok === false ? messageId : undefined}
-            className="min-h-14 min-w-0 flex-1 border-0 bg-transparent px-5 py-3 font-display text-2xl font-medium tabular-nums tracking-tight text-ink outline-none placeholder:text-ink-faint disabled:cursor-not-allowed disabled:opacity-50"
+            className={cn(
+              inline && 'sheet-text',
+              !inline &&
+                'min-h-14 min-w-0 flex-1 border-0 bg-transparent px-5 py-3 font-display text-2xl font-medium tabular-nums tracking-tight text-ink outline-none placeholder:text-ink-faint disabled:cursor-not-allowed disabled:opacity-50',
+            )}
           />
           {renderActivated && parsed?.ok ? (
             <output
               role="status"
               aria-label={`Rendered answer: ${parsed.expression.source}`}
-              className="flex min-w-0 flex-1 items-center bg-ink/[0.04] px-5 py-2"
+              className={cn(
+                'flex min-w-0 flex-1 items-center px-5 py-2',
+                !inline && 'bg-ink/[0.04]',
+              )}
             >
               <MarkdownView
                 source={`$$${expressionToTex(parsed.expression)}$$`}
@@ -175,7 +194,7 @@ export const MathsAnswerInput = forwardRef<HTMLInputElement, MathsAnswerInputPro
           ) : null}
         </div>
         {parsed?.ok === false && (
-          <p id={messageId} className="mt-2 px-1 text-sm text-negative">
+          <p id={messageId} className={inline ? 'sheet-fault' : 'mt-2 px-1 text-sm text-negative'}>
             {parsed.error.message}
           </p>
         )}
@@ -185,7 +204,11 @@ export const MathsAnswerInput = forwardRef<HTMLInputElement, MathsAnswerInputPro
         <div
           role="toolbar"
           aria-label="Maths symbols"
-          className="pointer-events-none mt-3 flex -translate-y-1 flex-wrap gap-2 opacity-0 transition-[opacity,transform] group-focus-within:pointer-events-auto group-focus-within:translate-y-0 group-focus-within:opacity-100"
+          className={cn(
+            inline && 'sheet-symbols',
+            !inline &&
+              'pointer-events-none mt-3 flex -translate-y-1 flex-wrap gap-2 opacity-0 transition-[opacity,transform] group-focus-within:pointer-events-auto group-focus-within:translate-y-0 group-focus-within:opacity-100',
+          )}
           style={{
             transitionDuration: `${0.2 * multiplier}s`,
           }}

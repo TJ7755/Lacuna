@@ -1,7 +1,8 @@
 import { useEffect, useRef, useState } from 'react';
 import { MissingRecord } from '../components/course/MissingRecord';
 import { Navigate, useLocation, useNavigate, useParams } from 'react-router-dom';
-import { AppLink as Link } from '../components/ui/AppLink';
+import { EditorHead } from '../components/editor/EditorHead';
+import { EditorFoot } from '../components/editor/EditorFoot';
 import { useLiveQuery } from 'dexie-react-hooks';
 import { db } from '../db/schema';
 import { referencedAssetHashesInValues } from '../db/assets';
@@ -151,7 +152,8 @@ function PaperEditor({ courseId, setId }: { courseId: string; setId: string }) {
   return (
     <div
       ref={editor}
-      className="qs-editor qs-composer"
+      className="qs-composer course-column course-body"
+      data-wide={generated ? undefined : true}
       onKeyDown={(event) => {
         if (
           event.defaultPrevented ||
@@ -169,48 +171,33 @@ function PaperEditor({ courseId, setId }: { courseId: string; setId: string }) {
         }
       }}
     >
-      <Link className="qs-back" to={back}>
-        ← Question sets
-      </Link>
-      <header className="qs-composer-header">
-        <h1 className="font-display text-4xl font-semibold tracking-tight outline-none focus-visible:shadow-none">
-          {content.title.trim() || 'Untitled set'}
-        </h1>
-        <div className="qs-composer-actions">
-          <QuestionSetSaveStatus
-            snapshot={snapshot}
-            onRetry={
-              !snapshot.conflictSource
-                ? () => void session.retry().catch(() => undefined)
-                : undefined
-            }
-          />
-          <QuestionSetDetails
-            content={content}
-            suspension={
-              generated
-                ? {
-                    value: generated.suspended,
-                    onChange: (suspended) => session.updateGenerated({ suspended }),
-                  }
-                : undefined
-            }
-            disabled={busy || snapshot.requiresReload}
-            invalid={validationAttempt > 0 && !content.title.trim()}
-            onChange={(next) => session.update(() => next)}
-          />
-          <Button variant="secondary" disabled={busy} onClick={() => setPreview(!preview)}>
-            {preview ? 'Back to composer' : 'Preview'}
-          </Button>
-          <Button
-            variant="primary"
-            disabled={busy || snapshot.requiresReload}
-            onClick={() => void publish()}
-          >
-            Save set
-          </Button>
-        </div>
-      </header>
+      <EditorHead
+        title={content.title.trim() || 'Untitled set'}
+        backLabel="Questions"
+        link={{ to: back }}
+        data-tight
+      >
+        <QuestionSetSaveStatus
+          snapshot={snapshot}
+          onRetry={
+            !snapshot.conflictSource ? () => void session.retry().catch(() => undefined) : undefined
+          }
+        />
+        <QuestionSetDetails
+          content={content}
+          suspension={
+            generated
+              ? {
+                  value: generated.suspended,
+                  onChange: (suspended) => session.updateGenerated({ suspended }),
+                }
+              : undefined
+          }
+          disabled={busy || snapshot.requiresReload}
+          invalid={validationAttempt > 0 && !content.title.trim()}
+          onChange={(next) => session.update(() => next)}
+        />
+      </EditorHead>
       {message && (
         <QuestionSetDraftFeedback
           message={message}
@@ -282,6 +269,20 @@ function PaperEditor({ courseId, setId }: { courseId: string; setId: string }) {
           {previewContent && <QuestionSetPreview content={previewContent} authorPreview />}
         </section>
       )}
+      <EditorFoot label="Save question set">
+        <Button
+          variant="primary"
+          size="lg"
+          data-lead
+          disabled={busy || snapshot.requiresReload}
+          onClick={() => void publish()}
+        >
+          Save set
+        </Button>
+        <Button variant="ghost" size="lg" disabled={busy} onClick={() => setPreview(!preview)}>
+          {preview ? 'Back to composer' : 'Preview'}
+        </Button>
+      </EditorFoot>
     </div>
   );
 }

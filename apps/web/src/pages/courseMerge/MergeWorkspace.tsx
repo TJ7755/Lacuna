@@ -542,7 +542,7 @@ export function MergeWorkspace({
       tabIndex={-1}
       onKeyDown={navigateReview}
       aria-label="Merge review"
-      className="space-y-8 focus:shadow-none"
+      className="space-y-5 focus:shadow-none"
     >
       <span role="status" className="sr-only">
         {lastDecision &&
@@ -598,6 +598,7 @@ export function MergeWorkspace({
               if (scrollPane) scrollPane.scrollTop = 0;
             }}
             size="sm"
+            stack={false}
           />
         )}
         <div className="ml-auto flex flex-wrap items-start gap-3">

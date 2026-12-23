@@ -21,11 +21,10 @@ export function CardAnswerModeField({
   const course = useCourse(courseId);
   if (!course || course.archived || !isLessonAuthoringMode(course)) return null;
   return (
-    <label className="flex min-w-0 flex-col gap-2 text-sm font-semibold text-ink">
+    <label className="sheet-choice">
       <span>Answer by</span>
       <Select
         aria-label="Card answer mode"
-        className="w-full min-w-0"
         value={value ?? 'inherit'}
         onChange={(event) =>
           onChange(

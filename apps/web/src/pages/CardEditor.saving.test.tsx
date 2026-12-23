@@ -16,20 +16,14 @@ import { CardEditor } from './CardEditor';
 import { draftKey, saveDraft } from '../utils/drafts';
 
 describe('CardEditor — supporting options', () => {
-  it('keeps options out of the quick path without losing tags when collapsed', async () => {
+  it('saves the tags typed beneath the card', async () => {
     editorState.course = { ...course, lessonViewMode: 'edit' };
     renderNew();
-    const options = screen.getByRole('button', { name: 'Card options' });
-    expect(options).toHaveAttribute('aria-expanded', 'false');
-    expect(screen.queryByRole('button', { name: 'Also create reverse' })).not.toBeInTheDocument();
     expect(screen.getByRole('combobox', { name: 'Card answer mode' })).toBeInTheDocument();
 
-    fireEvent.click(options);
     const tags = screen.getByPlaceholderText('Add tags');
     fireEvent.change(tags, { target: { value: 'cells' } });
     fireEvent.keyDown(tags, { key: 'Enter' });
-    fireEvent.click(options);
-    expect(options).toHaveAttribute('aria-expanded', 'false');
 
     fireEvent.change(screen.getByPlaceholderText('Question or prompt'), {
       target: { value: 'What does the nucleus do?' },
@@ -55,14 +49,10 @@ describe('CardEditor — supporting options', () => {
   it('shows existing tags when editing a saved card', () => {
     editorState.card = { ...generatedCard, sequenceItemId: undefined, tags: ['cells'] };
     renderEditing();
-    expect(screen.getByRole('button', { name: 'Card options (1 tag)' })).toHaveAttribute(
-      'aria-expanded',
-      'true',
-    );
     expect(screen.getByRole('button', { name: 'Remove cells' })).toBeInTheDocument();
   });
 
-  it('exposes restored reverse-card choices and tags without forcing options to stay open', async () => {
+  it('exposes restored reverse-card choices and tags', async () => {
     saveDraft(draftKey('bank:course-1', 'new'), {
       type: 'front_back',
       front: 'A restored question',
@@ -73,20 +63,15 @@ describe('CardEditor — supporting options', () => {
     });
     renderNew();
     fireEvent.click(await screen.findByRole('button', { name: 'Restore draft' }));
-    const options = screen.getByRole('button', { name: 'Card options (reverse on)' });
-    expect(options).toHaveAttribute('aria-expanded', 'false');
-    fireEvent.click(options);
     expect(screen.getByRole('button', { name: 'Remove cells' })).toBeInTheDocument();
-    const reverse = screen.getByRole('button', { name: 'Also create reverse' });
-    expect(reverse).toHaveAttribute('aria-pressed', 'true');
-    chooseType('Numeric answer');
-    expect(options).toHaveAccessibleName('Card options (1 tag)');
+    const reverse = () => screen.queryByRole('switch', { name: 'Also create reverse' });
+    expect(reverse()).toBeChecked();
+    chooseType('Number');
+    expect(reverse()).toBeNull();
     chooseType('Front / back');
-    expect(options).toHaveAccessibleName('Card options (reverse on)');
-    fireEvent.click(screen.getByRole('button', { name: 'Also create reverse' }));
-    expect(options).toHaveAccessibleName('Card options (1 tag)');
-    fireEvent.click(options);
-    expect(options).toHaveAttribute('aria-expanded', 'false');
+    expect(reverse()).toBeChecked();
+    fireEvent.click(reverse()!);
+    expect(reverse()).not.toBeChecked();
   });
 });
 

@@ -1,6 +1,5 @@
-// The ways to add cards that already exist: import from a file or pasted text and,
-// under the card editor's further types, link cards from elsewhere
-// in the course. Without a lesson, imports join the course's unassigned cards, as a new
+// The ways to add cards that already exist: import from a file or pasted text, or link
+// cards from elsewhere in the course. Without a lesson, imports join the course's unassigned cards, as a new
 // card would. Each opens its own dialog over the editor and, once cards are added,
 // hands back to the editor's caller.
 
@@ -9,8 +8,6 @@ import { AnimatePresence } from 'motion/react';
 import { CardImportDialog } from '../import/CardImportDialog';
 import { LinkCardsDialog } from './LinkCardsDialog';
 import { Button } from '../ui/Button';
-import { AnimatedDisclosure } from '../ui/AnimatedDisclosure';
-import { UploadIcon, PlusIcon } from '../ui/icons';
 import { useToast } from '../ui/Toast';
 import { useCourseCards, useLessons } from '../../state/useCourseData';
 import { ensureCourseBankBackingDeck, ensureLessonBackingDeck } from '../../db/backingDecks';
@@ -28,7 +25,6 @@ export function CardSources({
   targetName,
   lessonCards = [],
   schedulingUnitId,
-  showLink = true,
   onAdded,
 }: {
   courseId: string;
@@ -39,8 +35,6 @@ export function CardSources({
   lessonCards?: Card[];
   /** The target's backing deck when it already has one, for duplicate detection. */
   schedulingUnitId?: string;
-  /** The picker reveals lesson linking with its further card types. */
-  showLink?: boolean;
   onAdded: () => void;
 }) {
   const { notify } = useToast();
@@ -71,16 +65,12 @@ export function CardSources({
   return (
     <>
       <Button variant="ghost" size="sm" className="shrink-0" onClick={() => setOpen('import')}>
-        <UploadIcon width={16} height={16} />
         Import cards
       </Button>
       {lessonId && (
-        <AnimatedDisclosure open={showLink}>
-          <Button variant="ghost" size="sm" onClick={() => setOpen('link')}>
-            <PlusIcon width={16} height={16} />
-            Link existing cards
-          </Button>
-        </AnimatedDisclosure>
+        <Button variant="ghost" size="sm" onClick={() => setOpen('link')}>
+          Link existing cards
+        </Button>
       )}
       {open === 'import' && (
         <CardImportDialog

@@ -137,7 +137,7 @@ export function LessonCardsPage() {
       <Button
         variant="primary"
         size="lg"
-        className="w-full max-w-md"
+        className="foot-main"
         onClick={() =>
           void navigate(`/course/${courseId}/lesson/${lessonId}/cards/new`, {
             state: originFrom(location, 'Lesson cards'),

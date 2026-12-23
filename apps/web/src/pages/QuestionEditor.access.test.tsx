@@ -43,7 +43,7 @@ describe('QuestionEditor access', () => {
     async (kind) => {
       mocks.locked = true;
       renderEditor();
-      await screen.findByRole('heading', { name: 'Create a Question' });
+      await screen.findByRole('heading', { name: 'New question' });
       if (kind === 'generated')
         fireEvent.click(screen.getByRole('button', { name: 'Generated family' }));
       fireEvent.change(screen.getByPlaceholderText('Completing the square'), {

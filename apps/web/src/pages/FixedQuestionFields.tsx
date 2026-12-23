@@ -2,10 +2,7 @@ import type { RefObject } from 'react';
 import { MarkSchemeEditor } from '../components/items/MarkSchemeEditor';
 import { NumericAnswerEditor } from '../components/items/NumericAnswerEditor';
 import { MarkdownEditor } from '../components/markdown/MarkdownEditor';
-import {
-  FieldError,
-  questionLabelClass as labelClass,
-} from '../components/questions/QuestionMetadataFields';
+import { FieldError } from '../components/questions/QuestionMetadataFields';
 import { QuestionSegmented } from '../components/questions/QuestionSegmented';
 import { StepSwap } from '../components/ui/StepSwap';
 import type { QuestionAuthoringState, useQuestionDraft } from './questionDraft';
@@ -43,10 +40,11 @@ export function FixedQuestionFields({
     <>
       <div>
         <MarkdownEditor
+          inline
           label="Prompt"
           value={prompt}
           onChange={(value) => draft.update({ prompt: value })}
-          minRows={7}
+          minRows={4}
           placeholder="Apply the idea in a concrete problem."
           onError={(message) => notify(message, 'negative')}
           inputRef={promptRef}
@@ -55,15 +53,16 @@ export function FixedQuestionFields({
         />
         <FieldError id="question-prompt-error" message={errors.prompt} />
       </div>
-      <div>
-        <div className={labelClass}>Answer type</div>
+      <div className="sheet-line pb-1.5">
+        <h2>Answer type</h2>
         <QuestionSegmented
           label="Answer type"
+          size="sm"
           value={answerKind}
           onChange={(option) => draft.update({ answerKind: option })}
           options={[
-            { value: 'numeric', label: 'Numeric answer' },
-            { value: 'working', label: 'Show working' },
+            { value: 'numeric', label: 'Number' },
+            { value: 'working', label: 'Working' },
           ]}
         />
       </div>
@@ -89,10 +88,11 @@ export function FixedQuestionFields({
       </div>
       <div>
         <MarkdownEditor
+          inline
           label="Worked explanation"
           value={explanation}
           onChange={(value) => draft.update({ explanation: value })}
-          minRows={7}
+          minRows={4}
           placeholder="Show why the answer follows, not merely what it is."
           onError={(message) => notify(message, 'negative')}
           inputRef={explanationRef}

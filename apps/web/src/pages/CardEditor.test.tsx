@@ -21,59 +21,40 @@ import type { Card, Lesson } from '@lacuna/core/db/types';
 import { FSRS_VERSION, defaultFsrsParameters } from '@lacuna/core/fsrs/params';
 
 describe('CardEditor — import entry', () => {
-  it('opens the existing import dialogue without expanding More and keeps the card draft', async () => {
+  it('opens the existing import dialogue and keeps the card draft', async () => {
     renderNew();
     const front = screen.getAllByRole('textbox')[0];
     fireEvent.change(front, { target: { value: 'Unsaved question' } });
-    const more = screen.getByRole('button', { name: 'More card types' });
     const importButton = screen.getByRole('button', { name: 'Import cards' });
     expect(screen.getByRole('group', { name: 'Card type' })).not.toContainElement(importButton);
-    expect(more).toHaveAttribute('aria-expanded', 'false');
 
     fireEvent.click(importButton);
     expect(await screen.findByRole('dialog')).toBeInTheDocument();
     fireEvent.click(screen.getByRole('button', { name: 'Close import' }));
     await waitFor(() => expect(screen.queryByRole('dialog')).not.toBeInTheDocument());
     expect(front).toHaveValue('Unsaved question');
-    expect(more).toHaveAttribute('aria-expanded', 'false');
   });
 });
 
 describe('CardEditor — live preview', () => {
-  it('previews the question and flips to the answer', () => {
+  it('shows how a side will read only when that differs from what was typed', () => {
+    editorState.realMarkdown = true;
     renderNew();
-    fireEvent.change(screen.getByPlaceholderText(/Question or prompt/), {
-      target: { value: 'Why is the sky blue?' },
-    });
-    fireEvent.change(screen.getByPlaceholderText(/^Answer$/), {
-      target: { value: 'Rayleigh scattering' },
-    });
-
-    const question = screen.getByRole('button', { name: 'Question' });
-    const answer = screen.getByRole('button', { name: 'Answer' });
-    expect(question).toHaveAttribute('aria-pressed', 'true');
-    expect(screen.getAllByText('Why is the sky blue?').length).toBeGreaterThan(0);
-
-    fireEvent.click(answer);
-    expect(answer).toHaveAttribute('aria-pressed', 'true');
-    expect(screen.getAllByText('Rayleigh scattering').length).toBeGreaterThan(0);
+    const front = screen.getByPlaceholderText(/Question or prompt/);
+    fireEvent.change(front, { target: { value: 'Why is the sky blue?' } });
+    expect(front.closest('.sheet-field')!.querySelector('.sheet-see')).toBeNull();
+    fireEvent.change(front, { target: { value: 'What is $E = mc^2$?' } });
+    expect(front.closest('.sheet-field')!.querySelector('.sheet-see')).not.toBeNull();
   });
 
-  it('marks the chosen card type as pressed and hides the flip for structured items', () => {
+  it('marks the chosen card type as pressed', () => {
     renderNew();
     expect(screen.getByRole('button', { name: 'Front / back' })).toHaveAttribute(
       'aria-pressed',
       'true',
     );
-    chooseType('Numeric answer');
-    expect(screen.getByRole('button', { name: 'Numeric answer' })).toHaveAttribute(
-      'aria-pressed',
-      'true',
-    );
-    expect(screen.queryByRole('group', { name: 'Preview side' })).not.toBeInTheDocument();
-    expect(
-      screen.getByText('Check a number or expression, for example: 8 / 2 = 4.'),
-    ).toBeInTheDocument();
+    chooseType('Number');
+    expect(screen.getByRole('button', { name: 'Number' })).toHaveAttribute('aria-pressed', 'true');
   });
 
   it('announces a save', async () => {
@@ -162,7 +143,7 @@ describe('CardEditor — generated cards', () => {
     editorState.sequences = [sequence];
     renderEditing();
 
-    expect(screen.getByText(/generated from the sequence/i)).toBeInTheDocument();
+    expect(screen.getByText(/made from the sequence/i)).toBeInTheDocument();
     expect(screen.getByText(/“The alkali metals”/)).toBeInTheDocument();
     expect(screen.getByText('Sodium')).toBeInTheDocument();
     // No editable fields or save/delete actions.
@@ -196,7 +177,7 @@ describe('CardEditor — generated cards', () => {
     editorState.occlusions = [occlusion];
     renderEditing();
 
-    expect(screen.getByText(/generated from the occlusion/i)).toBeInTheDocument();
+    expect(screen.getByText(/made from the occlusion/i)).toBeInTheDocument();
     expect(screen.getByText(/“The heart”/)).toBeInTheDocument();
     expect(screen.queryByPlaceholderText(/Question or prompt/)).not.toBeInTheDocument();
     expect(screen.queryByText('Save changes')).not.toBeInTheDocument();

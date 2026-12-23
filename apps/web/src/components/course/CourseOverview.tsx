@@ -183,6 +183,19 @@ export function CourseOverview(props: CourseOverviewProps) {
       {(canAuthor || localOrder || canTest || props.onEdit) && (
         <CourseFoot
           hidden={selection.selectMode}
+          form={
+            canAuthor && (
+              <AnimatedDisclosure open={addingLesson} className="w-full max-w-md">
+                <AddLessonControl
+                  initiallyOpen
+                  courseId={props.courseId}
+                  lessonCount={props.lessonCount}
+                  onCancel={restoreAdd}
+                  onCreated={props.onLessonCreated}
+                />
+              </AnimatedDisclosure>
+            )
+          }
           more={
             addingLesson ? undefined : (
               <>
@@ -227,24 +240,13 @@ export function CourseOverview(props: CourseOverviewProps) {
           {canAuthor && !addingLesson && (
             <Button
               ref={addRef}
-              variant="primary"
+              variant={props.lessonCount > 0 ? 'secondary' : 'primary'}
               size="lg"
-              className="w-full max-w-md"
+              className="foot-main"
               onClick={() => setAddingLesson(true)}
             >
               New lesson
             </Button>
-          )}
-          {canAuthor && (
-            <AnimatedDisclosure open={addingLesson} className="w-full max-w-md">
-              <AddLessonControl
-                initiallyOpen
-                courseId={props.courseId}
-                lessonCount={props.lessonCount}
-                onCancel={restoreAdd}
-                onCreated={props.onLessonCreated}
-              />
-            </AnimatedDisclosure>
           )}
         </CourseFoot>
       )}
