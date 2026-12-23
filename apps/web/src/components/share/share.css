@@ -144,6 +144,21 @@ button.share-qr:disabled {
   }
 }
 @media (max-width: 639px) {
+  .editor-title.share-title {
+    flex-wrap: wrap;
+    column-gap: 8px;
+  }
+  .share-title > h1 {
+    flex: none;
+  }
+  .share-title > .share-course {
+    padding-left: 0;
+    white-space: normal;
+    overflow-wrap: anywhere;
+  }
+  .share-course > span {
+    white-space: normal;
+  }
   .share-now {
     grid-template-columns: minmax(0, 1fr);
     gap: 24px;

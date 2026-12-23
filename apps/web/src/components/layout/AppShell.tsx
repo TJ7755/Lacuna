@@ -39,6 +39,7 @@ import { expandingActionSpring, scaledSpring } from '../ui/motion';
 import { useMotionSpeed, speedMultiplier } from '../../state/motionSpeed';
 import { consumeLandingArrival } from './LandingTransition';
 import { useFocusTrap } from '../../hooks/useFocusTrap';
+import { useVisibleViewport } from './useVisibleViewport';
 import { useMobileNavigationSwipe } from './useMobileNavigationSwipe';
 import { FinalExamLifecycleController } from '../course/FinalExamLifecycleController';
 import { listShareImports } from '../../shareLinks/linkStore';
@@ -87,6 +88,7 @@ export function AppShell() {
 }
 
 function AppShellLayout() {
+  useVisibleViewport();
   const [floatingWindowControls] = useState(
     () => !!window.electronAPI?.isElectron && window.electronAPI.platform !== 'darwin',
   );
@@ -278,7 +280,7 @@ function AppShellLayout() {
       initial={arrivedFromLanding && motionEnabled ? { scale: 0.975 } : false}
       animate={arrivedFromLanding && motionEnabled ? { scale: 1 } : undefined}
       transition={{ type: 'spring', duration: 0.32 * m, bounce: 0 }}
-      className="app-shell relative flex h-dvh overflow-hidden flex-col"
+      className="app-shell relative flex overflow-hidden flex-col"
     >
       {/* First stop for keyboard users: past the sidebar's courses to the page itself. */}
       <WebLink
@@ -367,10 +369,11 @@ function AppShellLayout() {
           className={cn(
             'relative flex min-w-0 flex-1 flex-col',
             // A page with its own column stays put when the list goes.
+            framed && 'pt-[env(safe-area-inset-top)]',
             !framed && 'lg:pl-[calc(264px+env(safe-area-inset-left))]',
             floatingWindowControls && 'pt-8',
           )}
-          style={{ touchAction: 'pan-y' }}
+          style={{ touchAction: 'pan-y pinch-zoom' }}
           {...mobileNavigationSwipe}
         >
           {/* Mobile top bar */}
@@ -379,7 +382,7 @@ function AppShellLayout() {
             className={cn(
               'lg:hidden',
               framed
-                ? 'absolute left-[calc(8px+env(safe-area-inset-left))] top-[calc(14px+env(safe-area-inset-top))] z-10'
+                ? 'mobile-menu-trigger absolute left-[calc(8px+env(safe-area-inset-left))] top-[calc(14px+env(safe-area-inset-top))] z-10'
                 : 'flex items-center gap-2 bg-paper pb-1 pt-[max(0.5rem,env(safe-area-inset-top))] pl-[max(0.5rem,env(safe-area-inset-left))] pr-[max(1rem,env(safe-area-inset-right))]',
               immersive && 'hidden',
             )}
@@ -414,7 +417,7 @@ function AppShellLayout() {
               'pl-[env(safe-area-inset-left)] pr-[env(safe-area-inset-right)] lg:pl-0',
               inCourse && !framed && 'pb-[calc(4.5rem+env(safe-area-inset-bottom))] sm:pb-0',
             )}
-            style={{ touchAction: 'pan-y' }}
+            style={{ touchAction: 'pan-y pinch-zoom' }}
             onPointerDown={onPointerDown}
             onPointerMove={onPointerMove}
             onPointerUp={onPointerUp}

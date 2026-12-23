@@ -38,6 +38,13 @@ for (const { name, width, height, scale } of [
         await expect(page.getByRole('radio', { name: view })).toBeChecked();
         await expect(say).not.toBeEmpty();
         await page.screenshot({ path: testInfo.outputPath(`${view}.png`) });
+        if (width === 320 && scope === 'every course' && view === 'Exams') {
+          const date = page
+            .locator('.progress-field > span')
+            .filter({ hasText: /^\d{1,2} [A-Za-z]+$/ });
+          await expect(date).toHaveCount(1);
+          expect(await date.evaluate((label) => label.scrollWidth <= label.clientWidth)).toBe(true);
+        }
         // Everything is on one screen: nothing to scroll to, and nothing cut off sideways.
         const over = await page.locator('main').evaluate((main) => ({
           across: main.scrollWidth - main.clientWidth,

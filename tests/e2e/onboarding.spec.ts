@@ -79,3 +79,69 @@ test('Home never shows while the first cards are loading', async ({ page }) => {
   await expect(page.getByRole('heading', { name: 'How Lacuna works' })).toBeVisible();
   expect(await page.evaluate(() => sessionStorage.getItem('home-shown'))).toBeNull();
 });
+
+test.describe('phone introduction', () => {
+  test.use({ hasTouch: true, isMobile: true, viewport: { width: 320, height: 568 } });
+
+  test('Show answer stays above the browser bar as the visible area shrinks', async ({ page }) => {
+    await page.goto('/#/start');
+    const reveal = page.getByRole('button', { name: 'Show answer', exact: true }).last();
+    await expect(reveal).toBeInViewport({ ratio: 1 });
+    // Keep the layout viewport tall, as on a phone with browser controls over the page.
+    await page.evaluate(() => {
+      Object.defineProperty(window.visualViewport, 'height', { value: 452 });
+      window.visualViewport!.dispatchEvent(new Event('resize'));
+    });
+    await expect
+      .poll(() =>
+        reveal.evaluate((button) => {
+          const box = button.getBoundingClientRect();
+          const visible = window.visualViewport!;
+          return (
+            box.top >= visible.offsetTop &&
+            box.bottom <= visible.offsetTop + visible.height &&
+            button.contains(
+              document.elementFromPoint(box.left + box.width / 2, box.top + box.height / 2),
+            )
+          );
+        }),
+      )
+      .toBe(true);
+    await reveal.tap();
+    await expect(page.getByRole('button', { name: 'Yes', exact: true })).toBeVisible();
+  });
+
+  test('typing a first answer keeps the field and check button above the keyboard', async ({
+    page,
+  }) => {
+    await page.emulateMedia({ reducedMotion: 'reduce' });
+    await page.goto('/#/start');
+    const card = page.getByRole('region', { name: 'Study card', exact: true });
+    for (let index = 0; index < 4; index++) {
+      await card.getByRole('button', { name: 'Show answer', exact: true }).last().tap();
+      await card.getByRole('button', { name: 'Yes', exact: true }).tap();
+    }
+    const input = card.getByRole('textbox', { name: 'Your answer' });
+    await input.tap();
+    await page.evaluate(() => {
+      Object.defineProperties(window.visualViewport, {
+        height: { value: 240 },
+        offsetTop: { value: 32 },
+      });
+      window.visualViewport!.dispatchEvent(new Event('resize'));
+    });
+    const original = await input.elementHandle();
+    await input.pressSequentially('flashcard');
+    expect(await original.evaluate((field) => field.isConnected)).toBe(true);
+    await expect(input).toHaveValue('flashcard');
+    await expect(input).toBeFocused();
+    const check = card.getByRole('button', { name: 'Check answer', exact: true });
+    for (const control of [input, check]) {
+      const box = (await control.boundingBox())!;
+      expect(box.y).toBeGreaterThanOrEqual(32);
+      expect(box.y + box.height).toBeLessThanOrEqual(272);
+    }
+    await check.tap();
+    await expect(page.getByRole('button', { name: 'Add a course', exact: true })).toBeVisible();
+  });
+});

@@ -32,6 +32,14 @@ function onPointer(event: PointerEvent) {
 }
 
 function onKeyboard(event: KeyboardEvent) {
+  // A software keyboard sends keydown too. Switching controls here replaces the focused field.
+  if (
+    event.key !== 'Tab' &&
+    event.target instanceof HTMLElement &&
+    (event.target.matches('input, textarea') || event.target.isContentEditable) &&
+    automaticInput() === 'touch'
+  )
+    return;
   if (!['Shift', 'Control', 'Alt', 'Meta'].includes(event.key)) {
     window.clearTimeout(pendingInputSwitch);
     setActiveInput('keyboard');

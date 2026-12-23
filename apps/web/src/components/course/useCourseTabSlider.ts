@@ -65,7 +65,19 @@ export function useCourseTabSlider(
     if (!tab) return;
     if (!gesture.current) settle(tab, width.get() === 0);
 
+    // A cramped track needs native scrolling instead of a second drag gesture.
+    const fit = () => {
+      const cramped = nav.scrollWidth > nav.clientWidth;
+      nav.style.touchAction = cramped ? 'manipulation' : 'pan-y pinch-zoom';
+      if (!cramped) return;
+      const start = tab.offsetLeft - 4;
+      const end = tab.offsetLeft + tab.offsetWidth + 4;
+      if (start < nav.scrollLeft) nav.scrollLeft = start;
+      else if (end > nav.scrollLeft + nav.clientWidth) nav.scrollLeft = end - nav.clientWidth;
+    };
+    fit();
     const observer = new ResizeObserver(() => {
+      fit();
       if (!gesture.current && target.current) settle(target.current.tab, true);
     });
     observer.observe(nav);
@@ -100,6 +112,8 @@ export function useCourseTabSlider(
         if (gesture.current || !event.isPrimary) return;
         suppressClick.current = false;
         if (
+          (event.pointerType === 'touch' &&
+            event.currentTarget.scrollWidth > event.currentTarget.clientWidth) ||
           activeIndex < 0 ||
           event.button !== 0 ||
           event.ctrlKey ||

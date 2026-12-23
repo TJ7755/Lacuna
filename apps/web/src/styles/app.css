@@ -28,16 +28,6 @@
     background-size: 4px 4px;
   }
 
-  /* Prevent iOS Safari from zooming on focus of any input with a font size below 16 px.
-     The text-base size (16 px) is the minimum that avoids the zoom behaviour. */
-  @media (max-width: 768px) {
-    input,
-    textarea,
-    select {
-      font-size: 16px;
-    }
-  }
-
   /* Chromium and Firefox honour this standard property for history-navigation
      overscroll. Safari may still reserve its native screen-edge back gesture. */
   @media (max-width: 767px) {
@@ -429,7 +419,59 @@
   box-shadow: none !important;
 }
 
-/* Keep atmospheric colour on the shell, beneath opaque reading surfaces. */
+/* Keep the shell and fixed overlays inside the same visible rectangle. */
+.app-shell,
+.visible-viewport {
+  top: var(--visible-top, 0px);
+  height: min(100dvh, var(--visible-height, 100dvh));
+}
+
+@media (pointer: coarse), (max-width: 768px) {
+  /* Small fields make iOS zoom in on focus. */
+  :is(input, textarea, select, [contenteditable='true']):is(
+    .text-xs,
+    .text-sm,
+    .text-base,
+    [class~='text-[15px]']
+  ) {
+    font-size: max(16px, 1rem);
+  }
+}
+
 .app-shell {
   background-image: var(--shell-wash);
+}
+
+/* The editor heading scrolls away with the keyboard open. */
+[data-keyboard] .mobile-menu-trigger {
+  visibility: hidden;
+}
+
+@media (max-width: 410px) {
+  .section-tabs {
+    gap: 0;
+  }
+  .section-tabs > a {
+    padding-inline: 4px;
+    font-size: 0.75rem;
+  }
+}
+
+@media (max-width: 359px) {
+  .section-tabs > a {
+    padding-inline: 2px;
+  }
+  .section-tabs > a[aria-haspopup] > svg {
+    display: none;
+  }
+}
+@media (max-width: 1023px) {
+  body:has(.course-foot, .study-note, .attempt-footer) .toast-stack {
+    top: calc(env(safe-area-inset-top) + 72px);
+    bottom: auto;
+    pointer-events: none;
+  }
+  .toast-stack button {
+    pointer-events: auto;
+  }
 }

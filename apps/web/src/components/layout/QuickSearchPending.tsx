@@ -24,7 +24,7 @@ export function QuickSearchPending({
       role="dialog"
       aria-modal="true"
       aria-label="Quick search"
-      className="fixed inset-0 z-50 flex items-start justify-center pl-[max(1rem,env(safe-area-inset-left))] pr-[max(1rem,env(safe-area-inset-right))] pt-[max(16dvh,env(safe-area-inset-top))]"
+      className="visible-viewport palette-overlay fixed inset-x-0 z-50 flex items-start justify-center pl-[max(1rem,env(safe-area-inset-left))] pr-[max(1rem,env(safe-area-inset-right))]"
       onKeyDown={(event) => {
         if (event.key !== 'Escape') return;
         event.preventDefault();

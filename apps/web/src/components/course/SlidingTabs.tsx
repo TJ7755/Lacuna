@@ -45,7 +45,7 @@ export function SlidingTabs({
       {...slider.handlers}
       // Scrolling is the last resort at large font scales: the bar slides rather than
       // wrapping its labels inside their tabs.
-      className="scrollbar-none relative flex h-11 max-w-full shrink-0 touch-pan-y select-none items-center gap-0.5 overflow-x-auto rounded-full bg-ink/[0.06] p-1 text-sm max-sm:w-full"
+      className="section-tabs scrollbar-none relative flex h-11 max-w-full shrink-0 select-none items-center gap-0.5 overflow-x-auto rounded-full bg-ink/[0.06] p-1 text-sm max-sm:w-full"
     >
       {activeIndex >= 0 && (
         <motion.span

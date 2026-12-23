@@ -177,6 +177,7 @@
 }
 /* In the drawer the close button takes the corner, so the heading starts beside it. */
 .today-sidebar[data-drawer] {
+  padding-right: calc(10px + env(safe-area-inset-right));
   width: 100%;
   padding-top: calc(14px + env(safe-area-inset-top));
 }

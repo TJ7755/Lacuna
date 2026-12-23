@@ -102,7 +102,7 @@ export function DialogPanel({
       inert={!present}
       aria-hidden={!present || undefined}
       className={cn(
-        'fixed inset-0 z-50 flex flex-col pt-[max(1rem,env(safe-area-inset-top))] pr-[max(1rem,env(safe-area-inset-right))] pb-[max(1rem,env(safe-area-inset-bottom))] pl-[max(1rem,env(safe-area-inset-left))]',
+        'visible-viewport fixed inset-x-0 z-50 flex flex-col pt-[max(1rem,env(safe-area-inset-top))] pr-[max(1rem,env(safe-area-inset-right))] pb-[max(1rem,env(safe-area-inset-bottom))] pl-[max(1rem,env(safe-area-inset-left))]',
         overlayClassName,
       )}
       initial={m > 0 ? { opacity: 0 } : false}

@@ -440,8 +440,15 @@ function everyExamPlan(byCourse: Map<string, Item[]>, input: PlanInput): Plan {
     .flatMap((course) => course.exams.map((exam) => ({ course, exam })))
     .sort((a, b) => (a.exam.date ?? Number.MAX_VALUE) - (b.exam.date ?? Number.MAX_VALUE));
   if (!all.length) return { ...NO_EXAMS, detail: 'Open a course to add one' };
-  const list = all.slice(0, Math.max(1, Math.floor(h / 22)));
-  const { from, wide, height, tall } = rowFrame(w, h, list.length, 120);
+  // On a phone give the date its own edge and put the bars below both names.
+  const narrow = w < 520;
+  const list = narrow ? all : all.slice(0, Math.max(1, Math.floor(h / 22)));
+  const minimum = narrow ? list.length * 108 : 0;
+  const frame = rowFrame(w, Math.max(h, minimum), list.length, 120);
+  const { height } = frame;
+  const from = narrow ? 0 : frame.from;
+  const wide = narrow ? w - 64 : frame.wide;
+  const tall = narrow ? height - 72 : frame.tall;
   const two = height >= 44;
   const taken = new Set<string>();
   const plan: Pick<Plan, 'marks' | 'spots' | 'labels'> = { marks: [], spots: [], labels: [] };
@@ -453,7 +460,7 @@ function everyExamPlan(byCourse: Map<string, Item[]>, input: PlanInput): Plan {
     );
     for (const item of mine) taken.add(item.id);
     const recall = [...exam.recall.values()];
-    const base = (index + 1) * height - (height - tall) / 2;
+    const base = (index + 1) * height - (narrow ? 8 : (height - tall) / 2);
     const pitch = wide / Math.max(FEWEST, mine.length);
     plan.marks.push(...row(mine, { x: from, base, pitch, tall }));
     plan.spots.push({
@@ -468,6 +475,30 @@ function everyExamPlan(byCourse: Map<string, Item[]>, input: PlanInput): Plan {
       keys: new Set(exam.recall.keys()),
       to: examPath(exam),
     });
+    if (narrow) {
+      const y = index * height;
+      plan.labels.push(
+        { text: course.name, x: 0, y, w, strong: true },
+        { text: exam.name, x: 0, y: y + 26, w: exam.date ? w - 88 : w },
+      );
+      if (exam.date)
+        plan.labels.push({
+          text: dateText(exam.date, SHORT, exam.timeZone),
+          x: w - 80,
+          y: y + 26,
+          w: 80,
+          align: 'right',
+        });
+      if (recall.length)
+        plan.labels.push({
+          text: percent(mean(recall)),
+          x: w - 60,
+          y: base - 26,
+          w: 60,
+          align: 'right',
+        });
+      return;
+    }
     plan.labels.push({
       text: course.name,
       x: 0,
@@ -494,6 +525,7 @@ function everyExamPlan(byCourse: Map<string, Item[]>, input: PlanInput): Plan {
   const dated = all.filter(({ exam }) => exam.date);
   return {
     ...plan,
+    tall: minimum || undefined,
     name: dated.length
       ? `${countOf(dated.length, 'exam')} from ${dateText(dated[0].exam.date!, SHORT, dated[0].exam.timeZone)}`
       : countOf(all.length, 'exam'),

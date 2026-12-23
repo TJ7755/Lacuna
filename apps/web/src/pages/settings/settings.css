@@ -220,6 +220,7 @@
 }
 @media (max-width: 639px) {
   .theme-plates {
+    grid-template-columns: repeat(auto-fit, minmax(3.1rem, 1fr));
     gap: 8px;
   }
   .theme-plates > button {
@@ -228,6 +229,16 @@
   .theme-plate {
     padding-inline: 8px;
     gap: 2px;
+  }
+}
+
+/* Two rows keep all ten colour targets at least 44px across. */
+@media (max-width: 479px) {
+  .setting-dots {
+    display: grid;
+    grid-template-columns: repeat(5, minmax(0, 1fr));
+    column-gap: 8px;
+    margin-left: 0;
   }
 }
 

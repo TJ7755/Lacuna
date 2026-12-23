@@ -344,14 +344,14 @@ function CommandPaletteDialog({
       role="dialog"
       aria-modal="true"
       aria-label={label}
-      className="fixed inset-0 z-50 flex items-start justify-center pl-[max(1rem,env(safe-area-inset-left))] pr-[max(1rem,env(safe-area-inset-right))] pt-[max(16dvh,env(safe-area-inset-top))]"
+      className="visible-viewport palette-overlay fixed inset-x-0 z-50 flex items-start justify-center pl-[max(1rem,env(safe-area-inset-left))] pr-[max(1rem,env(safe-area-inset-right))]"
     >
       <ModalBackdrop shade={30} onClick={dismiss} />
       <div ref={panel} className="relative w-full max-w-[520px]" onKeyDown={onKeyDown}>
         <div ref={skin} aria-hidden="true" className="palette-skin" />
         <div
           ref={body}
-          className="relative flex max-h-[60dvh] flex-col overflow-hidden rounded-[26px] p-2"
+          className="palette-body relative flex flex-col overflow-hidden rounded-[26px] p-2"
         >
           <input
             ref={inputRef}
@@ -400,7 +400,7 @@ function CommandPaletteDialog({
             </ul>
           ) : (
             searching && (
-              <p className="px-3.5 pb-3 pt-1 text-ink-faint">
+              <p className="wrap-anywhere px-3.5 pb-3 pt-1 text-ink-faint">
                 Nothing matches &ldquo;{deferredQuery}&rdquo;.
               </p>
             )

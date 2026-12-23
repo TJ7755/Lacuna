@@ -153,3 +153,23 @@
     padding-bottom: max(32px, env(safe-area-inset-bottom));
   }
 }
+
+/* Give the field being edited room between the keyboard and the actions. */
+[data-keyboard] .course-head {
+  position: relative;
+  z-index: auto;
+}
+[data-keyboard] .course-foot {
+  padding-bottom: 8px;
+}
+[data-keyboard] #main-content:has(.course-foot) {
+  scroll-padding-block: 16px 148px;
+}
+@media (max-height: 420px) and (max-width: 1023px) {
+  .course-head {
+    padding-bottom: 6px;
+  }
+  .course-foot {
+    padding-bottom: max(8px, env(safe-area-inset-bottom));
+  }
+}

@@ -22,7 +22,6 @@ import { EditorHead } from '../components/editor/EditorHead';
 import { CardSources } from '../components/cards/CardSources';
 import { checkDuplicate } from '../db/cardRepository';
 import { useMotionSpeed, speedMultiplier } from '../state/motionSpeed';
-import { useIsTouchMode } from '../state/inputMode';
 import { draftKey } from '../utils/drafts';
 import { useReturn } from '../utils/editorOrigin';
 import type { Card, CardType } from '@lacuna/core/db/types';
@@ -97,7 +96,6 @@ export function CardEditor() {
   const duplicateTimer = useRef<number | undefined>(undefined);
   const [motionSpeed] = useMotionSpeed();
   const m = speedMultiplier(motionSpeed);
-  const isTouchMode = useIsTouchMode();
   // Existing tags across the lesson or bank, offered as suggestions in the tag input.
   const tagSuggestions = useMemo(() => {
     const set = new Set<string>();
@@ -373,7 +371,6 @@ export function CardEditor() {
           editing={editing}
           canSave={save.canSave && !save.saving}
           addedCount={save.addedCount}
-          isTouchMode={isTouchMode}
           onCancel={requestLeave}
           onSave={(andAnother) => void handleSave(andAnother)}
           saveAddRef={focus.saveAddRef}

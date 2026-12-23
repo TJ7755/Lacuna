@@ -469,3 +469,23 @@ div.attempt-script:focus-visible {
   display: table;
   clear: both;
 }
+
+@media (max-height: 420px) and (max-width: 1023px) {
+  .qs-practice .attempt-footer:has([data-attempt-primary] + [data-attempt-submit]) {
+    grid-template-columns: minmax(0, 1fr) auto;
+  }
+}
+[data-keyboard] .attempt-footer:has([data-attempt-primary] + [data-attempt-submit]) {
+  grid-template-columns: minmax(0, 1fr) auto;
+  padding-top: 4px;
+}
+[data-keyboard] .attempt-footer button {
+  padding-inline: 8px;
+}
+[data-keyboard] .attempt-part {
+  margin-top: 4px;
+  padding-bottom: 4px;
+}
+[data-keyboard] .attempt-part > textarea.attempt-script {
+  min-height: 3.2em;
+}

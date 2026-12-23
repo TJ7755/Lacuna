@@ -145,31 +145,40 @@
 }
 @media (max-width: 639px) {
   .progress-say {
-    height: 6.75rem;
-    padding-top: 14px;
+    min-height: 6.75rem;
+    height: auto;
+    padding-block: 14px 12px;
   }
   .progress-say > p {
+    display: block;
+    overflow-wrap: anywhere;
     font-size: 1.5rem;
   }
   .progress-say > small {
     font-size: 1rem;
+    white-space: normal;
   }
-  .progress-views {
-    margin-inline: -20px;
-    padding-inline: 20px;
-    justify-content: safe center;
-    overflow-x: auto;
-    scrollbar-width: none;
+  .progress-views > [role='radiogroup'] {
+    max-width: 100%;
+    flex-wrap: wrap;
+    justify-content: center;
+    border-radius: 22px;
   }
   .progress-views button {
-    padding-inline: 6px;
+    padding-inline: 4px;
     font-size: 0.8125rem;
   }
   .progress-top {
     --progress-around: 288px;
+    min-height: min-content;
   }
   .progress-top[data-every] {
     --progress-around: 236px;
+  }
+}
+@media (max-width: 369px) {
+  .progress-views button {
+    padding-inline: 10px;
   }
 }
 @media (prefers-reduced-motion: reduce) {
