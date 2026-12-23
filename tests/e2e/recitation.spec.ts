@@ -44,8 +44,7 @@ test('learns a poem by cumulative recitation', async ({ page }, testInfo) => {
   await page.getByRole('button', { name: 'Add sequence' }).click();
   await expect(page).toHaveURL(new RegExp(`#/course/${courseId}/lesson/${lessonId}$`));
 
-  await page.goto('/#/');
-  await page.getByRole('button', { name: 'Study Poems' }).click();
+  await page.goto(`/#/course/${courseId}/study`);
   await chooseScheduledStudy(page);
   const continueButton = page.getByRole('button', { name: 'Continue', exact: true });
   const reciteButton = page.getByRole('button', { name: 'Hide it', exact: true });
@@ -67,7 +66,7 @@ test('learns a poem by cumulative recitation', async ({ page }, testInfo) => {
   await page.getByRole('textbox', { name: 'line 1' }).fill('Because I could not stop for Death');
   await page.keyboard.press('Enter');
   await page.getByRole('textbox', { name: 'line 2' }).fill('He stopped for me');
-  const green = page.locator('[data-session-card-status="correct"]');
+  const green = page.locator('.study-chart .card-strip i[data-state="done"]');
   await expect(green).toHaveCount(1);
   for (const width of [1280, 390]) {
     await page.setViewportSize({ width, height: 844 });

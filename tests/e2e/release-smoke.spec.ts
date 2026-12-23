@@ -4,16 +4,17 @@ import {
   createCourse,
   enterFreshLacuna,
   enterWithWelcomeCourse,
+  openCoursePage,
   openEmptyDashboard,
 } from './fixtures/lacunaApp';
 
 test('first launch reaches an empty dashboard', async ({ page }) => {
   await enterFreshLacuna(page);
-  await expect(page.getByRole('heading', { level: 2, name: 'No courses yet' })).toBeVisible();
+  await expect(page.getByRole('heading', { level: 1, name: 'Add course' })).toBeVisible();
   await expect(
     page
-      .getByRole('navigation', { name: 'Primary navigation' })
-      .getByRole('link', { name: 'Search content' }),
+      .getByRole('navigation', { name: 'Courses' })
+      .getByRole('button', { name: 'Search', exact: true }),
   ).toBeVisible();
   await page.keyboard.press('ControlOrMeta+k');
   await expect(page.getByRole('dialog', { name: 'Quick search' })).toBeVisible();
@@ -22,32 +23,17 @@ test('first launch reaches an empty dashboard', async ({ page }) => {
 
 test('creates a course with its first lesson', async ({ page }) => {
   await openEmptyDashboard(page);
-  await page.locator('main').getByRole('button', { name: 'New course' }).click();
-  const nameInput = page.getByRole('textbox', { name: 'Course name' });
-  await page.getByRole('radio', { name: /Steady retention/ }).focus();
-  await page
-    .locator('label')
-    .filter({ hasText: /^Course name$/ })
-    .click();
-  await expect(nameInput).toBeFocused();
-  await nameInput.fill('Browser smoke course');
-  const steady = page.getByRole('radio', { name: /Steady retention/ });
-  await steady.focus();
-  await steady.press('Space');
-  await expect(steady).toBeChecked();
-  await page.getByRole('button', { name: 'Create', exact: true }).click();
+  await createCourse(page, 'Browser smoke course', false);
   await expect(page.getByRole('button', { name: 'Lesson 1', exact: true })).toBeVisible();
   await expect(page.getByRole('navigation', { name: 'Course sections' })).toBeVisible();
 });
 
-test('keeps the New Course calendar visible and focused', async ({ page }) => {
+test('keeps the exam calendar visible and focused', async ({ page }) => {
   await enterWithWelcomeCourse(page);
-  await page.locator('main').getByRole('button', { name: 'New course' }).click();
-  const examDate = page.getByRole('radio', { name: /Exam date/ });
-  await examDate.focus();
-  await examDate.press('Space');
-  await expect(examDate).toBeChecked();
-  await page.getByRole('button', { name: 'Exam date and time' }).click();
+  await openCoursePage(page, 'Welcome to Lacuna');
+  await page.getByRole('button', { name: 'Edit', exact: true }).click();
+  await page.getByRole('button', { name: 'Add test', exact: true }).click();
+  await page.getByRole('button', { name: 'Choose date and time' }).click();
 
   const calendar = page.getByRole('dialog', { name: 'Choose date and time' });
   await expect(calendar).toBeVisible();
@@ -64,7 +50,7 @@ test('keeps the New Course calendar visible and focused', async ({ page }) => {
         ['hidden', 'clip'].includes(style.overflowX) ||
         ['hidden', 'clip'].includes(style.overflowY)
       ) {
-        clippingAncestors.push(parent.tagName);
+        if (parent !== document.body) clippingAncestors.push(parent.tagName);
       }
     }
     return {
@@ -82,10 +68,10 @@ test('keeps the New Course calendar visible and focused', async ({ page }) => {
 
 test('opens a lesson with persistent course navigation', async ({ page }) => {
   await enterWithWelcomeCourse(page);
-  await page.getByText('Welcome to Lacuna', { exact: true }).first().click();
+  await openCoursePage(page, 'Welcome to Lacuna');
   await page.getByRole('button', { name: 'Core concepts & rendering' }).click();
   const navigation = page.getByRole('navigation', { name: 'Course sections' });
-  await expect(navigation.getByRole('link', { name: 'Path' })).toBeVisible();
+  await expect(navigation.getByRole('link', { name: 'Lessons' })).toBeVisible();
   await expect(navigation.getByRole('link', { name: 'Cards' })).toBeVisible();
   await expect(navigation.getByRole('link', { name: 'Questions' })).toBeVisible();
   await expect(navigation.getByRole('link', { name: 'Progress' })).toBeVisible();
@@ -138,15 +124,16 @@ test('starts a real lesson study interaction', async ({ page }) => {
 
 test('opens an archived course as read-only content', async ({ page }) => {
   await enterWithWelcomeCourse(page);
-  const courseCard = page.getByRole('button', { name: 'More for Welcome to Lacuna' });
-
-  await courseCard.click();
+  await page
+    .getByRole('navigation', { name: 'Courses' })
+    .getByRole('link', { name: /^Welcome to Lacuna/ })
+    .click({ button: 'right' });
   await page.getByRole('menuitem', { name: 'Archive' }).click();
   await page.getByRole('button', { name: 'Archive course' }).click();
 
-  const courseNavigation = page.getByRole('navigation', { name: 'Courses' });
-  await expect(courseNavigation.getByRole('link', { name: 'Archived' })).toBeVisible();
-  await courseNavigation.getByRole('link', { name: 'Archived' }).click();
+  await expect(page.getByRole('dialog')).toHaveCount(0);
+  await page.goto('/#/settings#settings-export');
+  await page.getByRole('link', { name: /^Archived/ }).click();
   await expect(page.getByRole('heading', { name: 'Archived' })).toBeVisible();
 
   const archivedCourse = page.getByRole('link', { name: 'Open Welcome to Lacuna' });
@@ -154,11 +141,10 @@ test('opens an archived course as read-only content', async ({ page }) => {
   await expect(archivedCourse).toBeFocused();
   await archivedCourse.click();
 
-  await expect(page.getByText('Archived course', { exact: true })).toBeVisible();
   await expect(page.getByRole('link', { name: 'Archived courses' })).toBeVisible();
   await expect(page.getByRole('navigation', { name: 'Course sections' })).toHaveCount(0);
   await expect(page.getByRole('link', { name: 'Study', exact: true })).toHaveCount(0);
-  await expect(page.getByRole('button', { name: 'Edit mode' })).toHaveCount(0);
+  await expect(page.getByRole('button', { name: 'Edit', exact: true })).toHaveCount(0);
 
   const courseId = /#\/course\/([^/?]+)/.exec(page.url())?.[1];
   expect(courseId).toBeTruthy();
@@ -168,7 +154,7 @@ test('opens an archived course as read-only content', async ({ page }) => {
   await archivedLesson.press('Enter');
   await expect(page.getByRole('heading', { name: 'Core concepts & rendering' })).toBeVisible();
   await expect(page.locator('[data-lesson-workspace-mode="study"]')).toBeVisible();
-  await expect(page.getByRole('button', { name: 'Edit mode' })).toHaveCount(0);
+  await expect(page.getByRole('button', { name: 'Edit', exact: true })).toHaveCount(0);
 
   await page.goto(`/#/course/${courseId}/cards`);
   await expect(page).toHaveURL(new RegExp(`#/course/${courseId}/?$`));

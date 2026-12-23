@@ -6,10 +6,10 @@ test('appearance choices persist after reload', async ({ page }, testInfo) => {
   await page.emulateMedia({ reducedMotion: 'reduce' });
   await enterFreshLacuna(page);
   await page.goto('/#/settings');
-  const accents = page.getByRole('radiogroup', { name: 'Accent colour' });
+  const accents = page.getByRole('radiogroup', { name: 'Accent', exact: true });
   await accents.getByRole('radio', { name: 'Amber', exact: true }).click();
   await expect(accents.getByRole('radio', { name: 'Amber', exact: true })).toBeChecked();
-  const motion = page.getByRole('radiogroup', { name: 'Animation speed' });
+  const motion = page.getByRole('radiogroup', { name: 'Motion', exact: true });
   await motion.getByRole('radio', { name: 'Slow', exact: true }).click();
   await page.screenshot({
     path: testInfo.outputPath('settings-original-controls.png'),

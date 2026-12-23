@@ -15,6 +15,8 @@ import { cn } from './cn';
 import { ChevronDownIcon, ChevronLeftIcon } from './icons';
 import { expandingActionSpring, MOTION_EASING } from './motion';
 
+const OPEN_WIDTH = 216;
+
 interface MenuItem {
   /** Visible label. Also the accessible name, so write it as the action it performs. */
   label: string;
@@ -91,6 +93,21 @@ export function Menu({
   const panelRef = useRef<HTMLDivElement>(null);
   const [triggerHeight, setTriggerHeight] = useState(size === 'md' ? 48 : 44);
   const transition = expandingActionSpring(multiplier);
+  const [side, setSide] = useState(align);
+
+  // The surface opens from its own corner, unless that would run it off the screen.
+  useLayoutEffect(() => {
+    const root = rootRef.current;
+    if (!open || !root) return;
+    const box = root.getBoundingClientRect();
+    const width = Math.max(OPEN_WIDTH, measuredWidth);
+    const fits = {
+      start: box.left + width <= window.innerWidth,
+      end: box.right - width >= 0,
+    };
+    const other = align === 'start' ? 'end' : 'start';
+    setSide(!fits[align] && fits[other] ? other : align);
+  }, [open, align, measuredWidth]);
 
   // Only the surface changes dimensions; its text never inherits a layout scale.
   // Both axes are measured so enlarged text grows the surface instead of clipping it,
@@ -257,7 +274,7 @@ export function Menu({
           width: open
             ? panelIndex !== null
               ? 'min(320px, calc(100vw - 32px))'
-              : Math.max(216, measuredWidth)
+              : Math.max(OPEN_WIDTH, measuredWidth)
             : measuredWidth,
           height: open ? triggerHeight + panelHeight + 2 : triggerHeight,
           borderRadius: open ? 18 : triggerHeight / 2,
@@ -268,7 +285,7 @@ export function Menu({
           up ? 'bottom-0' : 'top-0',
           // An icon-only trigger repeats down lists, so it stays unframed until opened.
           quiet && !open ? 'bg-transparent hover:bg-ink/5' : 'bg-surface-raised',
-          align === 'end' ? 'right-0' : 'left-0',
+          side === 'end' ? 'right-0' : 'left-0',
           open ? 'card-surface' : quiet ? 'border-transparent' : 'border-line-strong',
         )}
       >
@@ -289,7 +306,7 @@ export function Menu({
             up ? 'bottom-0' : 'top-0',
             size === 'md' ? 'min-h-12' : 'min-h-11',
             triggerWidth ? 'px-0' : size === 'md' ? 'px-5' : 'px-4',
-            align === 'end' ? 'right-0' : 'left-0',
+            side === 'end' ? 'right-0' : 'left-0',
           )}
           style={triggerWidth ? { width: triggerWidth } : undefined}
         >
@@ -332,7 +349,7 @@ export function Menu({
                 className={cn(
                   'absolute p-1.5',
                   panelIndex === null ? 'w-[214px]' : 'w-[min(318px,calc(100vw-34px))]',
-                  align === 'end' ? 'right-0' : 'left-0',
+                  side === 'end' ? 'right-0' : 'left-0',
                 )}
               >
                 {panelIndex !== null ? (

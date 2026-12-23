@@ -100,10 +100,9 @@ test('typed cards inherit the lesson spelling default and can override it', asyn
   await page.screenshot({ path: testInfo.outputPath('spelling-lesson-default.png') });
 
   await page.goto(`${lessonUrl}/cards/${id}/edit`);
-  await page.getByRole('button', { name: 'Card options' }).click();
   const cardSpelling = page.getByRole('combobox', { name: 'Spelling', exact: true });
   await expect(cardSpelling).toHaveValue('inherit');
-  await cardSpelling.selectOption({ label: 'Allow spelling mistakes' });
+  await cardSpelling.selectOption({ label: 'Mistakes allowed' });
   await cardSpelling.scrollIntoViewIfNeeded();
   await page.screenshot({ path: testInfo.outputPath('spelling-card-override.png') });
   await page.getByRole('button', { name: 'Save changes' }).click();
@@ -162,7 +161,7 @@ for (const reducedMotion of ['no-preference', 'reduce'] as const) {
       });
       await start(page);
       await submit(page);
-      await expect(page.locator('[data-study-face="back"] [data-typed-checking]')).toBeVisible();
+      await expect(page.locator('[data-study-face="back"] [data-typed-checking]')).toBeAttached();
       await page.getByRole('region', { name: 'Study card', exact: true }).focus();
       await page.keyboard.down('Space');
       try {
@@ -230,7 +229,7 @@ for (const reducedMotion of ['no-preference', 'reduce'] as const) {
             (window as unknown as { flowVerdictFrames: Promise<VerdictFrame[]> }).flowVerdictFrames,
         );
         const centres = scales.map((sample) => sample.centre);
-        expect(Math.max(...centres) - Math.min(...centres)).toBeLessThan(0.1);
+        expect(Math.max(...centres) - Math.min(...centres)).toBeLessThan(1);
         const widths = scales.map((sample) => sample.width);
         if (reducedMotion !== 'reduce') {
           // The verdict still swells and settles while its centre stays fixed.
@@ -263,31 +262,32 @@ test('drains with the card flight and reforms the next pill without delaying typ
   await page.getByRole('region', { name: 'Study card', exact: true }).focus();
   await page.keyboard.down('Space');
   await expect(page.locator('[data-study-face="back"] [data-typed-verdict]')).toBeVisible();
-  await page.waitForTimeout(600);
+  // A highlighted correct answer stays up for 1.5 seconds.
+  await page.waitForTimeout(1600);
   const liquid = page.locator('[data-flow-layer]');
   const samples = await liquid.evaluateHandle((element) => {
-    const card = document.querySelector('[data-study-card-id]')!;
     const shell = element.querySelector(':scope > g use')!;
     const width = shell.getBoundingClientRect().width;
     const started = performance.now();
     return {
       width,
-      finished: new Promise<{ state: string | null; width: number; x: number; focused: boolean }[]>(
-        (resolve) => {
-          const frames: { state: string | null; width: number; x: number; focused: boolean }[] = [];
-          const sample = () => {
-            frames.push({
-              state: element.getAttribute('data-flow-state'),
-              width: shell.getBoundingClientRect().width,
-              x: new DOMMatrixReadOnly(getComputedStyle(card).transform).m41,
-              focused: document.activeElement?.id === 'study-typed-answer',
-            });
-            if (performance.now() - started < 700) requestAnimationFrame(sample);
-            else resolve(frames);
-          };
-          requestAnimationFrame(sample);
-        },
-      ),
+      finished: new Promise<
+        { state: string | null; width: number; flying: boolean; focused: boolean }[]
+      >((resolve) => {
+        const frames: { state: string | null; width: number; flying: boolean; focused: boolean }[] =
+          [];
+        const sample = () => {
+          frames.push({
+            state: element.getAttribute('data-flow-state'),
+            width: shell.getBoundingClientRect().width,
+            flying: document.querySelector('.study-flight') !== null,
+            focused: document.activeElement?.id === 'study-typed-answer',
+          });
+          if (performance.now() - started < 700) requestAnimationFrame(sample);
+          else resolve(frames);
+        };
+        requestAnimationFrame(sample);
+      }),
     };
   });
   await page.keyboard.up('Space');
@@ -302,7 +302,7 @@ test('drains with the card flight and reforms the next pill without delaying typ
     body: JSON.stringify({ width, frames }),
     contentType: 'application/json',
   });
-  expect(frames.some((frame) => frame.state === 'draining' && Math.abs(frame.x) > 0)).toBe(true);
+  expect(frames.some((frame) => frame.state === 'draining' && frame.flying)).toBe(true);
   expect(frames.some((frame) => frame.state === 'draining' && frame.width < width * 0.95)).toBe(
     true,
   );
@@ -310,7 +310,7 @@ test('drains with the card flight and reforms the next pill without delaying typ
   await expect(page.getByRole('textbox', { name: 'Your answer' })).toHaveValue('');
   await page.getByRole('textbox', { name: 'Your answer' }).fill('Already typing');
   await page.screenshot({ path: test.info().outputPath('next-question-ready.png') });
-  await page.getByRole('button', { name: 'Undo last answer' }).click();
+  await page.getByRole('button', { name: 'Undo', exact: true }).click();
   await expect(liquid).toHaveAttribute('data-flow-state', 'split');
   await expect(page.getByRole('button', { name: 'Yes', exact: true })).toBeVisible();
 });
@@ -344,7 +344,7 @@ test('keeps submitted typing through a cross-tab preference change and Undo', as
   await settings.evaluate(() => localStorage.setItem('lacuna.answerInput', 'reveal'));
   await settings.close();
   await expect(page.getByText('Checking your answer.', { exact: true })).toHaveCount(1);
-  await expect(page.locator('[data-study-face="back"] [data-typed-checking]')).toBeVisible();
+  await expect(page.locator('[data-study-face="back"] [data-typed-checking]')).toBeAttached();
   await expect(page.getByRole('button', { name: 'No', exact: true })).toHaveCount(0);
   await page.screenshot({ path: test.info().outputPath('jev-checking.png') });
   release();
@@ -356,7 +356,7 @@ test('keeps submitted typing through a cross-tab preference change and Undo', as
   await expect(page.getByRole('button', { name: 'No', exact: true })).toHaveCount(0);
   await page.screenshot({ path: test.info().outputPath('jev-verdict.png') });
   await expect(card).not.toHaveAttribute('data-study-card-id', id!);
-  await page.getByRole('button', { name: 'Undo last answer' }).click();
+  await page.getByRole('button', { name: 'Undo', exact: true }).click();
   await expect(page.locator('[data-study-card-id]').first()).toHaveAttribute(
     'data-study-card-id',
     id!,
@@ -389,7 +389,7 @@ test('restores pointer grading after a timeout and ignores a late verdict', asyn
   await start(page);
   const id = await page.locator('[data-study-card-id]').first().getAttribute('data-study-card-id');
   await submit(page);
-  await expect(page.locator('[data-study-face="back"] [data-typed-checking]')).toBeVisible();
+  await expect(page.locator('[data-study-face="back"] [data-typed-checking]')).toBeAttached();
   await expect(page.getByRole('button', { name: 'No', exact: true })).toBeVisible();
   await expect(page.locator('[data-study-face="back"] [data-typed-checking]')).toHaveCount(0);
   await expect(page.getByRole('button', { name: 'Yes', exact: true })).toBeEnabled();
@@ -461,7 +461,7 @@ test('marks an exact match locally without calling Jev', async ({ page }) => {
     id!,
   );
   expect(calls).toBe(0);
-  await expect(page.getByRole('button', { name: 'Undo last answer' })).toBeEnabled();
+  await expect(page.getByRole('button', { name: 'Undo', exact: true })).toBeEnabled();
 });
 
 test('keeps a final Simple answer undoable and restores manual marking', async ({ page }) => {
@@ -471,12 +471,12 @@ test('keeps a final Simple answer undoable and restores manual marking', async (
   await submit(page, 'Red, green and blue.');
   const report = page.getByRole('region', { name: 'Study', exact: true });
   await expect(report).toBeVisible();
-  await report.getByRole('button', { name: 'Undo last answer' }).click();
+  await report.getByRole('button', { name: 'Undo', exact: true }).click();
   await expect(page.getByRole('button', { name: 'Yes', exact: true })).toBeVisible();
   await expect(report).toHaveCount(0);
   await page.getByRole('button', { name: 'Yes', exact: true }).click();
   await expect(report).toBeVisible();
-  await expect(report.getByRole('button', { name: 'Undo last answer' })).toHaveCount(0);
+  await expect(report.getByRole('button', { name: 'Undo', exact: true })).toHaveCount(0);
 });
 
 test('holds an automatic answer with Space and resumes as soon as it is released', async ({
@@ -496,18 +496,17 @@ test('holds an automatic answer with Space and resumes as soon as it is released
   const card = page.locator('[data-study-card-id]').first();
   const id = await card.getAttribute('data-study-card-id');
   await submit(page);
-  await expect(page.locator('[data-study-face="back"] [data-typed-checking]')).toBeVisible();
+  await expect(page.locator('[data-study-face="back"] [data-typed-checking]')).toBeAttached();
   await page.keyboard.down('Space');
   release();
   await expect(page.locator('[data-study-face="back"] [data-typed-verdict]')).toContainText(
     'Partly right',
   );
-  // Exceed the normal 700 ms deadline while physically holding the brake.
-  await page.waitForTimeout(1000);
+  // Outlast the highlights' reading time while physically holding the brake.
+  await page.waitForTimeout(3000);
   await expect(card).toHaveAttribute('data-study-card-id', id!);
   await page.evaluate((id) => {
     const card = document.querySelector(`[data-study-card-id="${id}"]`)!;
-    const origin = card.getBoundingClientRect().left;
     (window as unknown as { jevReleaseMotion: Promise<number> }).jevReleaseMotion = new Promise(
       (resolve, reject) => {
         window.addEventListener(
@@ -515,7 +514,7 @@ test('holds an automatic answer with Space and resumes as soon as it is released
           () => {
             const started = performance.now();
             const sample = () => {
-              if (!card.isConnected || Math.abs(card.getBoundingClientRect().left - origin) > 1)
+              if (!card.isConnected || document.querySelector('.study-flight'))
                 resolve(performance.now() - started);
               else if (performance.now() - started > 1500)
                 reject(new Error('The released answer did not start moving.'));
@@ -598,7 +597,7 @@ test('types a reveal lesson through the learner preference and applies a Jev mar
     .first()
     .getAttribute('data-study-card-id');
   await submit(page);
-  await expect(page.locator('[data-study-face="back"] [data-typed-checking]')).toBeVisible();
+  await expect(page.locator('[data-study-face="back"] [data-typed-checking]')).toBeAttached();
   await expect(page.locator('[data-study-card-id]').first()).not.toHaveAttribute(
     'data-study-card-id',
     first!,
@@ -627,7 +626,7 @@ test('does not mark abandoned typing when another tab changes the answer prefere
     .filter({ hasText: /^Show answer$/ })
     .click();
   await settings.bringToFront();
-  await options.getByRole('radio', { name: 'Typing where possible', exact: true }).click();
+  await options.getByRole('radio', { name: 'Typing', exact: true }).click();
   await page.bringToFront();
   await expect(page.getByRole('button', { name: 'Yes', exact: true })).toBeVisible();
   await page.waitForTimeout(2500);

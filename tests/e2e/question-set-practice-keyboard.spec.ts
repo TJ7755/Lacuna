@@ -93,14 +93,13 @@ async function openSet(page: Page, single = false) {
   await expect(page.getByRole('heading', { name: 'Cells', exact: true })).toBeVisible();
 }
 
+/** A number key gives the open point that many marks, and Control+Enter goes on. */
 async function markAndContinue(page: Page, marks: string) {
-  const choice = page.getByRole('radio', { name: marks, exact: true });
-  await expect(choice).toBeEnabled();
-  await choice.focus();
-  await choice.press('Space');
-  const primary = page.locator('[data-attempt-primary]');
-  await expect(primary).toBeEnabled();
-  await choice.press('Control+Enter');
+  const part = page.locator('[data-attempt-part]');
+  await expect(part).toBeFocused();
+  await page.keyboard.press(marks);
+  await expect(page.locator('[data-attempt-primary]')).toBeEnabled();
+  await page.keyboard.press('Control+Enter');
 }
 
 for (const mode of ['practice', 'paper'] as const) {
@@ -115,6 +114,7 @@ for (const mode of ['practice', 'paper'] as const) {
         .getByRole('button', { name: mode === 'paper' ? 'Paper' : 'Practice', exact: true })
         .click();
       await page.setViewportSize({ width: 1280, height: 900 });
+      await page.evaluate(() => localStorage.setItem('lacuna.jevAnswered', '2'));
       await page.getByRole('button', { name: 'Start', exact: true }).click();
       const answer = page.getByRole('textbox', { name: 'Your answer', exact: true });
       await expect(answer).toBeFocused();
@@ -130,11 +130,10 @@ for (const mode of ['practice', 'paper'] as const) {
       await answer.fill('It regulates activity.');
       await answer.press('Control+Enter');
       if (mode === 'practice') {
-        await expect(page.getByRole('radio', { name: 'Not marked' })).toBeFocused();
-        await markAndContinue(page, '1 / 1');
-        await expect(page.getByRole('button', { name: /criterion 2 of 2/ })).toBeVisible();
-        await expect(page.getByRole('radio', { name: 'Not marked' })).toBeFocused();
-        await markAndContinue(page, '0 / 1');
+        await expect(page.getByRole('heading', { name: 'Q1 (a)', exact: true })).toBeVisible();
+        await markAndContinue(page, '1');
+        await expect(page.getByRole('heading', { name: 'Q1 (b)', exact: true })).toBeVisible();
+        await markAndContinue(page, '0');
       }
       const option = page.getByRole('radio', { name: 'A. Selectively permeable', exact: true });
       await expect(option).toBeFocused();
@@ -143,28 +142,23 @@ for (const mode of ['practice', 'paper'] as const) {
       await option.focus();
       await option.press('Space');
       await option.press('Control+Enter');
-      await expect(page.getByRole('radio', { name: 'Not marked' })).toBeFocused();
-      await expect(
-        page.getByRole('button', { name: 'Finish attempt', exact: true }),
-      ).toBeDisabled();
-      await page.getByRole('radio', { name: 'Not marked' }).press('Control+Enter');
-      await expect(page.getByRole('radio', { name: 'Not marked' })).toBeChecked();
       if (mode === 'paper') {
-        const activePaper = page.locator('article.qs-paper:not([inert], [inert] *)');
-        await expect(activePaper).toHaveCount(1);
-        const marks = activePaper.locator('.qs-marking-criterion:not([inert] *)');
-        const original = activePaper.locator('.qs-marking-answer:not([inert] *)');
-        expect((await marks.boundingBox())!.y).toBeLessThan((await original.boundingBox())!.y);
+        await expect(page.getByRole('heading', { name: 'Q1 (a)', exact: true })).toBeVisible();
+        await expect(page.locator('[data-attempt-primary]')).toBeDisabled();
         expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(
           1280,
         );
         await page.screenshot({ path: testInfo.outputPath('marking-desktop.png') });
-        await markAndContinue(page, '1 / 1');
-        await expect(page.getByRole('button', { name: /criterion 2 of 3/ })).toBeVisible();
-        await markAndContinue(page, '0 / 1');
+        await markAndContinue(page, '1');
+        await expect(page.getByRole('heading', { name: 'Q1 (b)', exact: true })).toBeVisible();
+        await markAndContinue(page, '0');
       }
-      await expect(page.locator('.qs-result')).toContainText('1 criterion remaining');
-      await markAndContinue(page, '1 / 1');
+      // A choice marks itself.
+      await expect(page.getByRole('heading', { name: 'Q2', exact: true })).toBeVisible();
+      await expect(page.locator('.qs-result')).toHaveText(/^2 \/ 3/);
+      const finish = page.getByRole('button', { name: 'Finish', exact: true });
+      await expect(finish).toBeEnabled();
+      await page.keyboard.press('Control+Enter');
       await expect(page.getByRole('link', { name: 'Back to set', exact: true })).toBeFocused();
       await expect(page.getByRole('button', { name: 'Back to set', exact: true })).toHaveCount(0);
     });
@@ -177,6 +171,7 @@ test('a single written part keeps its direct Tab path and blank confirmation exp
   await page.emulateMedia({ reducedMotion: 'reduce' });
   await openSet(page, true);
   await page.setViewportSize({ width: 1280, height: 900 });
+  await page.evaluate(() => localStorage.setItem('lacuna.jevAnswered', '2'));
   await page.getByRole('button', { name: 'Start', exact: true }).click();
   const answer = page.getByRole('textbox', { name: 'Your answer', exact: true });
   await expect(answer).toBeFocused();
@@ -193,13 +188,12 @@ test('a single written part keeps its direct Tab path and blank confirmation exp
   await expect(submit).toBeFocused();
   await answer.fill('Controls cell activities.');
   await answer.press('Control+Enter');
-  await expect(page.getByRole('radio', { name: 'Not marked' })).toBeFocused();
-  await expect(page.getByRole('navigation', { name: 'Marking criteria' })).toHaveCount(0);
+  await expect(page.locator('[data-attempt-part]')).toBeFocused();
   await page.getByRole('button', { name: 'Add note', exact: true }).click();
   const note = page.getByRole('textbox', { name: 'Note', exact: true });
   await note.fill('Keep this draft.');
   await note.press('Control+Enter');
-  await expect(page.getByRole('button', { name: 'Finish attempt', exact: true })).toBeDisabled();
+  await expect(page.getByRole('button', { name: 'Finish', exact: true })).toBeDisabled();
   await page.getByRole('button', { name: 'Cancel', exact: true }).click();
   await expect(page.getByRole('button', { name: 'Add note', exact: true })).toBeFocused();
 });

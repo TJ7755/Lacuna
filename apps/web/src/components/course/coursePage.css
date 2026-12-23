@@ -110,6 +110,14 @@
 .course-foot > * {
   pointer-events: auto;
 }
+/* Nothing behind the solid part can be seen, so it cannot be pressed either. */
+.course-foot:not([data-hidden])::before {
+  position: absolute;
+  z-index: -1;
+  inset: 36px 0 0;
+  content: '';
+  pointer-events: auto;
+}
 .course-foot[data-hidden] > * {
   opacity: 0;
   pointer-events: none;

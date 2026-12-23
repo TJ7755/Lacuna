@@ -1,16 +1,14 @@
 import { expect, test } from '@playwright/test';
-import { enterWithWelcomeCourse } from './fixtures/lacunaApp';
+import { enterWithWelcomeCourse, openCoursePage } from './fixtures/lacunaApp';
 
 test('edits a checkpoint in place, excludes a card and persists a dragged anchor', async ({
   page,
 }) => {
   await enterWithWelcomeCourse(page);
-  await page
-    .getByRole('navigation', { name: 'Courses' })
-    .getByRole('link', { name: 'Welcome to Lacuna', exact: true })
-    .click();
+  await openCoursePage(page, 'Welcome to Lacuna');
+  await page.getByRole('button', { name: 'Edit', exact: true }).click();
   await page.getByRole('button', { name: 'Add', exact: true }).click();
-  await page.getByRole('menuitem', { name: 'Checkpoint', exact: true }).click();
+  await page.getByRole('menuitem', { name: /^Checkpoint/ }).click();
   const editor = page.getByRole('dialog', { name: 'Add checkpoint' });
   await editor.getByRole('textbox', { name: 'Name' }).fill('Mid-course check');
   await editor.getByRole('button', { name: 'Done', exact: true }).click();
@@ -63,11 +61,20 @@ test('edits a checkpoint in place, excludes a card and persists a dragged anchor
     button.addEventListener(
       'pointerup',
       () => {
-        const sample = () => {
+        // Resize observers run after every animation callback, so this reads what is painted.
+        const probe = document.body.appendChild(document.createElement('div'));
+        probe.style.cssText = 'position:fixed;top:0;left:0;height:1px;width:1px';
+        const observer = new ResizeObserver(() => {
           frames.push((button.closest('li') ?? button).getBoundingClientRect().top);
-          if (frames.length < 45) requestAnimationFrame(sample);
+          if (frames.length === 45) {
+            observer.disconnect();
+            probe.remove();
+          } else requestAnimationFrame(grow);
+        });
+        const grow = () => {
+          probe.style.width = `${(frames.length % 2) + 2}px`;
         };
-        requestAnimationFrame(sample);
+        observer.observe(probe);
       },
       { once: true },
     );

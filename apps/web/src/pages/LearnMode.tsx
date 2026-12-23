@@ -213,6 +213,7 @@ function LearnSession({
     canUndo,
     editing,
     sessionCardIds,
+    learnedEarlier,
     sessionCardOutcomes,
     backOut,
     confirmCompletion,
@@ -281,15 +282,15 @@ function LearnSession({
     showInFrame({
       title: lessonTitle,
       bars: isSimpleMode
-        ? sessionCardIds.map<CourseBar>((cardId) => {
+        ? [...learnedEarlier, ...sessionCardIds].map<CourseBar>((cardId) => {
             const outcome = sessionCardOutcomes.get(cardId);
-            return outcome === 'correct'
+            return outcome === 'correct' || learnedEarlier.includes(cardId)
               ? { cardId, recall: 1, state: 'done' }
               : { cardId, recall: outcome ? 0.35 : 0.2, state: 'due' };
           })
         : undefined,
     });
-  }, [showInFrame, lessonTitle, isSimpleMode, sessionCardIds, sessionCardOutcomes]);
+  }, [showInFrame, lessonTitle, isSimpleMode, learnedEarlier, sessionCardIds, sessionCardOutcomes]);
   useLayoutEffect(() => () => showInFrame(null), [showInFrame]);
 
   useEffect(() => {

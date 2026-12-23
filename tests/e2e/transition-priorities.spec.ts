@@ -3,11 +3,12 @@ import { build } from 'esbuild';
 import {
   chooseScheduledStudy,
   completeRevealedIntroduction,
+  continueStudyReportByKeyboard,
   enterFreshLacuna,
 } from './fixtures/lacunaApp';
 import type { seed } from './fixtures/transitionPriorities';
 
-test('A completed lesson and its priority topics keep their full names and exact due counts on desktop', async ({
+test('A completed lesson keeps its full name and leads to the next one on desktop', async ({
   page,
 }, info) => {
   await page.setViewportSize({ width: 1440, height: 1000 });
@@ -37,30 +38,24 @@ test('A completed lesson and its priority topics keep their full names and exact
   await completeRevealedIntroduction(page, 'Xylem');
   const transition = page.getByRole('region', { name: 'Study', exact: true });
   await expect(transition).toBeVisible();
-  const completed = transition.getByText(fixture.completedName, { exact: true });
-  await expect(completed).toBeVisible();
+  await continueStudyReportByKeyboard(page);
   const fullyWrapped = (element: HTMLElement | SVGElement) =>
     element.scrollWidth <= element.clientWidth &&
     element.getBoundingClientRect().height > parseFloat(getComputedStyle(element).lineHeight);
+  const completed = transition.getByRole('heading', {
+    name: `${fixture.completedName} done`,
+    exact: true,
+  });
+  await expect(completed).toBeVisible();
   expect(await completed.evaluate(fullyWrapped)).toBe(true);
-  const topics = transition.getByRole('list', { name: 'Priority topics', exact: true });
-  for (const name of fixture.topicNames) {
-    const topic = topics.getByText(name, { exact: true });
-    await expect(topic).toBeVisible();
-    expect(await topic.evaluate(fullyWrapped)).toBe(true);
-    await expect(topic.locator('..').getByText('0 due', { exact: true })).toBeVisible();
-  }
-  const next = transition.getByRole('button', { name: /^Continue/ });
+  const next = transition.getByRole('button', { name: 'Next lesson: Membrane transport' });
   await expect(next).toBeFocused();
   await expect(next).toBeInViewport();
   await page.mouse.move(0, 0);
-  const screenshot = info.outputPath('transition-full-names-and-due-counts.png');
+  const screenshot = info.outputPath('transition-full-name.png');
   await page.screenshot({ path: screenshot, animations: 'disabled' });
-  await info.attach('transition-full-names-and-due-counts', {
-    path: screenshot,
-    contentType: 'image/png',
-  });
+  await info.attach('transition-full-name', { path: screenshot, contentType: 'image/png' });
   expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true);
   await next.press('Enter');
-  await expect(transition).toBeHidden();
+  await expect(completed).toBeHidden();
 });

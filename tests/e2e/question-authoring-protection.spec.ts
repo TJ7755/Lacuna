@@ -27,6 +27,8 @@ async function openEditor(page: Page, withDraft = false) {
     (withDraft) => window.QuestionAuthoringFixture.seed(withDraft),
     withDraft,
   );
+  // Home opens the course as soon as it exists.
+  await expect(page).toHaveURL(new RegExp(`/course/${ids.courseId}`));
   await page.evaluate((courseId) => {
     location.hash = `#/course/${courseId}/questions/new`;
   }, ids.courseId);
@@ -97,7 +99,7 @@ test('a failed draft write requires explicit discard before leaving', async ({
   });
   const prompt = page.getByRole('textbox', { name: 'Prompt', exact: true });
   await prompt.fill('Only copy of this question');
-  const today = page.getByRole('link', { name: 'Today', exact: true });
+  const today = page.getByRole('link', { name: 'Settings', exact: true }).last();
   await today.click();
   const dialog = page.getByRole('dialog', { name: 'Discard changes?' });
   await expect(dialog).toContainText(
@@ -110,5 +112,5 @@ test('a failed draft write requires explicit discard before leaving', async ({
   await expect(prompt).toHaveValue('Only copy of this question');
   await today.click();
   await dialog.getByRole('button', { name: 'Discard changes' }).click();
-  await expect(page.getByRole('heading', { name: 'Today', exact: true })).toBeVisible();
+  await expect(page.getByRole('radiogroup', { name: 'Appearance' })).toBeVisible();
 });

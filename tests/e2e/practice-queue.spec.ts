@@ -78,9 +78,8 @@ for (const dueOnly of [false, true]) {
         });
       }, courseId);
       await page.goto(`/#/course/${courseId}/learn${dueOnly ? '?filter=due' : ''}`);
-      const progress = page.getByRole('progressbar', { name: 'Session progress' });
-      await expect(progress).toHaveAttribute('aria-valuenow', '0');
-      await expect(page.locator('header').getByText(/\b1 of 3$/)).toBeVisible();
+      const waiting = page.locator('.study-chart .card-strip i[data-state="due"]');
+      await expect(waiting).toHaveCount(3);
       const seen = new Set<string>();
       for (let index = 0; index < 3; index += 1) {
         const face = page.locator('[data-study-card-id]');
@@ -91,16 +90,12 @@ for (const dueOnly of [false, true]) {
         await page.getByRole('button', { name: 'Show answer', exact: true }).last().click();
         await page.getByRole('button', { name: grade, exact: true }).click();
         if (index < 2) {
-          await expect(progress).toHaveAttribute(
-            'aria-valuenow',
-            String(Math.round(((index + 1) / 3) * 100)),
-          );
+          if (grade === 'Good') await expect(waiting).toHaveCount(2 - index);
           await expect(page.locator('[data-study-card-id]')).not.toHaveAttribute(
             'data-study-card-id',
             id,
           );
           if (index === 0) {
-            await expect(page.locator('header').getByText(/\b2 of 3$/)).toBeVisible();
             for (const width of [1280, 390]) {
               await page.setViewportSize({ width, height: 800 });
               expect(
@@ -113,8 +108,7 @@ for (const dueOnly of [false, true]) {
           }
         }
       }
-      await expect(page.getByRole('heading', { name: 'Done for today' })).toBeVisible();
-      await expect(page.getByRole('progressbar')).not.toHaveAttribute('aria-valuenow', '100');
+      await expect(page.getByRole('region', { name: 'Study', exact: true })).toBeVisible();
     });
   }
 }

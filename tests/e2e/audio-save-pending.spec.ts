@@ -42,7 +42,6 @@ test('cannot save the previous clip while its replacement is being recorded or s
   await enterFreshLacuna(page);
   const courseUrl = await createCourse(page, 'Audio practice', false);
   await page.goto(`${courseUrl}/cards/new`);
-  await page.getByRole('button', { name: 'More card types' }).click();
   await page.getByRole('button', { name: 'Audio', exact: true }).click();
   const oldClip = Buffer.alloc(46);
   oldClip.write('RIFF', 0);

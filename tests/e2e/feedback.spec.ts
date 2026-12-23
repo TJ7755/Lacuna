@@ -17,19 +17,19 @@ test('Settings and Help embed feedback only after a deliberate action', async ({
   });
   await enterFreshLacuna(page);
   for (const destination of ['Settings', 'Help']) {
-    await page.getByRole('link', { name: destination, exact: true }).first().click();
+    await page.goto(
+      destination === 'Settings' ? '/#/settings#settings-group-connections' : '/#/help',
+    );
     await expect(page.getByRole('heading', { name: destination, exact: true })).toBeVisible();
     if (destination === 'Help') {
       await page.getByRole('searchbox', { name: 'Search help' }).fill('no-matching-help-topic');
-      await expect(page.getByText('No matching topics.')).toBeVisible();
+      await expect(page.getByText('No matching answers')).toBeVisible();
     }
     const open = page.getByRole('button', { name: 'Send feedback', exact: true });
     if (!formId || !/^[a-zA-Z0-9]+$/.test(formId)) {
       await expect(open).toHaveCount(0);
       continue;
     }
-    if (destination === 'Settings')
-      await page.getByRole('link', { name: 'Feedback', exact: true }).click();
     await expect(open).toBeVisible();
     await expect(page.locator('iframe[title="Send feedback"]')).toHaveCount(0);
     const countBefore = requests.length;
@@ -52,7 +52,7 @@ test('Settings and Help embed feedback only after a deliberate action', async ({
     await page.screenshot({
       path: testInfo.outputPath(`${destination.toLowerCase()}-feedback.png`),
     });
-    await page.getByRole('button', { name: 'Close feedback' }).click();
+    await page.getByRole('button', { name: 'Close', exact: true }).click();
     await expect(page.locator('iframe[title="Send feedback"]')).toHaveCount(0);
     await expect(open).toBeFocused();
   }

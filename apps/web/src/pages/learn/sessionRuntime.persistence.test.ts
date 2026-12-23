@@ -509,7 +509,7 @@ it('publishes a corrected introduction together with its unchecked presentation'
       expect(published[0].current?.front).toBe('Corrected question');
       expect(published[0].editing).toBe(false);
       expect(published[0].introductionPresentation.serial).toBeGreaterThan(serial);
-      expect(published[0].cardCompletion).toEqual({ completed: 0, total: 1 });
+      expect(published[0].learnedEarlier).toEqual([]);
       expect(published[0].canUndo).toBe(false);
     } finally {
       unsubscribe();

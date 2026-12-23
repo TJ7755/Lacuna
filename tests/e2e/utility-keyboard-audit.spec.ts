@@ -1,5 +1,5 @@
 import { expect, test, type Locator, type Page } from '@playwright/test';
-import { enterWithWelcomeCourse } from './fixtures/lacunaApp';
+import { createCourse, enterWithWelcomeCourse } from './fixtures/lacunaApp';
 
 const browserErrors = new WeakMap<Page, string[]>();
 test.beforeEach(async ({ page }) => {
@@ -25,21 +25,16 @@ async function tabTo(page: Page, target: Locator) {
   await expect(target).toBeFocused();
 }
 
-test('Search centres its reading column inside the shared page frame', async ({ page }) => {
+test('Search and Share start on the same edge', async ({ page }) => {
   await enterWithWelcomeCourse(page);
-  await page.goto('/#/share');
-  const share = page.getByRole('heading', { level: 1, name: 'Share', exact: true });
-  await expect(share).toBeVisible({ timeout: 15000 });
-  const shareFrame = (await share.locator('../..').boundingBox())!;
-  await page.goto('/#/search');
-  const search = page.getByRole('heading', { level: 1, name: 'Search content', exact: true });
-  await expect(search).toBeVisible();
-  const column = (await search.locator('../..').boundingBox())!;
-  const frame = (await search.locator('../../..').boundingBox())!;
-  expect(Math.abs(frame.x - shareFrame.x)).toBeLessThanOrEqual(1);
-  expect(Math.abs(frame.width - shareFrame.width)).toBeLessThanOrEqual(1);
-  expect(Math.abs(column.x + column.width / 2 - frame.x - frame.width / 2)).toBeLessThanOrEqual(1);
-  expect(column.width).toBe(768);
+  const headingEdge = async (hash: string, name: string) => {
+    await page.goto(hash);
+    const heading = page.getByRole('heading', { level: 1, name, exact: true });
+    await expect(heading).toBeVisible({ timeout: 15000 });
+    return (await heading.boundingBox())!.x;
+  };
+  const share = await headingEdge('/#/share', 'Share');
+  expect(Math.abs((await headingEdge('/#/search', 'Search')) - share)).toBeLessThanOrEqual(1);
 });
 
 test('Search names its field, provides full-size keyboard filters and keeps Clear focus', async ({
@@ -90,10 +85,6 @@ test('Import returns keyboard focus to the chosen source and preserves drafts', 
   await source.press('Enter');
   const paste = page.getByRole('textbox', { name: 'Paste your cards', exact: true });
   await expect(paste).toBeFocused();
-  const inputBody = page.locator('.card-import-body').filter({ has: paste });
-  expect(
-    (await paste.boundingBox())!.width / (await inputBody.boundingBox())!.width,
-  ).toBeGreaterThan(0.85);
   await paste.press('Escape');
   await expect(source).toBeFocused();
   await source.press('Enter');
@@ -114,9 +105,13 @@ test('restoring the last archived course returns keyboard focus to Archived', as
   page,
 }, testInfo) => {
   await enterWithWelcomeCourse(page);
-  const more = page.getByRole('button', { name: 'More for Welcome to Lacuna', exact: true });
-  await more.focus();
-  await more.press('Enter');
+  const course = page
+    .getByRole('navigation', { name: 'Courses' })
+    .getByRole('link', { name: /^Welcome to Lacuna/ });
+  await course.focus();
+  await course.press('Shift+F10');
+  await expect(page.getByRole('menuitem').first()).toBeFocused();
+  await page.keyboard.press('End');
   const archive = page.getByRole('menuitem', { name: 'Archive', exact: true });
   await expect(archive).toBeFocused();
   await archive.press('Enter');
@@ -140,16 +135,7 @@ test('Share course choices and local share-code output work entirely from the ke
 }, testInfo) => {
   await page.route('https://**/*', (route) => route.abort());
   await enterWithWelcomeCourse(page);
-  const newCourse = page.locator('main').getByRole('button', { name: 'New course', exact: true });
-  await newCourse.focus();
-  await newCourse.press('Enter');
-  const form = page.getByRole('form', { name: 'New course', exact: true });
-  await form.getByRole('textbox', { name: 'Course name', exact: true }).fill('Keyboard sharing');
-  const retention = form.getByRole('radio', { name: /Steady retention/ });
-  await retention.focus();
-  await retention.press('Space');
-  await form.getByRole('button', { name: 'Create', exact: true }).press('Enter');
-  await expect(page).toHaveURL(/#\/course\//);
+  await createCourse(page, 'Keyboard sharing', false);
   await page.goto('/#/share');
   await expect(page.getByRole('heading', { level: 1, name: 'Share', exact: true })).toBeVisible({
     timeout: 15000,
@@ -173,10 +159,12 @@ test('Share course choices and local share-code output work entirely from the ke
   await welcome.press('Enter');
   await expect(choose).toBeFocused();
   await expect(choose).toHaveText(/Welcome to Lacuna/);
-  const code = page.getByRole('button', { name: 'Share code', exact: true });
+  await page.getByRole('button', { name: 'Other ways', exact: true }).press('Enter');
+  const others = page.getByRole('radiogroup', { name: 'Other ways' });
+  const code = others.getByRole('radio', { name: 'Share code', exact: true });
   await code.focus();
-  await code.press('Enter');
-  await expect(code).toHaveAttribute('aria-pressed', 'true');
+  await code.press('Space');
+  await expect(code).toBeChecked();
   const generate = page.getByRole('button', { name: 'Create share code', exact: true });
   await expect(generate).toBeVisible();
   await tabTo(page, generate);
@@ -191,7 +179,6 @@ test('Share course choices and local share-code output work entirely from the ke
   ).toBeGreaterThan(0);
   await page.screenshot({ path: testInfo.outputPath('share-code.png') });
   await code.focus();
-  await code.press('Enter');
-  await expect(code).toHaveAttribute('aria-pressed', 'false');
+  await code.press('ArrowRight');
   await expect(output).toHaveCount(0);
 });

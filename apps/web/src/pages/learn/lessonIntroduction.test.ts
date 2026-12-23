@@ -1,7 +1,7 @@
 import { expect, it } from 'vitest';
 import { card, NOW } from '../../fsrs/session.testFixtures';
 import {
-  introductionProgress,
+  learnedEarlier,
   introductionStage,
   prepareIntroduction,
   recordIntroductionAttempt,
@@ -119,7 +119,7 @@ it('introduces previously studied cards and keeps typed misses in recall when re
   expect(resumed?.last).toEqual({ cardId: fresh.id, first: false });
 });
 
-it('counts completed cards across chunks, including exposed cards outside the resumed pool', () => {
+it('lists the cards learned before a reopened lesson', () => {
   const cards = Array.from({ length: 6 }, (_, index) => card(String(index + 1), 'lesson'));
   let introduction = prepareIntroduction(cards, undefined)!;
   for (const id of ['1', '2', '3', '4']) {
@@ -127,8 +127,5 @@ it('counts completed cards across chunks, including exposed cards outside the re
   }
   introduction = recordIntroductionAttempt(introduction, '5', 'retry');
   introduction = recordIntroductionAttempt(introduction, '6', 'passed');
-  expect(introductionProgress(introduction, ['5', '6', 'old'], new Set(['6', 'old']))).toEqual({
-    completed: 6,
-    total: 7,
-  });
+  expect(learnedEarlier(introduction, ['5', '6', 'old'])).toEqual(['1', '2', '3', '4']);
 });

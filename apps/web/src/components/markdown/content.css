@@ -16,7 +16,7 @@
 /* Card-list previews: compact lines for text, while KaTeX keeps its own line height so a
    fraction is shown whole rather than clipped. The height cap stops images growing a row. */
 .card-row-clamp {
-  line-height: 1.25rem;
+  line-height: 1.375rem;
 }
 .card-row-clamp :not(.katex, .katex *) {
   line-height: inherit;

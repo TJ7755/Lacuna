@@ -53,22 +53,19 @@ test('authors, persists and studies a card through the keyboard', async ({ page 
   await expect(study.getByRole('button', { name: 'Yes', exact: true })).toBeVisible();
   await page.keyboard.press('Space');
   await expect(studyCard.locator('[data-study-face="front"]')).toBeVisible();
-  await studyCard.getByRole('button', { name: 'Show answer', exact: true }).focus();
+  await study.getByRole('button', { name: 'Show answer', exact: true }).focus();
   await page.keyboard.press('Enter');
-  await expect(studyCard.getByRole('button', { name: 'Hide answer', exact: true })).toBeFocused();
-  await page.keyboard.press('Enter');
-  await expect(studyCard.locator('[data-study-face="front"]')).toBeVisible();
-  await page.keyboard.press('Space');
+  await expect(
+    studyCard.locator('[data-study-face="back"]').getByText(back, { exact: true }),
+  ).toBeVisible();
   await expect(study.getByRole('button', { name: 'Yes', exact: true })).toBeVisible();
   await page.keyboard.press('Enter');
   await continueStudyReportByKeyboard(page);
-
   await expect(
     page
       .getByRole('region', { name: 'Study', exact: true })
-      .getByRole('img', { name: 'Completed', exact: true }),
+      .getByRole('heading', { name: 'Lesson 1 done', exact: true }),
   ).toBeVisible();
-  await expect(page.getByText(/^1 card reviewed/)).toHaveCount(0);
   await expect
     .poll(async () => {
       const reviews = await readAll<ReviewHistoryEntry>(page, 'reviewHistory');

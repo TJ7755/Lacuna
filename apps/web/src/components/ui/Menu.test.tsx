@@ -28,6 +28,19 @@ function renderMenu(overrides?: {
 }
 
 describe('Menu', () => {
+  it('opens towards the side of the screen that has room', async () => {
+    const place = vi
+      .spyOn(HTMLElement.prototype, 'getBoundingClientRect')
+      .mockReturnValue(new DOMRect(window.innerWidth - 60, 0, 44, 44));
+    try {
+      const { trigger } = renderMenu();
+      fireEvent.click(trigger);
+      expect((await screen.findByRole('menu')).closest('.absolute')).toHaveClass('right-0');
+    } finally {
+      place.mockRestore();
+    }
+  });
+
   it('does not queue an invisible imperative opening while every action is disabled', () => {
     const handle = createRef<MenuHandle>();
     const view = (disabled: boolean) => (

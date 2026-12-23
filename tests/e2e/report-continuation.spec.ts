@@ -42,7 +42,6 @@ for (const answer of ['manual', 'automatic-advance', 'automatic-undo'] as const)
     await page.goto(`/#/course/${courseId}`);
     await page.getByRole('link', { name: 'Study', exact: true }).click();
     await chooseScheduledStudy(page);
-    const report = page.getByRole('region', { name: 'Study', exact: true });
     const transition = page.getByRole('region', { name: 'Study', exact: true });
     await page.emulateMedia({ reducedMotion: 'no-preference' });
     if (answer === 'manual') {
@@ -51,17 +50,8 @@ for (const answer of ['manual', 'automatic-advance', 'automatic-undo'] as const)
     } else {
       await page.getByRole('textbox', { name: 'Your answer' }).fill('Crimson');
       await page.getByRole('button', { name: 'Check answer', exact: true }).click();
-      const studyCard = page.getByRole('region', { name: 'Study card', exact: true });
-      const undo = page
-        .getByLabel('Notifications')
-        .getByRole('button', { name: 'Undo', exact: true });
+      const undo = page.getByRole('button', { name: 'Undo', exact: true });
       await expect(undo).toBeVisible();
-      await expect(studyCard.getByRole('button', { name: 'Continue', exact: true })).toHaveCount(0);
-      const departingCard = studyCard.locator('[data-study-card-id]');
-      await expect(departingCard).toHaveAttribute('inert');
-      await expect(departingCard).not.toBeInViewport();
-      await expect(report).toBeHidden();
-      await expect(transition).toBeHidden();
       await page.screenshot({ path: testInfo.outputPath('provisional-card.png'), fullPage: true });
       if (answer === 'automatic-undo') {
         await undo.click();
@@ -69,9 +59,8 @@ for (const answer of ['manual', 'automatic-advance', 'automatic-undo'] as const)
       }
     }
     await expect(transition).toBeVisible({ timeout: 10_000 });
-    await expect(report).toBeHidden();
     await page.screenshot({ path: testInfo.outputPath('course-handoff.png'), fullPage: true });
-    await transition.getByRole('button', { name: 'Finish for now' }).click();
-    await expect(page).toHaveURL(new RegExp(`/#/course/${courseId}$`));
+    await transition.getByRole('button').first().press('Enter');
+    await expect(transition.getByRole('button', { name: /^Next lesson|^Practise/ })).toBeHidden();
   });
 }

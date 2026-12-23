@@ -1,5 +1,5 @@
 import { expect, type Page } from '@playwright/test';
-import { importWelcomeCourse, skipOnboarding } from './lacunaApp';
+import { importWelcomeCourse, openCoursePage, skipOnboarding } from './lacunaApp';
 
 const YOUTUBE_EMBED_URL = 'https://www.youtube-nocookie.com/embed/dQw4w9WgXcQ';
 const VIMEO_EMBED_URL = 'https://player.vimeo.com/video/123456789';
@@ -49,13 +49,13 @@ export async function authorVideoEmbedNote(page: Page, navigateToApp = true): Pr
   await skipOnboarding(page);
   await importWelcomeCourse(page);
 
-  await page.getByRole('button', { name: 'Expand Welcome to Lacuna' }).click();
-  await page.getByRole('link', { name: 'Core concepts & rendering' }).click();
+  await openCoursePage(page, 'Welcome to Lacuna');
+  await page.getByRole('button', { name: 'Core concepts & rendering', exact: true }).click();
   await expect(page).toHaveURL(/#\/course\/[^/]+\/lesson\//);
-  await expect(page.locator('[data-lesson-workspace-mode="edit"]')).toBeVisible();
+  await page.getByRole('button', { name: 'Edit', exact: true }).click();
 
   await page.getByRole('button', { name: 'Add note' }).click();
-  await page.getByPlaceholder('Note title').fill('Provider iframe CSP probe');
+  await page.getByRole('textbox', { name: 'Title' }).fill('Provider iframe CSP probe');
   await page.getByPlaceholder('Write your notes in Markdown…').fill(VIDEO_NOTE_MARKDOWN);
 
   await expectVideoEmbedDocuments(page);

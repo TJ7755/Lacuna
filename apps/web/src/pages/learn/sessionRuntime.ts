@@ -26,7 +26,7 @@ import { startOfDay } from '@lacuna/core/utils/datetime';
 
 import { resolveAnswerMode, reviewAnswerInput } from '../../utils/resolveAnswerMode';
 import { answerCorrect, type AnswerInput, type AnswerResult } from './answerSteps';
-import { introductionProgress } from './lessonIntroduction';
+import { learnedEarlier } from './lessonIntroduction';
 import { startSessionLoad } from './sessionLoading';
 import { shuffledSimpleQueue } from './recitation/recitationFlow';
 import { hasMachineMarkedPayload, isUnrenderableItemPayload } from './sessionCardCapabilities';
@@ -755,14 +755,8 @@ export class SessionRuntime {
     return this.machineState.introduction;
   }
 
-  private get masteredInPass() {
-    return this.simpleMastered;
-  }
-
-  private get cardCompletion() {
-    return (() =>
-      this.introduction &&
-      introductionProgress(this.introduction, this.sessionCardIds, this.masteredInPass))();
+  private get learnedEarlier() {
+    return this.introduction ? learnedEarlier(this.introduction, this.sessionCardIds) : [];
   }
 
   private get events() {
@@ -1450,7 +1444,7 @@ export class SessionRuntime {
         ? this.lessonChoiceSource?.targets
         : undefined,
     introductionPresentation: this.introductions.presentation,
-    cardCompletion: this.cardCompletion,
+    learnedEarlier: this.learnedEarlier,
     checkIntroduction: this.checkIntroduction,
     continueIntroduction: this.continueIntroduction,
     hintStep: this.responsePresentation.hintStep,

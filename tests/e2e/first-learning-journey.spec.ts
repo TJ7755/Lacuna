@@ -1,5 +1,5 @@
 import { expect, test } from '@playwright/test';
-import { enterFreshLacuna } from './fixtures/lacunaApp';
+import { createCourse, enterFreshLacuna } from './fixtures/lacunaApp';
 
 test.use({ deviceScaleFactor: 2 });
 
@@ -19,32 +19,7 @@ for (const { height, scale, reducedMotion, colorScheme } of [
     }, scale);
     await enterFreshLacuna(page);
 
-    const create = page.locator('main').getByRole('button', { name: 'New course', exact: true });
-    await expect(create).toHaveCount(1);
-    await expect(page.getByRole('heading', { name: 'No courses yet' })).toBeVisible();
-    await create.click();
-    const form = page.getByRole('form', { name: 'New course' });
-    const name = form.getByRole('textbox', { name: 'Course name' });
-    await expect(name).toBeFocused();
-    await expect
-      .poll(async () => {
-        const field = await name.boundingBox();
-        return field !== null && field.y >= 0 && field.y + field.height <= height;
-      })
-      .toBe(true);
-    await expect(form.getByRole('radio', { name: /Steady retention/ })).toBeChecked();
-    await form.getByRole('radio', { name: /Exam date/ }).press('Space');
-    await expect(form.getByRole('button', { name: 'Exam date and time' })).toBeVisible();
-    await form.getByRole('radio', { name: /Steady retention/ }).press('Space');
-    await name.fill('Biology');
-    const submit = form.getByRole('button', { name: 'Create', exact: true });
-    await submit.scrollIntoViewIfNeeded();
-    const bounds = (await submit.boundingBox())!;
-    expect(bounds.y).toBeGreaterThanOrEqual(0);
-    expect(bounds.y + bounds.height).toBeLessThanOrEqual(height);
-    await submit.click();
-    await expect(page.getByRole('list', { name: 'Course path' })).toBeVisible();
-    await page.getByRole('button', { name: 'Lesson 1', exact: true }).click();
+    const courseUrl = await createCourse(page, 'Biology');
     await expect(page.getByRole('heading', { name: 'Lesson 1', exact: true })).toBeVisible();
 
     await page.getByRole('button', { name: 'New card', exact: true }).first().click();
@@ -56,23 +31,13 @@ for (const { height, scale, reducedMotion, colorScheme } of [
     await back.fill('Controls the cell.');
     await back.press('Tab');
     await expect(page.getByRole('button', { name: 'Save & add another' })).toBeFocused();
-    const options = page.getByRole('button', { name: /^Card options/ });
-    await expect(options).toHaveAttribute('aria-expanded', 'false');
-    await expect(page.getByRole('button', { name: 'Also create reverse' })).toHaveCount(0);
-    await options.click();
-    await expect(page.getByRole('button', { name: 'Also create reverse' })).toBeVisible();
     await page.getByPlaceholder('Add tags', { exact: true }).fill('cells');
     await page.getByPlaceholder('Add tags', { exact: true }).press('Enter');
-    await options.click();
-    await options.press('Tab');
-    await expect(page.getByRole('button', { name: 'Remove cells' })).toHaveCount(0);
+    await expect(page.getByRole('button', { name: 'Remove cells' })).toBeVisible();
     await page.getByRole('button', { name: 'Add card', exact: true }).click();
     await expect(page.getByRole('heading', { name: 'Lesson 1', exact: true })).toBeVisible();
-    await page.goto('/#/');
-    await page.getByRole('button', { name: 'Study Biology', exact: true }).click();
-    const preview = page.getByRole('region', { name: 'Other ways to study' });
-    await expect(preview.getByRole('button', { name: 'Start session', exact: true })).toBeVisible();
-    await preview.getByRole('button', { name: 'Start session', exact: true }).click();
+    await page.goto(`${courseUrl}/study`);
+    await page.getByRole('button', { name: 'Start lesson', exact: true }).click();
     await expect(
       page
         .locator('[data-study-face="front"]')

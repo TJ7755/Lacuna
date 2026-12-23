@@ -92,7 +92,7 @@ test('reloads a visited card library with persisted data while offline', async (
       .getByRole('link', { name: 'Cards' })
       .click();
     const cardsMain = page.locator('main:has([data-route-content$="/cards"])');
-    await expect(cardsMain.getByRole('heading', { name: 'Cards', level: 1 })).toBeVisible();
+    await expect(cardsMain.getByRole('searchbox', { name: 'Search all cards' })).toBeVisible();
     await expect(cardsMain.getByText(front, { exact: true })).toHaveCount(1);
     await expect(cardsMain.getByText(front, { exact: true })).toBeVisible();
     const cardsUrl = page.url();
@@ -114,8 +114,8 @@ test('reloads a visited card library with persisted data while offline', async (
       await page.reload({ waitUntil: 'domcontentloaded' });
 
       await expect(page).toHaveURL(cardsUrl);
-      await expect(page.getByRole('navigation', { name: 'Primary navigation' })).toBeVisible();
-      await expect(cardsMain.getByRole('heading', { name: 'Cards', level: 1 })).toBeVisible();
+      await expect(page.getByRole('navigation', { name: 'Courses' })).toBeVisible();
+      await expect(cardsMain.getByRole('searchbox', { name: 'Search all cards' })).toBeVisible();
       await expect(cardsMain.getByText(front, { exact: true })).toBeVisible();
 
       await page.evaluate(() => document.fonts.ready);
@@ -130,7 +130,7 @@ test('reloads a visited card library with persisted data while offline', async (
 
       const search = cardsMain.getByLabel('Search all cards');
       await search.fill(searchMiss);
-      await expect(cardsMain.getByText(/No cards match/)).toBeVisible();
+      await expect(cardsMain.getByText('No matching cards', { exact: true })).toBeVisible();
       await search.clear();
       await expect(cardsMain.getByText(front, { exact: true })).toBeVisible();
       await expectCardsRouteCached(page);

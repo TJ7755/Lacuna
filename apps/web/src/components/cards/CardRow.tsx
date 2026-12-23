@@ -240,14 +240,14 @@ export const CardRow = React.memo(function CardRow({
           <div className="grid min-w-0 flex-1 gap-x-6 sm:grid-cols-2">
             {/* Two lines each of question and answer, clamped by line so maths keeps its height. */}
             <PageLoadingBoundary animateArrival={!skipAnimation}>
-              <div className="card-row-clamp line-clamp-2 max-h-[3.75rem] text-[17px] font-medium text-ink">
+              <div className="card-row-clamp line-clamp-2 max-h-[4.25rem] pt-px text-[17px] font-medium text-ink">
                 <CardContent card={card} side="front" />
               </div>
             </PageLoadingBoundary>
             <PageLoadingBoundary animateArrival={!skipAnimation}>
               <div
                 data-card-answer
-                className="card-row-clamp line-clamp-2 max-h-[3.75rem] text-[17px] text-ink-soft"
+                className="card-row-clamp line-clamp-2 max-h-[4.25rem] pt-px text-[17px] text-ink-soft"
               >
                 {occlusionAnswer !== undefined ? (
                   occlusionAnswer

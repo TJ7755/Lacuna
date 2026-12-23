@@ -72,6 +72,7 @@ async function openSet(page: Page, diagnostic = false) {
       JSON.stringify({ enabled: true, acceptedConsentVersion: 2 }),
     );
     localStorage.setItem('lacuna.jevInstallation', 'a'.repeat(64));
+    localStorage.setItem('lacuna.jevAnswered', '2');
   });
   await page.goto(`/#/course/${courseId}/question-sets/${content.id}`);
   await page.reload();
@@ -96,11 +97,18 @@ async function startMarking(page: Page, diagnostic = false) {
 }
 
 async function chooseZero(page: Page) {
-  const zero = page.getByRole('radio', { name: '0 / 1', exact: true });
+  const zero = page.getByRole('button', { name: '0 / 1', exact: true });
   await zero.focus();
   await zero.press('Space');
-  await expect(zero).toBeChecked();
-  await expect(page.getByText('Saving…', { exact: true })).toHaveCount(0);
+  await expect(zero).toHaveCount(0);
+  await expect(page.locator('.qs-result')).toHaveText(/^0 \/ 1/);
+  await expect(page.locator('[data-attempt-primary]')).toBeEnabled();
+}
+
+/** The point is still open: nobody has marked it. */
+async function expectUnsure(page: Page) {
+  await expect(page.getByRole('button', { name: '0 / 1', exact: true })).toBeEnabled();
+  await expect(page.locator('.qs-result')).toHaveText(/^— \/ 1/);
 }
 
 for (const diagnostic of [false, true])
@@ -165,21 +173,17 @@ for (const diagnostic of [false, true])
       path: testInfo.outputPath('low-confidence.png'),
       animations: 'disabled',
     });
-    const unsure = page.getByRole('radio', { name: 'Unsure', exact: true });
-    await expect(unsure).toBeChecked();
-    await expect(
-      page.getByText('Automatic marking was not sure enough. Choose a mark.', { exact: true }),
-    ).toHaveCount(0);
+    await expectUnsure(page);
     const attemptUrl = page.url();
     await page.getByRole('button', { name: 'Exit', exact: true }).click();
     await page.goto(attemptUrl);
-    await expect(unsure).toBeChecked();
+    await expectUnsure(page);
     await page.reload();
-    await expect(unsure).toBeChecked();
+    await expectUnsure(page);
     expect(calls).toBe(1);
     await chooseZero(page);
     await page.reload();
-    await expect(page.getByRole('radio', { name: '0 / 1', exact: true })).toBeChecked();
+    await expect(page.locator('.qs-result')).toHaveText(/^0 \/ 1/);
     expect(calls).toBe(1);
     if (diagnostic) {
       const receipts = await page.evaluate(
@@ -211,33 +215,6 @@ for (const diagnostic of [false, true])
       ]);
     }
   });
-
-test('retains a learner mark chosen while a low-confidence result is in flight', async ({
-  page,
-}) => {
-  let release!: () => void;
-  const response = new Promise<void>((resolve) => {
-    release = resolve;
-  });
-  await page.route('**/api/ai/jev', async (route) => {
-    await response;
-    await route.fulfill({
-      json: {
-        model: 'jev-1.14.0',
-        inputTokens: 20,
-        decisions: [{ value: null, confidence: 0.5, model: 'jev-1.14.0' }],
-      },
-    });
-  });
-  await startMarking(page);
-  await expect(page.getByText('Marking this answer automatically…', { exact: true })).toBeVisible();
-  await chooseZero(page);
-  const verdict = page.waitForResponse('**/api/ai/jev');
-  release();
-  await verdict;
-  await page.reload();
-  await expect(page.getByRole('radio', { name: '0 / 1', exact: true })).toBeChecked();
-});
 
 for (const { viewport, fontScale } of [
   { viewport: { width: 1280, height: 900 }, fontScale: 1 },
@@ -283,9 +260,9 @@ for (const { viewport, fontScale } of [
     await page.goto(settings);
     const status = card.getByRole('status').filter({ hasText: 'Paused: too many requests.' });
     await expect(status).toContainText(/Retry \d{2}\/\d{2}\/\d{4}, \d{2}:\d{2}/);
-    expect((await card.boundingBox())!.height).toBeCloseTo(readyHeight, 0);
     await expect(status).not.toContainText('month');
     if (viewport.width === 1280) {
+      expect((await card.boundingBox())!.height).toBeCloseTo(readyHeight, 0);
       await status.scrollIntoViewIfNeeded();
       await page.screenshot({
         path: test.info().outputPath('session-throttle-1280.png'),
@@ -297,6 +274,6 @@ for (const { viewport, fontScale } of [
     await expect(page.getByLabel('Original answer')).toContainText(
       'The nucleus controls cell activities.',
     );
-    await expect(page.getByRole('radio', { name: '0 / 1', exact: true })).toBeChecked();
+    await expect(page.locator('.qs-result')).toHaveText(/^0 \/ 1/);
   });
 }

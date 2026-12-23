@@ -1,5 +1,5 @@
 import { expect, test } from '@playwright/test';
-import { createCourse, enterFreshLacuna } from './fixtures/lacunaApp';
+import { chooseRecallPractice, createCourse, enterFreshLacuna } from './fixtures/lacunaApp';
 
 test('shows a clear completed Simple Learn report on desktop and mobile', async ({
   page,
@@ -17,54 +17,24 @@ test('shows a clear completed Simple Learn report on desktop and mobile', async 
     .getByRole('link', { name: 'Lessons', exact: true })
     .click();
   await page.getByRole('link', { name: 'Study', exact: true }).click();
-  await page.getByRole('button', { name: 'Other ways', exact: true }).click();
-  await page.getByText('Practise until all correct', { exact: true }).click();
-  await page.getByRole('button', { name: 'Start practising' }).click();
+  await chooseRecallPractice(page);
   await page
     .getByRole('button', { name: /Show answer/i })
     .last()
     .click();
   await page.getByRole('button', { name: 'Yes', exact: true }).click();
-  await expect(page.getByRole('heading', { name: 'Done for today' })).toBeVisible();
-  // The details stay mounted but folded to zero height, inert and hidden from assistive technology.
-  const details = page.getByRole('button', { name: 'Session details' });
-  const panel = page.locator(`[id="${await details.getAttribute('aria-controls')}"]`);
-  await expect(details).toHaveAttribute('aria-expanded', 'false');
-  await expect(panel).toHaveAttribute('aria-hidden', 'true');
-  await expect.poll(async () => (await panel.boundingBox())!.height).toBe(0);
-  await details.click();
-  await expect(details).toHaveAttribute('aria-expanded', 'true');
-  await expect(panel).not.toHaveAttribute('aria-hidden', 'true');
-  await expect(page.getByText('+100 percentage points')).toBeVisible();
-  await details.click();
-  await expect(panel).toHaveAttribute('aria-hidden', 'true');
-  await expect.poll(async () => (await panel.boundingBox())!.height).toBe(0);
-  await expect(
-    page.getByRole('progressbar', { name: 'Cards correct in this pass' }),
-  ).toHaveAttribute('aria-valuenow', '100');
+  const report = page.getByRole('region', { name: 'Study', exact: true });
+  await expect(report.getByRole('heading', { name: 'Practice complete' })).toBeVisible();
+  await expect(report.getByText('1 of 1 right')).toBeVisible();
   await expect(page.getByText('Card added.', { exact: true })).toBeHidden();
-  await expect
-    .poll(() =>
-      page
-        .getByRole('progressbar')
-        .locator(':scope > div')
-        .evaluate(
-          (fill) =>
-            fill.getBoundingClientRect().width / fill.parentElement!.getBoundingClientRect().width,
-        ),
-    )
-    .toBeGreaterThan(0.999);
+  const done = report.getByRole('button', { name: 'Done', exact: true });
+  await expect(done).toBeFocused();
   for (const width of [1440, 390, 320]) {
     await page.setViewportSize({ width, height: 900 });
-    await expect(page.getByRole('button', { name: 'Done', exact: true })).toBeInViewport();
-    const done = await page.getByRole('button', { name: 'Done', exact: true }).boundingBox();
-    const keepStudying = await page
-      .getByRole('button', { name: 'Keep studying', exact: true })
-      .boundingBox();
-    expect(done).not.toBeNull();
-    expect(keepStudying).not.toBeNull();
-    expect(Math.abs(done!.y - keepStudying!.y)).toBeLessThan(1);
-    expect(keepStudying!.x).toBeGreaterThan(done!.x + done!.width);
+    await expect(done).toBeInViewport({ ratio: 1 });
+    await expect(report.getByRole('button', { name: 'Practise again' })).toBeInViewport({
+      ratio: 1,
+    });
     expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(
       true,
     );
@@ -73,6 +43,6 @@ test('shows a clear completed Simple Learn report on desktop and mobile', async 
       fullPage: true,
     });
   }
-  await page.getByRole('button', { name: 'Done', exact: true }).click();
-  await expect(page.getByRole('heading', { name: 'Done for today' })).toBeHidden();
+  await done.click();
+  await expect(report.getByRole('heading', { name: 'Practice complete' })).toBeHidden();
 });

@@ -16,10 +16,9 @@ async function openNewOcclusion(page: Page, width: number) {
   await expect(page).toHaveURL(/#\/course\/[^/]+$/);
   await page.goto(`${page.url()}/cards`);
   await page.getByRole('button', { name: 'New card', exact: true }).click();
-  await page.getByRole('button', { name: 'More card types', exact: true }).click();
   await page
     .getByRole('group', { name: 'Card type', exact: true })
-    .getByRole('button', { name: 'Image occlusion', exact: true })
+    .getByRole('button', { name: 'Picture', exact: true })
     .click();
   await expect(page.getByRole('heading', { name: 'New occlusion', exact: true })).toBeVisible();
   await page
@@ -70,7 +69,7 @@ for (const width of [320, 390]) {
     await expect(page.getByRole('group', { name: 'Draw a region' })).toBeFocused();
 
     await drawBox(page, 'Box 1');
-    await page.getByRole('textbox', { name: /Answer text/ }).focus();
+    await page.getByRole('textbox', { name: 'Answer', exact: true }).focus();
     await page.keyboard.press('Tab');
     const note = page.getByRole('textbox', { name: /Note on back/ });
     await expect(note).toBeFocused();

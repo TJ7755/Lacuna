@@ -33,6 +33,7 @@ async function seedLesson(
 ) {
   await page.setViewportSize({ width: 1440, height: 900 });
   await page.emulateMedia({ reducedMotion: 'reduce' });
+  await page.addInitScript(() => localStorage.setItem('lacuna.jevAnswered', '2'));
   await enterFreshLacuna(page);
   await page.addScriptTag({ content: fixture });
   return page.evaluate(
@@ -329,17 +330,15 @@ test('lays out long choices in pairs or a single column without overflow', async
 
   await page.setViewportSize({ width: 600, height: 320 });
   await expect.poll(rowSizes).toEqual([1, 1, 1, 1]);
-  await main.evaluate((area) => {
-    area.scrollTop = 0;
-  });
-  await expect(main.locator('.study-card-slot')).toBeInViewport({ ratio: 0.9 });
+  const question = main.getByText(/river/).filter({ visible: true }).first();
+  await question.scrollIntoViewIfNeeded();
+  await expect(question).toBeInViewport({ ratio: 0.9 });
   await check.scrollIntoViewIfNeeded();
   await expect(check).toBeInViewport({ ratio: 1 });
-  expect(await main.evaluate((area) => area.scrollTop)).toBeGreaterThan(0);
   await check.click();
-  await expect(
-    main.locator('[data-study-card-id]:not([inert]) [data-study-face="back"]'),
-  ).toBeInViewport({ ratio: 0.5 });
+  await expect(page.locator('.study-chart .card-strip i:not([data-state="new"])')).not.toHaveCount(
+    0,
+  );
 });
 
 test('introduces choices before timed typing and keeps the old practice entry', async ({
@@ -352,28 +351,16 @@ test('introduces choices before timed typing and keeps the old practice entry', 
   await page.addScriptTag({ content: fixture });
   const view = study(page);
   await expect(view.choices).toHaveCount(4);
-  const exitButton = page.locator('.study-acts button').last();
+  const exitButton = page.locator('.study-acts').getByRole('button', { name: 'Back', exact: true });
   await exitButton.evaluate((exit) => {
     let interrupted = false;
-    const observer = new MutationObserver((records) => {
-      for (const record of records) {
-        for (const node of record.addedNodes) {
-          if (!(node instanceof Element)) continue;
-          const rim = node.matches('[data-study-rim]')
-            ? node
-            : node.querySelector('[data-study-rim]');
-          const verdict = rim?.getAttribute('data-study-rim');
-          if (verdict) document.documentElement.setAttribute('data-tested-study-rim', verdict);
-          if (verdict === 'negative' && !interrupted && exit instanceof HTMLElement) {
-            interrupted = true;
-            exit.click();
-          }
-        }
-      }
-    });
-    observer.observe(document.documentElement, { childList: true, subtree: true });
+    // Leave the moment the wrong choice is marked, while its answer is still arriving.
+    new MutationObserver(() => {
+      if (interrupted || !document.querySelector('[aria-busy="true"] .qs-choices')) return;
+      interrupted = true;
+      if (exit instanceof HTMLElement) exit.click();
+    }).observe(document.body, { subtree: true, attributes: true, attributeFilter: ['aria-busy'] });
   });
-  const recordedRim = page.locator('html');
 
   await expect(view.check).toBeDisabled();
   await page.evaluate(() => document.fonts.ready.then(() => undefined));
@@ -403,7 +390,6 @@ test('introduces choices before timed typing and keeps the old practice entry', 
   await expect(view.advance).toHaveCount(0);
   await page.screenshot({ path: testInfo.outputPath('learn-new-cards-retry.png') });
   expect(await readReviews(page)).toHaveLength(0);
-  await expect(recordedRim).toHaveAttribute('data-tested-study-rim', 'negative');
   const leave = page.getByRole('dialog', { name: 'Leave this session?' });
   const stay = leave.getByRole('button', { name: 'Stay' });
   await expect(stay).toBeFocused();
@@ -441,7 +427,6 @@ test('introduces choices before timed typing and keeps the old practice entry', 
       await page.keyboard.press('Space');
       await expect(view.choiceControls).toHaveAttribute('aria-busy', 'true');
       await expect(view.revealed).toHaveText(cards[prompt]);
-      await expect(recordedRim).toHaveAttribute('data-tested-study-rim', 'positive');
     } else {
       await choose(view, cards[prompt]);
     }

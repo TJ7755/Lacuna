@@ -123,15 +123,14 @@ test('related cards stay with the current marking part', async ({ page }) => {
   await page.emulateMedia({ reducedMotion: 'reduce' });
   await openSet(page);
   await page.setViewportSize({ width: 1280, height: 900 });
+  await page.evaluate(() => localStorage.setItem('lacuna.jevAnswered', '2'));
   await page.getByRole('button', { name: 'Start', exact: true }).click();
   await page.getByRole('textbox', { name: 'Your answer', exact: true }).fill('Controls the cell.');
   await page.getByRole('textbox', { name: 'Your answer', exact: true }).press('Control+Enter');
   await page.getByRole('textbox', { name: 'Your answer', exact: true }).fill('Regulates activity.');
   await page.getByRole('textbox', { name: 'Your answer', exact: true }).press('Control+Enter');
   const trigger = page.getByRole('button', { name: 'Related cards', exact: true });
-  await expect(
-    page.locator('.qs-header-tools').getByRole('button', { name: 'Related cards' }),
-  ).toBeVisible();
+  await expect(trigger).toBeVisible();
   await expect(trigger).toHaveAttribute('title', 'Related cards');
   await expect(trigger).toHaveAttribute('aria-expanded', 'false');
   expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(1280);
@@ -149,10 +148,10 @@ test('related cards stay with the current marking part', async ({ page }) => {
   await page.keyboard.press('Escape');
   await expect(dialog).toHaveCount(0);
   await expect(trigger).toBeFocused();
-  await page.getByRole('radio', { name: '1 / 1', exact: true }).click();
+  await page.getByRole('button', { name: '1 / 1', exact: true }).click();
   await expect(page.locator('[data-attempt-primary]')).toBeEnabled();
-  await page.getByRole('radio', { name: '1 / 1', exact: true }).press('Control+Enter');
-  await expect(page.getByRole('button', { name: /criterion 2 of 2/ })).toBeVisible();
+  await page.keyboard.press('Control+Enter');
+  await expect(page.getByRole('heading', { name: 'Q1 (b)', exact: true })).toBeVisible();
   await expect(trigger).toHaveAttribute('aria-expanded', 'false');
   await trigger.click();
   await expect(dialog).not.toContainText('Related answer a2');

@@ -75,10 +75,7 @@ test('the recovered Question editor footer keeps save and deletion controls reac
   const save = page.getByRole('button', { name: 'Save Question' });
   await expect(save).toBeVisible();
 
-  const footer = save.locator('xpath=ancestor::div[contains(@class,"sticky")][1]');
-  await expect(footer).toHaveCSS('position', 'sticky');
-  const footerBottom = await footer.evaluate((el) => el.getBoundingClientRect().bottom);
-  expect(footerBottom).toBeLessThanOrEqual(page.viewportSize()!.height + 0.5);
+  await expect(save).toBeInViewport({ ratio: 1 });
 
   const remove = page.getByRole('button', { name: 'Delete', exact: true });
   await remove.click({ trial: true });
@@ -86,7 +83,7 @@ test('the recovered Question editor footer keeps save and deletion controls reac
 
   await remove.click();
   // The outgoing trigger can remain mounted while the inline confirmation enters.
-  const confirmation = footer
+  const confirmation = page
     .getByText('Delete this Question definition? Its attempt evidence will be retained.', {
       exact: true,
     })
@@ -126,7 +123,7 @@ for (const reducedMotion of ['reduce', 'no-preference'] as const) {
     await page.getByRole('button', { name: 'Generated family' }).click();
     await name.fill('Existing generated family');
     await page.getByRole('button', { name: 'Create Question' }).click();
-    await expect(page.getByRole('heading', { name: 'Questions' })).toBeVisible();
+    await expect(page).toHaveURL(new RegExp(`#/course/${courseId}/questions$`));
 
     await page.goto(editorUrl);
     await expect(prompt).toBeFocused();
@@ -166,7 +163,7 @@ for (const reducedMotion of ['reduce', 'no-preference'] as const) {
     await expect(concept).toHaveValue('');
     await expect(page.getByRole('button', { name: 'Restore draft' })).toHaveCount(0);
     await prompt.press('Escape');
-    await expect(page.getByRole('heading', { name: 'Questions' })).toBeVisible();
+    await expect(page).toHaveURL(new RegExp(`#/course/${courseId}/questions$`));
 
     for (const questionName of ['First explicit Question', 'Second explicit Question']) {
       await page.getByRole('link', { name: new RegExp(questionName) }).click();
@@ -196,7 +193,7 @@ for (const reducedMotion of ['reduce', 'no-preference'] as const) {
       });
       expect(after.concepts).toEqual(before.concepts);
       await page.goto(`/#/course/${courseId}/questions`);
-      await expect(page.getByRole('heading', { name: 'Questions', exact: true })).toBeVisible();
+      await expect(page).toHaveURL(new RegExp(`#/course/${courseId}/questions$`));
     }
   });
 }
@@ -242,7 +239,7 @@ for (const reducedMotion of ['reduce', 'no-preference'] as const) {
     await expect(minimum).toBeFocused();
     await expect(minimum).not.toHaveAttribute('aria-invalid', 'true');
     await page.getByRole('button', { name: 'Create Question' }).click();
-    await expect(page.getByRole('heading', { name: 'Questions' })).toBeVisible();
+    await expect(page).toHaveURL(new RegExp(`#/course/${courseId}/questions$`));
     await page.getByRole('link', { name: /Validated quadratic family/ }).click();
     await expect(minimum).toHaveValue('3');
     await expect(
@@ -316,7 +313,7 @@ for (const reducedMotion of ['reduce', 'no-preference'] as const) {
       const unfinishedDraft = await page.evaluate((key) => localStorage.getItem(key)!, draftKey);
       await invalid.fill(kind === 'alternative' ? '5' : '0.1');
       await page.getByRole('button', { name: 'Create Question' }).click();
-      await expect(page.getByRole('heading', { name: 'Questions' })).toBeVisible();
+      await expect(page).toHaveURL(new RegExp(`#/course/${courseId}/questions$`));
       await page.getByRole('link', { name: /Precise numeric focus/ }).click();
       await expect(page).toHaveURL(/question-sets\/[^/]+\/edit$/);
       await expect(page.getByRole('textbox', { name: 'Q1 question', exact: true })).toHaveValue(
@@ -348,7 +345,7 @@ for (const reducedMotion of ['reduce', 'no-preference'] as const) {
       await expect(prompt).toHaveValue('Give an accepted value.');
       await invalid.fill(kind === 'alternative' ? '5' : '0.1');
       await page.getByRole('button', { name: 'Save Question', exact: true }).click();
-      await expect(page.getByRole('heading', { name: 'Questions', exact: true })).toBeVisible();
+      await expect(page).toHaveURL(new RegExp(`#/course/${courseId}/questions$`));
       await page.getByRole('link', { name: /Precise numeric focus/ }).click();
       await expect(page).toHaveURL(/question-sets\/[^/]+\/edit$/);
       expect((await retainedQuestion(page, 'Precise numeric focus')).question).toMatchObject({

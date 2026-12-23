@@ -8,7 +8,7 @@ const CARDS_ACKNOWLEDGEMENT = {
   selector:
     'nav[aria-label="Course sections"]:has(a[aria-label="Cards"][aria-current="page"]) [data-course-tab-indicator]',
 };
-const CARDS_MEANINGFUL = { selector: 'main h1', text: 'Cards' };
+const CARDS_MEANINGFUL = { selector: 'main:has([aria-label="Search all cards"])' };
 
 test.use({ trace: 'off', video: 'off', serviceWorkers: 'block' });
 

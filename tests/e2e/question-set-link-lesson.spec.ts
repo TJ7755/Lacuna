@@ -9,8 +9,7 @@ test('links a path question set to the chosen lesson and retains it after reload
   await enterFreshLacuna(page);
   const courseUrl = await createCourse(page, 'History', false);
   for (const name of ['League of Nations', 'Hitler’s foreign policy']) {
-    await page.getByRole('button', { name: 'Add', exact: true }).click();
-    await page.getByRole('menuitem', { name: 'Lesson', exact: true }).click();
+    await page.getByRole('button', { name: 'New lesson', exact: true }).click();
     await page.getByRole('textbox', { name: 'Lesson name' }).fill(name);
     await page.getByRole('button', { name: 'Create lesson' }).click();
     await expect(page).toHaveURL(/\/lesson\//);

@@ -1,5 +1,5 @@
 import { expect, test, type Page } from '@playwright/test';
-import { enterFreshLacuna, openImport } from './fixtures/lacunaApp';
+import { enterFreshLacuna, expectHome, openImport } from './fixtures/lacunaApp';
 import { currentSharePayload } from './fixtures/currentSharePayload';
 
 const updateMessage = 'Updated the course — applied 5 updates and 58 removals.';
@@ -7,7 +7,7 @@ const updateMessage = 'Updated the course — applied 5 updates and 58 removals.
 async function importRevision(page: Page, revision: number) {
   if (revision > 1) {
     await page.goto('/#/');
-    await expect(page.getByRole('heading', { name: 'Today', exact: true })).toBeVisible();
+    await expectHome(page);
   }
   await openImport(page);
   await page.getByLabel('Import file', { exact: true }).setInputFiles({
@@ -42,7 +42,7 @@ async function importRevision(page: Page, revision: number) {
     ),
   });
   if (revision === 1) {
-    await page.getByRole('radio', { name: /Exam date/ }).press('Space');
+    await page.getByRole('button', { name: 'Set exam date', exact: true }).click();
   }
   await page
     .getByRole('button', {

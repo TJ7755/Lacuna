@@ -37,8 +37,7 @@ test('card rows show maths whole and cloze answers without stray spaces', async 
 test("a lesson's card list renders maths as the Cards page does", async ({ page }) => {
   await openWelcomeCourse(page, 1440);
   await page.getByRole('button', { name: 'Core concepts & rendering', exact: true }).click();
-  const list = page.getByRole('complementary').filter({ hasText: 'Cards in this lesson' });
-  const row = list.getByRole('listitem').filter({ hasText: 'What is the derivative of' });
+  const row = page.getByRole('listitem').filter({ hasText: 'What is the derivative of' });
   await expect(row.locator('.katex').first()).toBeVisible();
   // KaTeX keeps the source in hidden MathML; outside the maths, no raw notation is left.
   expect(

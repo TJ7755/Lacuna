@@ -18,8 +18,8 @@ for (const exit of ['Escape', 'Cancel', 'breadcrumb', 'sidebar', 'reload'] as co
     else if (exit === 'reload') await page.reload();
     else if (exit === 'sidebar') {
       await page
-        .getByRole('navigation', { name: 'Primary navigation' })
-        .getByRole('link', { name: 'Today', exact: true })
+        .getByRole('navigation', { name: 'Courses', exact: true })
+        .getByRole('link', { name: 'All courses’ progress', exact: true })
         .click();
     } else if (exit === 'breadcrumb') {
       await page.locator('main header').getByRole('link', { name: 'Cards', exact: true }).click();

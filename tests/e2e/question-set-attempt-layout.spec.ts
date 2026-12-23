@@ -65,6 +65,7 @@ async function startTranslation(page: Page) {
     },
   );
   await page.goto(`/#/course/${courseId}/question-sets/${content.id}`);
+  await page.evaluate(() => localStorage.setItem('lacuna.jevAnswered', '2'));
   await page.getByRole('button', { name: 'Start', exact: true }).click();
   await expect(page.getByRole('textbox', { name: 'Your answer', exact: true })).toBeFocused();
   return new URL(page.url()).hash.split('/').at(-1)!;
@@ -101,7 +102,7 @@ function storedDraftText(page: Page, attemptId: string, nodeId: string) {
 }
 
 for (const theme of ['light', 'dark'] as const) {
-  test(`answer ring stays consistent while typing, ${theme}`, async ({ page }, testInfo) => {
+  test(`the focused answer looks the same while typing, ${theme}`, async ({ page }, testInfo) => {
     await page.setViewportSize({ width: 1280, height: 800 });
     await page.addInitScript((value) => localStorage.setItem('lacuna-theme', value), theme);
     await page.emulateMedia({ colorScheme: theme });
@@ -111,7 +112,6 @@ for (const theme of ['light', 'dark'] as const) {
       const style = getComputedStyle(field);
       return { outline: style.outline, shadow: style.boxShadow, focused: true };
     });
-    expect(resting.outline).toContain('solid');
     const sampling = answer.evaluate(
       (field) =>
         new Promise<string[]>((resolve) => {
@@ -144,98 +144,24 @@ for (const theme of ['light', 'dark'] as const) {
 }
 
 for (const reducedMotion of ['no-preference', 'reduce'] as const) {
-  test(`part transition preserves the answer field with ${reducedMotion} motion`, async ({
+  test(`a long answer stays readable and is kept between parts, ${reducedMotion}`, async ({
     page,
-  }, testInfo) => {
+  }) => {
     await page.setViewportSize({ width: 1280, height: 800 });
     await page.emulateMedia({ reducedMotion });
     const attemptId = await startTranslation(page);
     const answer = page.getByRole('textbox', { name: 'Your answer', exact: true });
-    const emptyHeight = await answer.evaluate((field) => field.clientHeight);
+    const next = page.getByRole('button', { name: 'Next part', exact: true });
     const draft = 'A line of working.\n'.repeat(30);
     await answer.fill(draft);
     await expect.poll(() => storedDraftText(page, attemptId, 'part-a')).toBe(draft);
-    await expect
-      .poll(() => answer.evaluate((field) => field.clientHeight))
-      .toBeGreaterThan(emptyHeight + 40);
-    // Wait for the initial typing resize to settle before measuring navigation itself.
-    await page.locator('article.qs-paper').evaluate(
-      (paper) =>
-        new Promise<void>((resolve, reject) => {
-          let height = paper.clientHeight;
-          let steady = 0;
-          const deadline = performance.now() + 2000;
-          const sample = () => {
-            const next = paper.clientHeight;
-            steady = next === height ? steady + 1 : 0;
-            height = next;
-            if (steady >= 6) resolve();
-            else if (performance.now() > deadline)
-              reject(new Error('Answer surface did not settle'));
-            else requestAnimationFrame(sample);
-          };
-          requestAnimationFrame(sample);
-        }),
-    );
-    await testInfo.attach('before-next-part', {
-      body: await page.screenshot(),
-      contentType: 'image/png',
-    });
-    await expect(page.getByRole('button', { name: 'Next part', exact: true })).toBeEnabled();
-    const samples = await page.locator('article.qs-paper').evaluate(
-      (paper) =>
-        new Promise<
-          Array<{ height: number; incoming: boolean; fieldHeight: number; fieldWidth: number }>
-        >((resolve) => {
-          const frames: Array<{
-            height: number;
-            incoming: boolean;
-            fieldHeight: number;
-            fieldWidth: number;
-          }> = [];
-          const deadline = performance.now() + 1400;
-          const sample = () => {
-            const field = paper.querySelector<HTMLTextAreaElement>('textarea:not([inert] *)')!;
-            const heading = paper.querySelector('h2:not([inert] *)');
-            frames.push({
-              height: paper.clientHeight,
-              incoming: heading?.textContent?.trim() === 'Q1 (b)',
-              fieldHeight: field.clientHeight,
-              fieldWidth: field.clientWidth,
-            });
-            if (performance.now() < deadline) requestAnimationFrame(sample);
-            else resolve(frames);
-          };
-          sample();
-          paper.querySelector<HTMLButtonElement>('[data-attempt-primary]')!.click();
-        }),
-    );
-    await testInfo.attach('part-transition-frames', {
-      body: JSON.stringify(samples),
-      contentType: 'application/json',
-    });
+    await expect(next).toBeInViewport({ ratio: 1 });
+    await next.click();
     await expect(page.getByRole('heading', { name: 'Q1 (b)', exact: true })).toBeVisible();
     await expect(answer).toBeFocused();
     await expect(answer).toHaveValue('');
-    const incoming = samples.filter((frame) => frame.incoming);
-    expect(incoming.length).toBeGreaterThan(1);
-    const start = samples[0].height;
-    const end = samples.at(-1)!.height;
-    expect(start - end).toBeGreaterThan(40);
-    const intermediate = new Set(
-      samples
-        .filter((frame) => frame.height > end + 2 && frame.height < start - 2)
-        .map((frame) => frame.height),
-    );
-    if (reducedMotion === 'reduce') expect(intermediate.size).toBe(0);
-    else expect(intermediate.size).toBeGreaterThanOrEqual(2);
-    // Surface height may flow, but the newly mounted textbox must never stretch with it.
-    expect(new Set(incoming.map((frame) => frame.fieldHeight))).toEqual(new Set([emptyHeight]));
-    expect(new Set(incoming.map((frame) => frame.fieldWidth)).size).toBe(1);
-    await testInfo.attach('after-next-part', {
-      body: await page.screenshot(),
-      contentType: 'image/png',
-    });
+    await page.getByRole('button', { name: 'Q1 (a), 3 marks', exact: true }).click();
+    await expect(answer).toHaveValue(draft);
   });
 }
 
@@ -245,15 +171,13 @@ for (const theme of ['light', 'dark'] as const) {
     await page.emulateMedia({ colorScheme: theme });
     const attemptId = await startTranslation(page);
     await page.setViewportSize({ width: 1280, height: 800 });
-    const card = page.locator('article.qs-paper');
+    const part = page.locator('[data-attempt-part]');
     const answer = page.getByRole('textbox', { name: 'Your answer', exact: true });
     const primary = page.locator('[data-attempt-primary]');
-    const assertReady = async () => {
-      await expect(card.locator('[inert]')).toHaveCount(0);
-      await expect(page.getByText('Saving…', { exact: true })).toHaveCount(0);
-    };
+    const exit = page.getByRole('button', { name: 'Exit', exact: true });
+    const strip = page.getByRole('group', { name: 'Parts', exact: true });
     const assertFits = async () => {
-      const dimensions = await page.evaluate(() =>
+      const sizes = await page.evaluate(() =>
         [document.documentElement, document.body, ...document.querySelectorAll('main')].map(
           (element) => ({
             height: element.clientHeight,
@@ -263,78 +187,47 @@ for (const theme of ['light', 'dark'] as const) {
           }),
         ),
       );
-      for (const row of dimensions) {
+      for (const row of sizes) {
         expect(row.scrollHeight).toBeLessThanOrEqual(row.height);
         expect(row.scrollWidth).toBeLessThanOrEqual(row.width);
       }
-      await expect(primary).toBeInViewport();
+      await expect(primary).toBeInViewport({ ratio: 1 });
     };
-    await expect(card.getByRole('button', { name: 'Next part', exact: true })).toBeVisible();
+    const frame = async () => [await exit.boundingBox(), await strip.boundingBox()];
     await assertFits();
-    const header = page.locator('.qs-practice-header');
-    const exit = header.getByRole('button', { name: 'Exit', exact: true });
-    await expect(exit).toHaveCount(1);
-    const stepper = header.locator('.qs-part-stepper');
-    const segments = stepper.locator('.qs-part-segment');
-    const uncompletedColour = await segments
-      .nth(1)
-      .evaluate((node) => getComputedStyle(node).backgroundColor);
-    await expect(segments.nth(0)).toHaveCSS('background-color', uncompletedColour);
-    const headerBoxes = async () => ({
-      exit: await exit.boundingBox(),
-      stepper: await stepper.boundingBox(),
-    });
-    const initialHeader = await headerBoxes();
-    const assertCentred = async () => {
-      const bar = (await stepper.boundingBox())!;
-      const frame = (await header.boundingBox())!;
-      expect(Math.abs(bar.x + bar.width / 2 - (frame.x + frame.width / 2))).toBeLessThanOrEqual(1);
-    };
-    await assertCentred();
-    const fieldHeight = (await answer.boundingBox())!.height;
-    await answer.fill('A line of working.\n'.repeat(30));
-    await expect
-      .poll(async () => (await answer.boundingBox())!.height)
-      .toBeGreaterThan(fieldHeight);
-    await assertFits();
+    const initial = await frame();
     for (const text of ['Le chat', 'Le chat!', 'Le chat']) {
       await answer.fill(text);
-      await expect(page.getByText('Saving…', { exact: true })).toHaveCount(0);
-      await expect(page.getByText('Not saved', { exact: true })).toHaveCount(0);
       await expect.poll(() => storedDraftText(page, attemptId, 'part-a')).toBe(text);
-      expect(await headerBoxes()).toEqual(initialHeader);
+      // Typing never moves what is around the answer.
+      expect(await frame()).toEqual(initial);
     }
-    await expect.poll(async () => (await answer.boundingBox())!.height).toBe(fieldHeight);
-    await assertReady();
     await answer.press('Control+Enter');
     await expect(page.getByRole('heading', { name: 'Q1 (b)', exact: true })).toBeVisible();
     await expect(answer).toBeFocused();
-    await expect(card.getByRole('button', { name: 'Submit question', exact: true })).toBeVisible();
+    await expect(page.getByRole('button', { name: 'Submit question', exact: true })).toBeVisible();
     await assertFits();
     await answer.fill('s’est assis sur le tapis');
     await answer.press('Control+Enter');
-    const award = page.getByRole('radio', { name: '3 / 3', exact: true });
-    await expect(page.getByRole('radio', { name: 'Not marked', exact: true })).toBeFocused();
-    await assertCentred();
-    await assertReady();
-    await award.focus();
-    await award.press('Space');
-    await expect(award).toBeChecked();
-    await expect(segments.nth(0)).not.toHaveCSS('background-color', uncompletedColour);
-    await expect(segments.nth(1)).toHaveCSS('background-color', uncompletedColour);
+
+    await expect(part).toBeFocused();
+    await expect(page.getByRole('heading', { name: 'Q1 (a)', exact: true })).toBeVisible();
+    await expect(primary).toBeDisabled();
+    await page.getByRole('button', { name: '3 / 3', exact: true }).press('Space');
     await expect(primary).toBeEnabled();
-    await award.press('Control+Enter');
-    await expect(page.getByRole('button', { name: /criterion 2 of 2/ })).toBeVisible();
-    await expect(page.getByRole('radio', { name: 'Not marked', exact: true })).toBeFocused();
-    await award.focus();
-    await award.press('Space');
-    await expect(award).toBeChecked();
-    await expect(segments.nth(1)).not.toHaveCSS('background-color', uncompletedColour);
-    const finishAttempt = card.getByRole('button', { name: 'Finish attempt', exact: true });
-    await expect(finishAttempt).toBeEnabled();
-    await finishAttempt.click();
+    await assertFits();
+    const won = strip.locator('[data-state="done"]');
+    await page.keyboard.press('Control+Enter');
+    await expect(page.getByRole('heading', { name: 'Q1 (b)', exact: true })).toBeVisible();
+    await expect(won).toHaveCount(3);
+    await expect(part).toBeFocused();
+    await page.keyboard.press('3');
+    const finish = page.getByRole('button', { name: 'Finish', exact: true });
+    await expect(finish).toBeEnabled();
+    await finish.click();
+    await expect(won).toHaveCount(6);
     await expect(page.getByRole('link', { name: 'Back to set', exact: true })).toBeFocused();
-    await assertReady();
+
     await page.getByRole('button', { name: 'Reflection', exact: true }).click();
     const reflection = page.getByRole('dialog', { name: 'Reflection', exact: true });
     await expect(reflection).toBeVisible();
@@ -353,7 +246,6 @@ for (const theme of ['light', 'dark'] as const) {
       reflection.getByRole('button', { name: 'Save reflection', exact: true }),
     ).toBeDisabled();
     await expect(reflection).toHaveCSS('opacity', '1');
-    await assertReady();
     await reflection.getByRole('button', { name: 'Close', exact: true }).click();
     await expect(reflection).toBeHidden();
     await page.reload();

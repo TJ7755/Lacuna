@@ -32,6 +32,7 @@ export async function seed(enabled: boolean, globalTyping = false) {
     'lacuna.jevSettings',
     JSON.stringify({ enabled, acceptedConsentVersion: 2 }),
   );
+  localStorage.setItem('lacuna.jevAnswered', '2');
   if (globalTyping) localStorage.setItem('lacuna.answerInput', 'type');
   localStorage.setItem('lacuna.jevInstallation', 'a'.repeat(64));
   return { courseId: course.id, lessonId: lesson.id, cardIds };

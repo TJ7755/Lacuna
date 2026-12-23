@@ -2,7 +2,7 @@ import 'fake-indexeddb/auto';
 import Dexie from 'dexie';
 import { createMemoryRouter } from 'react-router-dom';
 import { afterEach, beforeEach, expect, it, vi } from 'vitest';
-import { usageBatchSchema } from '@lacuna/protocol/usage';
+import { usageBatchSchema, usagePageForRoute } from '@lacuna/protocol/usage';
 import { installUsageCollector, usageActionForControl } from './collector';
 import { recordUsageAction } from './actions';
 import { createUsageOutbox, usageDay, USAGE_DATABASE_NAME } from './outbox';
@@ -177,4 +177,11 @@ it('classifies controls without reading their labels, values or destinations', (
   content.className = 'prose-lacuna';
   content.append(button);
   expect(usageActionForControl(button)).toBeUndefined();
+});
+
+it('knows a page whether its route is declared with or without a leading slash', () => {
+  expect(usagePageForRoute('start')).toBe('onboarding');
+  expect(usagePageForRoute('/start')).toBe('onboarding');
+  expect(usagePageForRoute('course/:courseId/study')).toBe('course-study');
+  expect(usagePageForRoute('/teach')).toBeUndefined();
 });

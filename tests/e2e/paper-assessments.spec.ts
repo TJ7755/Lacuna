@@ -5,7 +5,12 @@ import {
   paperSpecification,
   paperSpecificationReference,
 } from '../../apps/web/src/specifications/paperFixture.testFixtures';
-import { acceptSharedCourse, enterFreshLacuna, openImport } from './fixtures/lacunaApp';
+import {
+  acceptSharedCourse,
+  enterFreshLacuna,
+  openImport,
+  openOtherWays,
+} from './fixtures/lacunaApp';
 import { readAll } from './fixtures/syncConvergence';
 
 test.use({ timezoneId: 'Europe/London' });
@@ -227,22 +232,13 @@ test(`sets paper dates and preserves scoped learner evidence at ${width}px`, asy
     .getByRole('button', { name: 'Edit 1: First paper', exact: true })
     .scrollIntoViewIfNeeded();
   await capture(page, testInfo, `saved-paper-dates-${width}`);
-  await page.goto(`/#/course/${course.id}`);
-  await expect(
-    page
-      .getByRole('region', { name: 'Course summary' })
-      .getByText('Predicted recall', { exact: true }),
-  ).toBeVisible();
-  await page.goto(`/#/course/${course.id}/settings`);
   await page.getByRole('button', { name: 'Secure topics', exact: true }).click();
   await expect
     .poll(async () => (await readAll<CourseRecord>(page, 'courses'))[0].examObjective)
     .toBe('securedTopics');
   await page.goto(`/#/course/${course.id}`);
-  const summary = page.getByRole('region', { name: 'Course summary' });
-  await expect(summary.getByText('Secured cards', { exact: true })).toBeVisible();
   await page
-    .getByRole('region', { name: 'Assessments', exact: true })
+    .getByRole('region', { name: 'Exams', exact: true })
     .getByRole('button', { name: /1: First paper/ })
     .click();
   const details = page.getByRole('dialog', {
@@ -256,8 +252,8 @@ test(`sets paper dates and preserves scoped learner evidence at ${width}px`, asy
   await details.getByRole('button', { name: 'Done', exact: true }).click();
   await expect(details).toHaveCount(0);
   await page.getByRole('link', { name: 'Study', exact: true }).click();
+  await openOtherWays(page);
   const preview = page.getByRole('region', { name: 'Other ways to study' });
-  await preview.getByRole('button', { name: 'Other ways', exact: true }).click();
   await preview.getByRole('button', { name: 'Revise for 1: First paper', exact: true }).click();
   await expect(preview).toBeHidden();
   const cellsCard = before.cards.find((card) => card.front === 'Name the basic unit of life.');

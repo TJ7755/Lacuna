@@ -1,21 +1,18 @@
 import { expect, test } from '@playwright/test';
-import { openEmptyDashboard } from './fixtures/lacunaApp';
+import { createCourse, enterFreshLacuna } from './fixtures/lacunaApp';
 
 for (const theme of ['Light', 'Dark']) {
   test(`saved alternative accents keep primary action labels legible in ${theme.toLowerCase()} mode`, async ({
     page,
   }) => {
-    await openEmptyDashboard(page);
+    await enterFreshLacuna(page);
+    const study = `${await createCourse(page, 'Colour check', false)}/study`;
     for (const accent of ['Amber', 'Red', 'Rose', 'Pink', 'Violet', 'Blue', 'Teal', 'Green']) {
       await page.goto('/#/settings');
       await page.getByRole('radio', { name: theme, exact: true }).click();
       await page.getByRole('radio', { name: accent, exact: true }).click();
-      await page.goto('/#/');
-      await expect(page.getByRole('heading', { name: 'Today', exact: true })).toBeVisible();
-      await page.locator('main').getByRole('button', { name: 'New course', exact: true }).click();
-      const form = page.getByRole('form', { name: 'New course' });
-      await form.getByRole('textbox', { name: 'Course name' }).fill('Colour check');
-      const action = form.getByRole('button', { name: 'Create', exact: true });
+      await page.goto(study);
+      const action = page.getByRole('button', { name: 'Start lesson', exact: true });
       await expect(action).toBeEnabled();
       const ratio = await action.evaluate((button) => {
         const style = getComputedStyle(button);

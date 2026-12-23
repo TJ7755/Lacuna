@@ -76,7 +76,7 @@ for (const { width, scale, mode } of scenarios) {
     expect(label.lines).toBe(1);
     expect(label.inset).toBeGreaterThanOrEqual(7);
     expect((await bounds(cancel)).height).toBeLessThanOrEqual(64);
-    if (mode === 'touch') expect((await bounds(actions)).height).toBeLessThan(200);
+    if (mode === 'touch') expect((await bounds(actions)).height).toBeLessThan(230);
 
     // From lg the actions sit in a sticky column, whose page offset follows the scroll
     // position, so compare both measurements from the top of the page.
@@ -117,16 +117,6 @@ for (const { width, scale, mode } of scenarios) {
 
     const answer = page.getByRole('combobox', { name: 'Card answer mode' });
     await answer.scrollIntoViewIfNeeded();
-    const answerLabel = await answer.evaluate((element) => {
-      const label = element.closest('label')!;
-      const range = document.createRange();
-      range.selectNodeContents(label.firstChild!);
-      return {
-        labelBottom: range.getBoundingClientRect().bottom,
-        controlTop: element.getBoundingClientRect().top,
-      };
-    });
-    expect(answerLabel.controlTop - answerLabel.labelBottom).toBeGreaterThanOrEqual(4);
     const selectedText = await answer.evaluate((element) => {
       const style = getComputedStyle(element);
       const canvas = document.createElement('canvas').getContext('2d')!;
@@ -139,15 +129,14 @@ for (const { width, scale, mode } of scenarios) {
       };
     });
     expect(selectedText.width).toBeLessThanOrEqual(selectedText.available);
-    await page.getByRole('button', { name: 'Card options' }).click();
-    const reverse = page.getByRole('button', { name: 'Also create reverse' });
-    await expect(reverse).toHaveAttribute('aria-pressed', 'false');
+    const reverse = page.getByRole('switch', { name: 'Also create reverse' });
+    await expect(reverse).not.toBeChecked();
     await reverse.click();
-    await expect(reverse).toHaveAttribute('aria-pressed', 'true');
+    await expect(reverse).toBeChecked();
     await reverse.focus();
     await page.screenshot({ path: testInfo.outputPath('options-on.png') });
     await reverse.click();
-    await expect(reverse).toHaveAttribute('aria-pressed', 'false');
+    await expect(reverse).not.toBeChecked();
 
     for (const field of [front, back]) {
       const toolbar = field

@@ -444,6 +444,22 @@
 .study-page .study-controls .self-start {
   align-self: end;
 }
+/* A phone on its side is too short to hold the controls still, so the page scrolls as one. */
+@media (max-height: 420px) {
+  .study-page:not([data-bare]) {
+    height: auto;
+    min-height: 100%;
+  }
+  .study-page[data-started] > .study-chart {
+    display: none;
+  }
+  .study-page .study-words {
+    flex: none;
+    padding-top: 0;
+    overflow: visible;
+    mask: none;
+  }
+}
 @media (prefers-reduced-motion: reduce) {
   .study-answer,
   .study-words-face[data-arriving] {

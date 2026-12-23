@@ -64,8 +64,8 @@ test('a hosted learner controls the complete analytics flow', async ({
     });
     await choice.getByRole('button', { name: 'Continue', exact: true }).click();
     await expect(choice).toBeHidden();
-    await page.getByRole('button', { name: 'Exit' }).click();
-    await expect(page.getByRole('heading', { name: 'Today', exact: true })).toBeVisible();
+    await page.getByRole('button', { name: 'Skip', exact: true }).click();
+    await expect(page.getByRole('combobox', { name: 'What are you learning?' })).toBeVisible();
     await page.goto(`${SITE}/#/search`);
     await page.getByRole('combobox', { name: 'Search content' }).fill('private-search-fixture');
     await expect(page.getByText(/Nothing matches/)).toBeVisible();
@@ -76,13 +76,13 @@ test('a hosted learner controls the complete analytics flow', async ({
 
     const otherTab = await context.newPage();
     await otherTab.goto(`${SITE}/#/settings#settings-usage-analytics`);
-    const setting = otherTab.getByRole('switch', { name: 'Usage analytics' });
+    const setting = otherTab.getByRole('switch', { name: 'Share usage figures' });
     await expect(setting).toBeChecked();
     await setting.click();
     await expect(setting).not.toBeChecked();
     await page.bringToFront();
     await page.reload();
-    await expect(page.getByRole('heading', { name: 'Search content' })).toBeVisible();
+    await expect(page.getByRole('heading', { name: 'Search', exact: true })).toBeVisible();
     await expect(choice).toHaveCount(0);
     expect(await page.evaluate(() => localStorage.getItem('lacuna.usageAnalytics'))).toBe('0');
 
@@ -122,10 +122,10 @@ test('a failed analytics download leaves the learner app usable', async ({
   });
 
   await page.goto(`${SITE}/#/start`);
-  const exit = page.getByRole('button', { name: 'Exit' });
+  const exit = page.getByRole('button', { name: 'Skip', exact: true });
   await expect(exit).toBeVisible();
   await exit.click();
-  await expect(page.getByRole('heading', { name: 'Today', exact: true })).toBeVisible();
+  await expect(page.getByRole('combobox', { name: 'What are you learning?' })).toBeVisible();
   expect(blocked).toBeGreaterThan(0);
   expect(recoveryProbes).toBe(0);
 });
@@ -155,8 +155,8 @@ test('a saved analytics choice lets the learner start while analytics is still d
   try {
     await page.goto(`${SITE}/#/start`, { waitUntil: 'domcontentloaded' });
     await requestStarted;
-    await page.getByRole('button', { name: 'Exit' }).click({ timeout: 5_000 });
-    await expect(page.getByRole('heading', { name: 'Today', exact: true })).toBeVisible();
+    await page.getByRole('button', { name: 'Skip', exact: true }).click({ timeout: 5_000 });
+    await expect(page.getByRole('combobox', { name: 'What are you learning?' })).toBeVisible();
   } finally {
     release();
   }

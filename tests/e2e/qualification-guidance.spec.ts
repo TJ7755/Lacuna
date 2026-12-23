@@ -1,4 +1,5 @@
 import { expect, test } from '@playwright/test';
+import { enterFreshLacuna, openLibrary } from './fixtures/lacunaApp';
 
 test.use({ serviceWorkers: 'block', reducedMotion: 'reduce' });
 
@@ -8,23 +9,13 @@ for (const width of [1280, 640]) {
   }, info) => {
     test.skip(process.env.LACUNA_BROWSER_SITE === 'library');
     await page.setViewportSize({ width, height: 800 });
-    await page.goto('/');
-    await page.getByRole('link', { name: 'Start revising', exact: true }).first().click();
-    await page.getByRole('button', { name: 'Show answer', exact: true }).last().click();
-    await page.getByRole('button', { name: 'Yes', exact: true }).click();
-    await page.getByRole('radio', { name: /^Not yet/ }).press('Space');
-    await page.getByRole('button', { name: 'Continue', exact: true }).click();
-    await page.getByRole('radio', { name: 'No', exact: true }).check();
-    await page.getByRole('button', { name: 'Continue', exact: true }).click();
-    await page.getByRole('button', { name: 'Import', exact: true }).click();
-    await page.getByRole('button', { name: /^Course library/ }).click();
+    await enterFreshLacuna(page);
+    await openLibrary(page);
     await page.getByRole('button', { name: /^Biology \d+ courses$/ }).click();
     await expect(page.getByRole('list', { name: 'Biology courses', exact: true })).toBeVisible();
     await page.screenshot({ path: info.outputPath('biology-choices.png') });
 
-    const guidance = page
-      .locator('details')
-      .filter({ hasText: 'Not sure which qualification to choose?' });
+    const guidance = page.locator('details').filter({ hasText: 'Which qualification?' });
     await expect(guidance.locator('summary')).toBeVisible();
     await guidance.locator('summary').focus();
     await page.keyboard.press('Enter');

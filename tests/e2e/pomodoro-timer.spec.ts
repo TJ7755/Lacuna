@@ -1,5 +1,5 @@
 import { expect, test } from '@playwright/test';
-import { createCourse, enterFreshLacuna } from './fixtures/lacunaApp';
+import { chooseRecallPractice, createCourse, enterFreshLacuna } from './fixtures/lacunaApp';
 
 test('keeps timer focus in its popup and restores elapsed time after reload', async ({ page }) => {
   await page.emulateMedia({ reducedMotion: 'reduce' });
@@ -15,21 +15,15 @@ test('keeps timer focus in its popup and restores elapsed time after reload', as
     .getByRole('link', { name: 'Lessons', exact: true })
     .click();
   await page.getByRole('link', { name: 'Study', exact: true }).click();
-  await page.getByRole('button', { name: 'Other ways', exact: true }).click();
-  await page.getByText('Practise until all correct', { exact: true }).click();
-  await page
-    .getByRole('region', { name: 'Other ways', exact: true })
-    .getByRole('button', { name: 'Start practising' })
-    .click();
+  await chooseRecallPractice(page);
 
-  const trigger = page.getByRole('button', { name: 'Pomodoro timer', exact: true });
-  await trigger.click();
   const popup = page.getByRole('dialog', { name: 'Pomodoro timer' });
-  await expect(popup.getByRole('button', { name: 'Start', exact: true })).toBeFocused();
   const timerStart = new Date('2026-10-09T12:00:00Z');
   await page.clock.install({ time: timerStart });
   await page.clock.pauseAt(new Date(timerStart.getTime() + 1000));
-  await popup.getByRole('button', { name: 'Start', exact: true }).click();
+  await page.getByRole('button', { name: 'Card actions', exact: true }).click();
+  await page.getByRole('button', { name: 'Start focus timer', exact: true }).click();
+  await page.getByRole('button', { name: 'Focus 25:00' }).click();
   await popup.getByRole('button', { name: 'Reset timer' }).focus();
   await page.keyboard.press('Tab');
   await expect(popup.getByRole('button', { name: 'Pause', exact: true })).toBeFocused();

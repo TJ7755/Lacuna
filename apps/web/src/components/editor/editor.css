@@ -454,6 +454,13 @@
   justify-content: center;
   gap: 8px;
 }
+.editor-actions > button {
+  white-space: nowrap;
+}
+/* Cancel becomes Done after the first save, in the same width. */
+.editor-actions > :last-child {
+  min-width: 6.25rem;
+}
 .editor-tally {
   min-height: 1.5em;
   color: hsl(var(--ink-faint));

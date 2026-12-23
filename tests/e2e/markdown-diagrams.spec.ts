@@ -1,15 +1,15 @@
 import { expect, test } from '@playwright/test';
-import { enterWithWelcomeCourse } from './fixtures/lacunaApp';
+import { enterWithWelcomeCourse, openCoursePage } from './fixtures/lacunaApp';
 
 test('renders Mermaid notes with ELK layout fallback, safe errors and theme updates', async ({
   page,
 }) => {
   await enterWithWelcomeCourse(page);
-  await page.getByRole('button', { name: 'Expand Welcome to Lacuna' }).click();
-  await page.getByRole('link', { name: 'Core concepts & rendering' }).click();
-  await expect(page.locator('[data-lesson-workspace-mode="edit"]')).toBeVisible();
+  await openCoursePage(page, 'Welcome to Lacuna');
+  await page.getByRole('button', { name: 'Core concepts & rendering', exact: true }).click();
+  await page.getByRole('button', { name: 'Edit', exact: true }).click();
   await page.getByRole('button', { name: 'Add note' }).click();
-  await page.getByPlaceholder('Note title').fill('Revision diagram');
+  await page.getByRole('textbox', { name: 'Title' }).fill('Revision diagram');
   await page
     .getByPlaceholder('Write your notes in Markdown…')
     .fill(

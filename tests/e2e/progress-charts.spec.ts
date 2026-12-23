@@ -45,11 +45,11 @@ test('Lesson breakdown keeps card counts off the percentage axis', async ({ page
 test('Progress reading surfaces remain visible after their entrance settles', async ({ page }) => {
   await page.emulateMedia({ reducedMotion: 'no-preference' });
   await page.goto('/#/analytics');
-  await expect(page.getByRole('heading', { name: 'Progress', exact: true })).toBeAttached();
+  await expect(page.getByRole('heading', { name: 'All courses', exact: true })).toBeAttached();
   const settled = await page.evaluate(async () => {
     const elements = [
       document.querySelector('h1'),
-      document.querySelector('[aria-label="Summary"]'),
+      document.querySelector('.progress-say'),
       document.querySelector('[aria-label="Review activity"]'),
     ];
     const seen = elements.map(() => false);

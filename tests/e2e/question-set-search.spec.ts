@@ -46,15 +46,17 @@ test(`finds prompt wording and replaces a saved path activity at ${width}px`, as
     page.getByText('Mark scheme: Question 1 criterion: Secret marking criterion'),
   ).toBeVisible();
   await page.screenshot({ path: test.info().outputPath(`author-mark-scheme-${width}.png`) });
-  await page.goto(`/#${coursePath}`);
-  await page.getByRole('button', { name: 'View mode', exact: true }).click();
+  await page.goto(`/#${coursePath}/settings`);
+  await page.getByRole('switch', { name: 'Editing' }).click();
   await page.goto(`/#${coursePath}/questions`);
   await librarySearch.fill('secret marking criterion');
-  await expect(page.getByRole('heading', { name: 'No matching sets' })).toBeVisible();
+  await expect(page.getByText('No matching sets', { exact: true })).toBeVisible();
   await expect(page.getByText(/Secret marking criterion/)).toHaveCount(0);
   await page.screenshot({ path: test.info().outputPath(`learner-mark-scheme-${width}.png`) });
   await librarySearch.fill('selective permeability');
   await expect(page.getByRole('heading', { name: 'Cell practice', exact: true })).toBeVisible();
+  await page.goto(`/#${coursePath}/settings`);
+  await page.getByRole('switch', { name: 'Editing' }).click();
   await page.goto(`/#${coursePath}`);
   for (const action of ['Cancel', 'Escape', 'backdrop']) {
     await page.getByRole('button', { name: 'Add', exact: true }).click();
@@ -179,7 +181,9 @@ test(`finds prompt wording and replaces a saved path activity at ${width}px`, as
   await page.screenshot({ path: test.info().outputPath(`replacement-picker-${width}.png`) });
   await picker.getByRole('button', { name: 'Cancel', exact: true }).click();
   await editor.getByRole('button', { name: 'Cancel', exact: true }).click();
-  await page.getByRole('button', { name: 'View mode', exact: true }).click();
+  await page.goto(`/#${coursePath}/settings`);
+  await page.getByRole('switch', { name: 'Editing' }).click();
+  await page.goto(`/#${coursePath}`);
   await saved.click();
   await expect(page.getByRole('heading', { name: 'Tissue practice', exact: true })).toBeVisible();
 });

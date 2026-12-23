@@ -12,9 +12,8 @@ test('Today keeps class joining under Import at 1280px', async ({ page }) => {
   await openEmptyDashboard(page);
   await importWelcomeCourse(page, { restart: true });
   await expectHome(page);
-  await expect(page.getByLabel(/^Today: \d+ reviews? due/)).toBeVisible();
   await openImport(page);
-  const join = page.getByRole('button', { name: /Join a class Enter your teacher/ });
+  const join = page.getByRole('button', { name: /^Join a class/ });
   await join.focus();
   await page.keyboard.press('Enter');
   await expect(page.getByRole('textbox', { name: /^Class code/ })).toBeFocused();
@@ -23,7 +22,7 @@ test('Today keeps class joining under Import at 1280px', async ({ page }) => {
 test('finds class entry and corrects invalid or unavailable codes at 1280px', async ({ page }) => {
   await openEmptyDashboard(page);
   await openImport(page);
-  await page.getByRole('button', { name: /Join a class Enter your teacher/ }).click();
+  await page.getByRole('button', { name: /^Join a class/ }).click();
   const code = page.getByRole('textbox', { name: /^Class code/ });
   await expect(code).toBeFocused();
   await code.fill('short');
@@ -41,10 +40,9 @@ test('finds class entry and corrects invalid or unavailable codes at 1280px', as
   await expect(code).toBeFocused();
   await expect(code).toHaveValue('');
   expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true);
-  await page.getByRole('button', { name: 'Import', exact: true }).click();
   await openImport(page);
-  await page.getByRole('button', { name: /Join a class Enter your teacher/ }).click();
+  await page.getByRole('button', { name: /^Join a class/ }).click();
   await expect(code).toBeFocused();
   await page.getByRole('button', { name: 'Back to import sources' }).click();
-  await expect(page.getByRole('button', { name: /Join a class Enter your teacher/ })).toBeFocused();
+  await expect(page.getByRole('button', { name: /^Join a class/ })).toBeFocused();
 });

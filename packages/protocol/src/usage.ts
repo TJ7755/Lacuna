@@ -34,18 +34,19 @@ export const USAGE_PAGES = {
   'course/:courseId/occlusion/:occlusionId/edit': 'occlusion-editor',
   'course/:courseId/lesson/:lessonId/occlusion/new': 'new-lesson-occlusion',
   '*': 'not-found',
-  '/start': 'onboarding',
-  '/course/:courseId/questions/learn': 'question-practice',
-  '/course/:courseId/study': 'course-study',
-  '/learn': 'practice',
-  '/course/:courseId/learn': 'course-practice',
-  '/lesson/:lessonId/learn': 'lesson-practice',
+  start: 'onboarding',
+  'course/:courseId/questions/learn': 'question-practice',
+  'course/:courseId/study': 'course-study',
+  learn: 'practice',
+  'course/:courseId/learn': 'course-practice',
+  'lesson/:lessonId/learn': 'lesson-practice',
 } as const;
 
 export type UsagePage = (typeof USAGE_PAGES)[keyof typeof USAGE_PAGES];
 
 export function usagePageForRoute(path: string | undefined, index = false): UsagePage | undefined {
-  const pattern = index ? '/' : path;
+  // A nested route is declared without the leading slash its whole-page form has.
+  const pattern = index ? '/' : path?.replace(/^\/(?=.)/, '');
   if (pattern && Object.hasOwn(USAGE_PAGES, pattern)) {
     return USAGE_PAGES[pattern as keyof typeof USAGE_PAGES];
   }

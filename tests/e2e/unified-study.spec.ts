@@ -3,7 +3,13 @@ import type { CourseAssessment, Lesson } from '@lacuna/core/db/types';
 import type { Concept } from '@lacuna/core/questions/types';
 import type { QuestionSet } from '@lacuna/core/questions/questionSets';
 import type { QuestionSetAttemptRecord } from '@lacuna/core/questions/questionSetAttempts';
-import { completeRevealedIntroduction, createCourse, enterFreshLacuna } from './fixtures/lacunaApp';
+import {
+  chooseScheduledStudy,
+  completeRevealedIntroduction,
+  createCourse,
+  enterFreshLacuna,
+  openOtherWays,
+} from './fixtures/lacunaApp';
 import { addLessonCard, readAll } from './fixtures/syncConvergence';
 
 const MEMBRANE_ANSWER =
@@ -118,14 +124,15 @@ for (const reducedMotion of ['reduce', 'no-preference'] as const) {
     const hasExam = reducedMotion === 'no-preference';
     await page.setViewportSize({ width: 1440, height: 1000 });
     await page.emulateMedia({ reducedMotion });
+    await page.addInitScript(() => localStorage.setItem('lacuna.jevAnswered', '2'));
     await enterFreshLacuna(page);
     const courseUrl = await createCourse(page, 'Unified biology study', false);
     const courseId = new URL(courseUrl).hash.split('/')[2];
     await seedQuestion(page, courseId);
     await page.reload();
 
-    const assessments = page.getByRole('region', { name: 'Assessments', exact: true });
-    await assessments.getByRole('button', { name: 'Add test', exact: true }).click();
+    const assessments = page.getByRole('region', { name: 'Exams', exact: true });
+    await page.getByRole('button', { name: 'Add test', exact: true }).click();
     const addTest = page.getByRole('dialog', { name: 'Add test', exact: true });
     await addTest.getByRole('textbox', { name: 'Name', exact: true }).fill('Weekly biology test');
     await addTest.getByRole('button', { name: 'Done', exact: true }).click();
@@ -183,33 +190,20 @@ for (const reducedMotion of ['reduce', 'no-preference'] as const) {
     const study = page.getByRole('link', { name: 'Study', exact: true });
     await expect(study).toHaveCount(1);
     await study.click();
-    const preview = page.getByRole('region', { name: 'Other ways to study', exact: true });
-    await expect(preview.getByText('Lesson 1', { exact: true })).toBeVisible();
-    await preview.getByRole('button', { name: 'Start session', exact: true }).click();
+    const handoff = page.getByRole('region', { name: 'Study', exact: true });
+    await chooseScheduledStudy(page);
     await expect(page.getByRole('heading', { name: 'Lesson 1', exact: true })).toBeVisible();
     await page.getByRole('button', { name: 'Continue', exact: true }).click();
-    await page
-      .getByRole('region', { name: 'Study', exact: true })
-      .getByRole('button', { name: 'Finish for now', exact: true })
-      .click();
-    await expect(page).toHaveURL(courseUrl);
+    await expect(handoff.getByRole('heading', { name: 'Lesson 1 done' })).toBeVisible();
+    await expect(
+      handoff.getByRole('button', { name: 'Practise: Cell membranes', exact: true }),
+    ).toBeFocused();
+    await page.goto(courseUrl);
     await study.click();
-    await expect(preview.getByText('Practise: Cell membranes', { exact: true })).toBeVisible();
-    await expect(
-      preview.getByRole('list', { name: "Today's session" }).getByRole('listitem'),
-    ).toHaveCount(1);
-    const otherWays = preview.getByRole('button', { name: 'Other ways', exact: true });
-    await expect(otherWays).toHaveAttribute('aria-expanded', 'false');
-    await otherWays.click();
-    await expect(otherWays).toHaveAttribute('aria-expanded', 'true');
-    await expect(
-      preview.getByRole('button', { name: 'Choose exam questions', exact: true }),
-    ).toBeVisible();
-    await preview.getByRole('button', { name: 'Choose exam questions', exact: true }).click();
+    const otherWays = await openOtherWays(page);
+    await otherWays.getByRole('button', { name: /^Choose exam questions/ }).click();
     await expect(page).toHaveURL(new RegExp(`#/course/${courseId}/questions$`));
-    await expect(page.getByRole('heading', { name: 'Questions', exact: true })).toBeVisible();
-    await expect(preview).toBeHidden();
-    await expect(page.getByTestId('study-cover')).toBeHidden();
+    await expect(otherWays).toBeHidden();
     const search = page.getByRole('searchbox', { name: 'Search sets', exact: true });
     await search.click();
     await expect(search).toBeFocused();
@@ -219,12 +213,9 @@ for (const reducedMotion of ['reduce', 'no-preference'] as const) {
 
     await page.goto(courseUrl);
     await study.click();
-    await expect(preview.getByText('Practise: Cell membranes', { exact: true })).toBeVisible();
-    await expect(otherWays).toHaveAttribute('aria-expanded', 'false');
-    await preview.getByRole('button', { name: 'Start session', exact: true }).click();
+    await chooseScheduledStudy(page);
     const answer = page.getByRole('textbox', { name: 'Your answer', exact: true });
     await expect(answer).toBeVisible();
-    await expect(page.getByTestId('study-cover')).toBeHidden();
     await answer.click();
     await expect(answer).toBeFocused();
     await expect(page).toHaveURL(new RegExp(`#/course/${courseId}/study$`));
@@ -233,24 +224,20 @@ for (const reducedMotion of ['reduce', 'no-preference'] as const) {
     ).toHaveCount(0);
     await answer.fill(MEMBRANE_ANSWER);
     await page.getByRole('button', { name: 'Exit', exact: true }).click();
-    await expect(page).toHaveURL(courseUrl);
-
-    await study.click();
-    await expect(preview.getByText('Resume: Cell membranes', { exact: true })).toBeVisible();
-    await preview.getByRole('button', { name: 'Start session', exact: true }).click();
+    await expect(
+      handoff.getByRole('heading', { name: 'Resume: Cell membranes', exact: true }),
+    ).toBeVisible();
+    await chooseScheduledStudy(page);
     await expect(answer).toHaveValue(MEMBRANE_ANSWER);
-    await expect(page.getByTestId('study-cover')).toBeHidden();
     await answer.click();
     await expect(answer).toBeFocused();
     expect(await readAll(page, 'questionSetAttempts')).toHaveLength(1);
     await page.getByRole('button', { name: 'Submit question', exact: true }).click();
-    await expect(page.getByRole('radio', { name: '1 / 1', exact: true })).toBeEnabled();
-    const finish = page.getByRole('button', { name: 'Finish attempt', exact: true });
+    const finish = page.getByRole('button', { name: 'Finish', exact: true });
     await expect(finish).toBeDisabled();
-    const fullMark = page.getByRole('radio', { name: '1 / 1', exact: true });
+    const fullMark = page.getByRole('button', { name: '1 / 1', exact: true });
     await fullMark.focus();
     await fullMark.press('Space');
-    await expect(fullMark).toBeChecked();
     await expect(finish).toBeEnabled();
     await finish.click();
     await expect
@@ -260,28 +247,9 @@ for (const reducedMotion of ['reduce', 'no-preference'] as const) {
       )
       .toBe('complete');
 
-    const handoff = page.getByRole('region', { name: 'Study', exact: true });
-    await expect(handoff).toBeVisible();
-    await expect(handoff.getByRole('img', { name: '1 of 1 marks', exact: true })).toBeVisible();
-    await expect(handoff.getByText(/Self-marked|recalled/)).toHaveCount(0);
-    const progress = handoff.getByRole('region', {
-      name: 'Progress and priorities',
-      exact: true,
-    });
-    await expect(progress).toBeVisible();
-    if (hasExam) {
-      await expect(
-        progress.getByRole('heading', { name: 'Friday biology test', exact: true }),
-      ).toBeVisible();
-      await expect(progress.getByText('days to go', { exact: true })).toBeVisible();
-      // A cardless assessment has no forecast, so no gauge is drawn.
-      await expect(progress.getByRole('progressbar')).toHaveCount(0);
-      await expect(progress.getByText(/recall data/)).toHaveCount(0);
-    } else {
-      await expect(progress.getByText(/^cards? due$/)).toBeVisible();
-    }
-    await handoff.getByRole('button', { name: 'Finish for now', exact: true }).click();
-    await expect(page).toHaveURL(courseUrl);
+    await expect(handoff.getByRole('heading', { name: 'Question complete' })).toBeVisible();
+    await expect(handoff.getByText('1 of 1 marks')).toBeVisible();
+    await page.goto(courseUrl);
     await page.reload();
     const [complete] = await readAll<QuestionSetAttemptRecord>(page, 'questionSetAttempts');
     expect(complete).toMatchObject({
@@ -311,25 +279,24 @@ for (const techniqueOnly of [false, true]) {
     await page.setViewportSize({ width: 1280, height: 1000 });
     await page.emulateMedia({ reducedMotion: 'reduce' });
     await page.clock.install();
+    await page.addInitScript(() => localStorage.setItem('lacuna.jevAnswered', '2'));
     await enterFreshLacuna(page);
     const courseUrl = await createCourse(page, 'Spaced question study', false);
     const courseId = new URL(courseUrl).hash.split('/')[2];
     await addLessonCard(page, courseId, 'Recall the membrane function');
     await page.goto(courseUrl);
     await page.getByRole('link', { name: 'Study', exact: true }).click();
-    const preview = page.getByRole('region', { name: 'Other ways to study', exact: true });
-    await preview.getByRole('button', { name: 'Start session', exact: true }).click();
+    await chooseScheduledStudy(page);
     await expect(page.getByRole('heading', { name: 'Lesson 1', exact: true })).toBeVisible();
     await completeRevealedIntroduction(page, 'Recall the membrane function answer');
     const handoff = page.getByRole('region', { name: 'Study', exact: true });
-    await handoff.getByRole('button', { name: 'Finish for now', exact: true }).click();
+    await expect(handoff).toBeVisible();
     const [introduced] = await readAll<{ due: number }>(page, 'cards');
     await page.clock.setSystemTime(new Date(introduced.due + 1));
     await seedQuestion(page, courseId, techniqueOnly, true);
     await page.goto(courseUrl);
     await page.reload();
     await page.getByRole('link', { name: 'Study', exact: true }).click();
-    await preview.getByRole('button', { name: 'Start session', exact: true }).click();
     await expect(
       page
         .getByRole('region', { name: 'Study card', exact: true })
@@ -343,27 +310,24 @@ for (const techniqueOnly of [false, true]) {
     await page.getByRole('button', { name: 'Yes', exact: true }).click();
     await expect(handoff).toBeVisible();
     await expect(
-      handoff.getByRole('heading', {
+      handoff.getByRole('button', {
         name: techniqueOnly ? 'Practise: Link cause and effect' : 'Practise: Cell membranes',
         exact: true,
       }),
-    ).toBeVisible();
+    ).toBeFocused();
     await capture(page, info, 'cards-cleared-questions-remain');
-    await handoff.getByRole('button', { name: 'Continue', exact: true }).click();
+    await page.keyboard.press('Enter');
     await page
       .getByRole('textbox', { name: 'Your answer', exact: true })
       .fill('I cannot yet explain the mechanism.');
     await capture(page, info, 'embedded-spaced-question');
     await page.getByRole('button', { name: 'Submit question', exact: true }).click();
-    const noMarks = page.getByRole('radio', { name: '0 / 1', exact: true });
+    const noMarks = page.getByRole('button', { name: '0 / 1', exact: true });
     await noMarks.focus();
     await noMarks.press('Space');
-    await page.getByRole('button', { name: 'Finish attempt', exact: true }).click();
+    await page.getByRole('button', { name: 'Finish', exact: true }).click();
     await expect(handoff).toBeVisible();
-    await expect(
-      handoff.getByRole('heading', { name: 'Nothing else is ready right now', exact: true }),
-    ).toBeVisible();
-    await expect(handoff.getByRole('button', { name: 'Continue', exact: true })).toHaveCount(0);
+    await expect(handoff.getByRole('button', { name: 'View progress', exact: true })).toBeVisible();
     await capture(page, info, 'sitting-complete-with-unseen-question-remaining');
     const attempts = await readAll<QuestionSetAttemptRecord>(page, 'questionSetAttempts');
     expect(attempts).toHaveLength(1);

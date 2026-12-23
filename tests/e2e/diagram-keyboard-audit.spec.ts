@@ -1,6 +1,6 @@
 import { expect, test, type Locator } from '@playwright/test';
 import { fileURLToPath } from 'node:url';
-import { enterWithWelcomeCourse } from './fixtures/lacunaApp';
+import { enterWithWelcomeCourse, openCoursePage } from './fixtures/lacunaApp';
 
 async function rect(region: Locator) {
   return region.evaluate((element) => {
@@ -22,24 +22,16 @@ for (const width of [390, 1440]) {
       colorScheme: width === 390 ? 'dark' : 'light',
     });
     await enterWithWelcomeCourse(page);
-    const course = page
-      .getByRole('region', { name: 'Today, most urgent first' })
-      .getByRole('button', { name: 'Welcome to Lacuna', exact: true });
-    await course.focus();
-    await course.press('Enter');
+    await openCoursePage(page, 'Welcome to Lacuna');
     await expect(page).toHaveURL(/#\/course\/[^/]+$/);
     const courseUrl = page.url();
     await page.goto(`${courseUrl}/cards`);
     const newCard = page.getByRole('button', { name: 'New card', exact: true });
     await newCard.focus();
     await newCard.press('Enter');
-    const more = page.getByRole('button', { name: 'More card types', exact: true });
-    await more.focus();
-    await more.press('Enter');
     const types = page.getByRole('group', { name: 'Card type', exact: true });
-    const reversed = types.getByRole('button', { name: 'Basic (reversed)', exact: true });
-    await expect(reversed).toBeFocused();
-    for (const label of ['Numeric answer', 'Working', 'Audio', 'Sequence', 'Image occlusion']) {
+    await types.getByRole('button', { name: 'Reversed', exact: true }).focus();
+    for (const label of ['Number', 'Working', 'Audio', 'Sequence', 'Picture']) {
       await page.keyboard.press('Tab');
       await expect(types.getByRole('button', { name: label, exact: true })).toBeFocused();
     }
@@ -71,7 +63,7 @@ for (const width of [390, 1440]) {
     await expect.poll(() => rect(masks.first())).toEqual({ x: 41, y: 41, w: 21, h: 21 });
     await canvas.press('Enter');
     await expect(page.getByRole('button', { name: 'Delete Box 1' })).toBeVisible();
-    await expect(page.getByText('1 card will be generated', { exact: true })).toBeVisible();
+    await expect(page.getByText('1 card', { exact: true })).toBeVisible();
 
     const select = page.getByRole('button', { name: 'Select', exact: true });
     await select.focus();

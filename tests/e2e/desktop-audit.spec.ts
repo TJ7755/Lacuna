@@ -73,7 +73,7 @@ for (const width of [768, 1024]) {
     });
     await expect(page.locator('html')).toHaveCSS('scrollbar-width', 'none');
     await expect(navigation).toHaveCSS('scrollbar-width', 'none');
-    for (const name of ['Cards', 'Questions', 'Settings', 'Path']) {
+    for (const name of ['Cards', 'Questions', 'Settings', 'Lessons']) {
       await navigation.getByRole('link', { name, exact: true }).click();
       await expect(navigation.getByRole('link', { name, exact: true })).toHaveAttribute(
         'aria-current',
@@ -97,6 +97,7 @@ test('mouse lesson dragging carries the lesson and moves its neighbour aside', a
   await page.setViewportSize({ width: 1280, height: 1200 });
   await openPopulatedDashboard(page);
   await openCoursePage(page, 'Welcome to Lacuna');
+  await page.getByRole('button', { name: 'Edit', exact: true }).click();
   const lessons = page.locator('[data-path-lesson] [aria-roledescription="sortable path row"]');
   const first = lessons.nth(0);
   await first.scrollIntoViewIfNeeded();
@@ -165,7 +166,7 @@ test('populated analytics and course navigation remain accessible', async ({ pag
   await page.goto('/#/course/heavy-course-0');
   const navigation = page.getByRole('navigation', { name: 'Course sections' });
   await expect(navigation).toBeVisible();
-  for (const name of ['Cards', 'Questions', 'Settings', 'Path']) {
+  for (const name of ['Cards', 'Questions', 'Settings', 'Lessons']) {
     await navigation.getByRole('link', { name, exact: true }).click();
     await expect(navigation.getByRole('link', { name, exact: true })).toHaveAttribute(
       'aria-current',

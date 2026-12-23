@@ -89,8 +89,8 @@ export function Privacy() {
           to send batches of counts and timings. Reports use fixed names for pages and actions and
           omit learning content, search text, page addresses and persistent browser identifiers.
           Analytics uses no cookies and respects Do Not Track and Global Privacy Control. Lacuna
-          keeps aggregate reports for up to 90 days. Turn off Usage analytics in Settings to stop
-          collection and discard pending reports.
+          keeps aggregate reports for up to 90 days. Turn off Share usage figures in Settings to
+          stop collection and discard pending reports.
         </p>
         <p>
           The website and hosted services run on Vercel. Serving pages, relay requests and

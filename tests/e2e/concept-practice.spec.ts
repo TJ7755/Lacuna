@@ -99,12 +99,13 @@ const mixedBank = {
 };
 
 async function openLibrary(page: Page) {
+  await page.addInitScript(() => localStorage.setItem('lacuna.jevAnswered', '2'));
   await page.setViewportSize({ width: 1280, height: 800 });
   await enterFreshLacuna(page);
   await createCourse(page, 'Application practice');
   const courseId = new URL(page.url()).hash.split('/')[2];
   await page.goto(`/#/course/${courseId}/questions`);
-  await expect(page.getByRole('heading', { name: 'Questions', exact: true })).toBeVisible();
+  await expect(page.getByLabel('Question bank JSON')).toBeAttached();
   return `/#/course/${courseId}/questions`;
 }
 
@@ -168,10 +169,10 @@ async function capture(page: Page, info: TestInfo, state: string) {
 }
 
 async function award(page: Page, marks: string) {
-  const radio = page.getByRole('radio', { name: marks, exact: true });
-  await radio.focus();
-  await radio.press('Space');
-  await expect(radio).toBeChecked();
+  const mark = page.getByRole('button', { name: marks, exact: true });
+  await mark.focus();
+  await mark.press('Space');
+  await expect(page.locator('[data-attempt-primary]')).toBeEnabled();
 }
 
 test.describe('Exam-skill practice at 1280px', () => {
@@ -294,20 +295,20 @@ test.describe('Exam-skill practice at 1280px', () => {
     await expect(page.getByRole('heading', { name: 'Q1 (b)', exact: true })).toBeVisible();
     await answer.fill('6 g');
     await answer.press('Control+Enter');
-    await expect(page.getByRole('radio', { name: 'Not marked', exact: true })).toBeFocused();
+    await expect(page.locator('.attempt-part')).toBeFocused();
     await award(page, '1 / 1');
     await page.locator('[data-attempt-primary]').click();
-    await expect(page.getByRole('button', { name: /criterion 2 of 2/ })).toBeVisible();
-    await expect(page.getByRole('radio', { name: 'Not marked', exact: true })).toBeFocused();
+    await expect(page.getByRole('heading', { name: 'Q1 (b)', exact: true })).toBeVisible();
+    await expect(page.locator('.attempt-part')).toBeFocused();
     await award(page, '0 / 1');
-    await page.getByRole('button', { name: 'Finish attempt', exact: true }).click();
+    await page.getByRole('button', { name: 'Finish', exact: true }).click();
     await expect(page.getByRole('link', { name: /Back to/ }).last()).toBeVisible();
     await capture(page, info, 'multipart-complete');
     await page.goto(library);
     await page.getByRole('button', { name: `Practise ${density}`, exact: true }).click();
     await expect(page.getByText('No unseen questions left.')).toBeVisible();
     await page.getByRole('button', { name: 'Practise familiar questions', exact: true }).click();
-    await expect(page.locator('article.qs-paper')).toBeVisible();
+    await expect(page.locator('.attempt-prompt')).toBeVisible();
     await page.getByRole('button', { name: 'Exit', exact: true }).click();
   });
 
@@ -319,8 +320,8 @@ test.describe('Exam-skill practice at 1280px', () => {
     const prompts = new Set<string>();
     for (let index = 0; index < 6; index++) {
       await page.getByRole('button', { name: `Practise ${density}`, exact: true }).click();
-      await expect(page.locator('article.qs-paper')).toBeVisible();
-      const prompt = await page.locator('article.qs-paper').innerText();
+      await expect(page.locator('.attempt-prompt')).toBeVisible();
+      const prompt = await page.locator('.attempt-prompt').innerText();
       expect(prompts.has(prompt)).toBe(false);
       prompts.add(prompt);
       await fits(page);
@@ -330,9 +331,9 @@ test.describe('Exam-skill practice at 1280px', () => {
     await page.getByRole('button', { name: `Practise ${density}`, exact: true }).click();
     await expect(page.getByText('No unseen questions left.')).toBeVisible();
     await page.getByRole('button', { name: 'Practise familiar questions', exact: true }).click();
-    await expect(page.locator('article.qs-paper')).toBeVisible();
+    await expect(page.locator('.attempt-prompt')).toBeVisible();
     await page.reload();
-    await expect(page.locator('article.qs-paper')).toBeVisible();
+    await expect(page.locator('.attempt-prompt')).toBeVisible();
   });
 
   test('handles long written and native choice content, partial marks and saved corrections', async ({
@@ -348,8 +349,8 @@ test.describe('Exam-skill practice at 1280px', () => {
       .click();
     const answer = page.getByRole('textbox', { name: 'Your answer', exact: true });
     await expect(answer).toBeFocused();
-    await expect(page.locator('article table')).toBeVisible();
-    await expect(page.locator('article .katex').first()).toBeVisible();
+    await expect(page.locator('.attempt-part table')).toBeVisible();
+    await expect(page.locator('.attempt-part .katex').first()).toBeVisible();
     await answer.fill('The masses are the same.');
     await fits(page);
     await capture(page, info, 'long-written');
@@ -361,7 +362,7 @@ test.describe('Exam-skill practice at 1280px', () => {
     await fits(page);
     await capture(page, info, 'native-choice');
     await option.press('Control+Enter');
-    await expect(page.getByRole('radio', { name: 'Not marked', exact: true })).toBeFocused();
+    await expect(page.locator('.attempt-part')).toBeFocused();
     await page.getByRole('button', { name: 'Correction', exact: true }).click();
     const correction = page.getByRole('dialog', { name: 'Correction', exact: true });
     await correction
@@ -375,17 +376,20 @@ test.describe('Exam-skill practice at 1280px', () => {
     await expect(correction).toBeHidden();
     await award(page, '1 / 2');
     await page.locator('[data-attempt-primary]').click();
-    await expect(page.getByRole('button', { name: /criterion 2 of 2/ })).toBeVisible();
-    await expect(page.getByRole('radio', { name: 'Not marked', exact: true })).toBeFocused();
-    await award(page, '0 / 1');
+    await expect(page.getByRole('heading', { name: 'Q1 (b)', exact: true })).toBeVisible();
+    await expect(page.locator('.attempt-part')).toBeFocused();
+    // Choices mark themselves.
+    await expect(page.locator('.attempt-part').getByText('Not correct')).toBeVisible();
     await fits(page);
     await capture(page, info, 'partial-marking');
-    await page.getByRole('button', { name: 'Finish attempt', exact: true }).click();
+    await page.getByRole('button', { name: 'Finish', exact: true }).click();
     await expect(page.locator('[data-attempt-complete]')).toBeVisible();
     await page.reload();
     await expect(page.locator('.qs-result')).toContainText('1 / 3');
     await page.goto(library);
-    await expect(page.getByRole('img', { name: 'Latest score 33%', exact: true })).toBeVisible();
+    await expect(
+      page.getByRole('link', { name: 'Evidence and explanation 33%', exact: true }),
+    ).toBeVisible();
   });
 });
 
@@ -450,7 +454,7 @@ test('imports a public bank from a locked published course at 1280px', async ({ 
 
   await page.reload();
   await page.goto(`/#/course/${courseId}/questions`);
-  await expect(page.getByRole('heading', { name: 'Questions', exact: true })).toBeVisible();
+  await expect(page.getByLabel('Question bank JSON')).toBeAttached();
   await expect(page.getByRole('button', { name: 'Import question bank' })).toBeVisible();
   await expect(page.getByRole('button', { name: 'New question set' })).toHaveCount(0);
   await importExample(page, 'static-multipart');

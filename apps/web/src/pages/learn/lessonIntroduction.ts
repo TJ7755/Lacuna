@@ -130,19 +130,10 @@ export function selectIntroductionCard(
   );
 }
 
-export function introductionProgress(
-  introduction: LessonIntroduction,
-  cardIds: readonly string[],
-  mastered: ReadonlySet<string>,
-) {
-  const sessionCards = new Set(cardIds);
-  const completed = new Set(cardIds.filter((id) => mastered.has(id)));
-  // A resumed lesson can exclude cards already passed and recorded as exposed.
-  for (const [id, attempt] of introduction.attempts) {
-    if (attempt === 'passed') {
-      sessionCards.add(id);
-      completed.add(id);
-    }
-  }
-  return { completed: completed.size, total: sessionCards.size };
+/** Cards learned before the lesson was reopened, which its current pass no longer holds. */
+export function learnedEarlier(introduction: LessonIntroduction, cardIds: readonly string[]) {
+  const current = new Set(cardIds);
+  return [...introduction.attempts]
+    .filter(([id, attempt]) => attempt === 'passed' && !current.has(id))
+    .map(([id]) => id);
 }

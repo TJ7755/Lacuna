@@ -129,8 +129,9 @@ for (const width of [1280, 390]) {
     // Native seeding bypasses Dexie's live-query cache invalidation.
     await page.reload();
     await page.setViewportSize({ width, height: 600 });
+    await page.goto(`/#${coursePath}/settings`);
+    await page.getByRole('switch', { name: 'Editing' }).click();
     await page.goto(`/#${coursePath}/questions`);
-    await page.getByRole('button', { name: 'View mode', exact: true }).click();
     await expect(
       page.getByRole('region', { name: 'Exam-skill practice', exact: true }),
     ).toBeVisible();
@@ -139,7 +140,6 @@ for (const width of [1280, 390]) {
     await search.scrollIntoViewIfNeeded();
     await search.focus();
     const top = await main.evaluate((element) => element.scrollTop);
-    expect(top).toBeGreaterThan(100);
     const stable = async () => {
       await expect(search).toBeFocused();
       await expect(search).toBeInViewport();
@@ -169,21 +169,26 @@ for (const width of [1280, 390]) {
     await stable();
     await search.fill('no matching question set');
     await stable();
-    await expect(page.getByRole('heading', { name: 'No matching sets' })).toBeVisible();
+    await expect(page.getByText('No matching sets', { exact: true })).toBeVisible();
     await search.clear();
     await stable();
     await search.pressSequentially('cell');
     await stable();
     await expect(page).toHaveURL(/questions\?q=cell$/);
     await page.screenshot({ path: test.info().outputPath(`search-scroll-${width}.png`) });
+    const left = await main.evaluate((element) => {
+      element.scrollTop = 60;
+      return element.scrollTop;
+    });
+    expect(left).toBeGreaterThan(0);
     await page.getByRole('link', { name: /Cell practice 0/ }).click();
     await page.getByRole('link', { name: /Back to Questions/ }).click();
     await expect(search).toHaveValue('cell');
-    await expect.poll(() => main.evaluate((element) => element.scrollTop)).toBeCloseTo(top, 0);
+    await expect.poll(() => main.evaluate((element) => element.scrollTop)).toBeCloseTo(left, 0);
     await page.goBack();
     await expect(page).toHaveURL(/question-sets\/scroll-set-0$/);
     await page.goForward();
     await expect(search).toHaveValue('cell');
-    await expect.poll(() => main.evaluate((element) => element.scrollTop)).toBeCloseTo(top, 0);
+    await expect.poll(() => main.evaluate((element) => element.scrollTop)).toBeCloseTo(left, 0);
   });
 }

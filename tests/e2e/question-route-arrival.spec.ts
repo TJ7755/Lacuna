@@ -27,10 +27,12 @@ test('old Question bookmarks use the shared library and native attempts while re
   });
   await page.addScriptTag({ content: fixture.outputFiles[0].text });
   const { courseId } = await page.evaluate(() => window.QuestionAuthoringFixture.seedTransition());
+  // Home opens the course as soon as it exists.
+  await expect(page).toHaveURL(new RegExp(`/course/${courseId}`));
   await page.evaluate((id) => {
     location.hash = `#/course/${id}/questions/learn?mode=all-due`;
   }, courseId);
-  await expect(page.getByRole('heading', { name: 'Questions', exact: true })).toBeVisible();
+  await expect(page).toHaveURL(new RegExp(`/course/${courseId}/questions$`));
   await expect(
     page.getByRole('heading', { name: 'Addition application', exact: true }),
   ).toBeVisible();
@@ -44,13 +46,14 @@ test('old Question bookmarks use the shared library and native attempts while re
   await page.screenshot({ path: screenshot, animations: 'disabled' });
   await info.attach('migrated-question-library', { path: screenshot, contentType: 'image/png' });
   const row = page
-    .locator('.qs-library-row')
+    .getByRole('listitem')
     .filter({ has: page.getByRole('heading', { name: 'Addition application', exact: true }) });
   await row.getByRole('button', { name: 'Attempt', exact: true }).click();
   await expect(
     page.getByRole('textbox', { name: 'Your working and answer', exact: true }),
   ).toBeVisible();
   await page.getByRole('textbox', { name: 'Your working and answer', exact: true }).fill('6');
+  await page.evaluate(() => localStorage.setItem('lacuna.jevAnswered', '2'));
   await page.getByRole('button', { name: 'Submit question', exact: true }).click();
   expect(await readAll(page, 'questionAttempts')).toHaveLength(1);
   expect(await readAll(page, 'questionSetAttempts')).toHaveLength(1);

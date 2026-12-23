@@ -39,10 +39,15 @@ test('recovers a missing deployment chunk after cache cleanup without a manual r
     sessionStorage.removeItem('deployment-test-reloads');
   });
 
+  // The old deployment stays broken until its document is replaced.
   let missingChunks = 0;
+  let stale = true;
+  page.on('request', (request) => {
+    if (request.isNavigationRequest()) stale = false;
+  });
   await context.route(/\/assets\/HelpPage-[^/]+\.js$/, async (route) => {
-    missingChunks += 1;
-    if (missingChunks === 1) {
+    if (stale) {
+      missingChunks += 1;
       await route.fulfill({ status: 404, contentType: 'text/plain', body: 'Old chunk removed' });
     } else {
       await route.continue();
@@ -53,7 +58,7 @@ test('recovers a missing deployment chunk after cache cleanup without a manual r
     window.location.hash = '#/help';
   });
   await expect(page.getByRole('heading', { name: 'Help', exact: true })).toBeVisible();
-  expect(missingChunks).toBeGreaterThanOrEqual(2);
+  expect(missingChunks).toBeGreaterThanOrEqual(1);
   expect(
     await page.evaluate(() => ({
       reloads: sessionStorage.getItem('deployment-test-reloads'),
