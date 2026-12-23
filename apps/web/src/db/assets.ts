@@ -136,7 +136,7 @@ export async function prepareAudioAsset(blob: Blob, mimeType = blob.type): Promi
     throw new Error('Use an MP3, M4A, MP4, Ogg, WAV or WebM audio file.');
   }
   if (blob.size > MAX_AUDIO_BYTES) {
-    throw new Error('Audio files must be 25 MB or smaller.');
+    throw new Error('Choose an audio file of 25 MB or less.');
   }
   if (blob.size === 0) throw new Error('The selected audio file is empty.');
 

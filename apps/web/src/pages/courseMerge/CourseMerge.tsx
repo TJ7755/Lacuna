@@ -74,7 +74,7 @@ function CourseMergePage({ courseId, courseName }: { courseId: string; courseNam
       const decoded: CourseFile[] = [];
       for (const file of files) {
         if (file.size > MAX_COURSE_FILE_BYTES)
-          throw new Error('The course file exceeds the 100 MB limit.');
+          throw new Error('Course files must be 100 MB or smaller.');
         decoded.push(await decodeCourseFile(await file.text()));
       }
       const input = { courseIds: selected, files: decoded };

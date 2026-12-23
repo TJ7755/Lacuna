@@ -706,7 +706,7 @@ export function MergeWorkspace({
                     />
                   ) : queuedItems.length > 0 ? (
                     <p role="status" className="py-12 text-center text-sm text-ink-soft">
-                      No items match your search.
+                      No matches
                     </p>
                   ) : (
                     // Centre across the grid while the outgoing card keeps its column.

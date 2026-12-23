@@ -75,7 +75,7 @@ describe('SharePage alternatives', () => {
 
     otherWay('Plain text');
     expect(screen.queryByRole('textbox', { name: 'Generated share code' })).not.toBeInTheDocument();
-    fireEvent.click(screen.getByRole('button', { name: 'Export cards as plain text' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Export plain text' }));
     expect(screen.getByRole('textbox', { name: 'Generated plain-text export' })).toHaveValue(
       'card front\tcard back',
     );
@@ -165,9 +165,6 @@ describe('SharePage alternatives', () => {
     given(mockCourse);
     render(<SharePage />);
     otherWay('Share code');
-    expect(
-      screen.getByText('Unpublished copies won’t receive your later edits.'),
-    ).toBeInTheDocument();
     fireEvent.click(screen.getByRole('button', { name: 'Publish course' }));
     await waitFor(() => expect(publishCourse).toHaveBeenCalledWith(mockCourse.id));
   });

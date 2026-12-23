@@ -163,7 +163,7 @@ describe('OcclusionEditor', () => {
       updatedAt: 1,
     };
     renderEdit();
-    expect(screen.getByText('This occlusion could not be found.')).toBeInTheDocument();
+    expect(screen.getByText('Picture card not found')).toBeInTheDocument();
     expect(screen.queryByRole('button', { name: 'Save changes' })).not.toBeInTheDocument();
     expect(screen.queryByDisplayValue('Other course diagram')).not.toBeInTheDocument();
   });
@@ -260,7 +260,11 @@ describe('OcclusionEditor', () => {
       mockOcclusion = missing === 'occlusion' ? null : undefined;
       if (missing === 'occlusion') renderEdit();
       else renderNew(missing === 'lesson');
-      expect(screen.getByText(`This ${missing} could not be found.`)).toBeInTheDocument();
+      expect(
+        screen.getByText(
+          new RegExp(`^${missing === 'occlusion' ? 'picture card' : missing} not found$`, 'i'),
+        ),
+      ).toBeInTheDocument();
       const back = screen.getByRole('link');
       expectAppDestination(
         back,

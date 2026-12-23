@@ -15,7 +15,7 @@ const TYPES = [
   { value: 'cloze', label: 'Cloze', description: 'Hide words in a sentence' },
   { value: 'basic_reversed', label: 'Reversed', description: 'Test both sides' },
   { value: 'numeric', label: 'Number', description: 'Check a number or expression' },
-  { value: 'working', label: 'Working', description: 'Check each step of the working' },
+  { value: 'working', label: 'Working', description: 'Check each step' },
   { value: 'audio', label: 'Audio' },
 ] as const satisfies readonly PillToggleOption<EditorCardType>[];
 

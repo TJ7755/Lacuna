@@ -4,7 +4,9 @@ import type { StudyStepSummary } from '../../course/sessionSummary';
 export function resultText(summary: StudyStepSummary): string | undefined {
   if ('kind' in summary) {
     const { awarded, available } = summary.score.total;
-    return available > 0 ? `${awarded} of ${available} marks` : undefined;
+    return available > 0
+      ? `${awarded} of ${available} ${available === 1 ? 'mark' : 'marks'}`
+      : undefined;
   }
   if (summary.revision) {
     const { cardsCovered, cardsImproved, cardsParked, workNotReached } = summary.revision;

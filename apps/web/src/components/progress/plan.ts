@@ -297,14 +297,16 @@ function topicsPlan(all: Item[], input: PlanInput): Plan {
     if (input.exam && !every.length) return [];
     const mine = every.filter((item) => !taken.has(item.id));
     for (const item of mine) taken.add(item.id);
-    const recall = every.length ? `${percent(recallOf(every))} ${when(every)}` : 'Not learnt yet';
+    const recall = every.length
+      ? `${percent(recallOf(every))} ${when(every)}`
+      : 'No cards learnt yet';
     return [
       {
         name: topic.name,
         items: mine,
         spot: {
           name: topic.name,
-          detail: topic.dropped ? `${recall}. Marks lost in questions` : recall,
+          detail: topic.dropped ? `${recall}. Needs practice` : recall,
           keys: keysOf(every),
           ...(topic.children.length ? { topic: topic.id } : { to: study?.(topic) }),
         },
@@ -322,7 +324,9 @@ function topicsPlan(all: Item[], input: PlanInput): Plan {
         keys: keysOf(spare),
       },
     });
-  const recall = items.length ? `${percent(recallOf(items))} ${when(items)}` : 'Not learnt yet';
+  const recall = items.length
+    ? `${percent(recallOf(items))} ${when(items)}`
+    : 'No cards learnt yet';
   return {
     ...groupsPlan(groups, input, { widest: 18, least: 40 }),
     name: of?.name ?? recall,
@@ -439,7 +443,7 @@ function everyExamPlan(byCourse: Map<string, Item[]>, input: PlanInput): Plan {
   const all = input.courses
     .flatMap((course) => course.exams.map((exam) => ({ course, exam })))
     .sort((a, b) => (a.exam.date ?? Number.MAX_VALUE) - (b.exam.date ?? Number.MAX_VALUE));
-  if (!all.length) return { ...NO_EXAMS, detail: 'Open a course to add one' };
+  if (!all.length) return { ...NO_EXAMS, detail: 'Open a course to add an exam' };
   // On a phone give the date its own edge and put the bars below both names.
   const narrow = w < 520;
   const list = narrow ? all : all.slice(0, Math.max(1, Math.floor(h / 22)));

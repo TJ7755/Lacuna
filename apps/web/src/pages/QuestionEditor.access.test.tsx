@@ -22,18 +22,14 @@ describe('QuestionEditor access', () => {
       } as unknown as QuestionConceptSet,
     };
     renderEditor('/course/course-1/questions/question-1');
-    expect(
-      await screen.findByRole('heading', { name: 'This Question could not be found.' }),
-    ).toBeInTheDocument();
+    expect(await screen.findByRole('heading', { name: 'Question not found' })).toBeInTheDocument();
     expect(screen.queryByRole('button', { name: 'Save Question' })).not.toBeInTheDocument();
     expect(screen.queryByDisplayValue('Private prompt')).not.toBeInTheDocument();
   });
 
   it('offers a working route back when the requested Question no longer exists', async () => {
     const router = renderEditor('/course/course-1/questions/missing');
-    expect(
-      await screen.findByRole('heading', { name: 'This Question could not be found.' }),
-    ).toBeInTheDocument();
+    expect(await screen.findByRole('heading', { name: 'Question not found' })).toBeInTheDocument();
     fireEvent.click(screen.getByRole('link', { name: 'Questions' }));
     await waitFor(() => expect(router.state.location.pathname).toBe('/course/course-1/questions'));
   });

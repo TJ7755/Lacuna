@@ -131,9 +131,7 @@ function describeMergeResult(result: MergeLineageResult): string {
     );
   }
   let message =
-    parts.length > 0
-      ? `Updated the course — ${parts.join('; ')}.`
-      : 'The course is already up to date.';
+    parts.length > 0 ? `Updated the course — ${parts.join('; ')}.` : 'Already up to date';
   if (result.queuedForReview) {
     message +=
       result.conflictCount > 0
@@ -214,7 +212,7 @@ export function SharedCourseImport({
     void (async () => {
       try {
         if (initialFile.size > MAX_COURSE_FILE_BYTES)
-          throw new Error('The course file exceeds the 100 MB limit.');
+          throw new Error('Course files must be 100 MB or smaller.');
         const file = await decodeCourseFile(await initialFile.text());
         const next = await resolvePending(file.payload);
         if (!cancelled && generation === inspectionGeneration.current)

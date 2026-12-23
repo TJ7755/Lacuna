@@ -120,7 +120,7 @@ test('restoring the last archived course returns keyboard focus to Archived', as
   await confirm.press('Enter');
   await expect(page.getByRole('dialog')).toHaveCount(0);
   await page.goto('/#/archived');
-  const restore = page.getByRole('button', { name: 'Unarchive Welcome to Lacuna', exact: true });
+  const restore = page.getByRole('button', { name: 'Restore Welcome to Lacuna', exact: true });
   await expect(restore).toBeVisible();
   await page.screenshot({ path: testInfo.outputPath('archived-course.png') });
   await restore.focus();

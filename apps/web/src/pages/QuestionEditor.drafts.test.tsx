@@ -15,9 +15,7 @@ describe('QuestionEditor drafts', () => {
     try {
       await act(() => router.navigate('/away'));
       const dialog = await screen.findByRole('dialog', { name: 'Discard changes?' });
-      expect(dialog).toHaveTextContent(
-        'Your draft could not be saved. Leaving will lose your changes.',
-      );
+      expect(dialog).toHaveTextContent('Draft not saved. Leaving loses your changes.');
       expect(loadDraft(questionDraftKey('course-1'))).toBeNull();
       fireEvent.click(screen.getByRole('button', { name: 'Keep editing' }));
       expect(name).toHaveValue('Only copy');

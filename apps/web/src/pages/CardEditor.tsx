@@ -145,24 +145,21 @@ export function CardEditor() {
   }
   if (course === null) {
     return (
-      <MissingRecord message="This course could not be found." to="/">
+      <MissingRecord message="Course not found" to="/">
         Back to Today
       </MissingRecord>
     );
   }
   if (lessonMode && lesson === null) {
     return (
-      <MissingRecord
-        message="This lesson could not be found."
-        to={courseId ? `/course/${courseId}` : '/'}
-      >
+      <MissingRecord message="Lesson not found" to={courseId ? `/course/${courseId}` : '/'}>
         {courseId ? 'Back to course' : 'Back to Today'}
       </MissingRecord>
     );
   }
   if (editing && card === null) {
     return (
-      <MissingRecord message="This card could not be found." to={backPath}>
+      <MissingRecord message="Card not found" to={backPath}>
         Back to {backLabel}
       </MissingRecord>
     );
@@ -219,7 +216,7 @@ export function CardEditor() {
         ref={leaveGuard}
         active={() => !draft.flushDraft()}
         title="Discard changes?"
-        message="Your draft could not be saved. Leaving will lose your changes."
+        message="Draft not saved. Leaving loses your changes."
         leaveLabel="Discard changes"
         onConfirm={draft.clearSavedDraft}
         onExplicitLeave={returnTo.goBack}

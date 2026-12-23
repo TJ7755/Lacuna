@@ -48,7 +48,7 @@ export function CourseSettings({
     a.download = `lacuna-music-backup-${new Date().toISOString().slice(0, 10)}.json`;
     a.click();
     URL.revokeObjectURL(url);
-    setStatus('Exported full backup.');
+    setStatus('Backup exported.');
   }
 
   async function handleImportFile(e: ChangeEvent<HTMLInputElement>) {
@@ -64,7 +64,7 @@ export function CourseSettings({
       );
       setStatus('Backup restored.');
     } catch {
-      setStatus('Could not restore backup — invalid file.');
+      setStatus('Invalid backup. Choose another file.');
     } finally {
       e.target.value = '';
     }
@@ -121,7 +121,7 @@ export function CourseSettings({
                 className="accent-[hsl(var(--accent))]"
               />
               <p className="text-xs text-ink-faint">
-                Higher targets mean more frequent reviews. The default is 90%.
+                Higher targets mean more reviews. Default: 90%.
               </p>
             </div>
 
@@ -208,7 +208,7 @@ export function HighScores({
         <div className="flex h-full flex-col items-center justify-center gap-4 text-center">
           <h3 className="text-xl">No sprints yet</h3>
           <p className="max-w-xs text-sm text-ink-soft">
-            Finish a timed sprint to see your best scores here.
+            Finish a timed sprint to see your scores.
           </p>
         </div>
       ) : (

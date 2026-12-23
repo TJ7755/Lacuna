@@ -70,7 +70,7 @@ export function CourseFileImportButton({
     try {
       const { decodeCourseFile, MAX_COURSE_FILE_BYTES } = await import('../../db/courseFile');
       if (file.size > MAX_COURSE_FILE_BYTES)
-        throw new Error('The course file exceeds the 100 MB limit.');
+        throw new Error('Course files must be 100 MB or smaller.');
       await onInspect(await decodeCourseFile(await file.text()), generation);
     } catch (error) {
       onError(

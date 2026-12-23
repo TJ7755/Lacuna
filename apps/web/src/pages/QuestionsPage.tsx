@@ -160,7 +160,7 @@ export function QuestionsPage() {
   });
 
   if (course === undefined || data === undefined) return <PageLoading />;
-  if (!course || !data) return <p className="p-8 text-ink-soft">This course could not be found.</p>;
+  if (!course || !data) return <p className="p-8 text-ink-soft">Course not found</p>;
   const showBankControls = !course.archived && (author || course.distributedCopy?.locked === true);
   const progress = new Map<string, QuestionSetProgress>();
   for (const [setId, attempts] of data.attemptsBySet) {

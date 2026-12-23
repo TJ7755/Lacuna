@@ -350,7 +350,10 @@ async function followsPublisherUpdates(browser: Browser, linkedClass: boolean) {
   await sendUpdate(teacher);
 
   await student.evaluate(() => localStorage.removeItem('lacuna.sharePollCheckedAt'));
+  // Home checks for updates once it is on screen.
+  const checked = student.waitForResponse((response) => response.url().includes('/meta'));
   await student.goto('/#/');
+  await checked;
   await student.goto(`/#/course/${studentCourseId}`);
   await student.getByRole('link', { name: 'Review updates' }).click();
   await student.getByRole('button', { name: 'Accept' }).first().click();
@@ -434,7 +437,7 @@ test('copies an existing link without the publishing device credentials', async 
   );
   await page.reload();
   const panel = page.getByRole('region', { name: 'Share link', exact: true });
-  await expect(panel.getByText(/Managed on the publishing device/)).toBeVisible();
+  await expect(panel.getByText(/Manage this on the device you shared it from/)).toBeVisible();
   await page.getByRole('button', { name: 'Copy link', exact: true }).click();
   await expect
     .poll(() => page.evaluate(() => navigator.clipboard.readText()))

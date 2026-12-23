@@ -175,10 +175,7 @@ export function OtherShareWays({
     }, 'Could not generate a QR code.');
     if (result === undefined) return;
     if (result.length > MAX_QR_ALPHANUMERIC_CHARS) {
-      notify(
-        'This course is too large for a single QR code. Use the share code instead.',
-        'negative',
-      );
+      notify('Too large for a QR code. Use the share code.', 'negative');
       return;
     }
     setQr(result);
@@ -187,7 +184,7 @@ export function OtherShareWays({
   function createText() {
     actionFocus.remember();
     if (!cards?.length) {
-      notify('This course has no cards to export.', 'negative');
+      notify('No cards to export', 'negative');
       return;
     }
     setText(exportCardsSimple(cards));
@@ -235,7 +232,7 @@ export function OtherShareWays({
       <p className="text-sm text-ink-faint">
         {course.distribution
           ? `Revision ${course.distribution.revision}`
-          : 'Unpublished copies won’t receive your later edits.'}
+          : 'Unpublished copies won’t get updates.'}
       </p>
       <Button
         size="sm"
@@ -312,7 +309,7 @@ export function OtherShareWays({
               />
             ) : (
               <Button onClick={createText} disabled={!cards?.length}>
-                Export cards as plain text
+                Export plain text
               </Button>
             )}
             {mediaNote}

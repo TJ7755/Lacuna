@@ -250,7 +250,7 @@ describe('QuestionSetPractice marking', () => {
     );
     const zero = await screen.findByRole('button', { name: '0 / 1' });
     expect(screen.getByRole('button', { name: 'Continue' })).toBeDisabled();
-    expect(screen.getByText(/3 criteria remaining/i)).toBeInTheDocument();
+    expect(screen.getByText(/3 points left to mark/i)).toBeInTheDocument();
     fireEvent.click(zero);
     await waitFor(async () =>
       expect((await getQuestionSetAttempt(attempt.id))?.decisions).toEqual(

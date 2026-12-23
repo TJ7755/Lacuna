@@ -196,7 +196,7 @@ it('shows the unavailable state without fetching for an invalid code', async () 
   vi.stubGlobal('fetch', fetchImpl);
   open('not-a-share-code');
   expect(await screen.findByText('This link is unavailable')).toBeInTheDocument();
-  expect(screen.getByText(/invalid or has been removed/)).toBeInTheDocument();
+  expect(screen.getByText(/no longer works/)).toBeInTheDocument();
   expect(fetchImpl).not.toHaveBeenCalled();
 });
 
@@ -204,7 +204,7 @@ it('shows the unavailable state when the relay has no payload', async () => {
   stubFetch(notFoundResponse());
   open(SHARE_ID);
   expect(await screen.findByText('This link is unavailable')).toBeInTheDocument();
-  expect(screen.getByText(/invalid or has been removed/)).toBeInTheDocument();
+  expect(screen.getByText(/no longer works/)).toBeInTheDocument();
 });
 
 it('starts the manifest fetch while the payload is still downloading', async () => {
@@ -264,7 +264,7 @@ it('keeps the missing-payload result when the parallel manifest fails first', as
   } finally {
     await act(async () => finishPayload(notFoundResponse()));
   }
-  expect(await screen.findByText(/invalid or has been removed/)).toBeInTheDocument();
+  expect(await screen.findByText(/no longer works/)).toBeInTheDocument();
   expect(mocks.decodeFile).not.toHaveBeenCalled();
 });
 
@@ -309,9 +309,7 @@ it.each(['missing', 'failed'])(
     open(SHARE_ID);
     try {
       const message =
-        failure === 'missing'
-          ? /invalid or has been removed/
-          : /Could not reach the share link service/;
+        failure === 'missing' ? /no longer works/ : /Could not reach the share link service/;
       expect(await screen.findByText(message)).toBeInTheDocument();
       expect(manifestSignal?.aborted).toBe(true);
       expect(mocks.decodeFile).not.toHaveBeenCalled();
@@ -566,7 +564,7 @@ it('leaves the link untracked when the imported course came from elsewhere', asy
   fireEvent.click(screen.getByRole('button', { name: 'Add to my courses' }));
   await waitFor(() => expect(mocks.importShare).toHaveBeenCalled());
   expect(await screen.findByRole('alert')).toHaveTextContent(
-    'This imported course does not match the class invitation.',
+    'This course doesn’t match the class invitation.',
   );
   expect(getCourseIdForShare(SHARE_ID)).toBeNull();
   expect(screen.getByRole('heading', { name: 'Shared biology', level: 1 })).toBeVisible();

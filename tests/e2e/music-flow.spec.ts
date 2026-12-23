@@ -76,7 +76,7 @@ test('a round keeps the first wrong signature and counts each penalty', async ({
   await expect(
     page.getByRole('img', { name: 'Your first key signature' }).locator('path[d]'),
   ).toHaveCount(3);
-  await expect(page.getByText('Unfinished when the round ended.')).toBeVisible();
+  await expect(page.getByText('Not finished')).toBeVisible();
   await page.getByRole('button', { name: 'High scores' }).click();
   await page.getByText(/Key signatures · Write · −10 points/).click();
   await expect(page.getByRole('cell', { name: '-10' })).toBeVisible();

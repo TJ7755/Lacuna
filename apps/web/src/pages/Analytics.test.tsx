@@ -76,11 +76,15 @@ it('is one chart with its questions and nothing beneath it', () => {
 it('leads from the weakest cards to those often missed, counting active courses only', () => {
   const page = show();
   fireEvent.click(screen.getByRole('radio', { name: 'Weakest' }));
-  expect(screen.queryByRole('button', { name: 'Often missed' })).not.toBeInTheDocument();
+  expect(
+    screen.queryByRole('button', { name: 'Often missed across all courses' }),
+  ).not.toBeInTheDocument();
   page.unmount();
   live.cards = [...live.cards, learnt('missed', 'biology', 9)];
   show();
-  expect(screen.queryByRole('button', { name: 'Often missed' })).not.toBeInTheDocument();
+  expect(
+    screen.queryByRole('button', { name: 'Often missed across all courses' }),
+  ).not.toBeInTheDocument();
   fireEvent.click(screen.getByRole('radio', { name: 'Weakest' }));
-  expect(screen.getByRole('button', { name: 'Often missed' })).toBeEnabled();
+  expect(screen.getByRole('button', { name: 'Often missed across all courses' })).toBeEnabled();
 });

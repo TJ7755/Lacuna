@@ -285,7 +285,7 @@ describe('CardEditor ownership', () => {
   it('rejects a card owned by another course', () => {
     editorState.card = { ...generatedCard, courseId: 'other-course', sequenceItemId: undefined };
     renderEditing();
-    expect(screen.getByText('This card could not be found.')).toBeInTheDocument();
+    expect(screen.getByText('Card not found')).toBeInTheDocument();
     expect(screen.queryByRole('button', { name: 'Save changes' })).not.toBeInTheDocument();
   });
 });

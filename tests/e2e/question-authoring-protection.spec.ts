@@ -102,9 +102,7 @@ test('a failed draft write requires explicit discard before leaving', async ({
   const today = page.getByRole('link', { name: 'Settings', exact: true }).last();
   await today.click();
   const dialog = page.getByRole('dialog', { name: 'Discard changes?' });
-  await expect(dialog).toContainText(
-    'Your draft could not be saved. Leaving will lose your changes.',
-  );
+  await expect(dialog).toContainText('Draft not saved. Leaving loses your changes.');
   await expect(dialog).toHaveCSS('opacity', '1');
   await expect(dialog.locator('..')).toHaveCSS('opacity', '1');
   await page.screenshot({ path: testInfo.outputPath('failed-draft-write.png'), fullPage: true });

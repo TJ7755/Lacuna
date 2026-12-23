@@ -445,7 +445,7 @@ export function DictationDrill(props: CommonDrillProps) {
                   {past.key.name} · {past.timeSig}
                   {mode === 'timed' && ` · −${5 * attempts}`}
                 </summary>
-                {past === q && !locked && <p>Unfinished when the round ended.</p>}
+                {past === q && !locked && <p>Not finished</p>}
                 <Score
                   q={past}
                   notes={[

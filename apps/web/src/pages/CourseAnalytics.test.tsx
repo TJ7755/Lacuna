@@ -100,7 +100,7 @@ describe('CourseAnalytics', () => {
       </MemoryRouter>,
     );
 
-    expect(screen.getByRole('heading', { name: 'This course could not be found.' })).toBeVisible();
+    expect(screen.getByRole('heading', { name: 'Course not found' })).toBeVisible();
     expectAppDestination(screen.getByRole('link', { name: 'Back to Today' }), '/');
     expect(
       screen.queryByRole('status', { name: 'Loading course progress' }),

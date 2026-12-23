@@ -166,7 +166,7 @@ it('tells the learner when no library course matches', () => {
   fireEvent.change(screen.getByRole('searchbox', { name: 'Search the course library' }), {
     target: { value: 'astrophysics' },
   });
-  expect(screen.getByRole('status')).toHaveTextContent('No library course matches');
+  expect(screen.getByRole('status')).toHaveTextContent('No matches');
 });
 function pasteText() {
   fireEvent.click(screen.getByRole('button', { name: /Text or spreadsheet/ }));

@@ -199,8 +199,8 @@ function IntroSession() {
         ? undefined
         : phase === 'question'
           ? touch
-            ? 'Tap below to see the answer.'
-            : `Press ${keyName(bindings.reveal)} or click below to see the answer.`
+            ? 'Tap to reveal the answer.'
+            : `Press ${keyName(bindings.reveal)} or click below.`
           : manual
             ? touch
               ? 'Choose a grade.'
@@ -221,7 +221,7 @@ function IntroSession() {
       </FrameActions>
       <KeyHints open={hintsOpen} onClose={() => setHintsOpen(false)} />
       {finished ? (
-        <StudyNote title="That’s all there is to it">
+        <StudyNote title="Introduction complete">
           <Button
             variant="primary"
             size="lg"

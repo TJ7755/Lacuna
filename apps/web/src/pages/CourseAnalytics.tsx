@@ -20,7 +20,7 @@ export function CourseAnalytics() {
 
   if (records && !records.course)
     return (
-      <MissingRecord message="This course could not be found." to="/">
+      <MissingRecord message="Course not found" to="/">
         Back to Today
       </MissingRecord>
     );

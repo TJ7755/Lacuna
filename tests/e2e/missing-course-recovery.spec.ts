@@ -8,7 +8,7 @@ for (const pagePath of ['analytics', 'question-sets/missing', 'question-sets/mis
     await page.goto(`/#/course/missing-course/${pagePath}`);
 
     await expect(
-      page.getByRole('heading', { name: 'This course could not be found.', exact: true }),
+      page.getByRole('heading', { name: 'Course not found', exact: true }),
     ).toBeVisible();
     const back = page.getByRole('link', { name: 'Back to Today', exact: true });
     await back.focus();

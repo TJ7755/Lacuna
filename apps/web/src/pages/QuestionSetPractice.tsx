@@ -265,7 +265,7 @@ function PracticeWorkspace({
         <h1>{attempt.receipt.title}</h1>
         <span className="study-acts">
           {marking && (
-            <p className="qs-result" title="Self-marked">
+            <p className="qs-result">
               {/* The awarded total rises into place so a changed mark visibly lands in the score. */}
               <motion.strong
                 key={awarded}
@@ -278,9 +278,9 @@ function PracticeWorkspace({
               <span>/ {summary.total.available}</span>
               <span className="sr-only">
                 {' '}
-                self-marked
+                marks
                 {summary.status === 'provisional' &&
-                  `, provisional, ${remaining} ${remaining === 1 ? 'criterion' : 'criteria'} remaining`}
+                  `, ${remaining} ${remaining === 1 ? 'point' : 'points'} left to mark`}
               </span>
             </p>
           )}
@@ -334,7 +334,7 @@ function PracticeWorkspace({
         <div className="qs-error" role="alert">
           {progress.error
             ? 'Unsaved changes will be lost if you leave.'
-            : 'Save or cancel your unfinished changes before leaving.'}
+            : 'Save or discard your changes before leaving.'}
           <Button
             variant="ghost"
             onClick={() => progress.blocker.state === 'blocked' && progress.blocker.reset()}

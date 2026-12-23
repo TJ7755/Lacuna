@@ -31,11 +31,10 @@ beforeEach(() => {
 });
 
 describe('ArchivedCourses', () => {
-  it('tells someone with nothing archived where archiving happens', () => {
+  it('leads back to Today when nothing is archived', () => {
     courses = [{ ...archived, archived: false }];
     render(<ArchivedCourses />, { wrapper: MemoryRouter });
     expect(screen.getByRole('heading', { name: 'No archived courses' })).toBeInTheDocument();
-    expect(screen.getByText(/archive from Today/)).toBeInTheDocument();
     expectAppDestination(screen.getByRole('link', { name: 'Back to Today' }), '/');
   });
 
@@ -43,18 +42,18 @@ describe('ArchivedCourses', () => {
     const next = { ...archived, id: 'course-2', name: 'Finished chemistry' };
     courses = [archived, next];
     const { rerender } = render(<ArchivedCourses />, { wrapper: MemoryRouter });
-    const restore = screen.getByRole('button', { name: 'Unarchive Finished biology' });
+    const restore = screen.getByRole('button', { name: 'Restore Finished biology' });
     restore.focus();
     fireEvent.click(restore);
     await waitFor(() => expect(mockUpdateCourse).toHaveBeenCalled());
     courses = [next];
     rerender(<ArchivedCourses />);
-    expect(screen.getByRole('button', { name: 'Unarchive Finished chemistry' })).toHaveFocus();
+    expect(screen.getByRole('button', { name: 'Restore Finished chemistry' })).toHaveFocus();
   });
 
   it('returns focus to the heading when the last archived course disappears', async () => {
     const { rerender } = render(<ArchivedCourses />, { wrapper: MemoryRouter });
-    const restore = screen.getByRole('button', { name: 'Unarchive Finished biology' });
+    const restore = screen.getByRole('button', { name: 'Restore Finished biology' });
     restore.focus();
     fireEvent.click(restore);
     await waitFor(() => expect(mockUpdateCourse).toHaveBeenCalled());
@@ -72,7 +71,7 @@ describe('ArchivedCourses', () => {
       '/course/course-1',
     );
 
-    fireEvent.click(screen.getByRole('button', { name: 'Unarchive Finished biology' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Restore Finished biology' }));
     await waitFor(() =>
       expect(mockUpdateCourse).toHaveBeenCalledWith('course-1', { archived: false }),
     );
@@ -91,7 +90,7 @@ describe('ArchivedCourses', () => {
     mockUpdateCourse.mockRejectedValue(new Error('write failed'));
     render(<ArchivedCourses />, { wrapper: MemoryRouter });
 
-    fireEvent.click(screen.getByRole('button', { name: 'Unarchive Finished biology' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Restore Finished biology' }));
     await waitFor(() =>
       expect(mockNotify).toHaveBeenCalledWith('Could not restore Finished biology', 'negative'),
     );

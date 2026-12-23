@@ -250,9 +250,7 @@ export function TerminologyDrill(props: CommonDrillProps) {
           </summary>
           <p>{r.term.definition}</p>
           <p>{IGCSE_TOPICS[r.term.topicIndex]?.replace(/^AoS \d+ /, '')}</p>
-          {timed && missed && !locked && i === 0 && !session.active && (
-            <p>Unfinished when the round ended.</p>
-          )}
+          {timed && missed && !locked && i === 0 && !session.active && <p>Not finished</p>}
           {r.answers.length > 0 ? (
             <p>
               Your answer{r.answers.length > 1 ? 's' : ''} — {r.answers.join(', ')}

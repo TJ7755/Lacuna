@@ -302,8 +302,7 @@ export function CardEditOverlay({
                 />
                 {!clozeValid && front.trim().length > 0 && (
                   <p className="sheet-pad text-sm text-negative">
-                    Add at least one cloze deletion using the Cloze button, e.g.{' '}
-                    <code className="font-mono">{'{{c1::answer}}'}</code>.
+                    Select the words to hide and press Cloze.
                   </p>
                 )}
               </>

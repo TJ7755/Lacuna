@@ -96,9 +96,7 @@ export function LessonView() {
   if (lesson === null || course === null) {
     return (
       <MissingRecord
-        message={
-          lesson === null ? 'This lesson could not be found.' : 'This course could not be found.'
-        }
+        message={lesson === null ? 'Lesson not found' : 'Course not found'}
         to={courseId ? `/course/${courseId}` : '/'}
       >
         {courseId ? 'Back to course' : 'Back to Today'}

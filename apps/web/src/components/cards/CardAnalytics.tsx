@@ -97,7 +97,7 @@ export function CardAnalytics({ card, schedulingConfig, motionMultiplier }: Card
     }
     stats.push({ label: 'Total reviews', value: String(card.reps) });
     stats.push({
-      label: advancedDetails ? 'Lapses' : 'Times forgotten in review',
+      label: advancedDetails ? 'Lapses' : 'Times forgotten',
       value: String(card.lapses),
     });
     if (card.due !== null) {
@@ -155,13 +155,8 @@ export function CardAnalytics({ card, schedulingConfig, motionMultiplier }: Card
     <div>
       <div className="mb-6">
         <h4 className="mb-2 font-display text-lg tracking-tight">
-          {advancedDetails ? 'Forgetting curve' : 'Predicted recall over time'}
+          {advancedDetails ? 'Forgetting curve' : 'Predicted recall'}
         </h4>
-        {!advancedDetails && (
-          <p className="mb-3 text-sm text-ink-soft">
-            Estimated chance of remembering this card, based on your reviews.
-          </p>
-        )}
         {hasData ? (
           <div className="h-48">
             <ResponsiveContainer width="100%" height="100%">
@@ -233,8 +228,8 @@ export function CardAnalytics({ card, schedulingConfig, motionMultiplier }: Card
         ) : (
           <p className="text-sm text-ink-faint">
             {advancedDetails
-              ? 'This card has not been reviewed yet. Study it to see a forgetting curve.'
-              : 'This card has not been reviewed yet. Study it to see a recall estimate.'}
+              ? 'Review this card to see its forgetting curve.'
+              : 'Review this card to estimate your recall.'}
           </p>
         )}
       </div>

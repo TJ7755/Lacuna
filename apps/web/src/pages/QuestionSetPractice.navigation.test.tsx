@@ -149,7 +149,7 @@ describe('QuestionSetPractice navigation and focus', () => {
     fireEvent.change(answer, { target: { value: 'Original answer.' } });
     fireEvent.keyDown(answer, { key: 'Enter', ctrlKey: true });
     const award = await screen.findByRole('button', { name: '1 / 1' });
-    expect(screen.getByText(/1 criterion remaining/)).toBeInTheDocument();
+    expect(screen.getByText(/1 point left to mark/)).toBeInTheDocument();
     fireEvent.click(award);
     await waitFor(() => expect(screen.getByRole('button', { name: 'Finish' })).not.toBeDisabled());
     const addNote = screen.getByRole('button', { name: 'Add note' });

@@ -330,7 +330,7 @@ function LegacyQuestionEditor({
   if (course === null || (editing && record === null)) {
     return (
       <MissingRecord
-        message="This Question could not be found."
+        message="Question not found"
         to={course === null ? '/' : `/course/${courseId}/questions`}
       >
         {course === null ? 'Back to Today' : 'Questions'}
@@ -353,7 +353,7 @@ function LegacyQuestionEditor({
         title={draft.storageFailed ? 'Discard changes?' : 'Leave this Question?'}
         message={
           draft.storageFailed
-            ? 'Your draft could not be saved. Leaving will lose your changes.'
+            ? 'Draft not saved. Leaving loses your changes.'
             : 'Your unsaved changes are kept as a draft and can be restored when you return.'
         }
         leaveLabel={draft.storageFailed ? 'Discard changes' : 'Leave'}

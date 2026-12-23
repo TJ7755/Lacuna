@@ -142,7 +142,7 @@ describe('SequenceEditor', () => {
       updatedAt: 1,
     };
     renderEdit();
-    expect(screen.getByText('This sequence could not be found.')).toBeInTheDocument();
+    expect(screen.getByText('Sequence not found')).toBeInTheDocument();
     expect(screen.queryByRole('button', { name: 'Save changes' })).not.toBeInTheDocument();
     expect(screen.queryByDisplayValue('Private content')).not.toBeInTheDocument();
   });
@@ -220,7 +220,7 @@ describe('SequenceEditor', () => {
       mockSequence = missing === 'sequence' ? null : undefined;
       if (missing === 'sequence') renderEdit();
       else renderNew(missing === 'lesson');
-      expect(screen.getByText(`This ${missing} could not be found.`)).toBeInTheDocument();
+      expect(screen.getByText(new RegExp(`^${missing} not found$`, 'i'))).toBeInTheDocument();
       const back = screen.getByRole('link');
       expectAppDestination(
         back,

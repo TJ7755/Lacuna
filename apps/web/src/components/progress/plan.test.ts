@@ -173,7 +173,7 @@ describe('planProgress', () => {
       expect(marks).toHaveLength(4);
       expect(spots.map((spot) => spot.name)).toEqual(['Cells', 'Ecology', 'Other cards']);
       expect(spots[0].topic).toBe('Cells');
-      expect(spots[0].detail).toMatch(/Marks lost in questions$/);
+      expect(spots[0].detail).toMatch(/Needs practice$/);
       expect([...spots[1].keys!]).toEqual(['card-1', 'card-2']);
     });
 
@@ -184,7 +184,7 @@ describe('planProgress', () => {
       expect(name).toBe('Cells');
       expect(spots.map((spot) => [spot.name, spot.to, spot.detail])).toEqual([
         ['Membranes', '/study/Membranes', '50% now'],
-        ['Nuclei', '/study/Nuclei', 'Not learnt yet'],
+        ['Nuclei', '/study/Nuclei', 'No cards learnt yet'],
         ['Other cards', undefined, '51% now'],
       ]);
     });

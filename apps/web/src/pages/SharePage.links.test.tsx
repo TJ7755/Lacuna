@@ -51,7 +51,7 @@ describe('SharePage links', () => {
     given(other, linked(shareId, 1));
     mockReadShareCredentials.mockResolvedValue(null);
     render(<SharePage />);
-    await screen.findByText(/Managed on the publishing device/);
+    await screen.findByText(/Manage this on the device you shared it from/);
     otherWay('Gaps');
     const link = screen.getByRole('link', { name: 'Class insights' });
     expect(link).toHaveAttribute('data-href', `https://gaps.getlacuna.app/#course=${shareId}`);
@@ -215,7 +215,7 @@ describe('SharePage links', () => {
     const replacementId = 'f'.repeat(32);
     mockPublishShareLink.mockResolvedValue({ shareId: replacementId, revision: 2, byteSize: 128 });
     render(<SharePage />);
-    await screen.findByText(/Managed on the publishing device/);
+    await screen.findByText(/Manage this on the device you shared it from/);
     await expectLink('e'.repeat(32));
     expect(mockPublishShareLink).not.toHaveBeenCalled();
     fireEvent.click(screen.getByRole('button', { name: 'Replace link' }));
@@ -233,7 +233,7 @@ describe('SharePage links', () => {
     );
     render(<SharePage />);
     fireEvent.click(await screen.findByRole('button', { name: 'Update link' }));
-    await screen.findByText(/Managed on the publishing device/);
+    await screen.findByText(/Manage this on the device you shared it from/);
     await expectLink('b'.repeat(32));
     expect(screen.queryByRole('button', { name: 'Update link' })).not.toBeInTheDocument();
     expect(mockNotify).toHaveBeenCalledWith('This link was created on another device.', 'negative');

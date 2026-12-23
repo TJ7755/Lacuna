@@ -112,8 +112,8 @@ export function LinkCardsDialog({
           {filteredCards.length === 0 ? (
             <p className="px-5 py-10 text-center text-sm text-ink-soft">
               {cards.length === 0
-                ? 'Every course card is already in this lesson.'
-                : 'No cards match your search.'}
+                ? 'This lesson already includes every card.'
+                : 'No matching cards'}
             </p>
           ) : (
             <div className="divide-y divide-line">

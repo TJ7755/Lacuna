@@ -148,7 +148,7 @@ export function CoursePath() {
   // Course not found.
   if (course === null) {
     return (
-      <MissingRecord message="This course could not be found." to="/">
+      <MissingRecord message="Course not found" to="/">
         Back to Today
       </MissingRecord>
     );

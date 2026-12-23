@@ -219,24 +219,21 @@ export function SequenceEditor() {
   }
   if (course === null) {
     return (
-      <MissingRecord message="This course could not be found." to="/">
+      <MissingRecord message="Course not found" to="/">
         Back to Today
       </MissingRecord>
     );
   }
   if (lessonMode && lesson === null) {
     return (
-      <MissingRecord
-        message="This lesson could not be found."
-        to={courseId ? `/course/${courseId}` : '/'}
-      >
+      <MissingRecord message="Lesson not found" to={courseId ? `/course/${courseId}` : '/'}>
         {courseId ? 'Back to course' : 'Back to Today'}
       </MissingRecord>
     );
   }
   if (editing && sequence === null) {
     return (
-      <MissingRecord message="This sequence could not be found." to={backPath}>
+      <MissingRecord message="Sequence not found" to={backPath}>
         Back to {backLabel}
       </MissingRecord>
     );

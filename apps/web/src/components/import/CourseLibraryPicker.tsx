@@ -116,9 +116,7 @@ export function CourseLibraryPicker({
           );
         })}
       </ul>
-      <p role="status">
-        {shown.length === 0 && 'No library course matches. Try a subject or exam board.'}
-      </p>
+      <p role="status">{shown.length === 0 && 'No matches. Try a subject or exam board.'}</p>
       {showQualificationGuidance && <QualificationGuidance />}
     </div>
   );

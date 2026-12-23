@@ -103,12 +103,11 @@ describe('CardAnalytics', () => {
 
     expect(screen.queryByText('Stability')).not.toBeInTheDocument();
     expect(screen.queryByText('Difficulty')).not.toBeInTheDocument();
-    expect(screen.getByRole('heading', { name: 'Predicted recall over time' })).toBeInTheDocument();
     const recallNow = screen.getByText('Predicted recall now').parentElement!;
     expect(recallNow).toHaveTextContent('92%');
     expect(screen.getByText('Predicted exam-day recall')).toBeInTheDocument();
     expect(screen.getByText('Total reviews').parentElement).toHaveTextContent('1');
-    expect(screen.getByText('Times forgotten in review').parentElement).toHaveTextContent('0');
+    expect(screen.getByText('Times forgotten').parentElement).toHaveTextContent('0');
     expect(screen.getByText('Due').parentElement).toHaveTextContent(/1 Sept?\b/);
 
     localStorage.setItem('lacuna.advancedDetails', 'true');

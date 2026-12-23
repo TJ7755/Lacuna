@@ -82,9 +82,7 @@ describe('QuestionSetOverview', () => {
   it('offers recovery for a missing course instead of waiting for its question set', async () => {
     open('missing-course');
 
-    expect(
-      await screen.findByRole('heading', { name: 'This course could not be found.' }),
-    ).toBeVisible();
+    expect(await screen.findByRole('heading', { name: 'Course not found' })).toBeVisible();
     expectAppDestination(screen.getByRole('link', { name: 'Back to Today' }), '/');
   });
 

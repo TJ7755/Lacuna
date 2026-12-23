@@ -116,7 +116,7 @@ export function AudioCardEditor({
       attachmentFocus.restore(prompt ? answerInput.current : promptInput.current);
     } catch (error) {
       if (mountedRef.current)
-        onError(error instanceof Error ? error.message : 'Could not store that audio file.');
+        onError(error instanceof Error ? error.message : 'Couldn’t save the audio file.');
     } finally {
       if (mountedRef.current) setBusy(false);
     }
@@ -125,7 +125,7 @@ export function AudioCardEditor({
   const chooseFile = (file: File | undefined) => {
     if (!file) return;
     if (file.size > MAX_AUDIO_BYTES) {
-      onError('Audio files must be 25 MB or smaller.');
+      onError('Choose an audio file of 25 MB or less.');
       return;
     }
     void store(file, file.type);
@@ -137,7 +137,7 @@ export function AudioCardEditor({
     if (startingRecordingRef.current || recorderRef.current) return;
     const mimeType = recordingMimeType();
     if (!mimeType || !navigator.mediaDevices?.getUserMedia) {
-      onError('Audio recording is not supported in this browser.');
+      onError('This browser can’t record audio.');
       return;
     }
     attachmentFocus.remember();
@@ -181,7 +181,7 @@ export function AudioCardEditor({
       recorderRef.current = null;
       streamRef.current?.getTracks().forEach((track) => track.stop());
       streamRef.current = null;
-      if (mountedRef.current) onError('Microphone access was not granted.');
+      if (mountedRef.current) onError('Allow microphone access to record.');
     } finally {
       startingRecordingRef.current = false;
       if (mountedRef.current) setStartingRecording(false);
@@ -198,7 +198,7 @@ export function AudioCardEditor({
               src={previewUrl}
               controls
               preload="metadata"
-              onError={() => onError('This clip could not be played. Choose or record another.')}
+              onError={() => onError('Can’t play this clip. Choose or record another.')}
             />
           )}
           <Button

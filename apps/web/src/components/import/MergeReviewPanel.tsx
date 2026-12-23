@@ -113,8 +113,7 @@ export function MergeReviewPanel() {
     let active = true;
     void pruneUnchangedCardConflicts(reviewId)
       .catch(() => {
-        if (active)
-          setError('Could not check for unchanged conflicts. Reopen the review to try again.');
+        if (active) setError('Couldn’t check for conflicts. Reopen the review.');
       })
       .finally(() => {
         if (active) setCheckedReviewId(reviewId);
@@ -178,7 +177,7 @@ export function MergeReviewPanel() {
         ]);
     } catch {
       setDecision(null);
-      setError('Could not apply this decision. Try again.');
+      setError('Couldn’t save your choice. Try again.');
     } finally {
       applying.current = false;
       setPending(false);
@@ -326,9 +325,7 @@ export function MergeReviewPanel() {
                       pending={pending}
                     />
                   ) : (
-                    <p className="py-12 text-center text-sm text-ink-soft">
-                      No items match your search.
-                    </p>
+                    <p className="py-12 text-center text-sm text-ink-soft">No matches</p>
                   )}
                 </StepSwap>
               </MeasuredHeight>
@@ -337,11 +334,7 @@ export function MergeReviewPanel() {
         </section>
       ) : (
         <div className="sheet p-6 text-center md:p-8">
-          <p className="text-ink-soft">
-            {review
-              ? 'Everything in this update has been reviewed.'
-              : 'This course is up to date. There is nothing to review.'}
-          </p>
+          <p className="text-ink-soft">{review ? 'Review complete' : 'Up to date'}</p>
         </div>
       )}
     </div>

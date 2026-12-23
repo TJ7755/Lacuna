@@ -53,7 +53,7 @@ export function LessonCardsSection({
   async function doUnlink(card: Card) {
     try {
       await unlinkCardFromLesson(lessonId, card.id);
-      notify('Card removed from this lesson.', 'neutral');
+      notify('Card removed from lesson.', 'neutral');
     } catch (error) {
       notify(error instanceof Error ? error.message : 'Could not remove the card.', 'negative');
     } finally {
@@ -103,7 +103,7 @@ export function LessonCardsSection({
           <div className="mb-3 flex flex-wrap items-center justify-between gap-3 rounded-2xl bg-ink/[0.04] px-4 py-2.5">
             <span className="text-sm text-ink-soft">Remove card from this lesson?</span>
             <ConfirmInline
-              message="Its teaching progress here will be reset."
+              message="You’ll lose this card’s progress in this lesson."
               confirmLabel="Remove"
               onConfirm={() => void doUnlink(pendingUnlink)}
               onCancel={() => setPendingUnlink(null)}

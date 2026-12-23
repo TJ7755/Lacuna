@@ -147,7 +147,7 @@ export function CardImportDialog({
   const problem =
     error ||
     (source.detected === 'share-code' && !source.apkg
-      ? 'This is a course code. Import it from Lacuna course.'
+      ? 'Choose Lacuna course to import this code.'
       : source.error) ||
     (count > MAX_IMPORT_CARDS
       ? `This would create ${count.toLocaleString('en-GB')} cards. Use at most ${MAX_IMPORT_CARDS.toLocaleString('en-GB')} per import.`

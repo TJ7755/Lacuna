@@ -52,7 +52,6 @@ export function ArchivedCourses() {
       {archived === undefined ? null : archived.length === 0 ? (
         <>
           <h2 className="course-empty pb-3!">No archived courses</h2>
-          <p className="text-lg text-ink-soft">Courses you archive from Today wait here.</p>
           <Link to="/" className={`${buttonClassName('secondary')} mt-5 self-start`}>
             Back to Today
           </Link>
@@ -78,7 +77,7 @@ export function ArchivedCourses() {
                 variant="ghost"
                 size="sm"
                 className="course-row-action"
-                aria-label={`Unarchive ${course.name}`}
+                aria-label={`Restore ${course.name}`}
                 onClick={(event) => {
                   focusReturn.current = {
                     courseId: course.id,
@@ -106,7 +105,7 @@ export function ArchivedCourses() {
                     });
                 }}
               >
-                Unarchive
+                Restore
               </Button>
             </li>
           ))}

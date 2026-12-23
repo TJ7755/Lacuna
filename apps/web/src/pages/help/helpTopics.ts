@@ -39,15 +39,14 @@ export const helpTopics: readonly HelpTopic[] = [
     id: 'create-course',
     group: 'Getting started',
     question: 'How do I create a course and lessons?',
-    answer: 'Choose Add course beside your courses. Then open Lessons and choose Add.',
+    answer: 'Choose Add course, then open Lessons and add a lesson.',
     keywords: ['new', 'subject', 'add', 'start'],
   },
   {
     id: 'add-content',
     group: 'Getting started',
     question: 'Where do I add notes and cards?',
-    answer:
-      'Open a lesson to write notes and add cards. The Cards tab holds every card in the course.',
+    answer: 'Open a lesson to write notes and add cards.',
     keywords: ['write', 'markdown', 'bulk', 'content'],
   },
   {
@@ -71,16 +70,14 @@ export const helpTopics: readonly HelpTopic[] = [
     id: 'study-modes',
     group: 'Studying',
     question: 'How do I start studying?',
-    answer:
-      'Choose a course and answer what comes up. Due cards and new lessons arrive in the best order.',
+    answer: 'Choose a course and start studying.',
     keywords: ['begin', 'normal', 'session', 'review'],
   },
   {
     id: 'other-ways',
     group: 'Studying',
     question: 'Can I choose what to study?',
-    answer:
-      'On the Study page, press Study again for exam practice, earlier material or only due cards.',
+    answer: 'Press Study again to choose what to practise.',
     keywords: ['other ways', 'catch up', 'due only', 'exam practice', 'assessment'],
   },
   {
@@ -115,15 +112,14 @@ export const helpTopics: readonly HelpTopic[] = [
     id: 'simple-learn',
     group: 'Studying',
     question: 'How do I practise until everything is right?',
-    answer:
-      'On the Study page, press Study again and choose Practise until all correct. Cards you miss come back until you get them.',
+    answer: 'Press Study again and choose Practise until all correct.',
     keywords: ['simple', 'learn', 'first', 'new', 'session'],
   },
   {
     id: 'card-actions',
     group: 'Studying',
     question: 'Can I edit, flag, bury, suspend or undo during a session?',
-    answer: 'Yes. Open the menu while studying. Undo takes back your last grade.',
+    answer: 'Choose Undo from the study menu.',
     keywords: ['mistake', 'session', 'remove', 'hide', 'wrong grade'],
   },
   {
@@ -138,7 +134,7 @@ export const helpTopics: readonly HelpTopic[] = [
     id: 'keyboard-shortcuts',
     group: 'Studying',
     question: 'How do I see or customise keyboard shortcuts?',
-    answer: 'Press ? while studying to see them, or change them in Settings.',
+    answer: 'Press ? while studying. Change shortcuts in Settings.',
     keywords: ['keys', 'bindings', 'keyboard', 'controls'],
     action: { label: 'Change shortcuts', to: '/settings#settings-shortcuts' },
   },
@@ -153,7 +149,7 @@ export const helpTopics: readonly HelpTopic[] = [
     id: 'pomodoro',
     group: 'Studying',
     question: 'How do I change the focus timer?',
-    answer: 'Start it from the menu while studying. Set how long you work and rest in Settings.',
+    answer: 'Start it from the study menu. Set timings in Settings.',
     keywords: ['pomodoro', 'focus', 'break', 'time', 'timer'],
     action: { label: 'Timer settings', to: '/settings#settings-pomodoro' },
   },
@@ -169,8 +165,7 @@ export const helpTopics: readonly HelpTopic[] = [
     id: 'assessment-revision',
     group: 'Exams and progress',
     question: 'How do I revise before an exam?',
-    answer:
-      'On the Study page, press Study again and choose the exam. You can stop and carry on later.',
+    answer: 'Press Study again and choose your exam.',
     keywords: ['assessment', 'exam', 'time', 'budget', 'checkpoint'],
   },
   {
@@ -186,7 +181,8 @@ export const helpTopics: readonly HelpTopic[] = [
     id: 'scheduling',
     group: 'Exams and progress',
     question: 'When does a card come back?',
-    answer: 'Just before you’d forget it. Hard cards return sooner and easy ones later.',
+    answer:
+      'When your estimated recall falls below your target. Hard cards return sooner and easy ones later.',
     keywords: [
       'fsrs',
       'algorithm',
@@ -202,8 +198,7 @@ export const helpTopics: readonly HelpTopic[] = [
     id: 'optimisation',
     group: 'Exams and progress',
     question: 'How do I optimise scheduling for me?',
-    answer:
-      'Turn on Show more details in Settings, then Optimise schedule. It learns from your past reviews.',
+    answer: 'In Settings, turn on Show more details, then Optimise schedule.',
     keywords: ['optimise', 'weights', 'personal', 'fsrs', 'automatic'],
     action: { label: 'Course defaults', to: '/settings#settings-course-defaults' },
   },
@@ -231,23 +226,21 @@ export const helpTopics: readonly HelpTopic[] = [
     id: 'occlusions',
     group: 'Writing',
     question: 'How do I make diagram cards?',
-    answer: 'Add a Picture card and choose an image. Draw a box over each label to hide it.',
+    answer: 'Add a Picture card and draw boxes over the labels.',
     keywords: ['image', 'picture', 'occlusion', 'labels', 'boxes'],
   },
   {
     id: 'sequences',
     group: 'Writing',
     question: 'How do I learn a list or the steps of something?',
-    answer:
-      'Add a Sequence card and write each item in order. Each one becomes the cue for the next.',
+    answer: 'Add a Sequence card and enter the steps in order.',
     keywords: ['ordered', 'steps', 'sequence', 'chunks', 'facts'],
   },
   {
     id: 'recitation',
     group: 'Writing',
     question: 'How do I learn a poem, speech or script?',
-    answer:
-      'Add a Sequence card and paste the text. You learn it line by line, then recite it from the top.',
+    answer: 'Paste the text into a Sequence card.',
     keywords: ['poem', 'poetry', 'script', 'speech', 'reciting', 'recite', 'by heart'],
   },
   {
@@ -261,8 +254,7 @@ export const helpTopics: readonly HelpTopic[] = [
     id: 'leeches',
     group: 'Writing',
     question: 'How do I fix a card I keep failing?',
-    answer:
-      'Reword it, add a memory aid or split it into smaller facts. Each card should test one thing.',
+    answer: 'Reword it or split it into smaller cards.',
     keywords: ['leech', 'wrong', 'difficult', 'forget', 'failing', 'often missed'],
   },
   {
@@ -277,7 +269,7 @@ export const helpTopics: readonly HelpTopic[] = [
     id: 'share-course',
     group: 'Other people',
     question: 'How do I share a course?',
-    answer: 'Share a link. The same link carries your updates, and your progress stays private.',
+    answer: 'Share the link for updates. Your progress stays private.',
     keywords: ['send', 'publish', 'friend', 'update'],
     action: { label: 'Share', to: '/share' },
   },
@@ -293,8 +285,7 @@ export const helpTopics: readonly HelpTopic[] = [
     id: 'join-class',
     group: 'Other people',
     question: 'How do I join my teacher’s class?',
-    answer:
-      'Enter the eight-character class code. You choose whether your teacher sees how you’re doing.',
+    answer: 'Enter the eight-character class code and choose whether to share your progress.',
     keywords: ['pupil', 'student', 'code', 'gaps', 'enrol'],
     action: { label: 'Join a class', to: '/?import=1&join=1' },
   },
@@ -310,8 +301,7 @@ export const helpTopics: readonly HelpTopic[] = [
     id: 'backups',
     group: 'Your data',
     question: 'How do I back up or restore my data?',
-    answer:
-      'Lacuna saves restore points for you. You can also keep copies in a folder or export everything.',
+    answer: 'Lacuna saves restore points automatically. You can also export a backup.',
     keywords: ['backup', 'restore', 'recovery', 'export', 'save', 'deleted', 'recover'],
     action: { label: 'Backups', to: '/settings#settings-backups' },
   },
@@ -335,7 +325,8 @@ export const helpTopics: readonly HelpTopic[] = [
     id: 'offline',
     group: 'Your data',
     question: 'Does Lacuna work offline?',
-    answer: 'Yes, once it has opened. Sharing, classes, syncing and AI marking need a connection.',
+    answer:
+      'Yes, after the first visit. Sharing, classes, syncing and AI marking need internet access.',
     keywords: ['internet', 'connection', 'wifi'],
   },
 ];

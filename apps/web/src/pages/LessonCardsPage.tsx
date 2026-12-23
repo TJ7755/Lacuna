@@ -103,7 +103,7 @@ export function LessonCardsPage() {
     return <PageLoading />;
   if (!lesson || !course || lesson.courseId !== course.id)
     return (
-      <MissingRecord message="This lesson could not be found." to={`/course/${courseId}`}>
+      <MissingRecord message="Lesson not found" to={`/course/${courseId}`}>
         Back to course
       </MissingRecord>
     );

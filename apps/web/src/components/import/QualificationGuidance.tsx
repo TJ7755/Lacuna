@@ -11,9 +11,7 @@ export function QualificationGuidance() {
           GCSE and IGCSE are different qualifications. Match your school’s exam board and syllabus
           code.
         </p>
-        <p>
-          Check the exam timetable or specification, or ask the school or teacher before choosing.
-        </p>
+        <p>Check your exam timetable or ask your teacher.</p>
       </div>
     </details>
   );

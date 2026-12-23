@@ -29,8 +29,7 @@ type ShareLinkState =
       recipient?: InsightsRecipient;
     };
 
-const UNAVAILABLE_MESSAGE =
-  'This link is invalid or has been removed. Ask the teacher for a fresh link.';
+const UNAVAILABLE_MESSAGE = 'This link no longer works. Ask your teacher for another.';
 
 const INCOMPLETE_MESSAGE =
   'The link loaded, but its update details are missing. Check your connection, then try again — importing now would miss future teacher updates.';
@@ -75,7 +74,7 @@ export function ShareLinkImport({
     recipient?: InsightsRecipient,
   ) {
     if (!(await confirmShareImport(shareId, lineageId, courseId)))
-      throw new Error('This imported course does not match the class invitation.');
+      throw new Error('This course doesn’t match the class invitation.');
     if (recipient) {
       enrolInClass(courseId, { shareId, lineageId, recipient });
       setJoinedCourse(courseId);
@@ -241,7 +240,7 @@ export function ShareLinkImport({
           </h2>
           <p className="shared-course-line">
             {chosen && state.message === UNAVAILABLE_MESSAGE
-              ? 'This course could not be loaded. Check your connection, then try again.'
+              ? 'Check your connection and try again.'
               : state.message}
           </p>
           <CourseFoot

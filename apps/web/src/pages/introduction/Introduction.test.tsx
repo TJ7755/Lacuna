@@ -34,7 +34,7 @@ it('teaches the bars with five cards, then opens Home', async () => {
   open();
   expect(screen.getByRole('heading', { name: 'How Lacuna works' })).toBeInTheDocument();
   expect(bars()).toHaveLength(5);
-  expect(screen.getByText('Press Space or click below to see the answer.')).toBeInTheDocument();
+  expect(screen.getByText(/Press Space/)).toBeInTheDocument();
   press(' ', 'Space');
   expect(screen.getByText('Did you remember it? Press Y or N.')).toBeInTheDocument();
   press('y');

@@ -109,7 +109,7 @@ export function DrillShell({
             <summary>
               {item.title} · −{5 * item.attempts}
             </summary>
-            {!item.done && <p>Unfinished when the round ended.</p>}
+            {!item.done && <p>Not finished</p>}
             {item.guesses.length > 0 && <p>You chose {item.guesses.join(', ')}.</p>}
             {item.example}
           </details>
@@ -156,7 +156,7 @@ export function DrillShell({
                   : beat > 0
                     ? `${beat} more than your best of ${before}`
                     : beat === 0
-                      ? 'The same as your best'
+                      ? 'Equal to your best'
                       : `Your best is ${before}`,
                 sprint.answered
                   ? `${sprint.correctCount} of ${sprint.answered} right first time`

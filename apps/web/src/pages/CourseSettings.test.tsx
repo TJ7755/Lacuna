@@ -268,7 +268,7 @@ describe('CourseSettings', () => {
   it('shows a not-found state when the course is missing', () => {
     mockCourse = null;
     renderPage();
-    expect(screen.getByText('This course could not be found.')).toBeInTheDocument();
+    expect(screen.getByText('Course not found')).toBeInTheDocument();
   });
 
   it('populates fields from the course', () => {

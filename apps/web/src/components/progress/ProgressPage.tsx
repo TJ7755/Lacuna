@@ -336,7 +336,11 @@ export function ProgressPage({
                   </Button>
                 )}
                 {oftenMissed && (
-                  <Button variant="ghost" onClick={() => void navigate('/search?filter=leech')}>
+                  <Button
+                    variant="ghost"
+                    aria-label="Often missed across all courses"
+                    onClick={() => void navigate('/search?filter=leech')}
+                  >
                     Often missed
                   </Button>
                 )}

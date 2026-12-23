@@ -67,7 +67,7 @@ export async function buildCourseFile(courseId: string): Promise<string> {
   assertComplete(file);
   const text = JSON.stringify(file);
   if (new Blob([text]).size > MAX_COURSE_FILE_BYTES) {
-    throw new Error('The course file exceeds the 100 MB limit.');
+    throw new Error('Course files must be 100 MB or smaller.');
   }
   return text;
 }
@@ -88,7 +88,7 @@ async function validatedAssets(file: CourseFile): Promise<MediaAsset[]> {
 
 export async function decodeCourseFile(text: string): Promise<CourseFile> {
   if (new Blob([text]).size > MAX_COURSE_FILE_BYTES) {
-    throw new Error('The course file exceeds the 100 MB limit.');
+    throw new Error('Course files must be 100 MB or smaller.');
   }
   let raw: unknown;
   try {

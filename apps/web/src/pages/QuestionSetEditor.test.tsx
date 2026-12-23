@@ -15,9 +15,7 @@ describe('Paper question set authoring', () => {
   it('offers recovery for a missing course without opening a draft editor', async () => {
     open('missing-course');
 
-    expect(
-      await screen.findByRole('heading', { name: 'This course could not be found.' }),
-    ).toBeVisible();
+    expect(await screen.findByRole('heading', { name: 'Course not found' })).toBeVisible();
     expectAppDestination(screen.getByRole('link', { name: 'Back to Today' }), '/');
     expect(screen.queryByLabelText('Q1 question')).not.toBeInTheDocument();
   });

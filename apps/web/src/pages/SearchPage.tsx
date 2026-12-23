@@ -234,11 +234,7 @@ export function SearchPage() {
       <PageLoadingBoundary pending={!searchData}>
         {!searchData || !searching ? null : results.length === 0 ? (
           <p className="course-empty pt-4! [overflow-wrap:anywhere]">
-            {searchQuery.trim() ? (
-              <>Nothing matches &ldquo;{searchQuery}&rdquo;</>
-            ) : (
-              'Nothing matches these filters'
-            )}
+            {searchQuery.trim() ? <>Nothing matches &ldquo;{searchQuery}&rdquo;</> : 'No matches'}
           </p>
         ) : (
           <>
@@ -271,7 +267,7 @@ export function SearchPage() {
                 onClick={() => setLimit(limit + PAGE_SIZE)}
                 className="mt-4 min-h-11 rounded-full px-4 text-sm text-accent-ink"
               >
-                Show more results
+                Show more
               </button>
             )}
           </>

@@ -72,7 +72,7 @@ for (const { reducedMotion, height } of [
     await expect(lastCourse).toBeInViewport({ ratio: 1 });
 
     await search.fill('no-such-course');
-    const status = page.getByRole('status').filter({ hasText: 'No library course matches.' });
+    const status = page.getByRole('status').filter({ hasText: 'No matches.' });
     await expect(status).toBeInViewport({ ratio: 1 });
     const field = (await search.boundingBox())!;
     const gap = (await status.boundingBox())!.y - (field.y + field.height);

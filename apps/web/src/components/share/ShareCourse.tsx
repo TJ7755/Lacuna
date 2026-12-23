@@ -227,14 +227,14 @@ export function ShareCourse({
     asking === 'stop'
       ? {
           title: `Stop sharing ${course.name}?`,
-          text: 'The link stops working. Existing copies still work, without updates.',
+          text: 'The link stops working. Existing copies won’t get updates.',
           action: 'Stop sharing',
           run: () => void stop(),
         }
       : asking === 'replace'
         ? {
             title: 'Replace this link?',
-            text: 'Existing recipients keep the old link until it expires. They will need the new one.',
+            text: 'The old link works until it expires. Send everyone the new link.',
             action: 'Replace link',
             run: () => void publish(true),
           }
@@ -242,9 +242,9 @@ export function ShareCourse({
   const note = forwarded
     ? 'Updates come from the publisher.'
     : !owned
-      ? 'Managed on the publishing device.'
+      ? 'Manage this on the device you shared it from.'
       : behind
-        ? 'You have changes that have not been sent.'
+        ? 'Unsent changes'
         : said === 'sent'
           ? 'Sent. Everyone with the course can review the changes.'
           : PRIVATE_NOTE;

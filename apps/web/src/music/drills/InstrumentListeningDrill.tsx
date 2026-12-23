@@ -213,7 +213,7 @@ export function InstrumentListeningDrill(
                 </summary>
                 <p>
                   You chose {Array.from(new Set(item.guesses)).join(', ')}.
-                  {item === question && !session.locked ? ' Unfinished when the round ended.' : ''}
+                  {item === question && !session.locked ? ' Not finished' : ''}
                 </p>
                 <Button
                   variant="secondary"
