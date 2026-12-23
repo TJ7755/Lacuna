@@ -51,10 +51,53 @@ interface ShellCourseData {
 const ShellCourseDataContext = createContext<ShellCourseData | undefined | null>(null);
 
 const RETAINED_SHELL_TTL_MS = 5 * 60_000;
+const BAR_CACHE_BUCKET_MS = 60_000;
 let retainedShellData: { value: ShellCourseData; cachedAt: number } | undefined;
+const courseBarsCache = new Map<string, { key: string; bars: CourseBar[] }>();
 
 function clearRetainedShellData(): void {
   retainedShellData = undefined;
+  courseBarsCache.clear();
+}
+
+function courseBarsCacheKey(
+  course: Course,
+  courseCards: readonly Card[],
+  courseLessons: readonly { id: string; examDate?: number; updatedAt: number }[],
+  courseAssessments: readonly { id: string; examDate?: number; updatedAt: number }[],
+  activity: ReviewActivity,
+  now: number,
+): string {
+  let cardsSig = 0;
+  let dueCount = 0;
+  let activityCount = 0;
+  let lastActivity = 0;
+  for (let i = 0; i < courseCards.length; i += 1) {
+    const card = courseCards[i];
+    cardsSig +=
+      (card.updatedAt ?? 0) +
+      (card.lastReviewed ?? 0) +
+      (card.due ?? 0) +
+      (card.buriedUntil ?? 0) +
+      (card.suspended ? 1 : 0) +
+      card.state;
+    if (card.due !== null && card.due !== undefined && card.due <= now) dueCount += 1;
+    const ts = activity.get(card.id);
+    if (ts && ts.length > 0) {
+      activityCount += ts.length;
+      const tail = ts[ts.length - 1];
+      if (tail > lastActivity) lastActivity = tail;
+    }
+  }
+  let lessonSig = 0;
+  for (let i = 0; i < courseLessons.length; i += 1) {
+    lessonSig += (courseLessons[i].updatedAt ?? 0) + (courseLessons[i].examDate ?? 0);
+  }
+  let assessmentSig = 0;
+  for (let i = 0; i < courseAssessments.length; i += 1) {
+    assessmentSig += (courseAssessments[i].updatedAt ?? 0) + (courseAssessments[i].examDate ?? 0);
+  }
+  return `${Math.floor(now / BAR_CACHE_BUCKET_MS)}|${course.updatedAt}|${course.examDate ?? ''}|${course.timeZone ?? ''}|${courseCards.length}|${dueCount}|${cardsSig}|${activityCount}|${lastActivity}|${courseLessons.length}|${lessonSig}|${courseAssessments.length}|${assessmentSig}`;
 }
 
 db.on('close', clearRetainedShellData);
@@ -104,12 +147,23 @@ function groupByCourse<T extends { courseId?: string | null }>(rows: T[]): Map<s
 
 export function ShellCourseDataProvider({
   includeDashboard = false,
+  deferMs = 0,
   children,
 }: {
   includeDashboard?: boolean;
+  /** Coalesce background refreshes while a study card animation is running. */
+  deferMs?: number;
   children: ReactNode;
 }) {
   const [clock, setClockBoundaries] = useCourseDataClock();
+  const deferMsRef = useRef(deferMs);
+  deferMsRef.current = deferMs;
+  const hasLoadedRef = useRef(false);
+  const flushDeferRef = useRef<(() => void) | null>(null);
+  useEffect(() => {
+    if (deferMs <= 0) flushDeferRef.current?.();
+  }, [deferMs]);
+  useEffect(() => () => flushDeferRef.current?.(), []);
   const retainedRef = useRef<ShellCourseData | undefined>(undefined);
   if (retainedRef.current === undefined) {
     retainedRef.current = readRetainedShellData();
@@ -117,6 +171,20 @@ export function ShellCourseDataProvider({
   // Route changes only toggle the dashboard supplement. Keep the shared library
   // snapshot alive so Today navigation never reloads every Card and its text.
   const data = useLiveQuery(async () => {
+    const waitMs = hasLoadedRef.current ? deferMsRef.current : 0;
+    if (waitMs > 0) {
+      await new Promise<void>((resolve) => {
+        const timer = window.setTimeout(() => {
+          flushDeferRef.current = null;
+          resolve();
+        }, waitMs);
+        flushDeferRef.current = () => {
+          window.clearTimeout(timer);
+          flushDeferRef.current = null;
+          resolve();
+        };
+      });
+    }
     const [records, lessons, cards, assessments, practiceNodes, concepts, lessonLinks] =
       await db.transaction(
         'r',
@@ -195,6 +263,8 @@ export function ShellCourseDataProvider({
     const forecastCourses = courses.filter((course) => !paperCourseIds.has(course.id));
     const cardsByCourse = groupByCourse(cards);
     const lessonsByCourse = groupByCourse(lessons);
+    const assessmentsByCourse = groupByCourse(assessments);
+    hasLoadedRef.current = true;
     const sidebarAt = (
       now: number,
       reviewStats = studyReviewStats(cards, now, activity),
@@ -227,21 +297,40 @@ export function ShellCourseDataProvider({
       bars: Object.fromEntries(
         courses
           .filter((course) => !course.archived)
-          .map((course) => [
-            course.id,
-            courseBars(
+          .map((course) => {
+            const courseCards = cardsByCourse.get(course.id) ?? [];
+            const courseLessons = lessonsByCourse.get(course.id) ?? [];
+            const courseAssessments = assessmentsByCourse.get(course.id) ?? [];
+            const canCache = !paperCourseIds.has(course.id);
+            const key = canCache
+              ? courseBarsCacheKey(
+                  course,
+                  courseCards,
+                  courseLessons,
+                  courseAssessments,
+                  activity,
+                  now,
+                )
+              : undefined;
+            const cached = key ? courseBarsCache.get(course.id) : undefined;
+            if (cached && cached.key === key) {
+              return [course.id, cached.bars];
+            }
+            const nextBars = courseBars(
               course,
-              cardsByCourse.get(course.id) ?? [],
+              courseCards,
               {
-                lessons: lessonsByCourse.get(course.id) ?? [],
-                assessments: assessments.filter((row) => row.courseId === course.id),
+                lessons: courseLessons,
+                assessments: courseAssessments,
                 links: lessonLinks,
                 concepts,
                 activity,
               },
               now,
-            ),
-          ]),
+            );
+            if (key) courseBarsCache.set(course.id, { key, bars: nextBars });
+            return [course.id, nextBars];
+          }),
       ),
     });
 

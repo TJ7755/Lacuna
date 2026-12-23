@@ -77,26 +77,38 @@ const DESKTOP_QUERY = '(min-width: 1024px)';
 
 export function AppShell() {
   const { pathname } = useLocation();
-  return (
-    <CourseNavigationDataProvider>
-      <ShellCourseDataProvider includeDashboard={pathname === '/analytics'}>
-        <AppShellLayout />
-      </ShellCourseDataProvider>
-    </CourseNavigationDataProvider>
-  );
-}
-
-function AppShellLayout() {
-  const [floatingWindowControls] = useState(
-    () => !!window.electronAPI?.isElectron && window.electronAPI.platform !== 'darwin',
-  );
-  const navigationCourses = useNavigationCourses();
+  const [motionSpeed] = useMotionSpeed();
+  const m = speedMultiplier(motionSpeed);
   const [immersiveRequests, setImmersiveRequests] = useState(0);
   const immersive = immersiveRequests > 0;
   const askImmersive = useCallback(() => {
     setImmersiveRequests((count) => count + 1);
     return () => setImmersiveRequests((count) => count - 1);
   }, []);
+  return (
+    <CourseNavigationDataProvider>
+      <ShellCourseDataProvider
+        includeDashboard={pathname === '/analytics'}
+        deferMs={immersive && m > 0 ? Math.round(380 * m) : 0}
+      >
+        <AppShellLayout immersive={immersive} askImmersive={askImmersive} />
+      </ShellCourseDataProvider>
+    </CourseNavigationDataProvider>
+  );
+}
+
+function AppShellLayout({
+  immersive,
+  askImmersive,
+}: {
+  immersive: boolean;
+  askImmersive: () => () => void;
+}) {
+  const [floatingWindowControls] = useState(
+    () => !!window.electronAPI?.isElectron && window.electronAPI.platform !== 'darwin',
+  );
+  const navigationCourses = useNavigationCourses();
+  const [desktop, setDesktop] = useState(() => window.matchMedia?.(DESKTOP_QUERY)?.matches ?? true);
   const [mobileOpen, setMobileOpen] = useState(false);
   const [paletteOpen, setPaletteOpen] = useState(false);
   const [hintsOpen, setHintsOpen] = useState(false);
@@ -164,6 +176,7 @@ function AppShellLayout() {
     const query = window.matchMedia?.(DESKTOP_QUERY);
     if (!query) return;
     const onChange = () => {
+      setDesktop(query.matches);
       if (query.matches) setMobileOpen(false);
     };
     onChange();
@@ -299,16 +312,18 @@ function AppShellLayout() {
       </div>
       <div ref={shellBodyRef} className="relative flex flex-1 overflow-hidden">
         {/* The list of courses, put away while a session is under way. */}
-        <motion.div
-          className="absolute inset-y-0 left-0 z-10 hidden lg:block"
-          initial={false}
-          animate={{ x: immersive ? '-100%' : 0 }}
-          transition={expandingActionSpring(m)}
-          inert={immersive || mobileOpen}
-          aria-hidden={immersive || mobileOpen || undefined}
-        >
-          <TodaySidebar onSearch={openPalette} />
-        </motion.div>
+        {desktop && (
+          <motion.div
+            className="absolute inset-y-0 left-0 z-10 hidden lg:block"
+            initial={false}
+            animate={{ x: immersive ? '-100%' : 0 }}
+            transition={expandingActionSpring(m)}
+            inert={immersive || mobileOpen}
+            aria-hidden={immersive || mobileOpen || undefined}
+          >
+            <TodaySidebar onSearch={openPalette} />
+          </motion.div>
+        )}
 
         {/* Mobile drawer */}
         <AnimatePresence>

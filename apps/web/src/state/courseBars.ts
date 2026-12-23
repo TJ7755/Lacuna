@@ -51,10 +51,12 @@ export function courseBars(
   const rows = met.map((card, index) => {
     const date = dates[index];
     const needed = isUpcomingExamDate(date, now) ? date : now;
-    const last = cardReviewTimestamps(card, activity).reduce(
-      (latest, time) => (time <= now ? Math.max(latest, time) : latest),
-      0,
-    );
+    const timestamps = cardReviewTimestamps(card, activity);
+    let last = 0;
+    for (let i = timestamps.length - 1; i >= 0; i -= 1) {
+      const time = timestamps[i];
+      if (time <= now && time > last) last = time;
+    }
     const state: BarState = due.has(card.id) ? 'due' : last >= today ? 'done' : 'rest';
     return { cardId: card.id, recall: rAtExam(card, needed, now, model) ?? 0, state, last };
   });
@@ -72,13 +74,19 @@ export function courseBars(
 /** Bars keep their places for the day, so an answer changes a bar without moving the rest. */
 export function keepPlaces(previous: readonly string[], next: CourseBar[]): CourseBar[] {
   if (!previous.length) return next;
-  const byId = new Map(next.map((bar) => [bar.cardId, bar]));
-  const kept = previous.flatMap((id) => {
+  const byId = new Map<string, CourseBar>();
+  for (let i = 0; i < next.length; i += 1) byId.set(next[i].cardId, next[i]);
+  const kept: CourseBar[] = [];
+  for (let i = 0; i < previous.length; i += 1) {
+    const id = previous[i];
     const bar = byId.get(id);
-    byId.delete(id);
-    return bar ? [bar] : [];
-  });
-  return [...kept, ...byId.values()];
+    if (bar) {
+      byId.delete(id);
+      kept.push(bar);
+    }
+  }
+  for (const bar of byId.values()) kept.push(bar);
+  return kept;
 }
 
 /** A drawn bar. Past the limit one bar stands for several neighbouring cards. */
