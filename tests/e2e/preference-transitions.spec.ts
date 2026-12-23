@@ -1,5 +1,5 @@
 import { expect, test } from '@playwright/test';
-import { enterWithWelcomeCourse } from './fixtures/lacunaApp';
+import { enterWithWelcomeCourse, openCoursePage } from './fixtures/lacunaApp';
 
 test('input mode round trips preserve text size and persist', async ({ page }) => {
   await enterWithWelcomeCourse(page);
@@ -29,10 +29,7 @@ test('editor presentation follows explicit modes and Auto follows physical activ
   page,
 }) => {
   await enterWithWelcomeCourse(page);
-  await page
-    .getByRole('region', { name: 'Today, most urgent first' })
-    .getByRole('button', { name: 'Welcome to Lacuna', exact: true })
-    .click();
+  await openCoursePage(page, 'Welcome to Lacuna');
   await expect(page).toHaveURL(/#\/course\/[^/]+$/);
   const course = new URL(page.url()).hash;
   const editor = `/${course}/cards/new`;

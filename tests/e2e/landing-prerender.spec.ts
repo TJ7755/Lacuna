@@ -3,9 +3,9 @@ import { expect, test } from '@playwright/test';
 test('returning startup reveals the app and later welcome navigation', async ({ page }) => {
   await page.addInitScript(() => localStorage.setItem('lacuna-seeded', '1'));
   await page.goto('/');
-  await expect(page.getByRole('heading', { name: 'Today' })).toBeVisible();
+  await expect(page.getByRole('heading', { name: 'Today', exact: true })).toBeVisible();
   await page.reload();
-  await expect(page.getByRole('heading', { name: 'Today' })).toBeVisible();
+  await expect(page.getByRole('heading', { name: 'Today', exact: true })).toBeVisible();
   await expect(page.locator('html')).not.toHaveAttribute('data-app-starting');
   await page.evaluate(() => {
     window.location.hash = '#/welcome';

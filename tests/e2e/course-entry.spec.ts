@@ -1,7 +1,12 @@
 import { expect, test } from '@playwright/test';
 import type { Card, Course } from '@lacuna/core/db/types';
 import type { ReviewHistoryEntry } from '@lacuna/core/db/reviewHistory';
-import { enterFreshLacuna, openImport } from './fixtures/lacunaApp';
+import {
+  acceptSharedCourse,
+  enterFreshLacuna,
+  openCoursePage,
+  openImport,
+} from './fixtures/lacunaApp';
 import { readAll } from './fixtures/syncConvergence';
 
 for (const width of [1440]) {
@@ -62,16 +67,10 @@ for (const width of [1440]) {
         JSON.stringify({ format: 'lacuna-course', version: 1, payload, assets: [] }),
       ),
     });
-    await expect(page.getByRole('heading', { name: 'Ready to import' })).toBeVisible();
-    await page.getByRole('radio', { name: /Exam date/ }).press('Space');
-    await page.getByRole('button', { name: 'Add to my courses' }).click();
-    await expect(page.getByRole('heading', { name: 'Ready to import' })).toBeHidden();
+    await acceptSharedCourse(page, { exam: true });
     // The import result links directly to the local course on desktop and mobile.
     await page.goto('/#/');
-    await page
-      .getByRole('region', { name: 'Today, most urgent first' })
-      .getByRole('button', { name: 'Three-year science', exact: true })
-      .click();
+    await openCoursePage(page, 'Three-year science');
     await expect(page).toHaveURL(/#\/course\/[^/]+$/);
     const courseUrl = page.url();
     await page.goto(`${courseUrl}/settings`);
@@ -124,8 +123,8 @@ for (const width of [1440]) {
     await page.goto(courseUrl);
     await expect(page.getByRole('button', { name: 'Year one', exact: true })).toBeEnabled();
     await expect(page.getByRole('button', { name: 'Year two', exact: true })).toBeEnabled();
-    await page.getByRole('button', { name: 'Study', exact: true }).click();
-    const preview = page.getByRole('region', { name: 'Session preview' });
+    await page.getByRole('link', { name: 'Study', exact: true }).click();
+    const preview = page.getByRole('region', { name: 'Other ways to study' });
     const recommendation = preview.getByRole('list', { name: "Today's session" });
     await expect(recommendation.getByRole('listitem')).toHaveCount(1);
     await expect(recommendation).toHaveText('Year twoLearn 1 new card');
@@ -145,13 +144,13 @@ for (const width of [1440]) {
     await page.getByRole('button', { name: 'Show answer', exact: true }).last().click();
     await page.getByRole('button', { name: 'Yes', exact: true }).click();
     await page.goto(courseUrl);
-    await page.getByRole('button', { name: 'Study', exact: true }).click();
+    await page.getByRole('link', { name: 'Study', exact: true }).click();
     await expect(recommendation).toHaveText('Year twoLearn 1 new card');
     await preview.getByRole('button', { name: 'Start session', exact: true }).click();
     await expect(
       page.locator('[data-study-face="front"]').getByText('Year two recall', { exact: true }),
     ).toBeVisible();
-    const study = page.getByRole('main', { name: 'Study card' });
+    const study = page.getByRole('region', { name: 'Study card', exact: true });
     const nextCard = study.getByRole('button', { name: 'Yes', exact: true });
     await study.getByRole('radio', { name: 'Year two answer', exact: true }).press('Space');
     await study.getByRole('button', { name: 'Check answer', exact: true }).click();
@@ -159,11 +158,11 @@ for (const width of [1440]) {
     await page.getByRole('button', { name: 'Check answer', exact: true }).click();
     await nextCard.click();
     await page
-      .getByRole('main', { name: 'Session report' })
+      .getByRole('region', { name: 'Study', exact: true })
       .getByRole('button', { name: 'Continue', exact: true })
       .click();
     await page
-      .getByRole('main', { name: 'Study progress' })
+      .getByRole('region', { name: 'Study', exact: true })
       .getByRole('button', { name: 'Continue', exact: true })
       .click();
     // Equal exam deadlines keep forward lessons ahead of automatic catch-up.

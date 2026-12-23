@@ -6,7 +6,7 @@ import { expect, test, type Page } from '@playwright/test';
 import { createHandler } from '../../apps/relay/src/relay';
 import { MemoryStore } from '../../apps/relay/src/store';
 import { DAY_MS, isoDayLabel } from '@lacuna/protocol/insights/index';
-import { createCourse, openImport, skipOnboarding } from './fixtures/lacunaApp';
+import { acceptSharedCourse, createCourse, openImport, skipOnboarding } from './fixtures/lacunaApp';
 import { parseClassCode } from '../../apps/web/src/insights/classCode';
 import { addLessonCard, reviewOnlyCard, readAll } from './fixtures/syncConvergence';
 
@@ -258,9 +258,7 @@ test('relays a consenting pupil’s study evidence into the separate teacher wor
     await returning.goto('/#/start');
     await skipOnboarding(returning);
     await returning.goto(`/#/s/${sourceShareId}`);
-    await returning.getByRole('radio', { name: /Exam date/ }).press('Space');
-    await returning.getByRole('button', { name: 'Add to my courses' }).click();
-    await expect(returning.getByRole('heading', { name: 'Ready to import' })).toBeHidden();
+    await acceptSharedCourse(returning, { exam: true });
     const beforeCourses = await readAll<{ id: string; distributedCopy?: unknown }>(
       returning,
       'courses',
@@ -372,7 +370,7 @@ test('relays a consenting pupil’s study evidence into the separate teacher wor
       await pupil.bringToFront();
       const count = (await readAll(pupil, 'reviewHistory')).length;
       await pupil.goto(`/#/course/${importedId}`);
-      await pupil.getByRole('button', { name: 'Study', exact: true }).click();
+      await pupil.getByRole('link', { name: 'Study', exact: true }).click();
       await pupil.getByRole('button', { name: 'Other ways', exact: true }).click();
       await pupil.getByText('Practise until all correct', { exact: true }).click();
       await pupil.getByRole('button', { name: 'Start practising' }).click();
@@ -381,7 +379,7 @@ test('relays a consenting pupil’s study evidence into the separate teacher wor
       await pupil.keyboard.press('Space');
       await expect(pupil.getByRole('button', { name: 'Yes', exact: true })).toBeVisible();
       await pupil.keyboard.press('Y');
-      await expect(pupil.getByRole('heading', { name: 'Goal reached.' })).toBeVisible();
+      await expect(pupil.getByRole('heading', { name: 'Done for today' })).toBeVisible();
       await expect
         .poll(async () => (await readAll(pupil, 'reviewHistory')).length)
         .toBeGreaterThan(count);

@@ -3,15 +3,29 @@ import { fileURLToPath } from 'node:url';
 import { expect, type Page, type Route } from '@playwright/test';
 import type * as WelcomeCourseSeed from './welcomeCourseSeed';
 
+/** The card being studied. */
+function studyCard(page: Page) {
+  return page.getByRole('region', { name: 'Study card', exact: true });
+}
+
+/** The words shown when a step of studying ends. */
+function studyNote(page: Page) {
+  return page.getByRole('region', { name: 'Study', exact: true });
+}
+
+/** Today's cards wait on the Study page, so there is nothing to choose first. */
 export async function chooseScheduledStudy(page: Page) {
-  const sheet = page.getByRole('region', { name: 'Session preview' });
-  await sheet.getByRole('button', { name: 'Start session' }).first().click();
-  await expect(sheet).toBeHidden();
+  await expect(studyCard(page).or(studyNote(page)).first()).toBeVisible();
 }
 
 export async function chooseRecallPractice(page: Page, lessonName?: string) {
-  const sheet = page.getByRole('region', { name: 'Session preview' });
-  await sheet.getByRole('button', { name: 'Other ways', exact: true }).click();
+  await expect(studyCard(page).or(studyNote(page)).first()).toBeVisible();
+  // Pressing Study again opens its other ways to study.
+  await page
+    .getByRole('navigation', { name: 'Course sections' })
+    .getByRole('link', { name: 'Study', exact: true })
+    .click();
+  const sheet = page.getByRole('region', { name: 'Other ways to study' });
   await sheet.getByText('Practise until all correct', { exact: true }).click();
   if (lessonName) await sheet.getByLabel('What to practise').selectOption({ label: lessonName });
   await sheet.getByRole('button', { name: 'Start practising', exact: true }).click();
@@ -19,9 +33,8 @@ export async function chooseRecallPractice(page: Page, lessonName?: string) {
 }
 
 export async function completeRevealedIntroduction(page: Page, answer: string) {
-  const study = page.getByRole('main', { name: 'Study card' });
-  const next = study.getByRole('button', { name: 'Yes', exact: true });
-  await expect(study.locator('[data-study-card-id]:not([inert])')).toBeVisible();
+  const study = studyCard(page);
+  await expect(study).toBeVisible();
   if (await study.getByRole('radio').count()) {
     await study.getByRole('radio', { name: answer, exact: true }).press('Space');
     await study.getByRole('button', { name: 'Check answer', exact: true }).click();
@@ -29,33 +42,19 @@ export async function completeRevealedIntroduction(page: Page, answer: string) {
     await study.getByRole('button', { name: 'Check answer', exact: true }).click();
   } else {
     await study.getByRole('button', { name: 'Show answer', exact: true }).last().click();
+    await study.getByRole('button', { name: 'Yes', exact: true }).click();
   }
-  await next.click();
-  await page
-    .getByRole('main', { name: 'Session report' })
-    .getByRole('button', { name: 'Continue', exact: true })
-    .click();
+  await expect(studyNote(page)).toBeVisible();
 }
 
+/** The main action takes focus when a step ends, so Enter goes on. */
 export async function continueStudyReportByKeyboard(page: Page) {
-  const next = page
-    .getByRole('main', { name: 'Session report' })
-    .getByRole('button', { name: 'Continue', exact: true });
-  await expect(next).toBeVisible();
-  for (
-    let tabs = 0;
-    tabs < 8 && !(await next.evaluate((button) => button === document.activeElement));
-    tabs += 1
-  ) {
-    await page.keyboard.press('Tab');
-  }
-  await expect(next).toBeFocused();
+  await expect(studyNote(page).getByRole('button').first()).toBeFocused();
   await page.keyboard.press('Enter');
 }
 
 export async function enterFreshLacuna(page: Page) {
   await page.goto('/');
-  await expect(page.getByRole('region', { name: 'Revision around your exam' })).toBeVisible();
   await page.getByRole('link', { name: 'Start revising', exact: true }).first().click();
   await skipOnboarding(page);
 }
@@ -73,30 +72,60 @@ export async function openEmptyDashboard(page: Page) {
       localStorage.setItem('lacuna.advancedDetails', 'false');
   });
   await page.goto('/#/');
-  await expect(page.getByRole('heading', { name: 'Today' })).toBeVisible();
+  await expectHome(page);
 }
 
-/** A fresh install starts with onboarding; Exit leaves it for an empty Today. */
+/** Home opens the most urgent course, or asks what to learn when there is none. */
+export async function expectHome(page: Page) {
+  await expect(
+    page.getByRole('combobox', { name: 'What are you learning?' }).or(page.locator('.study-page')),
+  ).toBeVisible();
+}
+
+/** A fresh install starts with five cards about Lacuna; Skip leaves them for Home. */
 export async function skipOnboarding(page: Page) {
   await expect(page).toHaveURL(/#\/start$/);
-  await page.getByRole('button', { name: 'Exit' }).click();
+  await page.getByRole('button', { name: 'Skip', exact: true }).click();
   await expect(page).toHaveURL(/#\/$/);
-  await expect(page.getByRole('heading', { name: 'Today' })).toBeVisible();
+  await expectHome(page);
 }
 
-/** Exercises Today import on desktop and the navigation-drawer entry on phones. */
+/** Opens Import from Add course. */
 export async function openImport(page: Page) {
-  // Packaged Electron has no emulated viewport, so read the window's own width there.
-  const width = page.viewportSize()?.width ?? (await page.evaluate(() => window.innerWidth));
-  if (width >= 640) {
-    await page.locator('main').getByRole('button', { name: 'Import', exact: true }).click();
-  } else {
-    await page.getByRole('button', { name: 'Open navigation' }).click();
-    await page
-      .getByRole('dialog', { name: 'Navigation' })
-      .getByRole('link', { name: 'Import' })
-      .click();
+  await page.evaluate(() => {
+    window.location.hash = '#/?add=1';
+  });
+  await page.getByRole('button', { name: 'Other ways to import' }).click();
+  await expect(page.getByRole('heading', { name: 'Import', exact: true })).toBeVisible();
+}
+
+/** The course's row in the list beside every page. */
+function courseLink(page: Page, name: string) {
+  const start = new RegExp(`^${name.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')}(?:, \\d+ due)?$`);
+  return page.getByRole('navigation', { name: 'Courses' }).getByRole('link', { name: start });
+}
+
+/** From anywhere with the list of courses, opens a course's lessons. */
+export async function openCoursePage(page: Page, name: string) {
+  await courseLink(page, name).click();
+  await expect(page).toHaveURL(/#\/course\/[^/]+\/study$/);
+  await page
+    .getByRole('navigation', { name: 'Course sections' })
+    .getByRole('link', { name: 'Lessons', exact: true })
+    .click();
+  await expect(page).toHaveURL(/#\/course\/[^/]+$/);
+}
+
+/** Adds the course on offer, with its exam date or without one. */
+export async function acceptSharedCourse(page: Page, { exam = false } = {}) {
+  const add = page.getByRole('button', { name: 'Add to my courses' });
+  await expect(add).toBeVisible();
+  if (exam) {
+    await page.getByRole('button', { name: 'Set exam date', exact: true }).click();
+    await expect(page.getByRole('button', { name: 'No exam date', exact: true })).toBeVisible();
   }
+  await add.click();
+  await expect(add).toBeHidden();
 }
 
 const WELCOME_COURSE = readFileSync(new URL('./welcome-course.lacuna', import.meta.url), 'utf8');
@@ -121,12 +150,7 @@ export async function importWelcomeCourse(page: Page, { restart = false } = {}) 
     mimeType: 'application/json',
     buffer: Buffer.from(text),
   });
-  await expect(page.getByRole('heading', { name: 'Ready to import' })).toBeVisible();
-  const examDate = page.getByRole('radio', { name: /Exam date/ });
-  await examDate.locator('..').click();
-  await expect(examDate).toBeChecked();
-  await page.getByRole('button', { name: 'Add to my courses' }).click();
-  await expect(page.getByRole('heading', { name: 'Ready to import' })).toBeHidden();
+  await acceptSharedCourse(page, { exam: true });
   const added = page.getByText(/^Added 1 course and \d+ cards\.$/);
   await expect(added).toBeVisible();
   if (!restart) {
@@ -142,8 +166,8 @@ export async function importWelcomeCourse(page: Page, { restart = false } = {}) 
     // The success toast follows the database commit. Reload to clear transient UI state.
     await page.reload();
   }
-  await expect(page.getByRole('heading', { name: 'Today' })).toBeVisible();
-  await expect(page.getByRole('button', { name: 'More for Welcome to Lacuna' })).toBeVisible();
+  await expectHome(page);
+  await expect(courseLink(page, 'Welcome to Lacuna')).toBeVisible();
 }
 
 let welcomeCourseBundle: Promise<string> | undefined;
@@ -189,26 +213,20 @@ export async function enterWithWelcomeCourse(page: Page) {
     await page.unroute(fixtureRequests, serveFixture);
   }
   await openEmptyDashboard(page);
-  await expect(page.getByRole('button', { name: 'More for Welcome to Lacuna' })).toBeVisible();
+  await expect(courseLink(page, 'Welcome to Lacuna')).toBeVisible();
 }
 
 /** Creates a course, then selects its first lesson for authoring unless the caller needs the ladder. */
 export async function createCourse(page: Page, courseName: string, openLesson = true) {
-  await page.locator('main').getByRole('button', { name: 'New course' }).click();
-  const form = page.getByRole('form', { name: 'New course' });
-  await form.getByRole('textbox', { name: 'Course name' }).fill(courseName);
-  const steadyRetention = form.getByRole('radio', { name: /Steady retention/ });
-  await steadyRetention.focus();
-  await steadyRetention.press('Space');
-  await expect(steadyRetention).toBeChecked();
-  await form.getByRole('button', { name: 'Create', exact: true }).click();
+  await page.evaluate(() => {
+    window.location.hash = '#/?add=1';
+  });
+  const ask = page.getByRole('combobox', { name: 'What are you learning?' });
+  await ask.fill(courseName);
+  await page.getByRole('option', { name: `Create “${courseName}”` }).click();
 
   await expect(page).toHaveURL(/#\/course\/[^/]+$/);
-  await expect(
-    page
-      .getByRole('navigation', { name: 'Courses' })
-      .getByRole('link', { name: courseName, exact: true }),
-  ).toBeVisible();
+  await expect(courseLink(page, courseName)).toBeVisible();
   const courseUrl = page.url();
   await expect(page.getByRole('list', { name: 'Course path' })).toBeVisible();
   if (openLesson) {

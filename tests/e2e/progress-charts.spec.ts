@@ -1,5 +1,5 @@
 import { expect, test, type Page } from '@playwright/test';
-import { enterWithWelcomeCourse } from './fixtures/lacunaApp';
+import { enterWithWelcomeCourse, openCoursePage } from './fixtures/lacunaApp';
 
 async function chartCard(page: Page, title: string) {
   const heading = page.getByText(title, { exact: true }).first();
@@ -22,10 +22,7 @@ test('Workload ahead draws each day as a bar', async ({ page }) => {
 });
 
 test('Lesson breakdown keeps card counts off the percentage axis', async ({ page }) => {
-  await page
-    .getByRole('region', { name: 'Today, most urgent first' })
-    .getByRole('button', { name: 'Welcome to Lacuna', exact: true })
-    .click();
+  await openCoursePage(page, 'Welcome to Lacuna');
   await expect(page).toHaveURL(/#\/course\/[^/]+$/);
   await page.goto(`${page.url()}/analytics`);
   await page.getByRole('button', { name: 'Cards', exact: true }).click();

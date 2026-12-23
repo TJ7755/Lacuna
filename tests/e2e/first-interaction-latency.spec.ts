@@ -1,6 +1,6 @@
 import { expect, test, type Page, type Request } from '@playwright/test';
 import { measurePointerInteraction } from './fixtures/interactionPerformance';
-import { enterWithWelcomeCourse } from './fixtures/lacunaApp';
+import { enterWithWelcomeCourse, openCoursePage } from './fixtures/lacunaApp';
 
 const CHUNK_DELAY_MS = 400;
 const CARDS_CHUNK = /\/assets\/CardsPage-[^/?]+\.js(?:\?|$)/;
@@ -93,10 +93,7 @@ test('prefetches the Cards chunk before the first intended click', async ({ page
 
 async function openSeededCourse(page: Page): Promise<void> {
   await enterWithWelcomeCourse(page);
-  await page
-    .getByRole('region', { name: 'Today, most urgent first' })
-    .getByRole('button', { name: 'Welcome to Lacuna', exact: true })
-    .click();
+  await openCoursePage(page, 'Welcome to Lacuna');
   await expect(
     page.getByRole('heading', { level: 1, name: 'Welcome to Lacuna', exact: true }),
   ).toBeVisible();

@@ -5,7 +5,6 @@ test('keeps timer focus in its popup and restores elapsed time after reload', as
   await page.emulateMedia({ reducedMotion: 'reduce' });
   await enterFreshLacuna(page);
   await createCourse(page, 'Timer regression');
-  await page.getByRole('button', { name: 'Edit mode' }).click();
   await page.getByRole('button', { name: 'New card', exact: true }).first().click();
   await page.getByRole('textbox', { name: 'Front' }).fill('A timer regression card');
   await page.getByRole('textbox', { name: 'Back' }).fill('Elapsed focus time survives a reload.');
@@ -13,9 +12,9 @@ test('keeps timer focus in its popup and restores elapsed time after reload', as
   await expect(page).not.toHaveURL(/\/cards\/new$/);
   await page
     .getByRole('navigation', { name: 'Course sections' })
-    .getByRole('link', { name: 'Path', exact: true })
+    .getByRole('link', { name: 'Lessons', exact: true })
     .click();
-  await page.getByRole('button', { name: 'Study', exact: true }).click();
+  await page.getByRole('link', { name: 'Study', exact: true }).click();
   await page.getByRole('button', { name: 'Other ways', exact: true }).click();
   await page.getByText('Practise until all correct', { exact: true }).click();
   await page

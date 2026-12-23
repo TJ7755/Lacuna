@@ -1,14 +1,10 @@
 import { expect, test, type Page } from '@playwright/test';
-import { enterWithWelcomeCourse } from './fixtures/lacunaApp';
+import { enterWithWelcomeCourse, openCoursePage } from './fixtures/lacunaApp';
 
 async function openWelcomeInEditMode(page: Page) {
   await page.emulateMedia({ reducedMotion: 'reduce' });
   await enterWithWelcomeCourse(page);
-  await page
-    .getByRole('region', { name: 'Today, most urgent first' })
-    .getByRole('button', { name: 'Welcome to Lacuna', exact: true })
-    .click();
-  await page.getByRole('button', { name: 'Edit mode', exact: true }).click();
+  await openCoursePage(page, 'Welcome to Lacuna');
 }
 
 async function pathLessonNames(page: Page) {

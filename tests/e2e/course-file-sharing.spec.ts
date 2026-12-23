@@ -1,6 +1,6 @@
 import { readFile } from 'node:fs/promises';
 import { expect, test } from '@playwright/test';
-import { enterWithWelcomeCourse } from './fixtures/lacunaApp';
+import { acceptSharedCourse, enterWithWelcomeCourse } from './fixtures/lacunaApp';
 
 test('saves and imports course media on first use while offline', async ({ page, context }) => {
   await enterWithWelcomeCourse(page);
@@ -59,9 +59,7 @@ test('saves and imports course media on first use while offline', async ({ page,
     });
     await expect(page.getByRole('heading', { name: 'Ready to import' })).toBeVisible();
     await expect(page.getByText('Offline imported course', { exact: true })).toBeVisible();
-    await page.getByRole('radio', { name: /Steady retention/ }).press('Space');
-    await page.getByRole('button', { name: 'Add to my courses' }).click();
-    await expect(page.getByRole('heading', { name: 'Ready to import' })).toBeHidden();
+    await acceptSharedCourse(page);
     await expect(
       page
         .getByRole('navigation', { name: 'Courses' })

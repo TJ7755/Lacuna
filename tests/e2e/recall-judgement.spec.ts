@@ -73,7 +73,6 @@ for (const { inputMode, viewport } of [
     await page.setViewportSize({ width: 1280, height: 800 });
     await createCourse(page, 'Recall judgement');
     const lessonId = /\/lesson\/([^/]+)$/.exec(page.url())![1];
-    await page.getByRole('button', { name: 'Edit mode' }).click();
     await page.getByRole('button', { name: 'New card', exact: true }).first().click();
     await page
       .getByRole('textbox', { name: 'Front' })

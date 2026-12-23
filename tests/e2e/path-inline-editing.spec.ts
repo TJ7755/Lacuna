@@ -9,7 +9,6 @@ test('edits a checkpoint in place, excludes a card and persists a dragged anchor
     .getByRole('navigation', { name: 'Courses' })
     .getByRole('link', { name: 'Welcome to Lacuna', exact: true })
     .click();
-  await page.getByRole('button', { name: 'Edit mode' }).click();
   await page.getByRole('button', { name: 'Add', exact: true }).click();
   await page.getByRole('menuitem', { name: 'Checkpoint', exact: true }).click();
   const editor = page.getByRole('dialog', { name: 'Add checkpoint' });

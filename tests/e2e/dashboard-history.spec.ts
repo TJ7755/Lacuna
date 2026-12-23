@@ -3,6 +3,7 @@ import {
   enterFreshLacuna,
   enterWithWelcomeCourse,
   importWelcomeCourse,
+  openCoursePage,
 } from './fixtures/lacunaApp';
 
 test.use({ serviceWorkers: 'block', viewport: { width: 1440, height: 1000 } });
@@ -83,10 +84,7 @@ for (const destination of ['course', 'search'] as const) {
         await page.keyboard.press('ControlOrMeta+k');
         await expect(page.getByRole('combobox')).toBeVisible();
       } else {
-        await page
-          .getByRole('region', { name: 'Today, most urgent first' })
-          .getByRole('button', { name: 'Welcome to Lacuna', exact: true })
-          .click();
+        await openCoursePage(page, 'Welcome to Lacuna');
         await expect(page).toHaveURL(/#\/course\/[^/]+$/);
       }
       await expect
@@ -138,10 +136,7 @@ test('cached Today keeps its forecast when first opening the optional calculatio
     await importWelcomeCourse(page, { restart: true });
     await expect(page.getByRole('img', { name: 'Exam-day forecast', exact: true })).toBeVisible();
     await observeForecastWork(page);
-    await page
-      .getByRole('region', { name: 'Today, most urgent first' })
-      .getByRole('button', { name: 'Welcome to Lacuna', exact: true })
-      .click();
+    await openCoursePage(page, 'Welcome to Lacuna');
     await expect(page).toHaveURL(/#\/course\/[^/]+$/);
     await page.evaluate(async () => {
       for (const name of await caches.keys()) {

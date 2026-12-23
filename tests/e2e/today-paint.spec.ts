@@ -3,6 +3,7 @@ import {
   enterFreshLacuna,
   enterWithWelcomeCourse,
   importWelcomeCourse,
+  openCoursePage,
 } from './fixtures/lacunaApp';
 import { FLOW_EVIDENCE as evidence, settle } from './fixtures/flowEvidence';
 
@@ -61,19 +62,16 @@ for (const origin of ['Today', 'course']) {
   }) => {
     await enterWithWelcomeCourse(page);
     if (origin === 'course') {
-      await page
-        .getByRole('region', { name: 'Today, most urgent first' })
-        .getByRole('button', { name: 'Welcome to Lacuna', exact: true })
-        .click();
+      await openCoursePage(page, 'Welcome to Lacuna');
     }
     if (origin === 'course') await expect(page).toHaveURL(/#\/course\/[^/?#]+$/);
     const original = page.url();
     const study =
       origin === 'Today'
         ? page.getByRole('button', { name: 'Study Welcome to Lacuna' })
-        : page.getByRole('button', { name: 'Study', exact: true });
+        : page.getByRole('link', { name: 'Study', exact: true });
     await study.click();
-    const sheet = page.getByRole('region', { name: 'Session preview' });
+    const sheet = page.getByRole('region', { name: 'Other ways to study' });
     await settle(sheet);
     if (evidence) await page.screenshot({ path: `${evidence}/study-settled-${origin}.png` });
     await page.evaluate(() =>

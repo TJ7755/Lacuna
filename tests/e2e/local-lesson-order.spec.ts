@@ -1,5 +1,10 @@
 import { expect, test, type Page } from '@playwright/test';
-import { openEmptyDashboard, openImport } from './fixtures/lacunaApp';
+import {
+  acceptSharedCourse,
+  openCoursePage,
+  openEmptyDashboard,
+  openImport,
+} from './fixtures/lacunaApp';
 
 async function importSchoolScience(
   page: Page,
@@ -123,15 +128,9 @@ async function importSchoolScience(
       JSON.stringify({ format: 'lacuna-course', version: 1, payload, assets: [] }),
     ),
   });
-  await expect(page.getByRole('heading', { name: 'Ready to import' })).toBeVisible();
-  await page.getByRole('radio', { name: /Exam date/ }).press('Space');
-  await page.getByRole('button', { name: 'Add to my courses' }).click();
-  await expect(page.getByRole('heading', { name: 'Ready to import' })).toBeHidden();
+  await acceptSharedCourse(page, { exam: true });
   await page.goto('/#/');
-  await page
-    .getByRole('region', { name: 'Today, most urgent first' })
-    .getByRole('button', { name: 'School science', exact: true })
-    .click();
+  await openCoursePage(page, 'School science');
   await expect(page).toHaveURL(/#\/course\/[^/]+$/);
   return page.url();
 }

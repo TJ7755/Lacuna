@@ -3,6 +3,7 @@ import {
   enterFreshLacuna,
   enterWithWelcomeCourse,
   importWelcomeCourse,
+  openCoursePage,
 } from './fixtures/lacunaApp';
 
 test('Study alternatives remain keyboard accessible and Escape returns to Study', async ({
@@ -10,13 +11,10 @@ test('Study alternatives remain keyboard accessible and Escape returns to Study'
 }) => {
   await page.emulateMedia({ reducedMotion: 'reduce' });
   await enterWithWelcomeCourse(page);
-  await page
-    .getByRole('region', { name: 'Today, most urgent first' })
-    .getByRole('button', { name: 'Welcome to Lacuna', exact: true })
-    .click();
-  const study = page.getByRole('button', { name: 'Study', exact: true });
+  await openCoursePage(page, 'Welcome to Lacuna');
+  const study = page.getByRole('link', { name: 'Study', exact: true });
   await study.click();
-  const preview = page.getByRole('region', { name: 'Session preview' });
+  const preview = page.getByRole('region', { name: 'Other ways to study' });
   const otherWays = preview.getByRole('button', { name: 'Other ways', exact: true });
   await otherWays.focus();
   await page.keyboard.press('Enter');
@@ -48,11 +46,7 @@ for (const width of [390, 1440]) {
     await page.setViewportSize({ width, height: 900 });
     await page.emulateMedia({ reducedMotion: 'reduce' });
     await enterWithWelcomeCourse(page);
-    await page
-      .getByRole('region', { name: 'Today, most urgent first' })
-      .getByRole('button', { name: 'Welcome to Lacuna', exact: true })
-      .click();
-    await page.getByRole('button', { name: 'Edit mode', exact: true }).click();
+    await openCoursePage(page, 'Welcome to Lacuna');
     const trigger = page.getByRole('button', { name: 'Add', exact: true });
     await expect(trigger).toBeVisible();
     const closedFont = await trigger.evaluate((element) => getComputedStyle(element).fontSize);

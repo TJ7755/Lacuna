@@ -119,7 +119,7 @@ test('typed cards inherit the lesson spelling default and can override it', asyn
   const inheritedRequest = page.waitForRequest('**/api/ai/jev');
   await submit(page, 'Rad, green and blue.');
   expect((await inheritedRequest).postDataJSON()).toMatchObject({ requireCorrectSpelling: true });
-  await page.getByRole('main', { name: 'Study card' }).focus();
+  await page.getByRole('region', { name: 'Study card', exact: true }).focus();
   await page.keyboard.down('Space');
   try {
     const verdict = page.locator('[data-study-face="back"] [data-typed-verdict="incorrect"]');
@@ -163,7 +163,7 @@ for (const reducedMotion of ['no-preference', 'reduce'] as const) {
       await start(page);
       await submit(page);
       await expect(page.locator('[data-study-face="back"] [data-typed-checking]')).toBeVisible();
-      await page.getByRole('main', { name: 'Study card' }).focus();
+      await page.getByRole('region', { name: 'Study card', exact: true }).focus();
       await page.keyboard.down('Space');
       try {
         const layer = page.locator('[data-flow-layer]');
@@ -260,7 +260,7 @@ test('drains with the card flight and reforms the next pill without delaying typ
   await start(page);
   await submit(page);
   await expect(page.locator('[data-flow-layer]')).toHaveAttribute('data-flow-state', 'bead');
-  await page.getByRole('main', { name: 'Study card' }).focus();
+  await page.getByRole('region', { name: 'Study card', exact: true }).focus();
   await page.keyboard.down('Space');
   await expect(page.locator('[data-study-face="back"] [data-typed-verdict]')).toBeVisible();
   await page.waitForTimeout(600);
@@ -469,7 +469,7 @@ test('keeps a final Simple answer undoable and restores manual marking', async (
   await submit(page, 'Red, green and blue.');
   await expect(page.getByRole('textbox', { name: 'Your answer' })).toBeVisible();
   await submit(page, 'Red, green and blue.');
-  const report = page.getByRole('main', { name: 'Session report' });
+  const report = page.getByRole('region', { name: 'Study', exact: true });
   await expect(report).toBeVisible();
   await report.getByRole('button', { name: 'Undo last answer' }).click();
   await expect(page.getByRole('button', { name: 'Yes', exact: true })).toBeVisible();

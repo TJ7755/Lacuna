@@ -1,5 +1,5 @@
 import { expect, test, type Page } from '@playwright/test';
-import { importWelcomeCourse, openEmptyDashboard } from './fixtures/lacunaApp';
+import { importWelcomeCourse, openCoursePage, openEmptyDashboard } from './fixtures/lacunaApp';
 
 async function openPopulatedDashboard(page: Page) {
   await openEmptyDashboard(page);
@@ -33,10 +33,7 @@ for (const width of [768, 1024, 1920]) {
 test('a card follows a held pointer without spring lag', async ({ page }) => {
   await page.setViewportSize({ width: 1280, height: 900 });
   await openPopulatedDashboard(page);
-  await page
-    .getByRole('complementary')
-    .getByRole('link', { name: 'Welcome to Lacuna', exact: true })
-    .click();
+  await openCoursePage(page, 'Welcome to Lacuna');
   await page
     .getByRole('navigation', { name: 'Course sections' })
     .getByRole('link', { name: 'Cards', exact: true })
@@ -63,18 +60,14 @@ for (const width of [768, 1024]) {
     await page.setViewportSize({ width, height: 900 });
     await page.addInitScript(() => localStorage.setItem('lacuna-theme', 'light'));
     await openPopulatedDashboard(page);
-    await page
-      .getByRole('region', { name: 'Today, most urgent first' })
-      .getByRole('button', { name: 'Welcome to Lacuna', exact: true })
-      .click();
+    await openCoursePage(page, 'Welcome to Lacuna');
     const navigation = page.getByRole('navigation', { name: 'Course sections' });
     if (width === 1024) {
-      await expect(navigation.getByRole('link', { name: 'Path', exact: true })).toHaveAttribute(
+      await expect(navigation.getByRole('link', { name: 'Lessons', exact: true })).toHaveAttribute(
         'aria-current',
         'page',
       );
     }
-    await page.getByRole('button', { name: 'Edit mode', exact: true }).click();
     await page.evaluate(() => {
       document.documentElement.style.fontSize = '150%';
     });
@@ -103,11 +96,7 @@ for (const width of [768, 1024]) {
 test('mouse lesson dragging carries the lesson and moves its neighbour aside', async ({ page }) => {
   await page.setViewportSize({ width: 1280, height: 1200 });
   await openPopulatedDashboard(page);
-  await page
-    .getByRole('region', { name: 'Today, most urgent first' })
-    .getByRole('button', { name: 'Welcome to Lacuna', exact: true })
-    .click();
-  await page.getByRole('button', { name: 'Edit mode', exact: true }).click();
+  await openCoursePage(page, 'Welcome to Lacuna');
   const lessons = page.locator('[data-path-lesson] [aria-roledescription="sortable path row"]');
   const first = lessons.nth(0);
   await first.scrollIntoViewIfNeeded();

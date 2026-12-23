@@ -1,12 +1,17 @@
 import { expect, test } from '@playwright/test';
-import { importWelcomeCourse, openEmptyDashboard, openImport } from './fixtures/lacunaApp';
+import {
+  expectHome,
+  importWelcomeCourse,
+  openEmptyDashboard,
+  openImport,
+} from './fixtures/lacunaApp';
 
 test.use({ viewport: { width: 1280, height: 844 } });
 
 test('Today keeps class joining under Import at 1280px', async ({ page }) => {
   await openEmptyDashboard(page);
   await importWelcomeCourse(page, { restart: true });
-  await expect(page.getByRole('region', { name: 'Today, most urgent first' })).toBeVisible();
+  await expectHome(page);
   await expect(page.getByLabel(/^Today: \d+ reviews? due/)).toBeVisible();
   await openImport(page);
   const join = page.getByRole('button', { name: /Join a class Enter your teacher/ });

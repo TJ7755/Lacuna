@@ -21,7 +21,7 @@ for (const reducedMotion of ['no-preference', 'reduce'] as const) {
           questions.map((front) => [front, 'Swipe answer']),
         );
         await page.goto(`/#/course/${courseId}`);
-        await page.getByRole('button', { name: 'Study', exact: true }).click();
+        await page.getByRole('link', { name: 'Study', exact: true }).click();
         await chooseRecallPractice(page);
         await page.setViewportSize({ width, height: 900 });
         const front = page.locator('[data-study-face="front"]');

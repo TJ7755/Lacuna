@@ -1,6 +1,6 @@
 import { expect, test } from '@playwright/test';
 import type { CourseAssessment, Lesson } from '@lacuna/core/db/types';
-import { enterWithWelcomeCourse } from './fixtures/lacunaApp';
+import { enterWithWelcomeCourse, openCoursePage } from './fixtures/lacunaApp';
 import { readAll } from './fixtures/syncConvergence';
 
 for (const reducedMotion of ['no-preference', 'reduce'] as const) {
@@ -13,10 +13,7 @@ for (const reducedMotion of ['no-preference', 'reduce'] as const) {
       colorScheme: reducedMotion === 'reduce' ? 'dark' : 'light',
     });
     await enterWithWelcomeCourse(page);
-    await page
-      .getByRole('complementary')
-      .getByRole('link', { name: 'Welcome to Lacuna', exact: true })
-      .click();
+    await openCoursePage(page, 'Welcome to Lacuna');
     const original = (await readAll<CourseAssessment>(page, 'courseAssessments')).find(
       (entry) => entry.kind === 'final',
     )!;

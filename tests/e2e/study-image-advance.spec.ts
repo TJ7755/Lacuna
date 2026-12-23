@@ -269,9 +269,9 @@ test('measures original-sized JPEG and PNG card advances at 4x CPU slowdown', as
   const cdp = await page.context().newCDPSession(page);
   await cdp.send('Emulation.setCPUThrottlingRate', { rate: 4 });
   await page.goto('/#/course/heavy-course-0');
-  await page.getByRole('button', { name: 'Study', exact: true }).click();
+  await page.getByRole('link', { name: 'Study', exact: true }).click();
   await page
-    .getByRole('region', { name: 'Session preview' })
+    .getByRole('region', { name: 'Other ways to study' })
     .getByRole('button', { name: 'Start session' })
     .first()
     .click();

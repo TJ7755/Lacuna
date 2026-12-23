@@ -17,7 +17,6 @@ test('authors, persists and studies a card through the keyboard', async ({ page 
   await openEmptyDashboard(page);
   await createCourse(page, courseName);
 
-  await page.getByRole('button', { name: 'Edit mode' }).click();
   await expect(page.locator('[data-lesson-workspace-mode="edit"]')).toBeVisible();
   await page.getByRole('button', { name: 'New card', exact: true }).first().click();
 
@@ -35,9 +34,9 @@ test('authors, persists and studies a card through the keyboard', async ({ page 
 
   await page
     .getByRole('navigation', { name: 'Course sections' })
-    .getByRole('link', { name: 'Path', exact: true })
+    .getByRole('link', { name: 'Lessons', exact: true })
     .click();
-  await page.getByRole('button', { name: 'Study', exact: true }).click();
+  await page.getByRole('link', { name: 'Study', exact: true }).click();
   await chooseScheduledStudy(page);
 
   const studyCard = page.locator('[data-study-card-id]');
@@ -50,7 +49,7 @@ test('authors, persists and studies a card through the keyboard', async ({ page 
   await expect(
     studyCard.locator('[data-study-face="back"]').getByText(back, { exact: true }),
   ).toBeVisible();
-  const study = page.getByRole('main', { name: 'Study card' });
+  const study = page.getByRole('region', { name: 'Study card', exact: true });
   await expect(study.getByRole('button', { name: 'Yes', exact: true })).toBeVisible();
   await page.keyboard.press('Space');
   await expect(studyCard.locator('[data-study-face="front"]')).toBeVisible();
@@ -66,7 +65,7 @@ test('authors, persists and studies a card through the keyboard', async ({ page 
 
   await expect(
     page
-      .getByRole('main', { name: 'Study progress' })
+      .getByRole('region', { name: 'Study', exact: true })
       .getByRole('img', { name: 'Completed', exact: true }),
   ).toBeVisible();
   await expect(page.getByText(/^1 card reviewed/)).toHaveCount(0);

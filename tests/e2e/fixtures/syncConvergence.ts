@@ -13,7 +13,6 @@ export async function addCard(page: Page, courseId: string, front: string): Prom
 
 export async function addLessonCard(page: Page, courseId: string, front: string): Promise<void> {
   await page.goto(`/#/course/${courseId}`);
-  await page.getByRole('button', { name: 'Edit mode' }).click();
   await page
     .getByRole('list', { name: 'Course path' })
     .locator('[data-path-lesson]')
@@ -62,9 +61,9 @@ export async function reviewOnlyCard(
   answer: string,
 ): Promise<string> {
   await page.goto(`/#/course/${courseId}`);
-  await page.getByRole('button', { name: 'Study', exact: true }).click();
+  await page.getByRole('link', { name: 'Study', exact: true }).click();
   const routeChoice = page
-    .getByRole('region', { name: 'Session preview' })
+    .getByRole('region', { name: 'Other ways to study' })
     .getByRole('button', { name: 'Start session' });
   const continueButton = page.getByRole('button', { name: 'Continue', exact: true });
   const studyCard = page.locator('[data-study-card-id]');
@@ -78,7 +77,7 @@ export async function reviewOnlyCard(
   await completeRevealedIntroduction(page, answer);
   await expect(
     page
-      .getByRole('main', { name: 'Study progress' })
+      .getByRole('region', { name: 'Study', exact: true })
       .getByRole('img', { name: 'Completed', exact: true }),
   ).toBeVisible();
   await expect.poll(async () => (await readAll(page, 'reviewHistory')).length > 0).toBe(true);

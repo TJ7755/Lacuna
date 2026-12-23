@@ -18,8 +18,8 @@ test('Working study focuses the answer on entry and the next card', async ({ pag
   await scheme.fill('[1] substitution :: 2x = 10\n[1] answer :: equals :: 5');
   await page.getByRole('button', { name: 'Add card', exact: true }).click();
   await expect(page).not.toHaveURL(/\/cards\/new$/);
-  await page.getByRole('link', { name: 'Path', exact: true }).click();
-  await page.getByRole('button', { name: 'Study', exact: true }).click();
+  await page.getByRole('link', { name: 'Lessons', exact: true }).click();
+  await page.getByRole('link', { name: 'Study', exact: true }).click();
   await chooseScheduledStudy(page);
   const working = page.getByRole('textbox', { name: 'Your working', exact: true });
   await expect(working).toBeFocused();

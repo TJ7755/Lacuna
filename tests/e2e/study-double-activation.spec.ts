@@ -12,7 +12,6 @@ for (const scenario of [
     await enterFreshLacuna(page);
     await createCourse(page, 'Study activation');
     const lessonId = page.url().split('/').at(-1);
-    await page.getByRole('button', { name: 'Edit mode' }).click();
     await page.getByRole('button', { name: 'New card', exact: true }).first().click();
     await page
       .getByRole('textbox', { name: 'Front' })
@@ -39,12 +38,12 @@ for (const scenario of [
       await expect(answer).toContainText(
         scenario.junk ? 'Literal answer: not markup && NULL' : 'Recall answer',
       );
-      await expect(page.getByRole('main', { name: 'Session report' })).toBeHidden();
+      await expect(page.getByRole('region', { name: 'Study', exact: true })).toBeHidden();
       await expect(page.getByRole('button', { name: 'Undo last answer' })).toBeDisabled();
       const yes = page.getByRole('button', { name: 'Yes', exact: true });
       if (scenario.reduced) await yes.press('Enter');
       else await yes.click();
-      await expect(page.getByRole('heading', { name: 'Goal reached.' })).toBeVisible();
+      await expect(page.getByRole('heading', { name: 'Done for today' })).toBeVisible();
       if (pass === 1)
         await page.getByRole('button', { name: 'Keep studying', exact: true }).click();
     }

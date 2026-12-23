@@ -40,10 +40,10 @@ for (const answer of ['manual', 'automatic-advance', 'automatic-undo'] as const)
     );
     await page.reload();
     await page.goto(`/#/course/${courseId}`);
-    await page.getByRole('button', { name: 'Study', exact: true }).click();
+    await page.getByRole('link', { name: 'Study', exact: true }).click();
     await chooseScheduledStudy(page);
-    const report = page.getByRole('main', { name: 'Session report' });
-    const transition = page.getByRole('main', { name: 'Study progress' });
+    const report = page.getByRole('region', { name: 'Study', exact: true });
+    const transition = page.getByRole('region', { name: 'Study', exact: true });
     await page.emulateMedia({ reducedMotion: 'no-preference' });
     if (answer === 'manual') {
       await page.getByRole('button', { name: 'Show answer', exact: true }).last().click();
@@ -51,7 +51,7 @@ for (const answer of ['manual', 'automatic-advance', 'automatic-undo'] as const)
     } else {
       await page.getByRole('textbox', { name: 'Your answer' }).fill('Crimson');
       await page.getByRole('button', { name: 'Check answer', exact: true }).click();
-      const studyCard = page.getByRole('main', { name: 'Study card' });
+      const studyCard = page.getByRole('region', { name: 'Study card', exact: true });
       const undo = page
         .getByLabel('Notifications')
         .getByRole('button', { name: 'Undo', exact: true });

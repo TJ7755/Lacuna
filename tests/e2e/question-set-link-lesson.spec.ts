@@ -8,14 +8,13 @@ test('links a path question set to the chosen lesson and retains it after reload
   await page.emulateMedia({ reducedMotion: 'reduce', colorScheme: 'light' });
   await enterFreshLacuna(page);
   const courseUrl = await createCourse(page, 'History', false);
-  await page.getByRole('button', { name: 'Edit mode', exact: true }).click();
   for (const name of ['League of Nations', 'Hitler’s foreign policy']) {
     await page.getByRole('button', { name: 'Add', exact: true }).click();
     await page.getByRole('menuitem', { name: 'Lesson', exact: true }).click();
     await page.getByRole('textbox', { name: 'Lesson name' }).fill(name);
     await page.getByRole('button', { name: 'Create lesson' }).click();
     await expect(page).toHaveURL(/\/lesson\//);
-    await page.getByRole('link', { name: 'Path', exact: true }).click();
+    await page.getByRole('link', { name: 'Lessons', exact: true }).click();
   }
   await page.goto(`${courseUrl}/questions`);
   await page.getByRole('button', { name: 'New question set', exact: true }).click();

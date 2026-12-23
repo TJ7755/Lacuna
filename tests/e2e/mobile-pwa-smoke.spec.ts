@@ -1,5 +1,5 @@
 import { expect, test, type Page } from '@playwright/test';
-import { chooseScheduledStudy, enterWithWelcomeCourse } from './fixtures/lacunaApp';
+import { chooseScheduledStudy, enterWithWelcomeCourse, openCoursePage } from './fixtures/lacunaApp';
 
 async function createMobileCourse(page: Page, courseName: string) {
   await page.locator('main').getByRole('button', { name: 'New course' }).click();
@@ -15,7 +15,6 @@ async function createMobileCourse(page: Page, courseName: string) {
 }
 
 async function addCard(page: Page, front: string, back: string) {
-  await page.getByRole('button', { name: 'Edit mode' }).click();
   await page.getByRole('button', { name: 'New card', exact: true }).first().click();
   await page.getByRole('textbox', { name: 'Front' }).fill(front);
   await page.getByRole('textbox', { name: 'Back' }).fill(back);
@@ -35,16 +34,13 @@ async function waitForServiceWorkerControl(page: Page) {
 
 test('opens course navigation and returns to the dashboard', async ({ page }) => {
   await enterWithWelcomeCourse(page);
-  await page
-    .getByRole('region', { name: 'Today, most urgent first' })
-    .getByRole('button', { name: 'Welcome to Lacuna', exact: true })
-    .click();
+  await openCoursePage(page, 'Welcome to Lacuna');
   const sections = page.getByRole('navigation', { name: 'Course sections' });
   await sections.getByRole('link', { name: 'Cards' }).click();
   await expect(page.locator('main:has([data-route-content$="/cards"])')).toBeVisible();
   await page.getByRole('button', { name: 'Open navigation' }).click();
   await page.getByRole('link', { name: 'Today', exact: true }).click();
-  await expect(page.getByRole('heading', { name: 'Today' })).toBeVisible();
+  await expect(page.getByRole('heading', { name: 'Today', exact: true })).toBeVisible();
 });
 
 test('studies a card with touch controls', async ({ page }) => {
@@ -53,9 +49,9 @@ test('studies a card with touch controls', async ({ page }) => {
   await addCard(page, 'Mobile study front', 'Mobile study back');
   await page
     .getByRole('navigation', { name: 'Course sections' })
-    .getByRole('link', { name: 'Path', exact: true })
+    .getByRole('link', { name: 'Lessons', exact: true })
     .click();
-  await page.getByRole('button', { name: 'Study', exact: true }).click();
+  await page.getByRole('link', { name: 'Study', exact: true }).click();
   await chooseScheduledStudy(page);
   await expect(
     page.locator('[data-study-face="front"]').getByText('Mobile study front'),
@@ -70,7 +66,7 @@ test('studies a card with touch controls', async ({ page }) => {
   await page.getByRole('button', { name: 'Yes', exact: true }).tap();
   await expect(
     page
-      .getByRole('main', { name: 'Study progress' })
+      .getByRole('region', { name: 'Study', exact: true })
       .getByRole('img', { name: 'Completed', exact: true }),
   ).toBeVisible();
 });

@@ -21,7 +21,7 @@ async function expectContainedTitle(page: Page, name: string, lesson: string) {
   expect(bounds.height).toBeLessThanOrEqual(bounds.lineHeight * 3 + 1);
   expect(bounds.right).toBeLessThanOrEqual(bounds.viewportWidth);
   await expect(page.getByRole('button', { name: lesson, exact: true })).toBeInViewport();
-  await expect(page.getByRole('button', { name: 'Study', exact: true })).toBeInViewport();
+  await expect(page.getByRole('link', { name: 'Study', exact: true })).toBeInViewport();
 }
 
 for (const width of [1280, 640]) {
@@ -38,7 +38,6 @@ for (const width of [1280, 640]) {
     await page.screenshot({ path: testInfo.outputPath('saved-wrapping-title.png') });
     await expectContainedTitle(page, wrappingName, 'Lesson 1');
 
-    await page.getByRole('button', { name: 'Edit mode', exact: true }).click();
     const rename = page.getByRole('button', { name: 'Rename course', exact: true });
     await rename.focus();
     await rename.press('Enter');

@@ -42,13 +42,13 @@ for (const gradingMode of ['silent', 'manual'] as const) {
       ).KeyboardStudyFixture.seed(),
     );
     await page.goto(`/#/course/${courseId}`);
-    await page.getByRole('button', { name: 'Study', exact: true }).click();
+    await page.getByRole('link', { name: 'Study', exact: true }).click();
     await chooseScheduledStudy(page);
 
     await expect(page.getByRole('button', { name: 'Continue', exact: true })).toBeFocused();
     await page.keyboard.press('Enter');
 
-    const study = page.getByRole('main', { name: 'Study card' });
+    const study = page.getByRole('region', { name: 'Study card', exact: true });
     await expect(study.getByRole('radio')).toHaveCount(2);
     await expect(study.getByRole('radio').first()).toBeFocused();
     await study.getByRole('radio', { name: 'Xylem', exact: true }).press('Space');
@@ -69,7 +69,7 @@ for (const gradingMode of ['silent', 'manual'] as const) {
     await page.keyboard.press('Enter');
 
     await continueStudyReportByKeyboard(page);
-    const finished = page.getByRole('main', { name: 'Study progress' });
+    const finished = page.getByRole('region', { name: 'Study', exact: true });
     await expect(finished.getByRole('button', { name: /^Continue/ })).toBeFocused();
     await page.keyboard.press('Enter');
     await expect(finished).toBeHidden();

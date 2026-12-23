@@ -49,10 +49,10 @@ test('cold Study acknowledges input and Escape cancels before the chunk arrives'
     await expect(study).not.toHaveAttribute('aria-busy');
     release();
     await page.waitForTimeout(900);
-    await expect(page.getByRole('region', { name: 'Session preview' })).toBeHidden();
+    await expect(page.getByRole('region', { name: 'Other ways to study' })).toBeHidden();
     await expect(study).toBeFocused();
     await study.press('Enter');
-    await expect(page.getByRole('region', { name: 'Session preview' })).toBeVisible();
+    await expect(page.getByRole('region', { name: 'Other ways to study' })).toBeVisible();
     if (evidence) await page.screenshot({ path: `${evidence}/today-session-preview-1470.png` });
     await page.keyboard.press('Escape');
   } finally {
@@ -81,7 +81,7 @@ test('warm Study opens its preview without a loading state', async ({ page }) =>
     }).observe(document.body, { subtree: true, attributes: true, childList: true });
   });
   await page.getByRole('button', { name: 'Study Welcome to Lacuna' }).click();
-  await expect(page.getByRole('region', { name: 'Session preview' })).toBeVisible();
+  await expect(page.getByRole('region', { name: 'Other ways to study' })).toBeVisible();
   expect(
     await page.evaluate(() => (window as typeof window & { studyPending?: boolean }).studyPending),
   ).toBe(false);
@@ -103,7 +103,7 @@ test('Study fills the viewport through resize and Escape cancels its pending des
     await importWelcomeCourse(page);
     await page.getByRole('button', { name: 'Study Welcome to Lacuna' }).click();
     await page
-      .getByRole('region', { name: 'Session preview' })
+      .getByRole('region', { name: 'Other ways to study' })
       .getByRole('button', { name: 'Start session', exact: true })
       .first()
       .click();

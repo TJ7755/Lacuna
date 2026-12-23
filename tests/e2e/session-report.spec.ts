@@ -7,7 +7,6 @@ test('shows a clear completed Simple Learn report on desktop and mobile', async 
   await page.emulateMedia({ reducedMotion: 'reduce' });
   await enterFreshLacuna(page);
   await createCourse(page, 'Session report');
-  await page.getByRole('button', { name: 'Edit mode' }).click();
   await page.getByRole('button', { name: 'New card', exact: true }).first().click();
   await page.getByRole('textbox', { name: 'Front' }).fill('What is active recall?');
   await page.getByRole('textbox', { name: 'Back' }).fill('Retrieving information from memory.');
@@ -15,9 +14,9 @@ test('shows a clear completed Simple Learn report on desktop and mobile', async 
   await expect(page).not.toHaveURL(/\/cards\/new$/);
   await page
     .getByRole('navigation', { name: 'Course sections' })
-    .getByRole('link', { name: 'Path', exact: true })
+    .getByRole('link', { name: 'Lessons', exact: true })
     .click();
-  await page.getByRole('button', { name: 'Study', exact: true }).click();
+  await page.getByRole('link', { name: 'Study', exact: true }).click();
   await page.getByRole('button', { name: 'Other ways', exact: true }).click();
   await page.getByText('Practise until all correct', { exact: true }).click();
   await page.getByRole('button', { name: 'Start practising' }).click();
@@ -26,7 +25,7 @@ test('shows a clear completed Simple Learn report on desktop and mobile', async 
     .last()
     .click();
   await page.getByRole('button', { name: 'Yes', exact: true }).click();
-  await expect(page.getByRole('heading', { name: 'Goal reached.' })).toBeVisible();
+  await expect(page.getByRole('heading', { name: 'Done for today' })).toBeVisible();
   // The details stay mounted but folded to zero height, inert and hidden from assistive technology.
   const details = page.getByRole('button', { name: 'Session details' });
   const panel = page.locator(`[id="${await details.getAttribute('aria-controls')}"]`);
@@ -75,5 +74,5 @@ test('shows a clear completed Simple Learn report on desktop and mobile', async 
     });
   }
   await page.getByRole('button', { name: 'Done', exact: true }).click();
-  await expect(page.getByRole('heading', { name: 'Goal reached.' })).toBeHidden();
+  await expect(page.getByRole('heading', { name: 'Done for today' })).toBeHidden();
 });

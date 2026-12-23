@@ -50,7 +50,7 @@ test('opens a course with an assessment and keeps forecasts available without wo
   });
   await page.goto('/#/course/heavy-course-0');
   await expect(page.getByRole('heading', { name: 'Heavy course 0', exact: true })).toBeVisible();
-  await expect(page.getByRole('button', { name: 'Study', exact: true })).toBeVisible();
+  await expect(page.getByRole('link', { name: 'Study', exact: true })).toBeVisible();
   await expect(page.getByRole('heading', { name: 'Lessons', exact: true })).toBeVisible();
   await expect(
     page.getByRole('region', { name: 'Assessments' }).getByText('Final exam'),

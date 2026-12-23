@@ -50,8 +50,8 @@ for (const kind of ['Numeric', 'Working']) {
       .getByRole('textbox', { name: fieldName, exact: true })
       .fill(kind === 'Numeric' ? '4' : '[1] answer :: equals :: 4');
     await page.getByRole('button', { name: 'Add card', exact: true }).click();
-    await page.getByRole('link', { name: 'Path', exact: true }).click();
-    await page.getByRole('button', { name: 'Study', exact: true }).click();
+    await page.getByRole('link', { name: 'Lessons', exact: true }).click();
+    await page.getByRole('link', { name: 'Study', exact: true }).click();
     await chooseScheduledStudy(page);
     const card = page.locator('[data-study-card-id]');
     const id = await card.getAttribute('data-study-card-id');

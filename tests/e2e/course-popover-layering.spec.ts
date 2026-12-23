@@ -1,5 +1,5 @@
 import { expect, test } from '@playwright/test';
-import { enterWithWelcomeCourse } from './fixtures/lacunaApp';
+import { enterWithWelcomeCourse, openCoursePage } from './fixtures/lacunaApp';
 
 for (const width of [390, 1440]) {
   test(`Study keeps alternatives inside one usable surface at ${width}px`, async ({
@@ -8,14 +8,11 @@ for (const width of [390, 1440]) {
     await page.setViewportSize({ width, height: 900 });
     await page.emulateMedia({ reducedMotion: 'reduce' });
     await enterWithWelcomeCourse(page);
-    await page
-      .getByRole('region', { name: 'Today, most urgent first' })
-      .getByRole('button', { name: 'Welcome to Lacuna', exact: true })
-      .click();
-    const study = page.getByRole('button', { name: 'Study', exact: true });
+    await openCoursePage(page, 'Welcome to Lacuna');
+    const study = page.getByRole('link', { name: 'Study', exact: true });
     await expect(study).toHaveCount(1);
     await study.click();
-    const preview = page.getByRole('region', { name: 'Session preview' });
+    const preview = page.getByRole('region', { name: 'Other ways to study' });
     await expect(preview).toHaveCount(1);
     await expect(
       preview.getByRole('list', { name: "Today's session" }).getByRole('listitem'),

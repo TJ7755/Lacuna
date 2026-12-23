@@ -1,6 +1,6 @@
 import { expect, test, type Page } from '@playwright/test';
 import { fileURLToPath } from 'node:url';
-import { enterWithWelcomeCourse } from './fixtures/lacunaApp';
+import { enterWithWelcomeCourse, openCoursePage } from './fixtures/lacunaApp';
 
 // Regressions for #443: narrow, Larger-text diagram authoring keeps its dock inside the
 // page frame, its focused fields clear of fixed chrome, and focus after deleting a region.
@@ -12,10 +12,7 @@ async function openNewOcclusion(page: Page, width: number) {
     localStorage.setItem('lacuna-font-scale-user-set', '1');
   });
   await enterWithWelcomeCourse(page);
-  await page
-    .getByRole('region', { name: 'Today, most urgent first' })
-    .getByRole('button', { name: 'Welcome to Lacuna', exact: true })
-    .click();
+  await openCoursePage(page, 'Welcome to Lacuna');
   await expect(page).toHaveURL(/#\/course\/[^/]+$/);
   await page.goto(`${page.url()}/cards`);
   await page.getByRole('button', { name: 'New card', exact: true }).click();

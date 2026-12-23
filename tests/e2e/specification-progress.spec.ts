@@ -4,7 +4,7 @@ import {
   paperSpecification,
   paperSpecificationReference,
 } from '../../apps/web/src/specifications/paperFixture.testFixtures';
-import { enterFreshLacuna, openImport } from './fixtures/lacunaApp';
+import { acceptSharedCourse, enterFreshLacuna, openImport } from './fixtures/lacunaApp';
 import { readAll } from './fixtures/syncConvergence';
 
 async function importScience(page: Page) {
@@ -75,10 +75,7 @@ async function importScience(page: Page) {
       }),
     ),
   });
-  await expect(page.getByRole('heading', { name: 'Ready to import' })).toBeVisible();
-  await page.getByRole('radio', { name: /Exam date/ }).press('Space');
-  await page.getByRole('button', { name: 'Add to my courses' }).click();
-  await expect(page.getByRole('heading', { name: 'Ready to import' })).toBeHidden();
+  await acceptSharedCourse(page, { exam: true });
   const course = (await readAll<CourseRecord>(page, 'courses')).find(
     (row) => row.name === 'Supplied science',
   )!;

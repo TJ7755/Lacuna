@@ -5,7 +5,7 @@ import {
   paperSpecification,
   paperSpecificationReference,
 } from '../../apps/web/src/specifications/paperFixture.testFixtures';
-import { enterFreshLacuna, openImport } from './fixtures/lacunaApp';
+import { acceptSharedCourse, enterFreshLacuna, openImport } from './fixtures/lacunaApp';
 import { readAll } from './fixtures/syncConvergence';
 
 test.use({ timezoneId: 'Europe/London' });
@@ -109,10 +109,7 @@ async function importPaperCourse(page: Page) {
       }),
     ),
   });
-  await expect(page.getByRole('heading', { name: 'Ready to import' })).toBeVisible();
-  await page.getByRole('radio', { name: /Exam date/ }).press('Space');
-  await page.getByRole('button', { name: 'Add to my courses' }).click();
-  await expect(page.getByRole('heading', { name: 'Ready to import' })).toBeHidden();
+  await acceptSharedCourse(page, { exam: true });
   const courses = await readAll<CourseRecord>(page, 'courses');
   const course = courses.find((entry) => entry.name === COURSE);
   expect(course).toBeDefined();
@@ -258,8 +255,8 @@ test(`sets paper dates and preserves scoped learner evidence at ${width}px`, asy
   await capture(page, testInfo, `paper-coverage-details-${width}`);
   await details.getByRole('button', { name: 'Done', exact: true }).click();
   await expect(details).toHaveCount(0);
-  await page.getByRole('button', { name: 'Study', exact: true }).click();
-  const preview = page.getByRole('region', { name: 'Session preview' });
+  await page.getByRole('link', { name: 'Study', exact: true }).click();
+  const preview = page.getByRole('region', { name: 'Other ways to study' });
   await preview.getByRole('button', { name: 'Other ways', exact: true }).click();
   await preview.getByRole('button', { name: 'Revise for 1: First paper', exact: true }).click();
   await expect(preview).toBeHidden();

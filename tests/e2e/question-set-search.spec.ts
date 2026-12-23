@@ -56,7 +56,6 @@ test(`finds prompt wording and replaces a saved path activity at ${width}px`, as
   await librarySearch.fill('selective permeability');
   await expect(page.getByRole('heading', { name: 'Cell practice', exact: true })).toBeVisible();
   await page.goto(`/#${coursePath}`);
-  await page.getByRole('button', { name: 'Edit mode', exact: true }).click();
   for (const action of ['Cancel', 'Escape', 'backdrop']) {
     await page.getByRole('button', { name: 'Add', exact: true }).click();
     await page.getByRole('menuitem', { name: 'Practice questions', exact: true }).click();

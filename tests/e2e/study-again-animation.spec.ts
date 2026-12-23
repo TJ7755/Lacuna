@@ -9,7 +9,6 @@ for (const reducedMotion of ['no-preference', 'reduce'] as const) {
     await page.emulateMedia({ reducedMotion });
     await enterFreshLacuna(page);
     await createCourse(page, 'Again animation');
-    await page.getByRole('button', { name: 'Edit mode' }).click();
     await page.getByRole('button', { name: 'New card', exact: true }).first().click();
     await page.getByRole('textbox', { name: 'Front' }).fill('Which organ produces bile?');
     await page.getByRole('textbox', { name: 'Back' }).fill('The liver.');
@@ -19,9 +18,9 @@ for (const reducedMotion of ['no-preference', 'reduce'] as const) {
     await page.reload();
     await page
       .getByRole('navigation', { name: 'Course sections' })
-      .getByRole('link', { name: 'Path', exact: true })
+      .getByRole('link', { name: 'Lessons', exact: true })
       .click();
-    await page.getByRole('button', { name: 'Study', exact: true }).click();
+    await page.getByRole('link', { name: 'Study', exact: true }).click();
     await chooseRecallPractice(page);
     const reveal = page.getByRole('button', { name: 'Show answer', exact: true }).last();
     await expect(reveal).toBeVisible();

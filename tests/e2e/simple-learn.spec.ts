@@ -10,9 +10,9 @@ for (const width of [1280, 390]) {
     await createCourse(page, 'Anytime revision');
     await addLessonNote(page, 'Overview');
     await page.setViewportSize({ width, height: 844 });
-    await page.getByRole('link', { name: 'Path', exact: true }).click();
-    await page.getByRole('button', { name: 'Study', exact: true }).click();
-    const preview = page.getByRole('region', { name: 'Session preview' });
+    await page.getByRole('link', { name: 'Lessons', exact: true }).click();
+    await page.getByRole('link', { name: 'Study', exact: true }).click();
+    const preview = page.getByRole('region', { name: 'Other ways to study' });
     await expect(preview).toBeVisible();
     await expect(preview.getByText('Practise until all correct')).toBeHidden();
     await preview.getByRole('button', { name: 'Other ways', exact: true }).click();

@@ -47,7 +47,6 @@ test('plays stored audio while authoring and studying in the production build', 
 
   await enterFreshLacuna(page);
   await createCourse(page, 'Audio playback');
-  await page.getByRole('button', { name: 'Edit mode', exact: true }).click();
   await page.getByRole('button', { name: 'New card', exact: true }).first().click();
   await page.getByRole('button', { name: 'More card types', exact: true }).click();
   await page.getByRole('button', { name: 'Audio', exact: true }).click();
@@ -70,9 +69,9 @@ test('plays stored audio while authoring and studying in the production build', 
   await page.reload();
   await page
     .getByRole('navigation', { name: 'Course sections' })
-    .getByRole('link', { name: 'Path', exact: true })
+    .getByRole('link', { name: 'Lessons', exact: true })
     .click();
-  await page.getByRole('button', { name: 'Study', exact: true }).click();
+  await page.getByRole('link', { name: 'Study', exact: true }).click();
   await chooseScheduledStudy(page);
 
   // Poll the whole study surface so a failure shows what was rendered instead.

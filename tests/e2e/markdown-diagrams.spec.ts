@@ -7,7 +7,6 @@ test('renders Mermaid notes with ELK layout fallback, safe errors and theme upda
   await enterWithWelcomeCourse(page);
   await page.getByRole('button', { name: 'Expand Welcome to Lacuna' }).click();
   await page.getByRole('link', { name: 'Core concepts & rendering' }).click();
-  await page.getByRole('button', { name: 'Edit mode' }).click();
   await expect(page.locator('[data-lesson-workspace-mode="edit"]')).toBeVisible();
   await page.getByRole('button', { name: 'Add note' }).click();
   await page.getByPlaceholder('Note title').fill('Revision diagram');

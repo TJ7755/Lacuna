@@ -12,7 +12,7 @@ async function startStudy(page: Page) {
     ['Glide one', 'Glide two', 'Glide three'].map((front) => [front, 'Glide answer']),
   );
   await page.goto(`/#/course/${courseId}`);
-  await page.getByRole('button', { name: 'Study', exact: true }).click();
+  await page.getByRole('link', { name: 'Study', exact: true }).click();
   await chooseRecallPractice(page);
   await page.setViewportSize({ width: 390, height: 900 });
   await reveal(page);

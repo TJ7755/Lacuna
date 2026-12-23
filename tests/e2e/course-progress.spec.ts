@@ -1,16 +1,13 @@
 import { expect, test, type Locator, type Page, type TestInfo } from '@playwright/test';
 import type { Lesson } from '@lacuna/core/db/types';
-import { enterWithWelcomeCourse } from './fixtures/lacunaApp';
+import { enterWithWelcomeCourse, openCoursePage } from './fixtures/lacunaApp';
 import { readAll } from './fixtures/syncConvergence';
 
 const DAY_MS = 86_400_000;
 
 async function openCourseProgress(page: Page) {
   await enterWithWelcomeCourse(page);
-  await page
-    .getByRole('region', { name: 'Today, most urgent first' })
-    .getByRole('button', { name: 'Welcome to Lacuna', exact: true })
-    .click();
+  await openCoursePage(page, 'Welcome to Lacuna');
   await expect(page).toHaveURL(/#\/course\/[^/]+$/);
   const courseId = new URL(page.url()).hash.split('/')[2];
   const [first] = (await readAll<Lesson>(page, 'lessons'))

@@ -124,7 +124,7 @@ test('a new learner corrects setup and opens their first course directly', async
     window.location.hash = '#/welcome';
   });
   await page.getByRole('link', { name: 'Start revising', exact: true }).first().click();
-  await expect(page.getByRole('heading', { name: 'Today' })).toBeVisible();
+  await expect(page.getByRole('heading', { name: 'Today', exact: true })).toBeVisible();
 });
 
 test('a learner can decline AI marking and open their first imported course', async ({

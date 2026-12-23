@@ -1,5 +1,5 @@
 import { expect, test, type Locator, type Page } from '@playwright/test';
-import { enterWithWelcomeCourse } from './fixtures/lacunaApp';
+import { enterWithWelcomeCourse, expectHome } from './fixtures/lacunaApp';
 
 async function expectLabelContained(trigger: Locator) {
   await expect
@@ -57,7 +57,7 @@ for (const reducedMotion of ['reduce', 'no-preference'] as const) {
     await page.setViewportSize({ width: 1280, height: 844 });
     await page.emulateMedia({ reducedMotion });
     await enterWithWelcomeCourse(page);
-    await expect(page.getByRole('region', { name: 'Today, most urgent first' })).toBeVisible();
+    await expectHome(page);
     const main = page.locator('main');
     const create = main.getByRole('button', { name: 'New course', exact: true });
     const importing = main.getByRole('button', { name: 'Import', exact: true });

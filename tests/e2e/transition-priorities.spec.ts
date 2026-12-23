@@ -27,7 +27,7 @@ test('A completed lesson and its priority topics keep their full names and exact
     (window as unknown as { TransitionFixture: { seed: typeof seed } }).TransitionFixture.seed(),
   );
   await page.goto(`/#/course/${fixture.courseId}`);
-  await page.getByRole('button', { name: 'Study', exact: true }).click();
+  await page.getByRole('link', { name: 'Study', exact: true }).click();
   await chooseScheduledStudy(page);
   const continueNotes = page.getByRole('button', { name: 'Continue', exact: true });
   const card = page.locator('[data-study-card-id]:not([inert])');
@@ -35,7 +35,7 @@ test('A completed lesson and its priority topics keep their full names and exact
   if (await continueNotes.isVisible()) await continueNotes.click();
   await expect(card).toBeVisible();
   await completeRevealedIntroduction(page, 'Xylem');
-  const transition = page.getByRole('main', { name: 'Study progress', exact: true });
+  const transition = page.getByRole('region', { name: 'Study', exact: true });
   await expect(transition).toBeVisible();
   const completed = transition.getByText(fixture.completedName, { exact: true });
   await expect(completed).toBeVisible();

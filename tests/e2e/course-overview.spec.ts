@@ -1,5 +1,10 @@
 import { expect, test } from '@playwright/test';
-import { createCourse, enterWithWelcomeCourse, openEmptyDashboard } from './fixtures/lacunaApp';
+import {
+  createCourse,
+  enterWithWelcomeCourse,
+  openCoursePage,
+  openEmptyDashboard,
+} from './fixtures/lacunaApp';
 
 test.use({ serviceWorkers: 'block' });
 
@@ -12,17 +17,14 @@ for (const single of [true, false]) {
       await createCourse(page, 'Biology', false);
     } else {
       await enterWithWelcomeCourse(page);
-      await page
-        .getByRole('region', { name: 'Today, most urgent first' })
-        .getByRole('button', { name: 'Welcome to Lacuna', exact: true })
-        .click();
+      await openCoursePage(page, 'Welcome to Lacuna');
     }
     await expect(page.getByRole('list', { name: 'Course path' })).toBeVisible();
     const courseUrl = page.url();
     await page.reload();
     await expect(page.getByRole('list', { name: 'Course path' })).toBeVisible();
     await page.keyboard.press('s');
-    await expect(page.getByRole('region', { name: 'Session preview' })).toBeVisible();
+    await expect(page.getByRole('region', { name: 'Other ways to study' })).toBeVisible();
     await page.keyboard.press('Escape');
     const lessonName = single ? 'Lesson 1' : 'Scheduling philosophy';
     const lesson = page.getByRole('button', { name: lessonName, exact: true });
@@ -39,8 +41,7 @@ for (const single of [true, false]) {
     await expect(page.getByRole('list', { name: 'Course path' })).toBeVisible();
     await page.goForward();
     await expect(page.locator('[data-lesson-workspace-mode]')).toBeVisible();
-    await page.getByRole('link', { name: 'Path', exact: true }).click();
-    await page.getByRole('button', { name: 'Edit mode' }).click();
+    await page.getByRole('link', { name: 'Lessons', exact: true }).click();
     const add = page.getByRole('button', { name: 'Add', exact: true });
     await add.click();
     await page.getByRole('menuitem', { name: 'Lesson', exact: true }).click();
@@ -50,7 +51,7 @@ for (const single of [true, false]) {
     await expect(
       page.getByRole('heading', { name: 'Course overview regression', exact: true }),
     ).toBeVisible();
-    await page.getByRole('link', { name: 'Path', exact: true }).click();
+    await page.getByRole('link', { name: 'Lessons', exact: true }).click();
     await expect(page).toHaveURL(courseUrl);
     await expect(
       page.getByRole('button', { name: 'Course overview regression', exact: true }),
@@ -63,11 +64,7 @@ test('practice editing keeps an unobstructed 44px touch target with a long name'
 }) => {
   await page.setViewportSize({ width: 390, height: 800 });
   await enterWithWelcomeCourse(page);
-  await page
-    .getByRole('region', { name: 'Today, most urgent first' })
-    .getByRole('button', { name: 'Welcome to Lacuna', exact: true })
-    .click();
-  await page.getByRole('button', { name: 'Edit mode' }).click();
+  await openCoursePage(page, 'Welcome to Lacuna');
   await page.getByRole('button', { name: 'Add', exact: true }).click();
   await page.getByRole('menuitem', { name: 'Card practice', exact: true }).click();
   const name = 'Practice with a long name covering several lines';
@@ -169,10 +166,10 @@ test.describe('ready-first course navigation', () => {
           window as typeof window & { arrivalFrames: { content: number[] | null }[] }
         ).arrivalFrames.some(({ content }) => content && content.every((v) => v === 1)),
       );
-      const study = page.getByRole('button', { name: 'Study', exact: true });
+      const study = page.getByRole('link', { name: 'Study', exact: true });
       await study.focus();
       await study.press('Enter');
-      await expect(page.getByRole('region', { name: 'Session preview' })).toBeVisible();
+      await expect(page.getByRole('region', { name: 'Other ways to study' })).toBeVisible();
       await page.keyboard.press('Escape');
       await page.emulateMedia({ reducedMotion: 'reduce' });
       const preferenceStart = await page.evaluate(
@@ -241,7 +238,7 @@ test('Exit cancels a covered study launch without a late arrival', async ({ page
     .click();
   await expect(page.getByRole('list', { name: 'Course path' })).toBeVisible();
   const sourceUrl = page.url();
-  await page.getByRole('button', { name: 'Study', exact: true }).click();
+  await page.getByRole('link', { name: 'Study', exact: true }).click();
   await page.getByRole('button', { name: 'Start session', exact: true }).click();
   try {
     await requestStarted;
@@ -263,5 +260,5 @@ test('Exit cancels a covered study launch without a late arrival', async ({ page
   );
   await expect(page).toHaveURL(sourceUrl);
   await expect(page.getByRole('heading', { name: 'Welcome to Lacuna', exact: true })).toBeVisible();
-  await expect(page.getByRole('button', { name: 'Study', exact: true })).toBeFocused();
+  await expect(page.getByRole('link', { name: 'Study', exact: true })).toBeFocused();
 });

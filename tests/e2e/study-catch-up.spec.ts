@@ -115,14 +115,14 @@ test('desktop Study starts at the current lesson and catch-up does not bypass in
   await page.goto(courseUrl);
   await page.reload();
 
-  const study = page.getByRole('button', { name: 'Study', exact: true });
-  const preview = page.getByRole('region', { name: 'Session preview', exact: true });
+  const study = page.getByRole('link', { name: 'Study', exact: true });
+  const preview = page.getByRole('region', { name: 'Other ways to study', exact: true });
   await study.click();
   await expect(preview.getByText(current.name, { exact: true })).toBeVisible();
   await preview.getByRole('button', { name: 'Start session', exact: true }).click();
   await expect(page.getByRole('heading', { name: current.name, exact: true })).toBeVisible();
   await page.getByRole('button', { name: 'Continue', exact: true }).click();
-  const handoff = page.getByRole('main', { name: 'Study progress', exact: true });
+  const handoff = page.getByRole('region', { name: 'Study', exact: true });
   await expect(handoff.getByRole('heading', { name: 'Card practice', exact: true })).toBeVisible();
   await handoff.getByRole('button', { name: 'Finish for now', exact: true }).click();
   await expect(page).toHaveURL(courseUrl);

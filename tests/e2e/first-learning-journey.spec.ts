@@ -70,7 +70,7 @@ for (const { height, scale, reducedMotion, colorScheme } of [
     await expect(page.getByRole('heading', { name: 'Lesson 1', exact: true })).toBeVisible();
     await page.goto('/#/');
     await page.getByRole('button', { name: 'Study Biology', exact: true }).click();
-    const preview = page.getByRole('region', { name: 'Session preview' });
+    const preview = page.getByRole('region', { name: 'Other ways to study' });
     await expect(preview.getByRole('button', { name: 'Start session', exact: true })).toBeVisible();
     await preview.getByRole('button', { name: 'Start session', exact: true }).click();
     await expect(

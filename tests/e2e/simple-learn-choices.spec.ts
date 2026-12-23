@@ -206,7 +206,7 @@ for (const verdict of ['No', 'Yes'] as const) {
       await expect.poll(async () => (await readReviews(page)).length).toBe(2);
     }
     expect((await readReviews(page)).filter(({ grade }) => grade > 1)).toHaveLength(1);
-    await expect(page.getByRole('main', { name: 'Session report' })).toBeVisible();
+    await expect(page.getByRole('region', { name: 'Study', exact: true })).toBeVisible();
     await expect(view.typing).toHaveCount(0);
   });
 }
@@ -232,7 +232,7 @@ test('offers rendered maths choices before Jev rankings arrive', async ({ page }
   });
   try {
     await page.goto(`/#/lesson/${lessonId}/learn`);
-    const main = page.getByRole('main', { name: 'Study card' });
+    const main = page.getByRole('region', { name: 'Study card', exact: true });
     await expect(main.getByRole('radio')).toHaveCount(3);
     await expect(main.locator('[data-study-choices] .katex')).toHaveCount(3);
     await expect.poll(() => requests).toBe(1);
@@ -267,7 +267,7 @@ async function enableJev(page: Page) {
 }
 
 function study(page: Page) {
-  const main = page.getByRole('main', { name: 'Study card' });
+  const main = page.getByRole('region', { name: 'Study card', exact: true });
   const activeCard = main.locator('[data-study-card-id]:not([inert])');
   return {
     main,

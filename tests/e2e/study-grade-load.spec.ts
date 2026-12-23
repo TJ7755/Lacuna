@@ -67,7 +67,7 @@ for (const gesture of [false, true]) {
         };
       });
       await page.goto('/#/course/heavy-course-0');
-      await page.getByRole('button', { name: 'Study', exact: true }).click();
+      await page.getByRole('link', { name: 'Study', exact: true }).click();
       if (firstLesson) await chooseRecallPractice(page, 'Heavy lesson 0');
       else await chooseScheduledStudy(page);
       await expect(page.locator('[data-study-face="front"]')).toBeVisible();
@@ -256,9 +256,9 @@ test('rapid keyboard grades avoid a blank study area and background course hydra
     };
   });
   await page.goto('/#/course/heavy-course-0');
-  await page.getByRole('button', { name: 'Study', exact: true }).click();
+  await page.getByRole('link', { name: 'Study', exact: true }).click();
   await page
-    .getByRole('region', { name: 'Session preview' })
+    .getByRole('region', { name: 'Other ways to study' })
     .getByRole('button', { name: 'Start session' })
     .first()
     .click();

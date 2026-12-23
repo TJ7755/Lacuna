@@ -1,5 +1,5 @@
 import { expect, test, type Page } from '@playwright/test';
-import { enterWithWelcomeCourse } from './fixtures/lacunaApp';
+import { enterWithWelcomeCourse, openCoursePage } from './fixtures/lacunaApp';
 
 const COURSE_SECTIONS = [
   { label: 'Path', heading: 'Welcome to Lacuna' },
@@ -41,10 +41,7 @@ test('workspace mode is shared by every course section', async ({ page }) => {
 
 async function openSeededCourse(page: Page): Promise<void> {
   await enterWithWelcomeCourse(page);
-  await page
-    .getByRole('region', { name: 'Today, most urgent first' })
-    .getByRole('button', { name: 'Welcome to Lacuna', exact: true })
-    .click();
+  await openCoursePage(page, 'Welcome to Lacuna');
   await expect(
     page.getByRole('heading', { level: 1, name: 'Welcome to Lacuna', exact: true }),
   ).toBeVisible();
@@ -67,7 +64,7 @@ test.describe('touch course navigation', () => {
     });
     await openSeededCourse(page);
     const navigation = page.locator('nav[aria-label="Course sections"]:visible');
-    const path = navigation.getByRole('link', { name: 'Path', exact: true });
+    const path = navigation.getByRole('link', { name: 'Lessons', exact: true });
     const cards = navigation.getByRole('link', { name: 'Cards', exact: true });
     const indicator = navigation.locator('[data-course-tab-indicator]');
     const centre = (node: Element) => {
@@ -155,7 +152,6 @@ test('a long course name truncates beside the section tabs instead of running un
 }) => {
   await page.setViewportSize({ width: 1440, height: 900 });
   await openSeededCourse(page);
-  await page.getByRole('button', { name: 'Edit mode', exact: true }).click();
   await page.getByRole('button', { name: 'Rename course', exact: true }).click();
   const input = page.getByRole('textbox', { name: 'Course name', exact: true });
   const longName = 'A-level Mathematics: Pure, Statistics and Mechanics (Edexcel 9MA0)';

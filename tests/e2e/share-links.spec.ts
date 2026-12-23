@@ -137,14 +137,14 @@ test('opens the confirmed shared course with heading focus and Study', async ({
   const heading = page.getByRole('heading', { name: 'Shared biology', exact: true });
   await expect(heading).toBeFocused();
   await expect(heading).toBeInViewport();
-  const study = page.getByRole('button', { name: 'Study', exact: true });
+  const study = page.getByRole('link', { name: 'Study', exact: true });
   await expect(study).toBeEnabled();
   await page.screenshot({
     animations: 'disabled',
     path: testInfo.outputPath('share-imported-1280.png'),
   });
   await study.click();
-  await expect(page.getByRole('region', { name: 'Session preview' })).toBeVisible();
+  await expect(page.getByRole('region', { name: 'Other ways to study' })).toBeVisible();
 });
 
 test('exports a published course connection without putting ownership secrets in the download', async ({
@@ -360,7 +360,7 @@ async function followsPublisherUpdates(browser: Browser, linkedClass: boolean) {
   // Remount the dashboard past the hourly poll throttle so it picks up revision 2.
   await student.evaluate(() => localStorage.removeItem('lacuna.sharePollCheckedAt'));
   await student.reload();
-  await expect(student.getByRole('heading', { name: 'Today' })).toBeVisible();
+  await expect(student.getByRole('heading', { name: 'Today', exact: true })).toBeVisible();
   await expect.poll(() => readStudentRevision(student)).toBe(2);
   await student
     .getByRole('navigation', { name: 'Courses' })

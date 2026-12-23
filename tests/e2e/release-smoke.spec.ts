@@ -96,7 +96,6 @@ test('starts a real lesson study interaction', async ({ page }) => {
   test.setTimeout(60_000);
   await enterFreshLacuna(page);
   const courseUrl = await createCourse(page, 'Study smoke');
-  await page.getByRole('button', { name: 'Edit mode' }).click();
   // Authored cards give the introduction a known answer and a second card to advance to.
   for (const [front, back] of [
     ['Capital of France?', 'Paris'],
@@ -111,7 +110,7 @@ test('starts a real lesson study interaction', async ({ page }) => {
   await page.goto(courseUrl);
   // Exact, because the dashboard also carries "Study Choose a course" and a per-course
   // "Study <name>" control. Without it, strict mode matches all three.
-  await page.getByRole('button', { name: 'Study', exact: true }).click();
+  await page.getByRole('link', { name: 'Study', exact: true }).click();
   await chooseScheduledStudy(page);
   const card = page.locator('[data-study-card-id]').first();
   const cardId = await card.getAttribute('data-study-card-id');
@@ -158,7 +157,7 @@ test('opens an archived course as read-only content', async ({ page }) => {
   await expect(page.getByText('Archived course', { exact: true })).toBeVisible();
   await expect(page.getByRole('link', { name: 'Archived courses' })).toBeVisible();
   await expect(page.getByRole('navigation', { name: 'Course sections' })).toHaveCount(0);
-  await expect(page.getByRole('button', { name: 'Study', exact: true })).toHaveCount(0);
+  await expect(page.getByRole('link', { name: 'Study', exact: true })).toHaveCount(0);
   await expect(page.getByRole('button', { name: 'Edit mode' })).toHaveCount(0);
 
   const courseId = /#\/course\/([^/?]+)/.exec(page.url())?.[1];

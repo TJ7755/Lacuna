@@ -92,7 +92,6 @@ for (const reviewed of [false, true]) {
     const courseUrl = await createCourse(page, 'Biology');
     const courseId = /#\/course\/([^/]+)/.exec(courseUrl)![1];
     if (reviewed) {
-      await page.getByRole('button', { name: 'Edit mode' }).click();
       await page.getByRole('button', { name: 'New card', exact: true }).first().click();
       await page.getByRole('textbox', { name: 'Front' }).fill('Question');
       await page.getByRole('textbox', { name: 'Back' }).fill('Answer');

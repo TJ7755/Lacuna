@@ -103,7 +103,6 @@ for (const reducedMotion of ['no-preference', 'reduce'] as const) {
     await page.getByRole('article').first().focus();
     await page.keyboard.press('e');
     await expect(page.getByRole('textbox', { name: 'Front', exact: true })).toHaveCount(0);
-    await page.getByRole('button', { name: 'Edit mode', exact: true }).click();
     await expect(settings).toBeVisible();
     await expect(
       page.getByRole('article').first().getByRole('button', { name: 'Edit', exact: true }),

@@ -7,7 +7,7 @@ const updateMessage = 'Updated the course — applied 5 updates and 58 removals.
 async function importRevision(page: Page, revision: number) {
   if (revision > 1) {
     await page.goto('/#/');
-    await expect(page.getByRole('heading', { name: 'Today' })).toBeVisible();
+    await expect(page.getByRole('heading', { name: 'Today', exact: true })).toBeVisible();
   }
   await openImport(page);
   await page.getByLabel('Import file', { exact: true }).setInputFiles({

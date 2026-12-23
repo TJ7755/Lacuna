@@ -103,7 +103,6 @@ async function openLibrary(page: Page) {
   await enterFreshLacuna(page);
   await createCourse(page, 'Application practice');
   const courseId = new URL(page.url()).hash.split('/')[2];
-  await page.getByRole('button', { name: 'Edit mode', exact: true }).click();
   await page.goto(`/#/course/${courseId}/questions`);
   await expect(page.getByRole('heading', { name: 'Questions', exact: true })).toBeVisible();
   return `/#/course/${courseId}/questions`;

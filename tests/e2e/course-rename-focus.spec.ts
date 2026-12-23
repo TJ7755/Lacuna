@@ -1,14 +1,10 @@
 import { expect, test } from '@playwright/test';
-import { enterWithWelcomeCourse } from './fixtures/lacunaApp';
+import { enterWithWelcomeCourse, openCoursePage } from './fixtures/lacunaApp';
 
 test('opening the course rename field focuses and selects its title', async ({ page }) => {
   await enterWithWelcomeCourse(page);
-  await page
-    .getByRole('region', { name: 'Today, most urgent first' })
-    .getByRole('button', { name: 'Welcome to Lacuna', exact: true })
-    .click();
+  await openCoursePage(page, 'Welcome to Lacuna');
   await expect(page.getByRole('heading', { name: 'Today', exact: true })).toHaveCount(0);
-  await page.getByRole('button', { name: 'Edit mode', exact: true }).click();
   await page.getByRole('button', { name: 'Rename course', exact: true }).click();
   const input = page.getByRole('textbox', { name: 'Course name', exact: true });
   await expect(input).toBeFocused();

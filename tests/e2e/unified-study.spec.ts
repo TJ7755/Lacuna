@@ -180,16 +180,16 @@ for (const reducedMotion of ['reduce', 'no-preference'] as const) {
         .toBe(0);
     }
 
-    const study = page.getByRole('button', { name: 'Study', exact: true });
+    const study = page.getByRole('link', { name: 'Study', exact: true });
     await expect(study).toHaveCount(1);
     await study.click();
-    const preview = page.getByRole('region', { name: 'Session preview', exact: true });
+    const preview = page.getByRole('region', { name: 'Other ways to study', exact: true });
     await expect(preview.getByText('Lesson 1', { exact: true })).toBeVisible();
     await preview.getByRole('button', { name: 'Start session', exact: true }).click();
     await expect(page.getByRole('heading', { name: 'Lesson 1', exact: true })).toBeVisible();
     await page.getByRole('button', { name: 'Continue', exact: true }).click();
     await page
-      .getByRole('main', { name: 'Study progress', exact: true })
+      .getByRole('region', { name: 'Study', exact: true })
       .getByRole('button', { name: 'Finish for now', exact: true })
       .click();
     await expect(page).toHaveURL(courseUrl);
@@ -260,7 +260,7 @@ for (const reducedMotion of ['reduce', 'no-preference'] as const) {
       )
       .toBe('complete');
 
-    const handoff = page.getByRole('main', { name: 'Study progress', exact: true });
+    const handoff = page.getByRole('region', { name: 'Study', exact: true });
     await expect(handoff).toBeVisible();
     await expect(handoff.getByRole('img', { name: '1 of 1 marks', exact: true })).toBeVisible();
     await expect(handoff.getByText(/Self-marked|recalled/)).toHaveCount(0);
@@ -316,23 +316,23 @@ for (const techniqueOnly of [false, true]) {
     const courseId = new URL(courseUrl).hash.split('/')[2];
     await addLessonCard(page, courseId, 'Recall the membrane function');
     await page.goto(courseUrl);
-    await page.getByRole('button', { name: 'Study', exact: true }).click();
-    const preview = page.getByRole('region', { name: 'Session preview', exact: true });
+    await page.getByRole('link', { name: 'Study', exact: true }).click();
+    const preview = page.getByRole('region', { name: 'Other ways to study', exact: true });
     await preview.getByRole('button', { name: 'Start session', exact: true }).click();
     await expect(page.getByRole('heading', { name: 'Lesson 1', exact: true })).toBeVisible();
     await completeRevealedIntroduction(page, 'Recall the membrane function answer');
-    const handoff = page.getByRole('main', { name: 'Study progress', exact: true });
+    const handoff = page.getByRole('region', { name: 'Study', exact: true });
     await handoff.getByRole('button', { name: 'Finish for now', exact: true }).click();
     const [introduced] = await readAll<{ due: number }>(page, 'cards');
     await page.clock.setSystemTime(new Date(introduced.due + 1));
     await seedQuestion(page, courseId, techniqueOnly, true);
     await page.goto(courseUrl);
     await page.reload();
-    await page.getByRole('button', { name: 'Study', exact: true }).click();
+    await page.getByRole('link', { name: 'Study', exact: true }).click();
     await preview.getByRole('button', { name: 'Start session', exact: true }).click();
     await expect(
       page
-        .getByRole('main', { name: 'Study card', exact: true })
+        .getByRole('region', { name: 'Study card', exact: true })
         .getByText('Recall the membrane function', { exact: true })
         .last(),
     ).toBeVisible();

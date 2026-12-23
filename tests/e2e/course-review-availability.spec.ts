@@ -35,7 +35,6 @@ for (const exam of [false, true]) {
     await enterWithWelcomeCourse(page);
     await createCourse(page, 'Biology');
     const courseId = /#\/course\/([^/]+)/.exec(page.url())![1];
-    await page.getByRole('button', { name: 'Edit mode' }).click();
     await page.getByRole('button', { name: 'New card', exact: true }).first().click();
     await page.getByRole('textbox', { name: 'Front' }).fill('Template');
     await page.getByRole('textbox', { name: 'Back' }).fill('Answer');
@@ -137,7 +136,7 @@ for (const exam of [false, true]) {
     await page.reload();
     await expect(page.getByLabel('Today: 1 review due, about 1 minute')).toBeVisible();
     await page.getByRole('button', { name: 'Study Biology' }).click();
-    const preview = page.getByRole('region', { name: 'Session preview' });
+    const preview = page.getByRole('region', { name: 'Other ways to study' });
     await expect(preview.getByRole('list', { name: "Today's session" })).toHaveText(
       'Card practice',
     );
@@ -155,7 +154,7 @@ for (const exam of [false, true]) {
       await expect(progress).toHaveAttribute('aria-valuetext', '1 of 1 review complete');
       await expect(page.getByRole('button', { name: 'Undo last answer' })).toBeEnabled();
       await expect(page.getByRole('button', { name: 'Continue', exact: true })).toHaveCount(0);
-      await expect(page.getByRole('main', { name: 'Session report' })).toHaveCount(0);
+      await expect(page.getByRole('region', { name: 'Study', exact: true })).toHaveCount(0);
 
       await expect(page.locator('[data-study-card-id="review-future"]:not([inert])')).toBeVisible({
         timeout: 15_000,

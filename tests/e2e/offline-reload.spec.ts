@@ -82,7 +82,6 @@ test('reloads a visited card library with persisted data while offline', async (
     await enterFreshLacuna(page);
     await createCourse(page, courseName);
 
-    await page.getByRole('button', { name: 'Edit mode' }).click();
     await page.getByRole('button', { name: 'New card', exact: true }).first().click();
     await page.getByRole('textbox', { name: 'Front' }).fill(front);
     await page.getByRole('textbox', { name: 'Back' }).fill(`Answer for ${identity}`);

@@ -1,14 +1,11 @@
 import { expect, test } from '@playwright/test';
-import { enterFreshLacuna, enterWithWelcomeCourse } from './fixtures/lacunaApp';
+import { enterFreshLacuna, enterWithWelcomeCourse, openCoursePage } from './fixtures/lacunaApp';
 
 test('advanced details persist and update an open course', async ({ page }) => {
   await page.setViewportSize({ width: 1280, height: 900 });
   await page.emulateMedia({ reducedMotion: 'reduce' });
   await enterWithWelcomeCourse(page);
-  await page
-    .getByRole('region', { name: 'Today, most urgent first' })
-    .getByRole('button', { name: 'Welcome to Lacuna', exact: true })
-    .click();
+  await openCoursePage(page, 'Welcome to Lacuna');
   await expect(page).toHaveURL(/#\/course\/[^/]+$/);
   const courseUrl = page.url();
   await page.goto(`${courseUrl}/settings`);
