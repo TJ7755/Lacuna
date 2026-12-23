@@ -54,9 +54,10 @@ export function ProgressPage({
   single,
   assessmentId,
   onScope,
+  onNeedHistory,
 }: {
   sources: ProgressSource[];
-  history: readonly ReviewHistoryEntry[];
+  history?: readonly ReviewHistoryEntry[];
   now: number;
   /** One course fills the chart; otherwise each is a row of it. */
   single: boolean;
@@ -64,6 +65,8 @@ export function ProgressPage({
   assessmentId?: string;
   /** Changes that exam, or leaves it for the whole course. */
   onScope?: (assessmentId: string | undefined) => void;
+  /** Requested when a view needs full per-review history (Coming up or Past month). */
+  onNeedHistory?: () => void;
 }) {
   const navigate = useNavigate();
   const colours = useCourseColours();
@@ -107,6 +110,7 @@ export function ProgressPage({
           ? 0
           : Math.max(0, monthsBetween(planning.dates!.today, dayOf(exam.examDate, exam.timeZone))),
       );
+    if (next === 'coming' || next === 'month') onNeedHistory?.();
     if (next === 'month') setLooksBack(true);
   };
   const toExams = () => {
@@ -142,7 +146,7 @@ export function ProgressPage({
   // Replaying four weeks of reviews takes a moment, so it waits until it is asked for, then stays.
   const past = useMemo(
     () =>
-      looksBack
+      looksBack && history !== undefined
         ? progressPast(
             sources.map((source, index) => ({ source, learnt: courses[index].cards })),
             history,
@@ -153,7 +157,7 @@ export function ProgressPage({
   );
   const secondsPerCard = useMemo(
     () =>
-      history.length
+      history?.length
         ? history.reduce((sum, entry) => sum + clampResponseTimeSec(entry.responseTimeSec), 0) /
           history.length
         : DEFAULT_REVIEW_SECONDS,

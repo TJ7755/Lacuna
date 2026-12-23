@@ -217,8 +217,12 @@ export function useCourseCardProjections(courseId: string | undefined): Card[] |
 /** Review events for one course through the canonical event-store adapter. */
 export function useCourseReviewHistory(
   courseId: string | undefined,
+  loadedCards?: Card[],
 ): ReviewHistoryEntry[] | undefined {
-  return useLiveQuery(() => (courseId ? listReviewHistoryForCourse(courseId) : []), [courseId]);
+  return useLiveQuery(
+    () => (courseId ? listReviewHistoryForCourse(courseId, loadedCards) : []),
+    [courseId, loadedCards],
+  );
 }
 
 /**

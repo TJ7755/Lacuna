@@ -19,14 +19,14 @@ export function useCard(cardId: string | undefined): Card | null | undefined {
   );
 }
 
-/** Every card across all decks, for global search. */
+/** Every card across all decks, without hydrating full review history. */
 export function useAllCards(): Card[] | undefined {
-  return useLiveQuery(() => db.cards.toArray().then(hydrateCardsWithHistory), []);
+  return useLiveQuery(() => db.cards.toArray(), []);
 }
 
 /** All review events through the canonical event-store adapter. */
-export function useAllReviewHistory(): ReviewHistoryEntry[] | undefined {
-  return useLiveQuery(() => listAllReviewHistory(), []);
+export function useAllReviewHistory(enabled = true): ReviewHistoryEntry[] | undefined {
+  return useLiveQuery(() => (enabled ? listAllReviewHistory() : []), [enabled]);
 }
 
 /** Automatic-backup restore points, newest first. */

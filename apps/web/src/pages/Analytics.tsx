@@ -1,4 +1,4 @@
-import { useMemo } from 'react';
+import { useCallback, useMemo, useState } from 'react';
 import { ProgressPage } from '../components/progress/ProgressPage';
 import { PageLoading } from '../components/ui/PageLoadingBoundary';
 import { useAllCards, useAllReviewHistory } from '../state/useData';
@@ -7,9 +7,11 @@ import { useProgressSources } from '../state/useProgressSources';
 
 /** Progress across every course that is not archived. */
 export function Analytics() {
+  const [needsHistory, setNeedsHistory] = useState(false);
+  const requestHistory = useCallback(() => setNeedsHistory(true), []);
   const courses = useCourses();
   const allCards = useAllCards();
-  const reviewHistory = useAllReviewHistory();
+  const reviewHistory = useAllReviewHistory(needsHistory);
 
   const active = useMemo(() => (courses ?? []).filter((course) => !course.archived), [courses]);
   const ids = useMemo(() => new Set(active.map((course) => course.id)), [active]);
@@ -18,13 +20,16 @@ export function Analytics() {
     [allCards, ids],
   );
   const history = useMemo(
-    () => (reviewHistory ?? []).filter((entry) => entry.courseId && ids.has(entry.courseId)),
-    [reviewHistory, ids],
+    () =>
+      needsHistory && reviewHistory !== undefined
+        ? reviewHistory.filter((entry) => entry.courseId && ids.has(entry.courseId))
+        : undefined,
+    [needsHistory, reviewHistory, ids],
   );
   const records = useProgressSources(active, cards);
   const chart = useMemo(() => records && { sources: records, now: Date.now() }, [records]);
 
-  if (!courses || !allCards || !reviewHistory || !chart)
+  if (!courses || !allCards || !chart)
     return (
       <div role="status" aria-busy="true" aria-label="Loading progress">
         <PageLoading />
@@ -36,7 +41,13 @@ export function Analytics() {
       <header className="course-head">
         <h1>All courses</h1>
       </header>
-      <ProgressPage sources={chart.sources} history={history} now={chart.now} single={false} />
+      <ProgressPage
+        sources={chart.sources}
+        history={history}
+        now={chart.now}
+        single={false}
+        onNeedHistory={requestHistory}
+      />
     </div>
   );
 }

@@ -13,7 +13,7 @@ import { clampResponseTimeSec } from '@lacuna/core/fsrs/grading';
 import { rAtExam } from '@lacuna/core/fsrs/forwardSim';
 import { modelOf } from '@lacuna/core/fsrs/fsrs';
 import type { Concept } from '@lacuna/core/questions/types';
-import { addDays, cardReviewTimestamps } from '@lacuna/core/fsrs/heatmap';
+import { addDays, cardReviewTimestamps, type ReviewActivity } from '@lacuna/core/fsrs/heatmap';
 import { startOfDay } from '@lacuna/core/utils/datetime';
 
 const DAY = 86_400_000;
@@ -26,6 +26,7 @@ export interface ProgressSource {
   assessments: CourseAssessment[];
   links: LessonCardLink[];
   concepts: readonly Concept[];
+  activity?: ReviewActivity;
 }
 
 /** A learnt card, drawn as one bar on the Progress chart. */
@@ -59,7 +60,7 @@ export interface ProgressExam {
 
 /** Learnt cards in teaching order. A chosen exam measures every card at its own date. */
 export function progressCards(
-  { course, lessons, cards, assessments, links, concepts }: ProgressSource,
+  { course, lessons, cards, assessments, links, concepts, activity }: ProgressSource,
   now: number,
   target?: number,
 ): ProgressCard[] {
@@ -93,7 +94,7 @@ export function progressCards(
       recall: rAtExam(card, upcoming ?? now, now, model) ?? 0,
       ...(upcoming === undefined ? {} : { target: upcoming }),
       due: due.has(card.id),
-      done: cardReviewTimestamps(card).some((time) => time >= today && time <= now),
+      done: cardReviewTimestamps(card, activity).some((time) => time >= today && time <= now),
       practise: practise.has(card.id),
       days: due.has(card.id)
         ? 0
