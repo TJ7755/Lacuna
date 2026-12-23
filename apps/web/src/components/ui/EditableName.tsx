@@ -124,7 +124,7 @@ export function EditableName({
           aria-describedby={hint}
           onClick={() => setEditing(true)}
         >
-          {name}
+          {name.length > 90 ? <span className="editable-name-long">{name}</span> : name}
           <span id={hint} hidden>
             Rename
           </span>

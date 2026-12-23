@@ -15,6 +15,16 @@
   text-align: inherit;
   transition: background 0.16s;
 }
+.editable-name > button:has(> .editable-name-long) {
+  display: block;
+}
+/* A very long name must not push the page away. */
+.editable-name-long {
+  display: -webkit-box;
+  overflow: hidden;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 3;
+}
 .editable-name > button:hover {
   background: hsl(var(--ink) / 0.06);
 }

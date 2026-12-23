@@ -22,7 +22,7 @@ test('keeps the selected file and actionable error, then retries without choosin
   const downloadedPath = await download.path();
   if (!downloadedPath) throw new Error('Backup download is missing.');
   const backup: BackupFile = JSON.parse(await readFile(downloadedPath, 'utf8'));
-  await recovery.getByLabel('Recover this installation').setInputFiles({
+  await recovery.getByLabel('Recover this device').setInputFiles({
     name: 'revision-backup.json',
     mimeType: 'application/json',
     buffer: Buffer.from(JSON.stringify(backup)),
@@ -76,10 +76,8 @@ test('keeps the selected file and actionable error, then retries without choosin
     await recovery.getByRole('button', { name: 'Add from backup' }).click();
     await expect(recovery.getByRole('button', { name: 'Add from backup' })).toBeDisabled();
     await expect(recovery.getByRole('button', { name: 'Replace local data' })).toBeDisabled();
-    await expect(recovery.getByRole('button', { name: 'Choose backup file' })).toBeDisabled();
-    await expect(
-      recovery.getByRole('button', { name: 'Choose backup from another device' }),
-    ).toBeDisabled();
+    await expect(recovery.getByRole('button', { name: 'Choose a backup' })).toBeDisabled();
+    await expect(recovery.getByRole('button', { name: 'Choose other backup' })).toBeDisabled();
     await recovery.screenshot({
       path: test.info().outputPath('recovery-pending.png'),
       animations: 'disabled',
@@ -124,9 +122,8 @@ test('supports selecting the public quota ID when clipboard access is denied', a
   });
   await enterFreshLacuna(page);
   await page.goto('/#/settings#settings-jev');
-  await page.getByRole('switch', { name: 'Mark my answers automatically' }).click();
-  await page.getByRole('checkbox').check();
-  await page.getByRole('button', { name: 'Turn on', exact: true }).click();
+  await page.getByRole('switch', { name: 'AI marking' }).click();
+  await page.getByRole('button', { name: 'Agree and turn on' }).click();
   await page.getByRole('button', { name: 'Copy quota ID' }).click();
   await expect(
     page.getByText('Could not copy automatically. Select and copy the quota ID in Settings.'),
@@ -198,7 +195,7 @@ test('offers recovery without guaranteeing that unverified edits were saved', as
   // A fresh empty installation need not have an automatic restore point.
   // Create one so the injected formatter failure is exercised deterministically.
   await page.goto('/#/settings#settings-backups');
-  await page.getByRole('button', { name: 'Save restore point', exact: true }).click();
+  await page.getByRole('button', { name: 'Back up now', exact: true }).click();
   await expect(page.getByRole('button', { name: 'Restore', exact: true }).first()).toBeVisible();
   await page.goto('/#/');
   await page.evaluate(() => {

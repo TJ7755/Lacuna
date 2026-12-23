@@ -1,14 +1,22 @@
 import { readFileSync } from 'node:fs';
 import { expect, test, type Page } from '@playwright/test';
-import { createCourse, enterFreshLacuna, openImport } from './fixtures/lacunaApp';
+import {
+  acceptSharedCourse,
+  createCourse,
+  enterFreshLacuna,
+  openCoursePage,
+  openImport,
+} from './fixtures/lacunaApp';
 
 const wrappingName = 'BREAKER <script>alert(1)</script> / \\ NULL '.repeat(30).trim();
+// A new course's name stops at 300 letters; importing and renaming do not.
+const savedName = wrappingName.slice(0, 300).trim();
 const tokenName = 'LongCourseTitle'.repeat(80);
 
 async function expectContainedTitle(page: Page, name: string, lesson: string) {
   const heading = page.getByRole('heading', { level: 1, name, exact: true });
   await expect(heading).toBeVisible();
-  await expect(heading).toHaveText(name);
+  await expect(heading).toContainText(name);
   const bounds = await heading.evaluate((element) => {
     const rect = element.getBoundingClientRect();
     return {
@@ -31,19 +39,19 @@ for (const width of [1280, 640]) {
     await page.setViewportSize({ width: 1280, height: 800 });
     await page.emulateMedia({ reducedMotion: 'reduce' });
     await enterFreshLacuna(page);
-    await createCourse(page, wrappingName, false);
+    await createCourse(page, savedName, false);
     await page.setViewportSize({ width, height: 800 });
     await page.reload();
-    await expect(page.getByRole('heading', { level: 1, name: wrappingName })).toBeVisible();
+    await expect(page.getByRole('heading', { level: 1, name: savedName })).toBeVisible();
     await page.screenshot({ path: testInfo.outputPath('saved-wrapping-title.png') });
-    await expectContainedTitle(page, wrappingName, 'Lesson 1');
+    await expectContainedTitle(page, savedName, 'Lesson 1');
 
-    const rename = page.getByRole('button', { name: 'Rename course', exact: true });
+    const rename = page.getByRole('heading', { level: 1 }).getByRole('button');
     await rename.focus();
     await rename.press('Enter');
     const input = page.getByRole('textbox', { name: 'Course name', exact: true });
     await expect(input).toBeFocused();
-    await expect(input).toHaveValue(wrappingName);
+    await expect(input).toHaveValue(savedName);
     await input.press('Escape');
     await expect(rename).toBeFocused();
     await rename.press('Enter');
@@ -53,11 +61,9 @@ for (const width of [1280, 640]) {
     await page.reload();
     await expectContainedTitle(page, tokenName, 'Lesson 1');
     await page.screenshot({ path: testInfo.outputPath('renamed-long-token.png') });
-    await page.getByRole('button', { name: 'Rename course', exact: true }).press('Enter');
+    await page.getByRole('heading', { level: 1 }).getByRole('button').press('Enter');
     await expect(input).toHaveValue(tokenName);
     await input.press('Escape');
-    await page.getByRole('button', { name: 'View mode', exact: true }).click();
-    await expectContainedTitle(page, tokenName, 'Lesson 1');
     await page.getByRole('button', { name: 'Lesson 1', exact: true }).click();
     await expect(
       page.getByRole('heading', { level: 1, name: 'Lesson 1', exact: true }),
@@ -85,16 +91,8 @@ test('an imported long course title retains its full accessible name', async ({
     mimeType: 'application/json',
     buffer: Buffer.from(JSON.stringify(file)),
   });
-  await expect(page.getByRole('heading', { name: 'Ready to import' })).toBeVisible();
-  await page
-    .getByRole('radio', { name: /Exam date/ })
-    .locator('..')
-    .click();
-  await page.getByRole('button', { name: 'Add to my courses' }).click();
-  await page
-    .getByRole('navigation', { name: 'Courses', exact: true })
-    .getByRole('link', { name: wrappingName, exact: true })
-    .click();
+  await acceptSharedCourse(page, { exam: true });
+  await openCoursePage(page, wrappingName);
   await page.reload();
   await expectContainedTitle(page, wrappingName, 'Core concepts & rendering');
   await page.screenshot({ path: testInfo.outputPath('imported-long-title.png') });

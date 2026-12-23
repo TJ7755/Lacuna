@@ -5,16 +5,16 @@ test('Study pills retain keyboard choices after reloading', async ({ page }) => 
   await page.emulateMedia({ reducedMotion: 'reduce' });
   await enterFreshLacuna(page);
   await page.goto('/#/settings#settings-study');
-  const speed = page.getByRole('radiogroup', { name: 'Audio playback speed' });
+  const speed = page.getByRole('radiogroup', { name: 'Audio speed' });
   await speed.getByRole('radio', { name: '1×', exact: true }).focus();
   await page.keyboard.press('End');
-  const strictness = page.getByRole('radiogroup', { name: 'Grading strictness' });
-  await strictness.getByRole('radio', { name: 'lenient' }).focus();
+  const strictness = page.getByRole('radiogroup', { name: 'Typed answers' });
+  await strictness.getByRole('radio', { name: 'Words only' }).focus();
   await page.keyboard.press('End');
   await page.reload();
   await expect(speed.getByRole('radio', { name: '1.5×' })).toBeChecked();
-  await expect(strictness.getByRole('radio', { name: 'exact' })).toBeChecked();
-  await expect(page.getByRole('switch', { name: 'Autoplay audio cards' })).toBeChecked();
+  await expect(strictness.getByRole('radio', { name: 'Exact' })).toBeChecked();
+  await expect(page.getByRole('switch', { name: 'Play automatically' })).toBeChecked();
 });
 
 test('Question switches save generator configuration and suspension', async ({ page }) => {

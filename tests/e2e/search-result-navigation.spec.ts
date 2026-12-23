@@ -1,5 +1,5 @@
 import { expect, test } from '@playwright/test';
-import { enterFreshLacuna, openImport } from './fixtures/lacunaApp';
+import { enterFreshLacuna, importCards } from './fixtures/lacunaApp';
 
 test.describe('desktop search result navigation', () => {
   test.use({ viewport: { width: 1440, height: 844 } });
@@ -9,25 +9,14 @@ test.describe('desktop search result navigation', () => {
   }) => {
     await enterFreshLacuna(page);
     // Use the real importer so Cards retain their normal Course/Lesson ownership.
-    await openImport(page);
-    await page.getByRole('button', { name: /Text or spreadsheet/ }).click();
-    const importer = page.locator('.card-import-panel');
-    await importer
-      .getByLabel('Paste your cards')
-      .fill(
-        Array.from(
-          { length: 100 },
-          (_, i) => `Palatine ${String(i).padStart(3, '0')}\tLong explanation of the same topic.`,
-        ).join('\n'),
-      );
-    await importer.getByRole('button', { name: 'Review cards', exact: true }).click();
-    await importer.getByRole('button', { name: 'Choose destination', exact: true }).click();
-    await importer.getByLabel('Course title').fill('Search regression');
-    const steady = importer.getByRole('radio', { name: /Steady retention/ });
-    await steady.focus();
-    await steady.press('Space');
-    await importer.getByRole('button', { name: 'Import 100 cards' }).click();
-    await expect(importer).toBeHidden();
+    await importCards(
+      page,
+      'Search regression',
+      Array.from(
+        { length: 100 },
+        (_, i) => `Palatine ${String(i).padStart(3, '0')}\tLong explanation of the same topic.`,
+      ),
+    );
 
     const shortcut = await page.evaluate(() =>
       navigator.platform.startsWith('Mac') ? 'Meta+K' : 'Control+K',

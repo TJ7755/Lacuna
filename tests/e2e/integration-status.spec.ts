@@ -111,7 +111,7 @@ test('MCP distinguishes unknown status and confirms the client and capability', 
   await expect(mcp.getByRole('status')).toHaveText('Running');
   await expect(mcp.getByText('46 tools')).toBeVisible();
   const row = mcp
-    .locator('div.flex.flex-wrap')
+    .locator('[data-setting-row]')
     .filter({ has: page.getByText('Biology', { exact: true }) })
     .last();
   await row.getByRole('button', { name: 'Edit', exact: true }).click();

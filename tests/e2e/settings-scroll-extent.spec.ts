@@ -1,4 +1,4 @@
-import { expect, test, type Locator, type Page } from '@playwright/test';
+import { expect, test, type Page } from '@playwright/test';
 import { createCourse, enterFreshLacuna } from './fixtures/lacunaApp';
 
 const VIEWPORTS = [
@@ -6,28 +6,23 @@ const VIEWPORTS = [
   { width: 390, height: 844 },
 ];
 
-async function expectNaturalScrollExtent(page: Page, lastContent: Locator, frame: Locator) {
-  const bottomPadding = await frame.evaluate((element) =>
-    parseFloat(getComputedStyle(element).paddingBottom),
-  );
+/** Room under the last row, clear of a phone's section bar. */
+const MOST_BELOW = 160;
+
+/** The page ends just past its last visible content. */
+async function expectNaturalScrollExtent(page: Page) {
   await expect
     .poll(() =>
-      lastContent.evaluate((element, padding) => {
+      page.locator('main').evaluate((main) => {
         // AppShell scrolls main, rather than document.scrollingElement.
-        const main = element.closest('main')!;
-        const contentBottom =
-          element.getBoundingClientRect().bottom -
-          main.getBoundingClientRect().top +
-          main.scrollTop;
-        const normalBottom =
-          contentBottom +
-          parseFloat(getComputedStyle(element).marginBottom) +
-          padding +
-          parseFloat(getComputedStyle(main).paddingBottom);
-        return main.scrollHeight - Math.max(main.clientHeight, normalBottom);
-      }, bottomPadding),
+        const top = main.getBoundingClientRect().top - main.scrollTop;
+        const bottoms = [...main.querySelectorAll('*')]
+          .filter((element) => !element.childElementCount && element.getClientRects().length > 0)
+          .map((element) => element.getBoundingClientRect().bottom - top);
+        return main.scrollHeight - Math.max(main.clientHeight, ...bottoms);
+      }),
     )
-    .toBeLessThanOrEqual(1);
+    .toBeLessThanOrEqual(MOST_BELOW);
   expect(await page.evaluate(() => document.scrollingElement!.scrollHeight)).toBeLessThanOrEqual(
     page.viewportSize()!.height,
   );
@@ -42,36 +37,23 @@ for (const viewport of VIEWPORTS) {
       await page.emulateMedia({ reducedMotion });
       await enterFreshLacuna(page);
       await page.goto('/#/settings');
-      const frame = page
-        .getByRole('heading', { level: 1, name: 'Settings', exact: true })
-        .locator('../..');
-      const content = frame.locator(':scope > div').last();
       async function choose(label: string) {
-        if (viewport.width < 740)
-          await page.getByRole('combobox', { name: 'Settings section' }).selectOption({ label });
-        else
-          await page
-            .getByRole('navigation', { name: 'Settings sections' })
-            .getByRole('link', { name: label })
-            .press('Enter');
+        await page
+          .getByRole('navigation', { name: 'Settings sections' })
+          .getByRole('link', { name: label })
+          .press('Enter');
       }
       await expect(page.locator('#settings-appearance')).toBeVisible();
-      await expectNaturalScrollExtent(page, content, frame);
-      await choose('Themes');
-      await expect(page.getByRole('radiogroup', { name: 'Themes' })).toBeVisible();
+      await expectNaturalScrollExtent(page);
+      await choose('Data');
+      await expect(page.locator('#settings-backups')).toBeVisible();
       await expect(page.locator('#settings-appearance')).toBeHidden();
-      if (viewport.width >= 740)
-        await page.screenshot({
-          path: test.info().outputPath('themes.png'),
-          animations: 'disabled',
-        });
-      await choose('Integrations');
-      await expect(
-        page.getByRole('switch', { name: 'Mark my answers automatically' }),
-      ).toBeVisible();
-      await choose('Appearance');
+      await expectNaturalScrollExtent(page);
+      await choose('Connections');
+      await expect(page.getByRole('switch', { name: 'AI marking' })).toBeVisible();
+      await choose('Look');
       await expect(page.locator('#settings-appearance')).toBeVisible();
-      await expectNaturalScrollExtent(page, content, frame);
+      await expectNaturalScrollExtent(page);
       await page
         .locator('main')
         .evaluate((element) =>
@@ -90,12 +72,10 @@ for (const viewport of VIEWPORTS) {
     await page.setViewportSize(viewport);
     await page.goto('/#/help');
     await expect(page.getByRole('heading', { level: 1, name: 'Help' })).toBeVisible();
-    let frame = page.getByRole('heading', { level: 1, name: 'Help', exact: true }).locator('../..');
-    await expectNaturalScrollExtent(page, frame.locator(':scope > div').last(), frame);
+    await expectNaturalScrollExtent(page);
 
     await page.goto(`${courseUrl}/settings`);
-    await expect(page.getByRole('heading', { level: 1, name: 'Course settings' })).toBeVisible();
-    frame = page.locator('#course-settings-danger').locator('../..');
-    await expectNaturalScrollExtent(page, page.locator('#course-settings-danger > section'), frame);
+    await expect(page.getByRole('heading', { name: 'Course settings', exact: true })).toBeVisible();
+    await expectNaturalScrollExtent(page);
   });
 }

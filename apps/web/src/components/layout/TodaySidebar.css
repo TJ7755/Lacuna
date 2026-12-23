@@ -65,6 +65,13 @@
   font-weight: 550;
   outline: none;
 }
+/* A very long name must not push the other courses away. */
+.today-course > .today-name > span:not(.flow-feedback-layer) {
+  display: -webkit-box;
+  overflow: hidden;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 3;
+}
 /* The whole row opens the course, without putting one link inside another. */
 .today-course > .today-name::after {
   content: '';

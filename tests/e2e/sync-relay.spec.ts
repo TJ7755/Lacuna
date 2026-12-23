@@ -60,7 +60,7 @@ test('first-device sync setup completes against a stubbed relay', async ({ page 
   await stubRelay(page, relayBase, relayRequests);
 
   await page.goto('/#/settings#settings-sync');
-  await expect(page.getByRole('heading', { name: 'Another device' })).toBeVisible();
+  await expect(page.getByText('Sync devices', { exact: true })).toBeVisible();
 
   await page.locator('#settings-sync').getByRole('button', { name: 'Pair', exact: true }).click();
 

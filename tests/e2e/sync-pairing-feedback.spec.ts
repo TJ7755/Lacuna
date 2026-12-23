@@ -50,7 +50,7 @@ for (const theme of ['light', 'dark']) {
     });
     await page.getByRole('button', { name: 'Set up sync', exact: true }).click();
     await expect(page.getByText('Paired to a sync channel')).toBeVisible({ timeout: 30_000 });
-    await expect(page.getByRole('button', { name: 'Show pairing QR' })).toBeFocused();
+    await expect(page.getByRole('button', { name: 'Show QR code' })).toBeFocused();
     await expect(page.getByRole('dialog', { name: 'Pair this device' })).toHaveCount(0);
   });
 }

@@ -223,9 +223,7 @@ test('a newer deletion wins over an unsynchronised edit to the same card', async
         (await readAll<Card>(device, 'cards')).filter((card) => card.courseId === courseId),
       ).toEqual([]);
       await device.goto(`/#/course/${courseId}/cards`);
-      await expect(
-        device.getByText('This course has no cards yet.', { exact: true }),
-      ).toBeVisible();
+      await expect(device.getByText('No cards yet', { exact: true })).toBeVisible();
     }
   } finally {
     relay.releaseBarriers();

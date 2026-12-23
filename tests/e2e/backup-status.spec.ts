@@ -47,15 +47,17 @@ for (const mode of [
     }, mode);
     await enterFreshLacuna(page);
     await page.goto('/#/settings#settings-backups');
-    const local = page.locator('#settings-backups');
+    const local = page.locator('main');
     if (mode === 'picker-failed') {
       await local.getByRole('button', { name: 'Choose folder' }).click();
       await expect(local.getByRole('alert')).toHaveText('Could not choose the folder. Try again.');
     } else if (mode !== 'unconfigured') {
       await local.getByRole('button', { name: 'Choose folder' }).click();
-      await expect(local.getByText('Folder copy (Lacuna backup test)')).toBeVisible();
+      await expect(
+        local.getByRole('button', { name: 'Lacuna backup test', exact: true }),
+      ).toBeVisible();
     }
-    const save = local.getByRole('button', { name: 'Save restore point' });
+    const save = local.getByRole('button', { name: 'Back up now' });
     await expect(save).toBeVisible();
     await page.evaluate(() => document.fonts.ready);
     const before = await save.boundingBox();
@@ -64,22 +66,18 @@ for (const mode of [
     await expect(save).toBeEnabled();
     expect((await save.boundingBox())?.width).toBe(before?.width);
     if (mode === 'saved') {
-      await expect(local.getByRole('status')).toHaveText(/^Copied /);
+      await expect(local.getByRole('status').filter({ hasText: /^Copied / })).toBeVisible();
     } else if (mode === 'permission-denied') {
       await expect(local.getByRole('alert')).toHaveText(
-        'Folder permission needed. Choose the folder again.',
+        'Choose the folder again to resume copying.',
       );
     } else if (mode === 'failed') {
-      await expect(local.getByRole('alert')).toHaveText(
-        'Folder copy failed. Your restore point is saved.',
-      );
+      await expect(local.getByRole('alert')).toHaveText('Copy failed. Your restore point is safe.');
     } else {
       await expect(local.getByText(/^Copied /)).toHaveCount(0);
     }
-    const points = page.locator('section').filter({
-      has: page.getByRole('heading', { name: 'Restore points', exact: true }),
-    });
-    await expect(points.getByLabel('0 questions').first()).toBeVisible();
+    const points = page.locator('#settings-backups');
+    await expect(points.getByText(/, 0 questions$/).first()).toBeVisible();
     await page.screenshot({
       path: test.info().outputPath(`backup-${mode}.png`),
       animations: 'disabled',

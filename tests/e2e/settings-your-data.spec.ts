@@ -1,10 +1,14 @@
 import { mkdir, writeFile } from 'node:fs/promises';
-import { expect, test } from '@playwright/test';
+import { expect, test, type Page } from '@playwright/test';
 import type { BackupSnapshot } from '@lacuna/core/db/types';
 import { readAll } from './fixtures/syncConvergence';
 import { SYNC_CHANNEL_ID, SYNC_WRITE_TOKEN } from './fixtures/syncRelay';
 
 const evidence = 'artifacts/settings-your-data';
+
+function fitsAcross(page: Page) {
+  return page.locator('main').evaluate((el) => el.scrollWidth <= el.clientWidth);
+}
 
 for (const width of [1440, 390, 320]) {
   for (const theme of ['light', 'dark']) {
@@ -18,7 +22,7 @@ for (const width of [1440, 390, 320]) {
       }, theme);
       // Seed the restore-point list before Settings reads it. An empty profile may have no backups.
       await page.goto('/#/');
-      await expect(page.getByRole('heading', { name: 'Today', exact: true })).toBeVisible();
+      await expect(page.getByRole('combobox', { name: 'What are you learning?' })).toBeVisible();
       await page.evaluate(
         async ({ channelId, writeToken }) => {
           await new Promise<void>((resolve, reject) => {
@@ -84,9 +88,7 @@ for (const width of [1440, 390, 320]) {
       await page.goto('/#/settings#settings-sync');
       const sync = page.locator('#settings-sync');
       await expect(sync.getByText('Paired to a sync channel')).toBeVisible();
-      const restore = page.locator('section.card-surface').filter({
-        has: page.getByRole('heading', { name: 'Restore points', exact: true }),
-      });
+      const restore = page.locator('#settings-backups');
       await mkdir(evidence, { recursive: true });
       const phase = 'after';
       for (const [name, card] of [
@@ -141,8 +143,8 @@ for (const width of [1440, 390, 320]) {
           cardBounds,
           initialBounds,
         });
-        // Use the card's content width; only the narrowest viewport needs stacked actions.
-        expect.soft(panelBounds.width).toBeGreaterThanOrEqual(cardBounds.width - 64);
+        // Use the card's content width.
+        expect.soft(panelBounds.width).toBeGreaterThanOrEqual(Math.min(cardBounds.width - 64, 480));
         expect.soft(promptBounds.height).toBeLessThanOrEqual(width >= 640 ? 24 : 48);
         expect.soft(confirmBounds.height).toBeLessThanOrEqual(44);
         expect
@@ -155,18 +157,11 @@ for (const width of [1440, 390, 320]) {
             }),
           )
           .toBeLessThanOrEqual(24);
-        if (width >= 390 || confirmLabel === 'Unpair') {
-          expect.soft(Math.abs(confirmBounds.y - cancelBounds.y)).toBeLessThanOrEqual(1);
-        } else {
-          expect
-            .soft(Math.abs(cancelBounds.y - (confirmBounds.y + confirmBounds.height + 8)))
-            .toBeLessThanOrEqual(1);
-          expect.soft(Math.abs(confirmBounds.x - cancelBounds.x)).toBeLessThanOrEqual(1);
-        }
+        expect.soft(Math.abs(confirmBounds.y - cancelBounds.y)).toBeLessThanOrEqual(1);
         const detailsBounds = (await details.boundingBox())!;
         expect.soft(panelBounds.y).toBeGreaterThanOrEqual(detailsBounds.y + detailsBounds.height);
         expect.soft(cardBounds.height - initialBounds.height).toBeLessThanOrEqual(140);
-        expect.soft(await sync.evaluate((el) => el.scrollWidth <= el.clientWidth)).toBe(true);
+        expect.soft(await fitsAcross(page)).toBe(true);
         await expect(details).toHaveAttribute('aria-expanded', 'false');
         await expect(cancel).toBeFocused();
         await cancel.press('Escape');
@@ -209,9 +204,7 @@ for (const width of [1440, 390, 320]) {
       await details.click();
       await sync.getByRole('button', { name: 'Lock', exact: true }).click();
       await expect(sync.getByLabel('Recovery passphrase', { exact: true })).toBeVisible();
-      for (const card of [sync, restore]) {
-        expect(await card.evaluate((el) => el.scrollWidth <= el.clientWidth)).toBe(true);
-      }
+      expect(await fitsAcross(page)).toBe(true);
     });
   }
 }

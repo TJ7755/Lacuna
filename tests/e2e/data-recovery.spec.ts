@@ -1,15 +1,13 @@
 import { resolve } from 'node:path';
 import { expect, test, type Page } from '@playwright/test';
 import type { Card } from '@lacuna/core/db/types';
-import { enterWithWelcomeCourse } from './fixtures/lacunaApp';
+import { enterWithWelcomeCourse, openCoursePage } from './fixtures/lacunaApp';
 import { readAll } from './fixtures/syncConvergence';
 
 const IMAGE_FIXTURE = resolve('public/icons/icon-192.png');
 
 async function openCourseCards(page: Page): Promise<{ courseId: string }> {
-  await page.getByText('Welcome to Lacuna', { exact: true }).first().click();
-
-  await expect(page).toHaveURL(/#\/course\/[^/]+$/);
+  await openCoursePage(page, 'Welcome to Lacuna');
   const match = /#\/course\/([^/]+)\/?.*$/.exec(page.url());
   if (!match) throw new Error(`Expected a course route, got ${page.url()}`);
   await page.goto(`/#/course/${match[1]}/cards`);
@@ -74,7 +72,7 @@ test('replaces a clean browser context with a media-bearing full backup', async 
     if (!targetOnlyCard) throw new Error('Expected the target-only card before replacement.');
 
     await openRecoverySettings(target);
-    await target.getByLabel('Recover this installation').setInputFiles(backupPath);
+    await target.getByLabel('Recover this device').setInputFiles(backupPath);
     await target.getByRole('button', { name: 'Replace local data' }).click();
     await target.getByRole('button', { name: 'Replace local data' }).click();
     await expect(target.getByText('Data replaced from backup.')).toBeVisible();

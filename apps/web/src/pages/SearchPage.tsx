@@ -34,6 +34,8 @@ export function SearchPage() {
   const navigate = useNavigate();
   const [params, setParams] = useSearchParams();
   const query = params.get('q') ?? '';
+  // The address follows a render behind; the field must not, or fast typing loses letters.
+  const [text, setText] = useState(query);
   const deferredQuery = useDeferredValue(query);
   const navigationType = useNavigationType();
   // History restores scroll against these rows. A stale deferred query can insert
@@ -75,6 +77,10 @@ export function SearchPage() {
     searchStarted.current = searching;
   }, [searching]);
   useEffect(() => {
+    // Back, or a search carried over from Quick search; typing itself replaces the address.
+    if (navigationType !== 'REPLACE') setText(query);
+  }, [navigationType, query]);
+  useEffect(() => {
     setActive(0);
   }, [criteria]);
   useEffect(() => {
@@ -88,8 +94,10 @@ export function SearchPage() {
     selectionChanged.current = false;
   }, [active, limit]);
 
-  function updateParams(change: (next: URLSearchParams) => void) {
+  function updateParams(change: (next: URLSearchParams) => void, typed = text) {
     const next = new URLSearchParams(params);
+    if (typed) next.set('q', typed);
+    else next.delete('q');
     change(next);
     setParams(next, { replace: true });
   }
@@ -129,7 +137,7 @@ export function SearchPage() {
       if (next >= limit) setLimit(limit + PAGE_SIZE);
       selectionChanged.current = true;
       setActive(next);
-    } else if (event.key === 'Enter' && hasResults && query === searchQuery) {
+    } else if (event.key === 'Enter' && hasResults && text === searchQuery) {
       event.preventDefault();
       // The selection index addresses the full result list; the visible window
       // only catches up after the limit round-trips through the URL.
@@ -158,14 +166,11 @@ export function SearchPage() {
           aria-activedescendant={
             hasResults && active < visible.length ? `search-option-${active}` : undefined
           }
-          value={query}
-          onChange={(event) =>
-            updateParams((next) => {
-              next.delete('shown');
-              if (event.target.value) next.set('q', event.target.value);
-              else next.delete('q');
-            })
-          }
+          value={text}
+          onChange={(event) => {
+            setText(event.target.value);
+            updateParams((next) => next.delete('shown'), event.target.value);
+          }}
           placeholder="Cards, lessons and courses"
         />
       </div>

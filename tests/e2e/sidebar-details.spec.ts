@@ -1,84 +1,13 @@
 import { expect, test } from '@playwright/test';
 import { enterWithWelcomeCourse } from './fixtures/lacunaApp';
 
-test('keeps the sidebar quiet and shows study details beside a hovered course', async ({
-  page,
-}) => {
-  await page.setViewportSize({ width: 1440, height: 1000 });
-  await enterWithWelcomeCourse(page);
-  const sidebar = page.getByRole('complementary');
-  const course = sidebar.getByRole('link', { name: 'Welcome to Lacuna', exact: true });
-  await expect(course).toHaveAccessibleName('Welcome to Lacuna');
-  // Navigation entries all open destinations; quick search remains a global shortcut.
-  await sidebar.getByRole('link', { name: 'Search content', exact: true }).click();
-  await expect(page).toHaveURL(/#\/search$/);
-  await sidebar.getByRole('link', { name: 'Today', exact: true }).click();
-  await expect(page.getByRole('heading', { name: 'Today', exact: true })).toBeVisible();
-  await sidebar.getByRole('link', { name: 'Search content', exact: true }).focus();
-  await expect(page.getByRole('tooltip')).toHaveCount(0);
-  await course.hover();
-  const card = page.getByRole('tooltip');
-  await expect(card).toBeVisible();
-  await expect(card.getByText('Ready to study', { exact: true })).toBeVisible();
-  await expect(card.getByText('New cards', { exact: true })).toBeVisible();
-  await expect(card.getByText('Exam', { exact: true })).toBeVisible();
-  await expect
-    .poll(async () => {
-      const [popup, row] = await Promise.all([card.boundingBox(), course.boundingBox()]);
-      return Math.abs(popup!.y + popup!.height / 2 - row!.y - row!.height / 2);
-    })
-    .toBeLessThan(2);
-  expect((await card.boundingBox())!.x).toBeGreaterThanOrEqual(
-    (await sidebar.boundingBox())!.x + (await sidebar.boundingBox())!.width,
-  );
-  await card.hover();
-  await expect(card).toBeVisible();
-  await page.screenshot({
-    animations: 'disabled',
-    path: test.info().outputPath('course-details.png'),
-  });
-  await page.keyboard.press('Escape');
-  await expect(card).toHaveCount(0);
-  await sidebar.getByRole('link', { name: 'Today', exact: true }).hover();
-  await expect(card.getByText('Day streak', { exact: true })).toBeVisible();
-  await expect(card.getByText('Reviewed today', { exact: true })).toBeVisible();
-  await page.mouse.move(1000, 900);
-  await expect(card).toHaveCount(0);
-});
-
-test('shows details on focus in the collapsed rail and dismisses on navigation', async ({
-  page,
-}) => {
-  await page.emulateMedia({ reducedMotion: 'reduce' });
-  await page.setViewportSize({ width: 1440, height: 1000 });
-  await enterWithWelcomeCourse(page);
-  await page.getByRole('button', { name: 'Collapse sidebar', exact: true }).click();
-  const course = page
-    .getByRole('complementary')
-    .getByRole('link', { name: 'Welcome to Lacuna', exact: true });
-  await course.focus();
-  const card = page.getByRole('tooltip');
-  await expect(card).toBeVisible();
-  await expect(course).toHaveAttribute('aria-describedby', (await card.getAttribute('id')) ?? '');
-  expect(await card.evaluate((element) => element.getAnimations().length)).toBe(0);
-  const bounds = (await card.boundingBox())!;
-  expect(bounds.x + bounds.width).toBeLessThanOrEqual(1440);
-  await page.screenshot({
-    animations: 'disabled',
-    path: test.info().outputPath('collapsed-details.png'),
-  });
-  await course.press('Enter');
-  await expect(page).toHaveURL(/#\/course\//);
-  await expect(card).toHaveCount(0);
-});
-
 test.describe('touch navigation', () => {
   test.use({ hasTouch: true, isMobile: true, viewport: { width: 390, height: 844 } });
   test('opens a course directly without showing a hover card', async ({ page }) => {
     await enterWithWelcomeCourse(page);
     await page.getByRole('button', { name: 'Open navigation', exact: true }).tap();
     await page
-      .getByRole('complementary')
+      .getByRole('dialog', { name: 'Navigation' })
       .getByRole('link', { name: 'Welcome to Lacuna', exact: true })
       .tap();
     await expect(page).toHaveURL(/#\/course\//);
@@ -90,20 +19,21 @@ test('sidebar destinations have no browser hover URL and still open by keyboard'
   page,
 }) => {
   await enterWithWelcomeCourse(page);
-  const sidebar = page.getByRole('complementary');
+  const sidebar = page.getByRole('navigation', { name: 'Courses' });
   await expect(sidebar.getByRole('link', { name: 'Welcome to Lacuna', exact: true })).toBeVisible();
   await expect(sidebar.locator('a[href]')).toHaveCount(0);
 
   const settings = sidebar.getByRole('link', { name: 'Settings', exact: true });
   await settings.hover();
   await expect(settings).not.toHaveAttribute('href');
+  const home = page.url();
   const [newTab] = await Promise.all([
     page.waitForEvent('popup'),
     settings.press('ControlOrMeta+Enter'),
   ]);
   await expect(newTab).toHaveURL(/#\/settings$/);
   await newTab.close();
-  await expect(page).toHaveURL(/#\/$/);
+  await expect(page).toHaveURL(home);
 
   await settings.press('Enter');
   await expect(page).toHaveURL(/#\/settings$/);

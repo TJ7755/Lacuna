@@ -1,5 +1,5 @@
 import { expect, test } from '@playwright/test';
-import { enterFreshLacuna, openImport } from './fixtures/lacunaApp';
+import { enterFreshLacuna, importCards } from './fixtures/lacunaApp';
 
 test.use({ viewport: { width: 1440, height: 1000 }, reducedMotion: 'reduce' });
 
@@ -7,29 +7,14 @@ test('shares relevance and media labels across Quick search and Search', async (
   page,
 }, testInfo) => {
   await enterFreshLacuna(page);
-  await openImport(page);
-  await page.getByRole('button', { name: /Text or spreadsheet/ }).click();
-  const importer = page.locator('.card-import-panel');
-  await importer
-    .getByLabel('Paste your cards')
-    .fill(
-      [
-        'Different prompt\tAnswer',
-        'Membrane transport\tAnswer',
-        'Membrane\tAnswer',
-        `![audio](lacuna-asset://${'a'.repeat(64)})\tMembrane sound`,
-        '![Cell diagram](lacuna-asset://image)\tMembrane diagram',
-        '![](lacuna-asset://image)\tMembrane image',
-      ].join('\n'),
-    );
-  await importer.getByRole('button', { name: 'Review cards', exact: true }).click();
-  await importer.getByRole('button', { name: 'Choose destination', exact: true }).click();
-  await importer.getByLabel('Course title').fill('Cell diagram membrane course');
-  const steady = importer.getByRole('radio', { name: /Steady retention/ });
-  await steady.focus();
-  await steady.press('Space');
-  await importer.getByRole('button', { name: 'Import 6 cards' }).click();
-  await expect(importer).toBeHidden();
+  await importCards(page, 'Cell diagram membrane course', [
+    'Different prompt\tAnswer',
+    'Membrane transport\tAnswer',
+    'Membrane\tAnswer',
+    `![audio](lacuna-asset://${'a'.repeat(64)})\tMembrane sound`,
+    '![Cell diagram](lacuna-asset://image)\tMembrane diagram',
+    '![](lacuna-asset://image)\tMembrane image',
+  ]);
 
   await page.goto('/#/');
   await page.keyboard.press('Control+k');
@@ -64,10 +49,9 @@ test('shares relevance and media labels across Quick search and Search', async (
   await expect(page).toHaveURL(/\/cards\/[^/]+\/edit$/);
   await expect(page.getByRole('textbox', { name: 'Front', exact: true })).toHaveValue('Membrane');
 
-  await page.getByRole('link', { name: 'Search content', exact: true }).focus();
-  await page.keyboard.press('Enter');
+  await page.goto('/#/search');
   await expect(page).toHaveURL(/#\/search$/);
-  await page.getByRole('combobox', { name: 'Search content' }).fill('membrane');
+  await page.getByRole('combobox', { name: 'Search content' }).pressSequentially('membrane');
   const rows = page.getByRole('option');
   await expect(rows).toHaveCount(7);
   expect(await rows.allTextContents()).toEqual(quickContents);

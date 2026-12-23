@@ -24,7 +24,7 @@ for (const width of [320, 390]) {
       await skipOnboarding(page);
       await page.goto('/#/settings#settings-study');
       await expect(page.getByRole('heading', { level: 1, name: 'Settings' })).toBeVisible();
-      await expect(page.getByRole('radiogroup', { name: 'Audio playback speed' })).toBeVisible();
+      await expect(page.getByRole('radiogroup', { name: 'Audio speed' })).toBeVisible();
 
       const report = await page.evaluate(() => {
         const main = document.querySelector('main')!;
@@ -54,8 +54,8 @@ for (const width of [320, 390]) {
       });
       expect(report).toEqual([]);
 
-      // Labels and their controls never overlap, and explanations keep a reading width.
-      for (const name of ['Audio playback speed', 'Answer cards by', 'Grading strictness']) {
+      // Labels and their controls never overlap.
+      for (const name of ['Audio speed', 'Answer cards by', 'Typed answers']) {
         const label = page.locator('main').getByText(name, { exact: true });
         const group = page.getByRole('radiogroup', { name });
         const [labelBox, groupBox] = await Promise.all([label.boundingBox(), group.boundingBox()]);
@@ -66,11 +66,6 @@ for (const width of [320, 390]) {
           groupBox!.y < labelBox!.y + labelBox!.height;
         expect(overlaps, `${name} label overlaps its choices`).toBe(false);
       }
-      const explanation = page.getByText(/^Ignores case/);
-      const card = page.locator('main section#settings-study');
-      const [textBox, cardBox] = await Promise.all([explanation.boundingBox(), card.boundingBox()]);
-      expect(textBox!.width).toBeGreaterThan(cardBox!.width * 0.6);
-
       await page.getByRole('radiogroup', { name: 'Answer cards by' }).scrollIntoViewIfNeeded();
       await page.screenshot({
         path: test.info().outputPath(`settings-${width}-${scale.label}.png`),

@@ -16,7 +16,7 @@ test('Quick search can be dismissed before its code finishes loading', async ({
   });
   try {
     await enterFreshLacuna(page);
-    const opener = page.getByRole('button', { name: 'New course', exact: true });
+    const opener = page.getByRole('link', { name: 'Add course', exact: true });
     await opener.focus();
     await page.keyboard.press('Control+k');
     const dialog = page.getByRole('dialog', { name: 'Quick search', exact: true });

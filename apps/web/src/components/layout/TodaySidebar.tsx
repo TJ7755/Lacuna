@@ -183,7 +183,7 @@ export function TodaySidebar({
                   aria-label={row.due ? `${row.name}, ${row.due} due` : row.name}
                   aria-haspopup="menu"
                 >
-                  {row.name}
+                  <span>{row.name}</span>
                 </AppLink>
               )}
               {renaming === row.id ? null : row.hasPendingUpdate ? (

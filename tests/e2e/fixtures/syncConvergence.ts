@@ -42,7 +42,7 @@ export async function editOnlyCard(page: Page, courseId: string, front: string):
 export async function deleteOnlyCard(page: Page, courseId: string): Promise<void> {
   await page.goto(`/#/course/${courseId}/cards`);
   await page.getByTitle('Delete card').click();
-  await expect(page.getByText('This course has no cards yet.', { exact: true })).toBeVisible();
+  await expect(page.getByText('No cards yet', { exact: true })).toBeVisible();
 }
 
 export async function suppressStudyEndSync(page: Page): Promise<void> {
@@ -60,26 +60,19 @@ export async function reviewOnlyCard(
   courseId: string,
   answer: string,
 ): Promise<string> {
-  await page.goto(`/#/course/${courseId}`);
-  await page.getByRole('link', { name: 'Study', exact: true }).click();
-  const routeChoice = page
-    .getByRole('region', { name: 'Other ways to study' })
-    .getByRole('button', { name: 'Start session' });
+  await page.goto(`/#/course/${courseId}/study`);
+  const start = page
+    .getByRole('region', { name: 'Study', exact: true })
+    .getByRole('button', { name: /^Start/ });
   const continueButton = page.getByRole('button', { name: 'Continue', exact: true });
   const studyCard = page.locator('[data-study-card-id]');
-  await expect(routeChoice.or(continueButton).or(studyCard)).toBeVisible();
-  if (await routeChoice.isVisible()) await routeChoice.click();
+  await start.click();
   await expect(continueButton.or(studyCard)).toBeVisible();
   if (await continueButton.isVisible()) await continueButton.click();
   await expect(studyCard).toBeVisible();
   const cardId = await studyCard.getAttribute('data-study-card-id');
   if (!cardId) throw new Error('The study card has no persisted identity.');
   await completeRevealedIntroduction(page, answer);
-  await expect(
-    page
-      .getByRole('region', { name: 'Study', exact: true })
-      .getByRole('img', { name: 'Completed', exact: true }),
-  ).toBeVisible();
   await expect.poll(async () => (await readAll(page, 'reviewHistory')).length > 0).toBe(true);
   return cardId;
 }

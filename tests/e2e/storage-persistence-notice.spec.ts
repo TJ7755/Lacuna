@@ -25,8 +25,7 @@ for (const state of ['non-persistent', 'persisted', 'unsupported'] as const) {
     const notifications = page.getByLabel('Notifications', { exact: true });
     await expect(notifications.getByRole('link')).toHaveCount(0);
     await expect(page.getByRole('note', { name: 'Browser storage' })).toHaveCount(0);
-    const queue = page.getByRole('region', { name: 'Today, most urgent first' });
-    const study = queue.getByRole('button', { name: /^Study / }).first();
+    const study = page.getByRole('button', { name: 'Start lesson', exact: true });
     await expect(study).toBeVisible();
     const bounds = (await study.boundingBox())!;
     expect(bounds.y + bounds.height).toBeLessThanOrEqual(800);
@@ -39,7 +38,7 @@ for (const state of ['non-persistent', 'persisted', 'unsupported'] as const) {
     ).toBe(true);
     if (state === 'non-persistent') {
       await page.screenshot({
-        path: testInfo.outputPath('today-desktop.png'),
+        path: testInfo.outputPath('study-desktop.png'),
         animations: 'disabled',
       });
     }
@@ -47,15 +46,14 @@ for (const state of ['non-persistent', 'persisted', 'unsupported'] as const) {
     await page.goto('/#/settings#settings-backups');
     const backups = page.locator('#settings-backups');
     await expect(backups).toBeInViewport();
-    const note = backups.getByRole('note', { name: 'Browser storage' });
+    const note = page.getByRole('note', { name: 'Browser storage' });
     if (state !== 'non-persistent') {
       // Wait for the asynchronous storage read before checking the note's absence.
       await expect(
-        backups.getByText(
+        page.getByText(
           state === 'persisted'
-            ? 'Storage is persisted'
-            : 'This browser does not support persistent storage.',
-          { exact: true },
+            ? /^Protected/
+            : 'Your browser may delete your data. Export a backup.',
         ),
       ).toBeVisible();
       await expect(note).toHaveCount(0);
@@ -65,15 +63,12 @@ for (const state of ['non-persistent', 'persisted', 'unsupported'] as const) {
     await expect(note).toBeVisible();
     await note.scrollIntoViewIfNeeded();
     await page.screenshot({
-      path: testInfo.outputPath('settings-phone.png'),
+      path: testInfo.outputPath('settings-desktop.png'),
       animations: 'disabled',
     });
-    await note.getByRole('link', { name: 'Device sync', exact: true }).click();
-    await expect(page).toHaveURL(/#\/settings#settings-sync$/);
-    await expect(page.locator('#settings-sync')).toBeInViewport();
-    await note.getByRole('link', { name: 'Backups', exact: true }).click();
-    await expect(page).toHaveURL(/#\/settings#settings-backups$/);
-    await expect(backups).toBeInViewport();
+    // The ways to keep the data sit beside the warning.
+    await expect(page.getByRole('button', { name: 'Protect', exact: true })).toBeVisible();
+    await expect(page.getByRole('button', { name: 'Back up now', exact: true })).toBeInViewport();
     await page.reload();
     await expect(note).toBeVisible();
     await expect(notifications.getByRole('link')).toHaveCount(0);

@@ -105,6 +105,11 @@ function courseLink(page: Page, name: string) {
   return page.getByRole('navigation', { name: 'Courses' }).getByRole('link', { name: start });
 }
 
+/** The same link where the list is closed, as it is on a phone. */
+function anyCourseLink(page: Page, name: string) {
+  return page.locator('.today-sidebar').getByText(name, { exact: true }).first();
+}
+
 /** From anywhere with the list of courses, opens a course's lessons. */
 export async function openCoursePage(page: Page, name: string) {
   await courseLink(page, name).click();
@@ -126,6 +131,17 @@ export async function acceptSharedCourse(page: Page, { exam = false } = {}) {
   }
   await add.click();
   await expect(add).toBeHidden();
+}
+
+/** Pastes cards into Text or spreadsheet, and imports them as a new course. */
+export async function importCards(page: Page, courseName: string, cards: string[]) {
+  await openImport(page);
+  await page.getByRole('button', { name: /^Text or spreadsheet/ }).click();
+  const importer = page.getByRole('region', { name: 'Import cards' });
+  await importer.getByLabel('Paste your cards').fill(cards.join('\n'));
+  await importer.getByLabel('Course title').fill(courseName);
+  await importer.getByRole('button', { name: `Import ${cards.length} cards` }).click();
+  await expect(importer).toBeHidden();
 }
 
 const WELCOME_COURSE = readFileSync(new URL('./welcome-course.lacuna', import.meta.url), 'utf8');
@@ -167,7 +183,7 @@ export async function importWelcomeCourse(page: Page, { restart = false } = {}) 
     await page.reload();
   }
   await expectHome(page);
-  await expect(courseLink(page, 'Welcome to Lacuna')).toBeVisible();
+  await expect(anyCourseLink(page, 'Welcome to Lacuna')).toBeAttached();
 }
 
 let welcomeCourseBundle: Promise<string> | undefined;
@@ -213,7 +229,7 @@ export async function enterWithWelcomeCourse(page: Page) {
     await page.unroute(fixtureRequests, serveFixture);
   }
   await openEmptyDashboard(page);
-  await expect(courseLink(page, 'Welcome to Lacuna')).toBeVisible();
+  await expect(anyCourseLink(page, 'Welcome to Lacuna')).toBeAttached();
 }
 
 /** Creates a course, then selects its first lesson for authoring unless the caller needs the ladder. */
@@ -223,7 +239,7 @@ export async function createCourse(page: Page, courseName: string, openLesson = 
   });
   const ask = page.getByRole('combobox', { name: 'What are you learning?' });
   await ask.fill(courseName);
-  await page.getByRole('option', { name: `Create “${courseName}”` }).click();
+  await page.getByRole('option', { name: /^Create “/ }).click();
 
   await expect(page).toHaveURL(/#\/course\/[^/]+$/);
   await expect(courseLink(page, courseName)).toBeVisible();

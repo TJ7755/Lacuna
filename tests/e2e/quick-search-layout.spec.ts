@@ -1,7 +1,7 @@
 import { expect, test } from '@playwright/test';
 import { enterWithWelcomeCourse } from './fixtures/lacunaApp';
 
-test('quick search replaces its empty-state drawing with results at 1440px', async ({ page }) => {
+test('quick search goes from its places to results at 1440px', async ({ page }) => {
   await page.setViewportSize({ width: 1440, height: 1000 });
   await enterWithWelcomeCourse(page);
   const shortcut = await page.evaluate(() =>
@@ -10,20 +10,19 @@ test('quick search replaces its empty-state drawing with results at 1440px', asy
   await page.keyboard.press(shortcut);
   const dialog = page.getByRole('dialog', { name: 'Quick search' });
   const input = dialog.getByRole('combobox', { name: 'Search all content' });
-  const drawing = dialog.locator('svg[viewBox="0 0 88 82"]');
+  const place = dialog.getByRole('option', { name: 'Add course', exact: true });
   await expect(input).toHaveAttribute('placeholder', 'Search…');
-  await expect(drawing).toBeVisible();
-  await expect(drawing).toHaveAttribute('aria-hidden', 'true');
+  await expect(place).toBeVisible();
 
   await input.press('Escape');
   await page.reload();
-  await expect(page.getByRole('heading', { name: 'Today', exact: true })).toBeVisible();
+  await expect(page.getByRole('region', { name: 'Study', exact: true })).toBeVisible();
   await page.keyboard.press(shortcut);
   await expect(input).toBeFocused();
-  await expect(drawing).toBeVisible();
+  await expect(place).toBeVisible();
   await input.fill('Welcome');
   await expect(dialog.getByRole('option').first()).toBeVisible();
-  await expect(drawing).toHaveCount(0);
+  await expect(place).toHaveCount(0);
   await input.press('Enter');
   await expect(dialog).toHaveCount(0);
   await expect(page).toHaveURL(/#\/course\//);
