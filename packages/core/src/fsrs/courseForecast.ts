@@ -90,37 +90,62 @@ export function examDayHistory(
 
   for (const card of cards) {
     const stored = card.stability !== null && card.lastReviewed !== null;
+    const raw = byCard.get(card.id);
     // Memory states in time order: each is the review instant and the stability after it.
-    const states = (byCard.get(card.id) ?? [])
-      .filter(
-        (entry) =>
-          entry.timestamp <= now && (!stored || entry.timestamp < (card.lastReviewed as number)),
-      )
-      .sort((a, b) => a.timestamp - b.timestamp)
-      .map((entry) => ({
-        at: entry.timestamp,
-        stability: entry.stabilityAfter,
-        difficulty: entry.difficultyAfter,
-        stabilityFast:
-          (entry as ReviewHistoryEntry & { stabilityFastAfter?: number | null })
-            .stabilityFastAfter ?? null,
-      }));
-    if (stored)
+    const states: {
+      at: number;
+      stability: number | null;
+      stabilityFast: number | null;
+      difficulty: number | null;
+    }[] = [];
+    if (raw) {
+      let sorted = true;
+      let prevTs = -Infinity;
+      for (let i = 0; i < raw.length; i += 1) {
+        const entry = raw[i];
+        const ts = entry.timestamp;
+        if (ts > now || (stored && ts >= (card.lastReviewed as number))) continue;
+        if (ts < prevTs) sorted = false;
+        prevTs = ts;
+        states.push({
+          at: ts,
+          stability: entry.stabilityAfter,
+          difficulty: entry.difficultyAfter,
+          stabilityFast:
+            (entry as ReviewHistoryEntry & { stabilityFastAfter?: number | null })
+              .stabilityFastAfter ?? null,
+        });
+      }
+      if (!sorted) states.sort((a, b) => a.at - b.at);
+    }
+    if (stored) {
       states.push({
         at: card.lastReviewed as number,
         stability: card.stability as number,
         stabilityFast: card.stabilityFast,
         difficulty: card.difficulty as number,
       });
+    }
     if (states.length === 0) continue;
 
     let index = -1;
+    let cachedIndex = -1;
+    let cachedPrediction: number | null = null;
     for (let k = 0; k < count; k++) {
       while (index + 1 < states.length && states[index + 1].at <= times[k]) index++;
       if (index < 0) continue;
-      const state = states[index];
-      const target = hasExam ? end : times[k] + horizonOffset;
-      const prediction = forgettingCurve(Math.max(target - state.at, 0) / MS_PER_DAY, state, model);
+      let prediction: number | null;
+      if (hasExam && index === cachedIndex) {
+        prediction = cachedPrediction;
+      } else {
+        const state = states[index];
+        const target = hasExam ? end : times[k] + horizonOffset;
+        prediction = forgettingCurve(Math.max(target - state.at, 0) / MS_PER_DAY, state, model);
+        if (hasExam) {
+          cachedIndex = index;
+          cachedPrediction = prediction;
+        }
+      }
       if (prediction === null) unavailable[k] = true;
       else sums[k] += prediction;
     }

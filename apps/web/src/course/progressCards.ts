@@ -168,15 +168,20 @@ export function progressPast(
     addDays(today, index - PAST_DAYS + 1),
   );
   const sums = days.map(() => 0);
-  const reviews = new Map<number, { count: number; seconds: number }>();
   const counted = new Set<string>();
   let total = 0;
-  const entries = new Map<string, ReviewHistoryEntry[]>();
-  for (const entry of history) {
-    const list = entries.get(entry.cardId);
-    if (list) list.push(entry);
-    else entries.set(entry.cardId, [entry]);
-  }
+  let entriesByCard: Map<string, ReviewHistoryEntry[]> | undefined;
+  const getEntriesByCard = () => {
+    if (!entriesByCard) {
+      entriesByCard = new Map<string, ReviewHistoryEntry[]>();
+      for (const entry of history) {
+        const list = entriesByCard.get(entry.cardId);
+        if (list) list.push(entry);
+        else entriesByCard.set(entry.cardId, [entry]);
+      }
+    }
+    return entriesByCard;
+  };
   for (const { source, learnt } of sources) {
     const byId = new Map(source.cards.map((card) => [card.id, card]));
     const byTarget = new Map<number | undefined, Card[]>();
@@ -188,12 +193,24 @@ export function progressPast(
       if (group) group.push(card);
       else byTarget.set(target, [card]);
     }
+    const singleGroup = sources.length === 1 && byTarget.size === 1;
     for (const [target, cards] of byTarget) {
       total += cards.length;
       const { examDate: _unused, ...course } = source.course;
+      const groupHistory = singleGroup
+        ? history
+        : (() => {
+            const entries = getEntriesByCard();
+            const out: ReviewHistoryEntry[] = [];
+            for (const card of cards) {
+              const list = entries.get(card.id);
+              if (list) for (const item of list) out.push(item);
+            }
+            return out;
+          })();
       examDayHistory(
         cards,
-        cards.flatMap((card) => entries.get(card.id) ?? []),
+        groupHistory,
         target === undefined ? course : { ...course, examDate: target },
         target ?? now,
         now - (PAST_DAYS - 1) * DAY,
@@ -204,19 +221,28 @@ export function progressPast(
       });
     }
   }
+  const windowStart = days[0];
+  const windowEnd = addDays(today, 1);
+  const reviewCounts = new Array<number>(PAST_DAYS).fill(0);
+  const reviewSeconds = new Array<number>(PAST_DAYS).fill(0);
   for (const entry of history) {
-    if (!counted.has(entry.cardId)) continue;
-    const day = startOfDay(entry.timestamp);
-    const { count, seconds } = reviews.get(day) ?? { count: 0, seconds: 0 };
-    reviews.set(day, {
-      count: count + 1,
-      seconds: seconds + clampResponseTimeSec(entry.responseTimeSec),
-    });
+    const ts = entry.timestamp;
+    if (ts < windowStart || ts >= windowEnd || !counted.has(entry.cardId)) continue;
+    // Binary search the 28 exact local-midnight boundaries instead of constructing Date objects.
+    let lo = 0;
+    let hi = PAST_DAYS - 1;
+    while (lo < hi) {
+      const mid = (lo + hi + 1) >> 1;
+      if (days[mid] <= ts) lo = mid;
+      else hi = mid - 1;
+    }
+    reviewCounts[lo] += 1;
+    reviewSeconds[lo] += clampResponseTimeSec(entry.responseTimeSec);
   }
   return days.map((day, index) => ({
     day,
     recall: total ? sums[index] / total : 0,
-    reviews: reviews.get(day)?.count ?? 0,
-    seconds: reviews.get(day)?.seconds ?? 0,
+    reviews: reviewCounts[index],
+    seconds: reviewSeconds[index],
   }));
 }

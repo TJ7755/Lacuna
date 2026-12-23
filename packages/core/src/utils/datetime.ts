@@ -1,5 +1,39 @@
 import { MS_PER_DAY } from '@lacuna/core/fsrs/params';
 
+const dateTimeFormatters = new Map<string, Intl.DateTimeFormat>();
+const dateOnlyFormatters = new Map<string, Intl.DateTimeFormat>();
+
+function getDateTimeFormatter(timeZone: string): Intl.DateTimeFormat {
+  let formatter = dateTimeFormatters.get(timeZone);
+  if (!formatter) {
+    formatter = new Intl.DateTimeFormat('en-GB', {
+      timeZone,
+      year: 'numeric',
+      month: '2-digit',
+      day: '2-digit',
+      hour: '2-digit',
+      minute: '2-digit',
+      hourCycle: 'h23',
+    });
+    dateTimeFormatters.set(timeZone, formatter);
+  }
+  return formatter;
+}
+
+function getDateOnlyFormatter(timeZone: string): Intl.DateTimeFormat {
+  let formatter = dateOnlyFormatters.get(timeZone);
+  if (!formatter) {
+    formatter = new Intl.DateTimeFormat('en-GB', {
+      year: 'numeric',
+      month: 'numeric',
+      day: 'numeric',
+      timeZone,
+    });
+    dateOnlyFormatters.set(timeZone, formatter);
+  }
+  return formatter;
+}
+
 /** Days from now until a future instant, clamped at zero (past exams read as "today"). */
 export function daysUntil(targetMs: number, nowMs: number = Date.now()): number {
   return Math.max(targetMs - nowMs, 0) / MS_PER_DAY;
@@ -63,15 +97,7 @@ export function fromDateTimeLocalValue(value: string, timeZone?: string): number
 
   // Find the UTC ms such that the target time zone shows the given wall-clock time.
   // We start with a naive UTC candidate and iteratively refine.
-  const formatter = new Intl.DateTimeFormat('en-GB', {
-    timeZone,
-    year: 'numeric',
-    month: '2-digit',
-    day: '2-digit',
-    hour: '2-digit',
-    minute: '2-digit',
-    hourCycle: 'h23',
-  });
+  const formatter = getDateTimeFormatter(timeZone);
   const getComponents = (ms: number) => {
     const parts = formatter.formatToParts(new Date(ms));
     const get = (t: string) => parseInt(parts.find((p) => p.type === t)?.value ?? '0', 10);
@@ -109,12 +135,7 @@ export function fromDateTimeLocalValue(value: string, timeZone?: string): number
 export function startOfDay(ms: number, timeZone?: string): number {
   const d = new Date(ms);
   if (timeZone) {
-    const dateFormatter = new Intl.DateTimeFormat('en-GB', {
-      year: 'numeric',
-      month: 'numeric',
-      day: 'numeric',
-      timeZone,
-    });
+    const dateFormatter = getDateOnlyFormatter(timeZone);
     const parts = dateFormatter.formatToParts(d);
     const getPart = (type: string) => Number(parts.find((p) => p.type === type)?.value ?? 0);
     const pad = (value: number) => String(value).padStart(2, '0');
