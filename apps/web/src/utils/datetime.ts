@@ -123,7 +123,7 @@ export function getComponentsInZone(ms: number, timeZone?: string) {
 }
 
 /** Whole calendar days from today to the target's day (negative once it has passed). */
-export function calendarDaysUntil(
+function calendarDaysUntil(
   targetMs: number,
   nowMs: number = Date.now(),
   timeZone?: string,

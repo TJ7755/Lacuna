@@ -5,6 +5,7 @@ import {
   paperSpecificationReference,
 } from '../../apps/web/src/specifications/paperFixture.testFixtures';
 import { acceptSharedCourse, enterFreshLacuna, openImport } from './fixtures/lacunaApp';
+import { learnEveryCard } from './fixtures/learntCards';
 import { readAll } from './fixtures/syncConvergence';
 
 async function importScience(page: Page) {
@@ -90,45 +91,24 @@ for (const width of [1440, 390]) {
     await page.setViewportSize({ width, height: 1000 });
     await page.emulateMedia({ reducedMotion: 'reduce' });
     const course = await importScience(page);
+    await learnEveryCard(page);
+    await page.reload();
     const records = await readAll<Card>(page, 'cards');
-    const section = page.getByRole('region', { name: 'Specification', exact: true });
-    await expect(
-      section.getByRole('img', { name: '2 of 3 points have practice content' }),
-    ).toBeVisible();
-    const points = section.getByRole('list', { name: 'Points within S' });
-    await expect(points.getByRole('listitem')).toHaveCount(3);
-    await expect(points.getByRole('img', { name: 'No linked content' })).toBeVisible();
-    await section.getByLabel('About these numbers').click();
-    await expect(section.getByRole('list', { name: 'Author checks' })).toContainText(
-      'unresolved example-science:unknown',
-    );
-    await section.getByLabel('About these numbers').click();
-    // Phones keep the filters behind one control.
-    if (width < 640) await section.getByRole('button', { name: 'Filters' }).click();
-    await section.getByRole('combobox', { name: 'Paper', exact: true }).selectOption('paper-1');
-    await expect(
-      section.getByRole('img', { name: '1 of 2 points have practice content' }),
-    ).toBeVisible();
-    await expect(section.getByRole('button', { name: /^2 Enzymes/ })).toHaveCount(0);
-    await section.getByRole('combobox', { name: 'Paper', exact: true }).selectOption('');
-    await section.getByRole('button', { name: /^2 Enzymes/ }).press('Enter');
-    await expect(section.getByRole('list', { name: 'Concepts for 2' })).toContainText('Enzymes');
-    expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(
-      true,
-    );
-    await section.scrollIntoViewIfNeeded();
-    const screenshot = testInfo.outputPath(`specification-progress-${width}.png`);
-    await section.screenshot({ path: screenshot, animations: 'disabled' });
-    await testInfo.attach(`specification-progress-${width}`, {
-      path: screenshot,
-      contentType: 'image/png',
-    });
+    await page.getByRole('radio', { name: 'Topics' }).click();
+    const say = page.locator('#progress-say');
+    await page.getByRole('group', { name: 'Cards', exact: true }).focus();
+    await page.keyboard.press('ArrowRight');
+    await expect(say).toContainText('Cells');
+    await page.keyboard.press('ArrowRight');
+    await expect(say).toContainText('Enzymes');
+    await page.screenshot({ path: testInfo.outputPath(`topics-${width}.png`) });
     expect(await readAll<Card>(page, 'cards')).toEqual(records);
     expect(
       (await readAll<CourseRecord>(page, 'courses')).find((row) => row.id === course.id)
         ?.specificationRef,
     ).toEqual(paperSpecificationReference);
-    await section.getByRole('button', { name: 'Practise 2', exact: true }).click();
+    // Nothing lies beneath this topic, so opening it studies it.
+    await page.keyboard.press('Enter');
     await expect(page).toHaveURL(/specificationPoint=example-science%3Aenzymes/);
     await expect(page.locator('[data-study-card-id]')).toBeVisible();
     await expect(page.locator('[data-study-card-id]')).toHaveAttribute(

@@ -110,7 +110,7 @@ function bars(
   flat = false,
 ): Mark[] {
   return strongest(items).map((item, index) => {
-    const h = flat && !inside ? 2 : tall * item.recall;
+    const h = flat && !inside ? 2 : Math.max(2, tall * item.recall);
     return {
       key: item.id,
       x: x + index * step,

@@ -206,13 +206,6 @@ export default defineConfig({
               includeDependenciesRecursively: false,
             },
             {
-              // The retry entry needs its own chunk. Shared chart maths must stay out of it:
-              // otherwise the first attempt imports this chunk and a retry fetches nothing new.
-              name: 'ForecastChartRecovery',
-              test: /[\\/]src[\\/]components[\\/]dashboard[\\/](?:ForecastChartRecovery\.ts|ForecastChart\.tsx\?flow-retry)$/,
-              includeDependenciesRecursively: false,
-            },
-            {
               // Rolldown 1.5 splits these eager modules into extra Study requests unless grouped.
               // Left alone, the scheduler joins the shared button and the landing page loads both.
               // It must sit with the database: a cycle between the two stops the app from starting.

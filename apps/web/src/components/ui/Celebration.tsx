@@ -1,5 +1,5 @@
-import { useEffect, useMemo } from 'react';
-import { m as motion, animate, useMotionValue, useTransform } from 'motion/react';
+import { useMemo } from 'react';
+import { m as motion } from 'motion/react';
 import { MOTION_EASING } from './motion';
 
 const PIECE_COLOURS = [
@@ -99,51 +99,5 @@ export function Burst({
         />
       ))}
     </span>
-  );
-}
-
-/** Counts from `from` to `value` once on mount and whenever `value` changes. */
-export function CountUp({
-  value,
-  from = 0,
-  multiplier,
-  duration = 0.9,
-  delay = 0,
-  format = (n: number) => String(Math.round(n)),
-  suffix = '',
-}: {
-  value: number;
-  from?: number;
-  multiplier: number;
-  duration?: number;
-  /** Seconds before counting starts, scaled like the duration. */
-  delay?: number;
-  format?: (n: number) => string;
-  /** Text after the figure, such as "%", kept with it for assistive technology. */
-  suffix?: string;
-}) {
-  const motionValue = useMotionValue(multiplier > 0 ? from : value);
-  const text = useTransform(motionValue, format);
-  useEffect(() => {
-    if (multiplier === 0) {
-      motionValue.jump(value);
-      return;
-    }
-    const controls = animate(motionValue, value, {
-      duration: duration * multiplier,
-      delay: delay * multiplier,
-      ease: MOTION_EASING.emphasised,
-    });
-    return () => controls.stop();
-  }, [value, multiplier, duration, delay, motionValue]);
-  // Screen readers get the final figure, not every intermediate frame.
-  return (
-    <>
-      <span aria-hidden="true">
-        <motion.span>{text}</motion.span>
-        {suffix}
-      </span>
-      <span className="sr-only">{format(value) + suffix}</span>
-    </>
   );
 }

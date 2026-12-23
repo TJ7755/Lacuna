@@ -1,6 +1,6 @@
 // Progress has one bar per learnt card. Each question about them is another way of arranging the
 // same bars, so the bars can move from one answer to the next. Nothing here touches the page.
-import type { ProgressCard, ProgressExam } from '../../course/progressCards';
+import type { ProgressCard, ProgressDay, ProgressExam } from '../../course/progressCards';
 import { countOf } from '../../utils/plural';
 import {
   apart,
@@ -51,7 +51,8 @@ function row(
   tone: (item: Item, index: number) => Mark['tone'] = toneOf,
 ): Mark[] {
   return items.map((item, index) => {
-    const h = tall * item.recall;
+    // A forgotten card still stands there, or a course at 0% would look empty.
+    const h = Math.max(2, tall * item.recall);
     return {
       key: item.id,
       x: x + index * pitch,
@@ -75,6 +76,11 @@ function rowFrame(w: number, h: number, count: number, most: number) {
     tall: Math.max(6, Math.min(height - 10, Math.max(44, height * 0.6))),
   };
 }
+
+const lasting = (seconds: number) => {
+  const minutes = Math.max(1, Math.round(seconds / 60));
+  return minutes < 90 ? `${minutes} min` : `${Math.round(minutes / 60)} hours`;
+};
 
 function weakestPlan(items: Item[], { single, w, h }: PlanInput): Plan {
   // Only as many as can be told apart; the stronger cards step aside.
@@ -108,14 +114,8 @@ function comingPlan(items: Item[], { secondsPerCard, now, w, h }: PlanInput): Pl
   const pitch = Math.min(16, foot / Math.max(1, ...days.map((day) => day.length)));
   const space = pitch > 7 ? 2 : pitch > 3 ? 1 : 0;
   const week = days.slice(0, 7).reduce((sum, day) => sum + day.length, 0);
-  const time = (count: number) => {
-    const minutes = Math.max(1, Math.round((count * secondsPerCard) / 60));
-    return !count
-      ? 'Nothing due'
-      : minutes < 90
-        ? `About ${minutes} min`
-        : `About ${Math.round(minutes / 60)} hours`;
-  };
+  const time = (count: number) =>
+    count ? `About ${lasting(count * secondsPerCard)}` : 'Nothing due';
   const on = (index: number, options: Intl.DateTimeFormatOptions) =>
     dateText(now + index * DAY, options);
   return {
@@ -168,6 +168,9 @@ function monthPlan(items: Item[], { past = [], w, h }: PlanInput): Plan {
   const total = Math.max(items.length, count);
   const keyAt = (index: number) => items[index]?.id ?? `spare-${index}`;
   const last = past.length - 1;
+  const work = ({ reviews, seconds }: Pick<ProgressDay, 'reviews' | 'seconds'>) =>
+    reviews ? `${countOf(reviews, 'review')}, ${lasting(seconds)}` : 'No reviews';
+  const sum = (of: 'reviews' | 'seconds') => past.reduce((total, day) => total + day[of], 0);
   return {
     marks: Array.from({ length: total }, (_, index) => {
       const day = index % count;
@@ -190,9 +193,7 @@ function monthPlan(items: Item[], { past = [], w, h }: PlanInput): Plan {
       w: pitch,
       h,
       name: percent(day.recall),
-      detail: `${index === last ? 'Today' : dateText(day.day, LONG)}. ${
-        day.reviews ? countOf(day.reviews, 'review') : 'No reviews'
-      }`,
+      detail: `${index === last ? 'Today' : dateText(day.day, LONG)}. ${work(day)}`,
       keys: new Set(
         Array.from({ length: Math.ceil((total - index) / count) }, (_, n) =>
           keyAt(index + n * count),
@@ -204,7 +205,7 @@ function monthPlan(items: Item[], { past = [], w, h }: PlanInput): Plan {
       { text: 'Today', x: w - 100, y: foot + 8, w: 97, align: 'right', strong: true },
     ],
     name: `${percent(past[0].recall)} to ${percent(past[last].recall)}`,
-    detail: 'Over four weeks',
+    detail: work({ reviews: sum('reviews'), seconds: sum('seconds') }),
   };
 }
 
@@ -213,7 +214,7 @@ interface Group {
   items: Item[];
   /** Named darker than the rest. */
   strong?: boolean;
-  spot: Pick<Spot, 'name' | 'detail' | 'keys' | 'to'>;
+  spot: Pick<Spot, 'name' | 'detail' | 'keys' | 'to' | 'topic'>;
 }
 
 /** One course's cards in groups, left to right, sharing one scale. */
@@ -282,6 +283,54 @@ function lessonsPlan(items: Item[], course: ProgressCourse, input: PlanInput): P
     detail: items.some((item) => item.target)
       ? 'If you stopped revising today'
       : 'What you remember',
+  };
+}
+
+/** Topics side by side. A card on several sits with the first. */
+function topicsPlan(all: Item[], input: PlanInput): Plan {
+  const { parts = [], of, study } = input.topics ?? {};
+  const items = of ? all.filter((item) => of.cards.has(item.id)) : all;
+  const taken = new Set<string>();
+  const groups = parts.flatMap((topic): Group[] => {
+    const every = items.filter((item) => topic.cards.has(item.id));
+    // An exam names only the topics in it.
+    if (input.exam && !every.length) return [];
+    const mine = every.filter((item) => !taken.has(item.id));
+    for (const item of mine) taken.add(item.id);
+    const recall = every.length ? `${percent(recallOf(every))} ${when(every)}` : 'Not learnt yet';
+    return [
+      {
+        name: topic.name,
+        items: mine,
+        spot: {
+          name: topic.name,
+          detail: topic.dropped ? `${recall}. Marks lost in questions` : recall,
+          keys: keysOf(every),
+          ...(topic.children.length ? { topic: topic.id } : { to: study?.(topic) }),
+        },
+      },
+    ];
+  });
+  const spare = items.filter((item) => !taken.has(item.id));
+  if (spare.length)
+    groups.push({
+      name: 'Other cards',
+      items: spare,
+      spot: {
+        name: 'Other cards',
+        detail: `${percent(recallOf(spare))} ${when(spare)}`,
+        keys: keysOf(spare),
+      },
+    });
+  const recall = items.length ? `${percent(recallOf(items))} ${when(items)}` : 'Not learnt yet';
+  return {
+    ...groupsPlan(groups, input, { widest: 18, least: 40 }),
+    name: of?.name ?? recall,
+    detail: of
+      ? recall
+      : items.some((item) => item.target)
+        ? 'If you stopped revising today'
+        : 'What you remember',
   };
 }
 
@@ -469,6 +518,7 @@ export function planProgress(input: PlanInput): Plan {
   if (input.view === 'groups' && input.exam?.editable && course) return coverPlan(course, input);
   if (!items.length)
     return { marks: [], spots: [], labels: [], name: 'No cards learnt yet', detail: '' };
+  if (input.view === 'topics') return topicsPlan(items, input);
   if (input.view === 'weakest') return weakestPlan(items, input);
   if (input.view === 'coming') return comingPlan(items, input);
   if (input.view === 'month') return monthPlan(items, input);

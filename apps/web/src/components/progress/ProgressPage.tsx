@@ -1,13 +1,14 @@
 import '../course/coursePage.css';
 import '../course/courseRows.css';
 import { AnimatePresence } from 'motion/react';
-import { useCallback, useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
+import { useCallback, useMemo, useRef, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { courseLessonOrderPreference } from '@lacuna/core/course/lessonOrder';
 import type { ReviewHistoryEntry } from '@lacuna/core/db/reviewHistory';
 import type { CourseAssessment } from '@lacuna/core/db/types';
 import { isUpcomingExamDate } from '@lacuna/core/fsrs/examDate';
 import { clampResponseTimeSec } from '@lacuna/core/fsrs/grading';
+import { isLeech } from '@lacuna/core/fsrs/leech';
 import { DEFAULT_REVIEW_SECONDS } from '@lacuna/core/fsrs/stats';
 import {
   progressCards,
@@ -17,8 +18,8 @@ import {
   type ProgressSource,
 } from '../../course/progressCards';
 import { usePageShortcuts } from '../../hooks/usePageShortcuts';
-import { speedMultiplier, useMotionSpeed } from '../../state/motionSpeed';
 import { useCourseColours } from '../../state/ShellCourseData';
+import { useCourseConceptPractice } from '../../state/useCourseConceptPractice';
 import { hasCloze, renderClozeFront } from '../../utils/cloze';
 import { plainText } from '../../utils/plainText';
 import { countOf } from '../../utils/plural';
@@ -26,10 +27,11 @@ import { AssessmentPathEditor } from '../course/AssessmentPathEditor';
 import { CourseFoot } from '../course/CourseFoot';
 import { Button } from '../ui/Button';
 import { EditableName } from '../ui/EditableName';
-import type { ProgressCourse, ProgressView } from './chart';
+import type { ProgressCourse, ProgressTopic, ProgressView } from './chart';
 import { dayOf, monthsBetween } from './days';
 import { WEAK, weakest } from './plan';
 import { ProgressChart, type ChartHandle } from './ProgressChart';
+import { hasTopics, partsOf, progressTopics } from './topics';
 import { useExamPlanning } from './useExamPlanning';
 
 const NAME_LENGTH = 160;
@@ -44,7 +46,7 @@ function cardName(front: string): string {
   return text ? text.slice(0, NAME_LENGTH) : 'Picture card';
 }
 
-/** The chart, whatever `children` say in figures beneath it, and what to do next at the foot. */
+/** The chart, and what to do next at the foot. */
 export function ProgressPage({
   sources,
   history,
@@ -52,7 +54,6 @@ export function ProgressPage({
   single,
   assessmentId,
   onScope,
-  children,
 }: {
   sources: ProgressSource[];
   history: readonly ReviewHistoryEntry[];
@@ -63,7 +64,6 @@ export function ProgressPage({
   assessmentId?: string;
   /** Changes that exam, or leaves it for the whole course. */
   onScope?: (assessmentId: string | undefined) => void;
-  children: ReactNode;
 }) {
   const navigate = useNavigate();
   const colours = useCourseColours();
@@ -73,6 +73,8 @@ export function ProgressPage({
   const [naming, setNaming] = useState<string>();
   const [editing, setEditing] = useState<CourseAssessment>();
   const [months, setMonths] = useState(0);
+  /** The topics gone into, outermost first. */
+  const [trail, setTrail] = useState<string[]>([]);
   const chart = useRef<ChartHandle>(null);
 
   const examDate = sources[0]?.assessments.find((row) => row.id === assessmentId)?.examDate;
@@ -97,6 +99,7 @@ export function ProgressPage({
 
   const setView = (next: ProgressView) => {
     setChosen(next);
+    setTrail([]);
     if (next !== 'date') setAdding(false);
     else if (!adding)
       setMonths(
@@ -110,9 +113,12 @@ export function ProgressPage({
     onScope?.(undefined);
     setView('exams');
   };
+  const topical = single && sources.some(hasTopics);
   // One exam has nothing to compare, so that question goes while it is chosen.
   const view =
-    (exam && chosen === 'exams') || (chosen === 'date' && !adding && !planning.canDate)
+    (exam && chosen === 'exams') ||
+    (chosen === 'topics' && !topical) ||
+    (chosen === 'date' && !adding && !planning.canDate)
       ? 'groups'
       : chosen;
 
@@ -153,6 +159,28 @@ export function ProgressPage({
         : DEFAULT_REVIEW_SECONDS,
     [history],
   );
+  const practice = useCourseConceptPractice(view === 'topics' ? sources[0]?.course.id : undefined);
+  const examId = exam?.id;
+  const topics = useMemo(() => {
+    if (view !== 'topics') return undefined;
+    const [record] = sources;
+    let parts = progressTopics(record, practice);
+    let of: ProgressTopic | undefined;
+    for (const id of trail) {
+      const next = parts.find((part) => part.id === id);
+      if (!next) break;
+      of = next;
+      parts = partsOf(next);
+    }
+    const study = ({ id }: ProgressTopic) =>
+      `/course/${record.course.id}/study?${new URLSearchParams({
+        specificationPoint: id,
+        ...(examId ? { assessmentId: examId } : {}),
+      })}`;
+    return { parts, of, study: record.course.archived ? undefined : study };
+  }, [view, sources, practice, trail, examId]);
+  const topic = topics?.of;
+  const onTopic = useCallback((id: string) => setTrail((now) => [...now, id]), []);
   const { plan, dates } = planning;
   const input = useMemo(
     () => ({
@@ -162,9 +190,10 @@ export function ProgressPage({
       secondsPerCard,
       now,
       exam: plan,
+      topics,
       dates: dates && { ...dates, from: months },
     }),
-    [courses, single, past, secondsPerCard, now, plan, dates, months],
+    [courses, single, past, secondsPerCard, now, plan, topics, dates, months],
   );
 
   const learnt = courses.some((course) => course.cards.length > 0);
@@ -175,6 +204,7 @@ export function ProgressPage({
     { value: 'groups' as const, label: single ? 'Lessons' : 'Courses' },
     ...(learnt
       ? [
+          ...(topical ? [{ value: 'topics' as const, label: 'Topics' }] : []),
           ...(exam ? [] : [{ value: 'exams' as const, label: 'Exams' }]),
           { value: 'weakest' as const, label: 'Weakest' },
           { value: 'coming' as const, label: 'Coming up' },
@@ -214,8 +244,12 @@ export function ProgressPage({
 
   const action = adding
     ? undefined
-    : nextAction({ view, courses, sources, single, exam, cards: examCards });
-  const { details, away, toggle } = useDetails(charted);
+    : topic
+      ? topics?.study && { label: 'Study this topic', to: topics.study(topic) }
+      : nextAction({ view, courses, sources, single, exam, cards: examCards });
+  const oftenMissed =
+    view === 'weakest' &&
+    sources.some(({ course, cards }) => cards.some((card) => isLeech(card, course.leechThreshold)));
   const [source] = sources;
   return (
     <>
@@ -244,18 +278,22 @@ export function ProgressPage({
             views={adding ? [] : views}
             onLesson={planning.chooseLesson}
             onDay={(day) => void onDay(day)}
+            onTopic={onTopic}
             onMonths={onMonths}
             onBack={
-              adding ? stopAdding : view === 'date' ? () => setView('groups') : exam && toExams
+              adding
+                ? stopAdding
+                : view === 'date'
+                  ? () => setView('groups')
+                  : topic
+                    ? () => setTrail(trail.slice(0, -1))
+                    : exam && toExams
             }
           />
         </div>
       ) : (
         <p className="course-empty">No cards learnt yet</p>
       )}
-      <div ref={details} className="progress-details" data-every={single ? undefined : ''}>
-        {children}
-      </div>
       <CourseFoot
         more={
           <>
@@ -292,9 +330,14 @@ export function ProgressPage({
                     Edit
                   </Button>
                 )}
-                {charted && (
-                  <Button variant="ghost" onClick={toggle}>
-                    {away ? 'Chart' : 'Details'}
+                {topic && (
+                  <Button variant="ghost" onClick={() => setTrail([])}>
+                    All topics
+                  </Button>
+                )}
+                {oftenMissed && (
+                  <Button variant="ghost" onClick={() => void navigate('/search?filter=leech')}>
+                    Often missed
                   </Button>
                 )}
               </>
@@ -390,26 +433,4 @@ function nextAction({
   return due && !exam && view === 'coming'
     ? { label: `Study ${countOf(due, 'due card')}`, to: `${study}?review=due` }
     : undefined;
-}
-
-/** Goes down to the figures and back up to the chart. */
-function useDetails(shown: boolean) {
-  const [speed] = useMotionSpeed();
-  const behavior = speedMultiplier(speed) === 0 ? ('auto' as const) : ('smooth' as const);
-  const details = useRef<HTMLDivElement>(null);
-  const [away, setAway] = useState(false);
-  useEffect(() => {
-    const top = details.current?.previousElementSibling;
-    if (!top || typeof IntersectionObserver === 'undefined') return;
-    const observer = new IntersectionObserver(([entry]) => setAway(entry.intersectionRatio < 0.5), {
-      threshold: [0.5],
-    });
-    observer.observe(top);
-    return () => observer.disconnect();
-  }, [shown]);
-  const toggle = () =>
-    away
-      ? details.current?.previousElementSibling?.scrollIntoView({ behavior, block: 'end' })
-      : details.current?.scrollIntoView({ behavior, block: 'start' });
-  return { details, away, toggle };
 }

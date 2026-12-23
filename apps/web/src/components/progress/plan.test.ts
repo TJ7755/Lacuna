@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import type { ProgressCard } from '../../course/progressCards';
-import type { PlanInput, ProgressCourse, ProgressView } from './chart';
+import type { PlanInput, ProgressCourse, ProgressTopic, ProgressView } from './chart';
 import { planProgress } from './plan';
 
 const DAY = 86_400_000;
@@ -57,6 +57,7 @@ const past = Array.from({ length: 28 }, (_, index) => ({
   day: NOW - (27 - index) * DAY,
   recall: index / 30,
   reviews: index % 3,
+  seconds: (index % 3) * 60,
 }));
 
 describe('planProgress', () => {
@@ -146,5 +147,46 @@ describe('planProgress', () => {
       '/course/biology/analytics',
       '/course/spanish/analytics',
     ]);
+  });
+
+  it('sums a month of reviews and the time they took', () => {
+    const { detail, spots } = plan('month', [course(deck(42))], { past });
+    expect(detail).toBe('27 reviews, 27 min');
+    expect(spots.at(-1)?.detail).toBe('Today. No reviews');
+  });
+
+  describe('topics', () => {
+    const topic = (id: string, cards: string[], children: ProgressTopic[] = []): ProgressTopic => ({
+      id,
+      name: id,
+      cards: new Set(cards),
+      dropped: id === 'Cells',
+      children,
+    });
+    const membranes = topic('Membranes', ['card-0']);
+    const cells = topic('Cells', ['card-0', 'card-1'], [membranes, topic('Nuclei', ['card-9'])]);
+    const parts = [cells, topic('Ecology', ['card-1', 'card-2'])];
+    const cards = deck(4);
+
+    it('puts every card with its first topic and names what is left', () => {
+      const { spots, marks } = plan('topics', [course(cards)], { topics: { parts } });
+      expect(marks).toHaveLength(4);
+      expect(spots.map((spot) => spot.name)).toEqual(['Cells', 'Ecology', 'Other cards']);
+      expect(spots[0].topic).toBe('Cells');
+      expect(spots[0].detail).toMatch(/Marks lost in questions$/);
+      expect([...spots[1].keys!]).toEqual(['card-1', 'card-2']);
+    });
+
+    it('goes into a topic, whose parts lead to studying them', () => {
+      const { name, spots } = plan('topics', [course(cards)], {
+        topics: { parts: cells.children, of: cells, study: ({ id }) => `/study/${id}` },
+      });
+      expect(name).toBe('Cells');
+      expect(spots.map((spot) => [spot.name, spot.to, spot.detail])).toEqual([
+        ['Membranes', '/study/Membranes', '50% now'],
+        ['Nuclei', '/study/Nuclei', 'Not learnt yet'],
+        ['Other cards', undefined, '51% now'],
+      ]);
+    });
   });
 });

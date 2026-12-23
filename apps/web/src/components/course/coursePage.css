@@ -99,6 +99,7 @@
   z-index: 5;
   bottom: 0;
   display: grid;
+  grid-template-columns: minmax(0, 1fr);
   flex: none;
   gap: 6px;
   justify-items: center;
@@ -141,6 +142,10 @@
   .course-foot-row .foot-main {
     flex: 1 0 auto;
     min-width: min(200px, 100%);
+  }
+  /* Two quieter actions share the row beneath it instead of splitting around it. */
+  .course-foot-row .foot-main:has(~ * ~ *) {
+    flex-basis: 100%;
   }
 }
 @media (min-width: 1024px) and (min-height: 641px) {

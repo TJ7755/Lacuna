@@ -1,4 +1,4 @@
-/* Progress: the chart fills the first screen; the figures behind it follow beneath. */
+/* Progress: the chart fills the screen. */
 .progress-top {
   display: flex;
   /* The page's heading above and its actions below share the screen with the chart. */
@@ -9,7 +9,7 @@
 }
 /* With no main action beneath it, the chart takes its room. */
 .progress-top[data-bare] {
-  height: calc(100dvh - var(--progress-around, 250px) + 60px);
+  height: calc(100dvh - var(--progress-around, 250px) + 48px);
 }
 .progress-field {
   position: relative;
@@ -114,7 +114,7 @@
 }
 /* A fixed height, so pointing at a longer name never moves the chart. */
 .progress-say {
-  height: 132px;
+  height: 8.25rem;
   flex: none;
   padding-top: 20px;
 }
@@ -143,36 +143,9 @@
   flex: none;
   justify-content: center;
 }
-/* The figures sit on the page itself, apart by space rather than by boxes. */
-.progress-details {
-  display: grid;
-  gap: 56px;
-  padding: 40px 0 24px;
-  scroll-margin-top: 60px;
-}
-.progress-details > *,
-.progress-details .grid > * {
-  min-width: 0;
-}
-.progress-details .card-surface {
-  padding: 0;
-  border: 0;
-  background: none;
-  border-radius: 0;
-  box-shadow: none;
-}
-.progress-details :is(h2, h3):not(.sr-only) {
-  font:
-    600 1.3125rem/1.3 'Instrument Sans',
-    sans-serif;
-  letter-spacing: -0.01em;
-}
-.progress-details .grid:not([role='grid']) {
-  row-gap: 48px;
-}
 @media (max-width: 639px) {
   .progress-say {
-    height: 108px;
+    height: 6.75rem;
     padding-top: 14px;
   }
   .progress-say > p {
@@ -197,13 +170,6 @@
   }
   .progress-top[data-every] {
     --progress-around: 236px;
-  }
-  .progress-details {
-    padding-top: 60px;
-    scroll-margin-top: 78px;
-  }
-  .progress-details[data-every] {
-    scroll-margin-top: 20px;
   }
 }
 @media (prefers-reduced-motion: reduce) {

@@ -4,7 +4,6 @@ import {
   lazy,
   Suspense,
   useCallback,
-  useContext,
   useEffect,
   useLayoutEffect,
   useRef,
@@ -16,7 +15,6 @@ import { createPortal } from 'react-dom';
 import { useLocation, useNavigate, useOutlet } from 'react-router-dom';
 import { AnimatePresence, m as motion, useIsPresent } from 'motion/react';
 import { ShellCourseDataProvider } from '../../state/ShellCourseData';
-import { BackgroundCalculationsEnabled } from '../../state/useData';
 import {
   CourseNavigationDataProvider,
   useNavigationCourses,
@@ -93,7 +91,6 @@ function AppShellLayout() {
     () => !!window.electronAPI?.isElectron && window.electronAPI.platform !== 'darwin',
   );
   const navigationCourses = useNavigationCourses();
-  const backgroundCalculationsEnabled = useContext(BackgroundCalculationsEnabled);
   const [immersiveRequests, setImmersiveRequests] = useState(0);
   const immersive = immersiveRequests > 0;
   const askImmersive = useCallback(() => {
@@ -424,21 +421,17 @@ function AppShellLayout() {
             onPointerCancel={onPointerCancel}
           >
             <ErrorBoundary label="this page">
-              <BackgroundCalculationsEnabled.Provider
-                value={backgroundCalculationsEnabled && !paletteOpen}
-              >
-                <StudySheetProvider value={studySheet.value}>
-                  <ImmersiveContext.Provider value={askImmersive}>
-                    <RouteTransitions
-                      pathname={location.pathname}
-                      direction={sectionDirection}
-                      multiplier={m}
-                    >
-                      {outlet}
-                    </RouteTransitions>
-                  </ImmersiveContext.Provider>
-                </StudySheetProvider>
-              </BackgroundCalculationsEnabled.Provider>
+              <StudySheetProvider value={studySheet.value}>
+                <ImmersiveContext.Provider value={askImmersive}>
+                  <RouteTransitions
+                    pathname={location.pathname}
+                    direction={sectionDirection}
+                    multiplier={m}
+                  >
+                    {outlet}
+                  </RouteTransitions>
+                </ImmersiveContext.Provider>
+              </StudySheetProvider>
             </ErrorBoundary>
           </main>
         </div>

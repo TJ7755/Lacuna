@@ -2,7 +2,6 @@ import { act, fireEvent, render, screen, waitFor, within } from '@testing-librar
 import { domAnimation, LazyMotion } from 'motion/react';
 import { MemoryRouter, useLocation } from 'react-router-dom';
 import { beforeEach, expect, it, vi } from 'vitest';
-import { ForecastChart } from '../dashboard/ForecastChart';
 import type { Today } from '../dashboard/useTodayRows';
 import { ToastProvider } from '../ui/Toast';
 import { courseColours } from '../../course/colour';
@@ -141,40 +140,4 @@ it('says so when archiving fails, and changes nothing', async () => {
   fireEvent.click(await screen.findByRole('button', { name: 'Archive course' }));
   expect(await screen.findByRole('alert')).toHaveTextContent('Nothing was changed.');
   expect(screen.getByRole('dialog')).toBeInTheDocument();
-});
-
-it('draws a course in the same colour as the forecast', () => {
-  show('/course/physics/study');
-  const now = Date.UTC(2026, 9, 20);
-  render(
-    <LazyMotion features={domAnimation}>
-      <ForecastChart
-        now={now}
-        past={18}
-        future={12}
-        multiplier={0}
-        lines={ids.map((id) => ({
-          id,
-          name: row(id, 0).name,
-          status: 'steady',
-          forecast: { end: now + 28 * 86_400_000, hasExam: false, target: 0.9, ifStopped: 0.8 },
-          history: [
-            { at: now - 86_400_000, recall: 0.7 },
-            { at: now, recall: 0.8 },
-          ],
-        }))}
-      />
-    </LazyMotion>,
-  );
-  const legend = screen.getByRole('list', { name: 'Courses' });
-  const colours = ['Physics', 'Biology', 'History'].map((name) => {
-    const link = screen.getByRole('link', { name: new RegExp(`^${name}`) });
-    const strip = link.closest('li')!.querySelector<HTMLElement>('.card-strip')!;
-    const swatch = within(legend)
-      .getByRole('button', { name })
-      .querySelector<HTMLElement>('span[aria-hidden]')!;
-    expect(swatch.style.background).toBe(strip.style.getPropertyValue('--strip-hue'));
-    return swatch.style.background;
-  });
-  expect(new Set(colours).size).toBe(3);
 });

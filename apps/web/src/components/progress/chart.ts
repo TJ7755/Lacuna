@@ -1,7 +1,7 @@
 // What a Progress chart is made of, and the few sums every arrangement of it shares.
 import type { ProgressCard, ProgressDay, ProgressExam } from '../../course/progressCards';
 
-export type ProgressView = 'groups' | 'exams' | 'weakest' | 'coming' | 'month' | 'date';
+export type ProgressView = 'groups' | 'topics' | 'exams' | 'weakest' | 'coming' | 'month' | 'date';
 
 export interface ProgressCourse {
   id: string;
@@ -10,6 +10,17 @@ export interface ProgressCourse {
   lessons: { id: string; name: string }[];
   cards: ProgressCard[];
   exams: ProgressExam[];
+}
+
+/** Part of a course's specification. */
+export interface ProgressTopic {
+  id: string;
+  name: string;
+  /** Every card on it or on any of its parts, learnt or not. */
+  cards: ReadonlySet<string>;
+  /** Its latest exam questions lost marks. */
+  dropped: boolean;
+  children: ProgressTopic[];
 }
 
 interface Box {
@@ -36,6 +47,8 @@ export interface Spot extends Box {
   to?: string;
   /** A lesson that choosing this puts in the exam or takes out. */
   lesson?: string;
+  /** A topic whose parts this shows. */
+  topic?: string;
   /** A day that choosing this makes the exam's date. */
   day?: string;
 }
@@ -73,6 +86,13 @@ export interface PlanExam {
   /** Every learnt card of the course, measured on the exam's date. */
   measured: ProgressCard[];
 }
+/** Topics side by side, or the parts of one. */
+interface PlanTopics {
+  parts: readonly ProgressTopic[];
+  of?: ProgressTopic;
+  /** Where a topic without parts is studied. */
+  study?: (topic: ProgressTopic) => string;
+}
 /** A calendar to choose the exam's date from. Days are written YYYY-MM-DD in the exam's zone. */
 export interface PlanDates {
   /** Months after this one at which the calendar opens. */
@@ -92,6 +112,7 @@ export interface PlanInput {
   /** Only read by the past-month view. */
   past?: ProgressDay[];
   exam?: PlanExam;
+  topics?: PlanTopics;
   dates?: PlanDates;
   secondsPerCard: number;
   now: number;

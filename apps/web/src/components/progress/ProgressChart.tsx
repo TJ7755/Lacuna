@@ -27,6 +27,8 @@ export interface ChartHandle {
   turn: (by: 1 | -1) => void;
 }
 
+const opens = (spot: Spot) => !!(spot.lesson || spot.day || spot.topic || spot.to);
+
 /**
  * One bar per learnt card, a line that says what they show or what is pointed at, and the
  * questions they can be arranged to answer. Digits choose a question, arrows point along the
@@ -40,6 +42,7 @@ export function ProgressChart({
   views,
   onLesson,
   onDay,
+  onTopic,
   onMonths,
   onBack,
   ref,
@@ -50,6 +53,8 @@ export function ProgressChart({
   views: readonly { value: ProgressView; label: string }[];
   onLesson: (id: string, upTo: boolean) => void;
   onDay: (day: string) => void;
+  /** Shows the parts of a topic. */
+  onTopic: (id: string) => void;
   /** Moves the calendar on by this many months. */
   onMonths: (by: number) => void;
   /** What Escape does when nothing is pointed at. */
@@ -96,12 +101,13 @@ export function ProgressChart({
   );
 
   // A new question starts with nothing pointed at, whoever asked it.
-  const asked = useRef(view);
+  const question = `${view} ${input.topics?.of?.id ?? ''}`;
+  const asked = useRef(question);
   useLayoutEffect(() => {
-    if (asked.current === view) return;
-    asked.current = view;
+    if (asked.current === question) return;
+    asked.current = question;
     setPick(null);
-  }, [view]);
+  }, [question]);
   // Walking off the end of the calendar turns it, then lands on the day it was heading for.
   const heading = useRef<string>(undefined);
   useLayoutEffect(() => {
@@ -132,9 +138,10 @@ export function ProgressChart({
     (spot: Spot, upTo: boolean) => {
       if (spot.lesson) onLesson(spot.lesson, upTo);
       else if (spot.day) onDay(spot.day);
+      else if (spot.topic) onTopic(spot.topic);
       else if (spot.to) void navigate(spot.to);
     },
-    [navigate, onDay, onLesson],
+    [navigate, onDay, onLesson, onTopic],
   );
   const move = useCallback(
     (event: KeyboardEvent) => {
@@ -176,7 +183,7 @@ export function ProgressChart({
           if (Math.abs(by) > 1 && (next < 0 || next >= spots.length)) return;
           setPick(Math.max(0, Math.min(spots.length - 1, next)));
         }
-      } else if ((key === 'Enter' || key === ' ') && at && !on && (at.lesson || at.day || at.to))
+      } else if ((key === 'Enter' || key === ' ') && at && !on && opens(at))
         open(at, event.shiftKey);
       else return;
       event.preventDefault();
@@ -210,7 +217,7 @@ export function ProgressChart({
         aria-describedby="progress-say"
         tabIndex={0}
         className="progress-field"
-        data-open={at?.to || at?.lesson || at?.day ? '' : undefined}
+        data-open={at && opens(at) ? '' : undefined}
         style={
           {
             minHeight: plan?.tall,

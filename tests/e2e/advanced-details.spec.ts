@@ -41,22 +41,4 @@ test('advanced details persist and update an open course', async ({ page }) => {
   await settings.close();
   await page.reload();
   await expect(advancedSection).toBeVisible();
-
-  await page.goto('/#/analytics');
-  await expect(
-    page.getByRole('heading', { name: 'Stability profile', exact: true }),
-  ).toBeAttached();
-  await page.goto('/#/settings#settings-study');
-  const preference = page.getByRole('switch', { name: 'Show more details' });
-  await expect(preference).toBeChecked();
-  await preference.click();
-  await page.goto('/#/analytics');
-  await expect(page.getByRole('heading', { name: 'All courses', exact: true })).toBeVisible();
-  await expect(page.getByRole('heading', { name: 'Stability profile', exact: true })).toHaveCount(
-    0,
-  );
-  await expect(page.getByText('Brier score', { exact: true })).toHaveCount(0);
-  expect(
-    await page.locator('main').evaluate((element) => element.scrollWidth - element.clientWidth),
-  ).toBeLessThanOrEqual(1);
 });

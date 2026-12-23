@@ -10,7 +10,6 @@ import { AppearanceSection } from './settings/AppearanceSection';
 import { BackupsSection } from './settings/BackupsSection';
 import { DataLinksSection } from './settings/DataLinksSection';
 import { DataPortabilitySection } from './settings/DataPortabilitySection';
-import { ForecastRangeSection } from './settings/ForecastRangeSection';
 import { InputModeSection } from './settings/InputModeSection';
 import { InstallSection } from './settings/InstallSection';
 import { JevSection } from './settings/JevSection';
@@ -36,7 +35,7 @@ const groups = [
   {
     id: 'look',
     label: 'Look',
-    anchors: ['settings-appearance', 'settings-themes', 'settings-sidebar', 'settings-dashboard'],
+    anchors: ['settings-appearance', 'settings-themes', 'settings-sidebar'],
     was: ['display', 'themes', 'appearance'],
   },
   {
@@ -107,7 +106,6 @@ export function Settings() {
       <>
         <AppearanceSection />
         <SidebarSection />
-        <ForecastRangeSection />
       </>
     ),
     studying: (

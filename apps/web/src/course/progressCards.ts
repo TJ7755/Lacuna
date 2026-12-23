@@ -9,6 +9,7 @@ import {
   makeExamDateContext,
   resolveCardExamDates,
 } from '@lacuna/core/fsrs/examDate';
+import { clampResponseTimeSec } from '@lacuna/core/fsrs/grading';
 import { rAtExam } from '@lacuna/core/fsrs/forwardSim';
 import { modelOf } from '@lacuna/core/fsrs/fsrs';
 import type { Concept } from '@lacuna/core/questions/types';
@@ -151,6 +152,8 @@ export interface ProgressDay {
   /** Average recall of today's learnt cards as it stood that day; a card not yet learnt counts as 0. */
   recall: number;
   reviews: number;
+  /** Time spent on them. */
+  seconds: number;
 }
 
 /** The past four weeks, oldest first, across one course or several. */
@@ -164,7 +167,7 @@ export function progressPast(
     addDays(today, index - PAST_DAYS + 1),
   );
   const sums = days.map(() => 0);
-  const reviews = new Map<number, number>();
+  const reviews = new Map<number, { count: number; seconds: number }>();
   const counted = new Set<string>();
   let total = 0;
   const entries = new Map<string, ReviewHistoryEntry[]>();
@@ -203,11 +206,16 @@ export function progressPast(
   for (const entry of history) {
     if (!counted.has(entry.cardId)) continue;
     const day = startOfDay(entry.timestamp);
-    reviews.set(day, (reviews.get(day) ?? 0) + 1);
+    const { count, seconds } = reviews.get(day) ?? { count: 0, seconds: 0 };
+    reviews.set(day, {
+      count: count + 1,
+      seconds: seconds + clampResponseTimeSec(entry.responseTimeSec),
+    });
   }
   return days.map((day, index) => ({
     day,
     recall: total ? sums[index] / total : 0,
-    reviews: reviews.get(day) ?? 0,
+    reviews: reviews.get(day)?.count ?? 0,
+    seconds: reviews.get(day)?.seconds ?? 0,
   }));
 }
