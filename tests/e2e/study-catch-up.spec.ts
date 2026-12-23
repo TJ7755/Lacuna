@@ -116,25 +116,21 @@ test('desktop Study starts at the current lesson and catch-up does not bypass in
   await page.reload();
 
   const study = page.getByRole('link', { name: 'Study', exact: true });
-  const preview = page.getByRole('region', { name: 'Other ways to study', exact: true });
+  const handoff = page.getByRole('region', { name: 'Study', exact: true });
   await study.click();
-  await expect(preview.getByText(current.name, { exact: true })).toBeVisible();
-  await preview.getByRole('button', { name: 'Start session', exact: true }).click();
+  await expect(handoff.getByRole('heading', { name: current.name, exact: true })).toBeVisible();
+  await handoff.getByRole('button', { name: 'Start lesson', exact: true }).click();
   await expect(page.getByRole('heading', { name: current.name, exact: true })).toBeVisible();
   await page.getByRole('button', { name: 'Continue', exact: true }).click();
-  const handoff = page.getByRole('region', { name: 'Study', exact: true });
-  await expect(handoff.getByRole('heading', { name: 'Card practice', exact: true })).toBeVisible();
-  await handoff.getByRole('button', { name: 'Finish for now', exact: true }).click();
-  await expect(page).toHaveURL(courseUrl);
+  await expect(
+    handoff.getByRole('heading', { name: `${current.name} done`, exact: true }),
+  ).toBeVisible();
   expect(await readAll(page, 'reviewHistory')).toHaveLength(0);
   expect(await readAll<LessonCompletion>(page, 'lessonCompletions')).toMatchObject([
     { lessonId: current.id },
   ]);
 
-  await study.click();
-  await expect(preview.getByText('Card practice', { exact: true })).toBeVisible();
-  await capture(page, info, 'study-preview-earlier-material');
-  await preview.getByRole('button', { name: 'Start session', exact: true }).click();
+  await handoff.getByRole('button', { name: 'More cards', exact: true }).click();
   await expect(page.locator(`[data-study-card-id="${earlier.id}"]`)).toBeVisible();
   await expect(
     page.locator('[data-study-face="front"]').getByText(earlier.front, { exact: true }),
@@ -162,7 +158,7 @@ test('desktop Study starts at the current lesson and catch-up does not bypass in
   await page.getByRole('button', { name: 'Show answer', exact: true }).last().click();
   await page.getByRole('button', { name: 'Yes', exact: true }).click();
   await expect(
-    handoff.getByRole('heading', { name: 'Nothing else is ready right now', exact: true }),
+    handoff.getByRole('heading', { name: 'Practice complete', exact: true }),
   ).toBeVisible();
   expect(
     await page.evaluate(() => JSON.parse(document.documentElement.dataset.sessionReports ?? '[]')),
@@ -188,7 +184,7 @@ test('desktop Study starts at the current lesson and catch-up does not bypass in
   // FSRS catch-up is real review evidence, but does not complete lesson introduction.
   await page.goto(courseUrl);
   await study.click();
-  await expect(preview).toBeVisible();
-  await expect(preview.getByText(/^Practise:/)).toHaveCount(0);
+  await expect(handoff).toBeVisible();
+  await expect(handoff.getByRole('button', { name: /^Start/ })).toHaveCount(0);
   expect(await readAll(page, 'questionSetAttempts')).toHaveLength(0);
 });

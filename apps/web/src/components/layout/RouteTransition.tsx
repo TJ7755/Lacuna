@@ -69,7 +69,7 @@ export function RouteTransition() {
       <AnimatePresence key={presenceKey.current} mode="wait" custom={covered}>
         <motion.div
           key={routeTransitionKey(location.pathname)}
-          className="min-h-screen"
+          className="min-h-dvh"
           initial={{ opacity: motionEnabled && mounted.current ? 0 : 1 }}
           animate={{ opacity: 1 }}
           variants={EXIT}

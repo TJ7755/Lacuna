@@ -63,7 +63,7 @@ const HostedUsageAnalytics = lazy(() =>
 function StartingApp() {
   const m = getMotionMultiplier();
   return (
-    <div className="grid h-screen place-items-center text-ink">
+    <div className="grid h-dvh place-items-center text-ink">
       <motion.span
         className="font-display text-3xl tracking-tight"
         initial={{ opacity: 0, y: 8, scale: 0.96 }}
@@ -239,7 +239,7 @@ export function App() {
 
   if (initError) {
     return (
-      <div className="grid h-screen place-items-center bg-surface p-8 text-ink">
+      <div className="grid h-dvh place-items-center bg-surface p-8 text-ink">
         <div className="max-w-md space-y-4 text-center">
           <h1 className="font-display text-2xl tracking-tight">Lacuna could not start</h1>
           <p className="text-ink/70">{initError.message}</p>

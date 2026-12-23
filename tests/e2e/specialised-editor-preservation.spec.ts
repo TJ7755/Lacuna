@@ -63,8 +63,8 @@ for (const kind of ['sequence', 'occlusion'] as const) {
     await page.screenshot({ path: info.outputPath(`${kind}-leave-confirmation.png`) });
     await guard.getByRole('button', { name: 'Keep editing' }).click();
     await page
-      .getByRole('navigation', { name: 'Primary navigation' })
-      .getByRole('link', { name: 'Today', exact: true })
+      .getByRole('navigation', { name: 'Courses', exact: true })
+      .getByRole('link', { name: 'All courses’ progress', exact: true })
       .click();
     await expect(guard).toBeVisible();
     await guard.getByRole('button', { name: 'Keep editing' }).click();

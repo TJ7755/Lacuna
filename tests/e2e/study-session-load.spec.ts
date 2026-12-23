@@ -100,12 +100,8 @@ test('measures image-heavy study startup', async ({ page }, testInfo) => {
       }
   });
   await page.goto('/#/course/heavy-course-0');
-  await page.getByRole('link', { name: 'Study', exact: true }).click();
-  const start = page
-    .getByRole('region', { name: 'Other ways to study' })
-    .getByRole('button', { name: 'Start session' })
-    .first();
-  await expect(start).toBeEnabled();
+  const start = page.getByRole('link', { name: 'Study', exact: true });
+  await expect(start).toBeVisible();
   await page.evaluate(() => {
     performance.clearMarks();
     performance.clearMeasures();
@@ -126,9 +122,7 @@ test('measures image-heavy study startup', async ({ page }, testInfo) => {
       (img) => ({ complete: img.complete, width: img.naturalWidth }),
     ),
   }));
-  const control = page
-    .locator('[data-study-face="front"]')
-    .locator('xpath=ancestor::*[@role="button"][1]');
+  const control = page.getByRole('button', { name: 'Show answer', exact: true });
   await expect(control).toBeEnabled();
   await control.press('Enter');
   await expect(page.locator('[data-study-face="back"]')).toBeVisible();

@@ -70,8 +70,11 @@ for (const gradingMode of ['silent', 'manual'] as const) {
 
     await continueStudyReportByKeyboard(page);
     const finished = page.getByRole('region', { name: 'Study', exact: true });
-    await expect(finished.getByRole('button', { name: /^Continue/ })).toBeFocused();
+    await expect(finished.getByRole('heading', { name: 'Plants done' })).toBeVisible();
+    await expect(
+      finished.getByRole('button', { name: 'Next lesson: Circulation', exact: true }),
+    ).toBeFocused();
     await page.keyboard.press('Enter');
-    await expect(finished).toBeHidden();
+    await expect(study).toContainText('What pumps blood?');
   });
 }

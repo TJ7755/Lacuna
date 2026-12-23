@@ -40,9 +40,8 @@ for (const kind of ['Numeric', 'Working']) {
     await enterFreshLacuna(page);
     await createCourse(page, `${kind} correction`);
     await page.getByRole('button', { name: 'New card', exact: true }).first().click();
-    await page.getByRole('button', { name: 'More card types', exact: true }).click();
     await page
-      .getByRole('button', { name: kind === 'Numeric' ? 'Numeric answer' : kind, exact: true })
+      .getByRole('button', { name: kind === 'Numeric' ? 'Number' : kind, exact: true })
       .click();
     await page.getByRole('textbox', { name: 'Question', exact: true }).fill('Solve 2x = 10.');
     const fieldName = kind === 'Numeric' ? 'Expected answer' : 'Scheme source';

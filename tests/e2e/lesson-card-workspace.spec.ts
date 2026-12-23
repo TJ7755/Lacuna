@@ -118,6 +118,8 @@ for (const reducedMotion of ['no-preference', 'reduce'] as const) {
       contentType: 'image/png',
     });
 
+    // The open settings cover Select, so close them first.
+    await page.keyboard.press('Escape');
     await page.getByRole('button', { name: 'Select', exact: true }).click();
     const selectFirst = first.getByRole('button', { name: /^Select card:/ });
     await selectFirst.click();
@@ -165,19 +167,19 @@ for (const reducedMotion of ['no-preference', 'reduce'] as const) {
 
     await edit.click();
     await back.fill('Unfinished explanation');
-    await page.getByRole('link', { name: 'Lesson cards', exact: true }).click();
+    await page.getByRole('link', { name: 'Back to lesson cards', exact: true }).click();
     await expect(page.getByRole('article')).toHaveCount(9);
     await edit.click();
     await page.getByRole('button', { name: 'Restore draft', exact: true }).click();
     await expect(back).toHaveValue('Unfinished explanation');
-    await page.getByRole('link', { name: 'Lesson cards', exact: true }).click();
+    await page.getByRole('link', { name: 'Back to lesson cards', exact: true }).click();
     await expect(page.getByRole('article')).toHaveCount(9);
 
     const lastEdit = cards.last().getByRole('button', { name: 'Edit', exact: true });
     await lastEdit.scrollIntoViewIfNeeded();
     const scrollPosition = await page.locator('#main-content').evaluate((main) => main.scrollTop);
     await lastEdit.click();
-    await page.getByRole('link', { name: 'Lesson cards', exact: true }).click();
+    await page.getByRole('link', { name: 'Back to lesson cards', exact: true }).click();
     await expect
       .poll(() => page.locator('#main-content').evaluate((main) => main.scrollTop))
       .toBeCloseTo(scrollPosition, 0);
@@ -263,7 +265,7 @@ test('editor deletion skips Tab and Undo restores the saved card', async ({ page
 
   const remove = page.getByRole('button', { name: 'Delete card', exact: true });
   await expect(remove).toHaveAttribute('tabindex', '-1');
-  const exit = page.getByRole('link', { name: 'Lesson cards', exact: true });
+  const exit = page.getByRole('link', { name: 'Back to lesson cards', exact: true });
   await exit.focus();
   await exit.dispatchEvent('keydown', { key: 'ArrowRight', altKey: true });
   await expect(exit).toBeFocused();

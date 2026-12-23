@@ -105,12 +105,12 @@ test.describe('route speculation', () => {
       await cache.put('/intent-test-shell', new Response('Current usable shell'));
       sessionStorage.removeItem('intent-test-reloads');
     });
-    await context.route(/\/assets\/HelpPage-[^/]+\.js$/, (route) =>
+    await context.route(/\/assets\/Settings-[^/]+\.js$/, (route) =>
       route.fulfill({ status: 404, contentType: 'text/plain', body: 'Missing optional chunk' }),
     );
     await page
-      .getByRole('navigation', { name: 'More', exact: true })
-      .getByRole('link', { name: 'Help', exact: true })
+      .getByRole('navigation', { name: 'Courses', exact: true })
+      .getByRole('link', { name: 'Settings', exact: true })
       .hover();
     await page.waitForFunction(() => {
       const observed = window as typeof window & { importProbe: { failures: number } };

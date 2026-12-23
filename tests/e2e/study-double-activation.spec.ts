@@ -39,13 +39,13 @@ for (const scenario of [
         scenario.junk ? 'Literal answer: not markup && NULL' : 'Recall answer',
       );
       await expect(page.getByRole('region', { name: 'Study', exact: true })).toBeHidden();
-      await expect(page.getByRole('button', { name: 'Undo last answer' })).toBeDisabled();
+      await expect(page.getByRole('button', { name: 'Undo', exact: true })).toHaveCount(0);
       const yes = page.getByRole('button', { name: 'Yes', exact: true });
       if (scenario.reduced) await yes.press('Enter');
       else await yes.click();
-      await expect(page.getByRole('heading', { name: 'Done for today' })).toBeVisible();
+      await expect(page.getByRole('heading', { name: 'Practice complete' })).toBeVisible();
       if (pass === 1)
-        await page.getByRole('button', { name: 'Keep studying', exact: true }).click();
+        await page.getByRole('button', { name: /^(Practise again|Keep going)$/ }).click();
     }
   });
 }

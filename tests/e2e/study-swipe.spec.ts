@@ -9,7 +9,8 @@ for (const reducedMotion of ['no-preference', 'reduce'] as const) {
     // Cover each input and both outcomes without repeating the full matrix.
     const directions = reducedMotion === 'reduce' ? [input === 'keyboard' ? 1 : -1] : [-1, 1];
     for (const direction of directions) {
-      test(`${input} sends ${direction < 0 ? 'No' : 'Yes'} at ${width}px with motion ${reducedMotion}`, async ({
+      const label = direction < 0 ? 'No' : 'Yes';
+      test(`${input} sends ${label} at ${width}px with motion ${reducedMotion}`, async ({
         page,
       }) => {
         await page.emulateMedia({ reducedMotion });
@@ -24,74 +25,39 @@ for (const reducedMotion of ['no-preference', 'reduce'] as const) {
         await page.getByRole('link', { name: 'Study', exact: true }).click();
         await chooseRecallPractice(page);
         await page.setViewportSize({ width, height: 900 });
-        const front = page.locator('[data-study-face="front"]');
-        await expect
-          .poll(() =>
-            front.evaluate((face) => {
-              let opacity = 1;
-              for (let node: Element | null = face; node; node = node.parentElement) {
-                opacity *= Number(getComputedStyle(node).opacity);
-              }
-              return opacity;
-            }),
-          )
-          .toBeGreaterThan(0.95);
-        await page
-          .getByRole('button', { name: /Show answer/i })
-          .last()
-          .click();
-        const card = page
-          .getByRole('button', { name: 'Hide answer', exact: true })
-          .filter({ has: page.locator('[data-study-face]') });
-        await expect(card.locator('[data-study-face="back"]')).toBeVisible();
-        await page.evaluate(async () => {
-          await Promise.all(
-            document
-              .getAnimations()
-              .filter((a) => a.effect?.getComputedTiming().iterations !== Infinity)
-              .map((a) => a.finished.catch(() => {})),
-          );
-        });
+        const card = page.locator('[data-study-card-id]:not([inert])');
+        const back = card.locator('[data-study-face="back"]');
+        await page.getByRole('button', { name: 'Show answer', exact: true }).click();
+        await expect(back).toBeVisible();
+        // Let the answer and the grade buttons finish arriving.
+        await page.waitForTimeout(500);
 
-        if (
-          reducedMotion === 'no-preference' &&
-          input === 'swipe' &&
-          direction > 0 &&
-          width === 390
-        ) {
+        if (reducedMotion === 'no-preference' && input === 'swipe' && direction > 0) {
           const bounds = (await card.boundingBox())!;
           const x = bounds.x + bounds.width / 2;
           const y = bounds.y + bounds.height / 2;
           await page.mouse.move(x, y);
           await page.mouse.down();
           await page.mouse.move(x + 100, y, { steps: 5 });
+          await expect(card.getByText('Yes', { exact: true })).toBeVisible();
           await page.screenshot({ path: test.info().outputPath('swipe-cue.png') });
-          await card.dispatchEvent('pointercancel', { pointerId: 1 });
+          await back.dispatchEvent('pointercancel', { pointerId: 1 });
           await page.mouse.up();
           await expect
-            .poll(() =>
-              card
-                .locator('[data-study-face]')
-                .evaluate((face) =>
-                  Math.abs(
-                    face.parentElement!.getBoundingClientRect().left -
-                      face.closest('[role="button"]')!.getBoundingClientRect().left,
-                  ),
-                ),
-            )
+            .poll(async () => Math.abs((await card.boundingBox())!.x - bounds.x))
             .toBeLessThan(1);
         }
 
-        // Sample the actual outgoing surface on every frame; disappearance or fading
-        // in place must not be mistaken for travelling beyond the viewport.
+        // Follow the answered question itself: it has to travel into its bar, not fade in place.
         const result = await card.evaluate(
-          async (element, { direction, input }) => {
-            const surface = element.querySelector('[data-study-face]')!.parentElement!;
-            const bounds = surface.getBoundingClientRect();
+          async (element, { direction, input, label }) => {
+            const body = element.querySelector('[data-study-question]')!;
+            const cardId = element.getAttribute('data-study-card-id')!;
+            const bounds = element.getBoundingClientRect();
             const x = bounds.left + bounds.width / 2;
             const y = bounds.top + bounds.height / 2;
             const send = (type: string, dx: number) =>
-              element.dispatchEvent(
+              body.dispatchEvent(
                 new PointerEvent(type, {
                   bubbles: true,
                   pointerId: 1,
@@ -101,15 +67,15 @@ for (const reducedMotion of ['no-preference', 'reduce'] as const) {
                 }),
               );
             // Synthetic pointers do not have a native capture session.
-            element.setPointerCapture = () => {};
-            element.releasePointerCapture = () => {};
+            const surface = body.parentElement!;
+            surface.setPointerCapture = () => {};
+            surface.releasePointerCapture = () => {};
             if (input === 'swipe') {
               send('pointerdown', 0);
               send('pointermove', direction * 100);
               await new Promise(requestAnimationFrame);
               send('pointerup', direction * 100);
             } else if (input === 'button') {
-              const label = direction < 0 ? 'No' : 'Yes';
               const button = Array.from(document.querySelectorAll('button')).find(
                 (candidate) => candidate.textContent?.trim() === label,
               );
@@ -119,78 +85,67 @@ for (const reducedMotion of ['no-preference', 'reduce'] as const) {
               const key = direction < 0 ? 'ArrowLeft' : 'ArrowRight';
               window.dispatchEvent(new KeyboardEvent('keydown', { key, code: key, bubbles: true }));
             }
+            const bar = document
+              .querySelector(`.study-chart [data-cards~="${CSS.escape(cardId)}"]`)!
+              .getBoundingClientRect();
             const started = performance.now();
             return new Promise<{
-              offscreen: boolean;
+              flew: boolean;
+              nearest: number;
+              correct: boolean;
               overflow: boolean;
-              feedbackSeen: boolean;
               buttonFillSeen: boolean;
-              handoffOverlaps: boolean;
-              radialEffectSeen: boolean;
+              left: boolean;
             }>((resolve) => {
-              let overflow = false;
-              let travelledOffscreen = false;
-              let feedbackSeen = false;
-              let buttonFillSeen = false;
-              let handoffOverlaps = false;
-              let radialEffectSeen = false;
+              const seen = {
+                flew: false,
+                nearest: Infinity,
+                correct: false,
+                overflow: false,
+                buttonFillSeen: false,
+                left: false,
+              };
               function sample() {
-                const rect = surface.getBoundingClientRect();
-                overflow ||= document.documentElement.scrollWidth > innerWidth;
-                const offscreen = direction < 0 ? rect.right <= 0 : rect.left >= innerWidth;
-                travelledOffscreen ||= offscreen && surface.isConnected;
-                const glows = Array.from(document.querySelectorAll('[data-study-rim]'));
-                buttonFillSeen ||= Array.from(
+                seen.overflow ||= document.documentElement.scrollWidth > innerWidth;
+                const flight = document.querySelector('.study-flight');
+                if (flight) {
+                  seen.flew = true;
+                  seen.correct ||= flight.hasAttribute('data-correct');
+                  const range = document.createRange();
+                  range.selectNodeContents(flight);
+                  const words = range.getBoundingClientRect();
+                  seen.nearest = Math.min(
+                    seen.nearest,
+                    Math.hypot(
+                      words.x + words.width / 2 - (bar.x + bar.width / 2),
+                      words.y + words.height / 2 - bar.bottom,
+                    ),
+                  );
+                } else seen.left ||= seen.flew;
+                seen.buttonFillSeen ||= Array.from(
                   document.querySelectorAll('[data-study-grade-fill]'),
                 ).some((node) => Number(getComputedStyle(node).opacity) > 0.01);
-                const glowVisible = glows.some(
-                  (node) => Number(getComputedStyle(node).opacity) > 0.01,
-                );
-                feedbackSeen ||= glowVisible;
-                handoffOverlaps ||=
-                  surface.isConnected &&
-                  document.querySelectorAll('[data-study-card-id]').length > 1;
-                radialEffectSeen ||= document.querySelector('[data-study-feedback]') !== null;
-                radialEffectSeen ||=
-                  document.querySelector('.fixed.z-30 .rounded-full.ring-4') !== null;
-                if (performance.now() - started > 1100) {
-                  resolve({
-                    offscreen: travelledOffscreen,
-                    overflow,
-                    feedbackSeen,
-                    buttonFillSeen,
-                    handoffOverlaps,
-                    radialEffectSeen,
-                  });
-                } else requestAnimationFrame(sample);
+                if (performance.now() - started > 1100) resolve(seen);
+                else requestAnimationFrame(sample);
               }
               requestAnimationFrame(sample);
             });
           },
-          { direction, input },
+          { direction, input, label },
         );
-        expect(result.offscreen).toBe(reducedMotion === 'no-preference');
+        const moves = reducedMotion === 'no-preference';
+        expect(result.flew, JSON.stringify(result)).toBe(moves);
         expect(result.overflow).toBe(false);
-        expect(result.feedbackSeen, JSON.stringify(result)).toBe(reducedMotion === 'no-preference');
-        if (input !== 'swipe')
-          expect(result.buttonFillSeen, JSON.stringify(result)).toBe(
-            reducedMotion === 'no-preference',
-          );
-        expect(result.handoffOverlaps).toBe(reducedMotion === 'no-preference');
-        expect(result.radialEffectSeen).toBe(false);
-        await expect(card).toHaveCount(0);
-        {
-          const next = page.locator('[data-study-face="front"]');
-          await expect(next).toBeVisible();
-          await expect
-            .poll(() =>
-              next.evaluate((face) => {
-                const bounds = face.getBoundingClientRect();
-                return Math.abs(bounds.left + bounds.width / 2 - innerWidth / 2);
-              }),
-            )
-            .toBeLessThan(1);
+        if (moves) {
+          expect(result.nearest, JSON.stringify(result)).toBeLessThan(60);
+          expect(result.correct).toBe(direction > 0);
+          expect(result.left).toBe(true);
         }
+        if (input !== 'swipe') expect(result.buttonFillSeen, JSON.stringify(result)).toBe(moves);
+        // The next question is waiting at rest, with its answer hidden.
+        await expect(back).toHaveCount(0);
+        await expect(card.locator('[data-study-face="front"]')).toBeVisible();
+        await expect(card).toHaveCSS('transform', /^(none|matrix\(1, 0, 0, 1, 0, 0\))$/);
       });
     }
   }

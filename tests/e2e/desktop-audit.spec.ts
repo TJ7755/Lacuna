@@ -1,4 +1,6 @@
 import { expect, test, type Page } from '@playwright/test';
+import { learnEveryCard } from './fixtures/learntCards';
+import { seedStudyCards } from './fixtures/studyCards';
 import { importWelcomeCourse, openCoursePage, openEmptyDashboard } from './fixtures/lacunaApp';
 
 async function openPopulatedDashboard(page: Page) {
@@ -9,24 +11,28 @@ async function openPopulatedDashboard(page: Page) {
 for (const width of [768, 1024, 1920]) {
   test(`analytics values remain accessible with enlarged text at ${width}px`, async ({ page }) => {
     await page.setViewportSize({ width, height: 900 });
-    await openPopulatedDashboard(page);
+    await seedStudyCards(page, 'Biology', [
+      ['Question one', 'Answer one'],
+      ['Question two', 'Answer two'],
+    ]);
+    await learnEveryCard(page);
     await page.goto('/#/analytics');
-    await expect(page.getByRole('heading', { name: 'Workload ahead' })).toBeVisible();
+    const views = page.getByRole('radiogroup', { name: 'Arrange by' });
+    await expect(views).toBeVisible();
     await page.evaluate(() => {
       document.documentElement.style.fontSize = '150%';
     });
-    const forecast = page
-      .locator('section')
-      .filter({ has: page.getByRole('heading', { name: 'Workload ahead', exact: true }) });
-    await forecast.getByText('View data', { exact: true }).focus();
-    await page.keyboard.press('Enter');
-    const table = page.getByRole('table', { name: 'Workload ahead', exact: true });
-    await expect(table).toBeVisible();
-    await expect(table.getByRole('columnheader', { name: 'Due cards', exact: true })).toBeVisible();
-    expect(
-      await page.evaluate(() => document.documentElement.scrollWidth - innerWidth),
-    ).toBeLessThanOrEqual(1);
-    await expect(table.getByRole('row')).toHaveCount(31);
+    for (const view of await views.getByRole('radio').all()) {
+      await view.click();
+      await expect(view).toBeChecked();
+      expect(
+        await page.evaluate(() => document.documentElement.scrollWidth - innerWidth),
+      ).toBeLessThanOrEqual(1);
+    }
+    const chart = page.getByRole('group', { name: 'Cards', exact: true });
+    await chart.focus();
+    await page.keyboard.press('ArrowRight');
+    await expect(page.locator('#progress-say')).not.toBeEmpty();
   });
 }
 
@@ -155,14 +161,9 @@ test('populated analytics and course navigation remain accessible', async ({ pag
     ).LacunaHeavyFixture.seed(true);
   });
   await page.goto('/#/analytics');
-  const volume = page
-    .locator('section')
-    .filter({ has: page.getByRole('heading', { name: 'Review volume', exact: true }) });
-  await volume.getByText('View data', { exact: true }).click();
-  await expect(page.getByRole('table', { name: 'Review volume', exact: true })).toBeVisible();
-  await expect(
-    page.getByRole('table', { name: 'Review volume', exact: true }).getByRole('row'),
-  ).toHaveCount(31);
+  const views = page.getByRole('radiogroup', { name: 'Arrange by' });
+  await views.getByRole('radio', { name: 'Past month', exact: true }).click();
+  await expect(page.getByRole('group', { name: 'Cards', exact: true })).toBeVisible();
   await page.goto('/#/course/heavy-course-0');
   const navigation = page.getByRole('navigation', { name: 'Course sections' });
   await expect(navigation).toBeVisible();

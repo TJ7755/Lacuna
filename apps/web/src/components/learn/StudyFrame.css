@@ -182,6 +182,18 @@
 .study-words-face .prose-lacuna img {
   margin-inline: 0;
 }
+/* Masks are placed by share of this box, so it has to be exactly the size of the picture. */
+.study-words-face .study-occlusion-diagram > div {
+  width: fit-content;
+  max-width: 100%;
+}
+.study-words-face .study-occlusion-diagram img {
+  width: auto;
+  height: auto;
+}
+.study-words-face .study-occlusion > p {
+  text-align: left;
+}
 .study-words-face audio {
   width: min(100%, 360px);
   margin-top: 20px;

@@ -5,12 +5,11 @@ async function openEditor(page: Page, type: string) {
   await openEmptyDashboard(page);
   await createCourse(page, 'Specialised entry');
   await page.getByRole('button', { name: 'New card', exact: true }).first().click();
-  await page.getByRole('button', { name: 'More card types' }).click();
   await page.getByRole('button', { name: type, exact: true }).click();
 }
 
 for (const reducedMotion of ['reduce', 'no-preference'] as const) {
-  for (const type of ['Numeric answer', 'Working']) {
+  for (const type of ['Number', 'Working']) {
     test(`${type} follows the direct entry and repeat path (${reducedMotion})`, async ({
       page,
     }) => {
@@ -60,7 +59,8 @@ test('Working repeat-save clears the previous test answer and fixtures', async (
   await expect(testAnswer).toHaveValue('');
   await expect(page.getByRole('heading', { name: 'Pinned fixtures' })).toBeHidden();
   await source.fill('[1] next :: equals :: 6');
-  await expect(page.getByText('Line-by-line verdicts will appear here.')).toBeVisible();
+  await expect(page.getByText('1 mark — next — equals 6')).toBeVisible();
+  await expect(page.getByText('1 / 1 marks', { exact: true })).toBeHidden();
 });
 
 test('Audio opens at attachment and repeats without starting the microphone', async ({ page }) => {
@@ -119,7 +119,7 @@ test('Audio opens at attachment and repeats without starting the microphone', as
 test('invalid numeric entry leaves secondary controls and reverse traversal available', async ({
   page,
 }) => {
-  await openEditor(page, 'Numeric answer');
+  await openEditor(page, 'Number');
   const prompt = page.getByRole('textbox', { name: 'Question', exact: true });
   const answer = page.getByRole('textbox', { name: 'Expected answer' });
   await prompt.fill('What is 2 + 2?');
@@ -165,9 +165,8 @@ test('Working suggestions own Tab and Enter while multiline entry remains availa
 });
 
 test('cloze retains two repeat-saves, its type and tags', async ({ page }) => {
-  await openEditor(page, 'Cloze deletion');
-  const text = page.getByRole('textbox', { name: 'Text (use the Cloze button to hide answers)' });
-  await page.getByRole('button', { name: /^Card options/ }).click();
+  await openEditor(page, 'Cloze');
+  const text = page.getByRole('textbox', { name: 'Text', exact: true });
   await page.getByRole('textbox', { name: 'Add tags' }).fill('chemistry');
   await page.getByRole('textbox', { name: 'Add tags' }).press('Enter');
   const removeTag = page.getByRole('button', { name: 'Remove chemistry' });
@@ -178,19 +177,21 @@ test('cloze retains two repeat-saves, its type and tags', async ({ page }) => {
     await page.keyboard.press('Enter');
     await expect(text).toHaveValue('');
     await expect(text).toBeFocused();
-    await expect(page.getByRole('button', { name: 'Cloze deletion', exact: true })).toHaveAttribute(
-      'aria-pressed',
-      'true',
-    );
+    await expect(
+      page
+        .getByRole('group', { name: 'Card type' })
+        .getByRole('button', { name: 'Cloze', exact: true }),
+    ).toHaveAttribute('aria-pressed', 'true');
     await expect(removeTag).toBeVisible();
     await expect(page.getByText(`${entry} added`, { exact: true })).toBeVisible();
   }
   await removeTag.click();
+  await page.getByRole('textbox', { name: 'Add tags' }).click();
   await expect(page.getByRole('button', { name: 'chemistry', exact: true })).toBeVisible();
 });
 
 test('failed numeric writes retain content for retry and route recovery', async ({ page }) => {
-  await openEditor(page, 'Numeric answer');
+  await openEditor(page, 'Number');
   const editorUrl = page.url();
   const prompt = page.getByRole('textbox', { name: 'Question', exact: true });
   const answer = page.getByRole('textbox', { name: 'Expected answer' });
@@ -219,8 +220,8 @@ test('failed numeric writes retain content for retry and route recovery', async 
       ),
     )
     .toBe(true);
-  await page.getByRole('link', { name: 'Today', exact: true }).click();
-  await expect(page.getByRole('heading', { name: 'Today', exact: true })).toBeAttached();
+  await page.getByRole('link', { name: 'All courses’ progress', exact: true }).click();
+  await expect(page.getByRole('heading', { name: 'All courses', exact: true })).toBeVisible();
   await page.goto(editorUrl);
   await page.getByRole('button', { name: 'Restore draft', exact: true }).click();
   await expect(prompt).toHaveValue('Retain this failed draft');
@@ -235,13 +236,13 @@ test('numeric Tab targets survive completed answer-type animations without editi
 }) => {
   await page.emulateMedia({ reducedMotion: 'no-preference' });
   await page.addInitScript(() => localStorage.setItem('lacuna.motionSpeed', 'normal'));
-  await openEditor(page, 'Numeric answer');
+  await openEditor(page, 'Number');
   const prompt = page.getByRole('textbox', { name: 'Question', exact: true });
-  const editor = page.getByRole('region', { name: 'Accepted answer' });
+  const editor = page.getByRole('region', { name: 'Answer', exact: true });
   await prompt.fill('What is 2 + 2?');
   await page.getByRole('textbox', { name: 'Expected answer' }).fill('4');
   for (const type of ['Tolerance', 'One of', 'Exact', 'Tolerance']) {
-    const outgoingId = await editor.getByRole('textbox').getAttribute('id');
+    const outgoingId = await editor.getByRole('textbox').first().getAttribute('id');
     expect(outgoingId).toBeTruthy();
     await page.getByRole('button', { name: type, exact: true }).click();
     await expect(editor.locator(`[id="${outgoingId}"]`)).toHaveCount(0);

@@ -83,9 +83,8 @@ for (const reducedMotion of ['no-preference', 'reduce'] as const) {
     await testInfo.attach('Again settled', { path: screenshot, contentType: 'image/png' });
     const acknowledgement = await page.getByRole('button', { name: 'Again', exact: true }).evaluate(
       (button) =>
-        new Promise<{ rim: boolean; fill: boolean }>((resolve) => {
-          let rim = false,
-            fill = false;
+        new Promise<{ fill: boolean }>((resolve) => {
+          let fill = false;
           const start = performance.now();
           const visibleFeedback = (selector: string) =>
             [...document.querySelectorAll(selector)].some((node) => {
@@ -109,16 +108,14 @@ for (const reducedMotion of ['no-preference', 'reduce'] as const) {
             });
           (button as HTMLButtonElement).click();
           const sample = () => {
-            rim ||= visibleFeedback('[data-study-rim]');
             fill ||= visibleFeedback('[data-study-grade-fill]');
             if (performance.now() - start < 600) requestAnimationFrame(sample);
-            else resolve({ rim, fill });
+            else resolve({ fill });
           };
           requestAnimationFrame(sample);
         }),
     );
     expect(acknowledgement).toEqual({
-      rim: reducedMotion === 'no-preference',
       fill: reducedMotion === 'no-preference',
     });
     await expect(page.locator('[data-study-face="back"]')).toHaveCount(0);

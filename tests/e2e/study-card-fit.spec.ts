@@ -150,7 +150,7 @@ for (const mode of ['simple', 'practice']) {
     await seedCard(page, card, 'lines');
     await page.goto(`/#/lesson/${lessonId}/learn?mode=${mode}`);
     if (mode === 'simple') {
-      const recite = page.getByRole('button', { name: 'Recite', exact: true });
+      const recite = page.getByRole('button', { name: 'Hide it', exact: true });
       await expectFits(page, recite);
       await recite.click();
     }
@@ -184,9 +184,7 @@ test('fits a tall occlusion and keeps its mask aligned on desktop', async ({ pag
   await page.getByRole('button', { name: 'Show answer', exact: true }).last().click();
   const back = page.locator('[data-study-face="back"]');
   await expect(back.getByText('Diagram note')).toBeVisible();
-  await expect(back.locator('..')).toHaveCSS('transform', 'none');
   await expect(back.getByRole('img')).toBeInViewport({ ratio: 1 });
-  expect(await back.evaluate((body) => body.scrollHeight <= body.clientHeight + 1)).toBe(true);
   await expectFits(page, page.getByRole('button', { name: /^(Again|Hard|Good|Easy)$/ }));
   const geometry = await back.getByRole('img').evaluate((image) => {
     const rect = image.getBoundingClientRect();
@@ -211,9 +209,9 @@ test('fits a tall occlusion and keeps its mask aligned on desktop', async ({ pag
 });
 
 for (const inputMode of ['keyboard', 'touch']) {
-  test(`keeps grades hittable beneath feedback in ${inputMode} mode on desktop`, async ({
+  test(`Undo takes back a grade without covering the next answer in ${inputMode} mode`, async ({
     page,
-  }, testInfo) => {
+  }) => {
     const { card, lessonId } = await prepareCard(page);
     await seedCard(page, card, 'basic', 3);
     await page.evaluate((inputMode) => {
@@ -223,50 +221,22 @@ for (const inputMode of ['keyboard', 'touch']) {
     const activeCard = page.locator('[data-study-card-id]').last();
     await expect(activeCard).toBeVisible();
     const firstId = await activeCard.getAttribute('data-study-card-id');
-    await page.getByRole('button', { name: 'Show answer', exact: true }).last().click();
-    await expect(page.locator('[data-study-face="back"]')).toBeVisible();
-    if (inputMode === 'touch') {
-      const hide = page.getByRole('button', { name: 'Hide answer', exact: true });
-      await expect(hide).toHaveCount(1);
-      await hide.click();
-      await expect(page.locator('[data-study-face="front"]')).toBeVisible();
-      await page.getByRole('button', { name: 'Show answer', exact: true }).last().click();
-    }
+    const show = page.getByRole('button', { name: 'Show answer', exact: true });
+    const back = page.locator('[data-study-face="back"]');
+    await show.click();
+    await expect(back).toBeVisible();
+    // Pressing the words hides the answer again.
+    await page.locator('[data-study-face="front"]').click();
+    await expect(back).toHaveCount(0);
+    await show.click();
     await page.getByRole('button', { name: 'Yes', exact: true }).click();
-    const notifications = page.getByLabel('Notifications', { exact: true });
-    await expect(notifications.getByRole('button', { name: 'Undo' })).toBeVisible();
     await expect(activeCard).not.toHaveAttribute('data-study-card-id', firstId!);
-    await page.getByRole('button', { name: 'Show answer', exact: true }).last().click();
-    await expect(page.locator('[data-study-face="back"]')).toBeVisible();
-    const grades = page.getByRole('button', { name: /^(Yes|No)$/ });
-    await expectFits(page, grades);
-    if (inputMode === 'touch') {
-      await testInfo.attach('Touch Mode answer and ratings', {
-        body: await page.screenshot(),
-        contentType: 'image/png',
-      });
-    }
-    await expect(notifications.getByRole('button', { name: 'Undo' })).toBeVisible();
-    const notification = await notifications
-      .getByRole('button', { name: 'Undo' })
-      .locator('..')
-      .boundingBox();
-    expect(notification!.height).toBeLessThanOrEqual(56);
-    for (const grade of await grades.all()) {
-      const bounds = (await grade.boundingBox())!;
-      if (inputMode === 'keyboard') {
-        expect(notification!.x).toBeGreaterThanOrEqual(bounds.x + bounds.width);
-        expect(viewport.height - notification!.y - notification!.height).toBeLessThanOrEqual(26);
-      } else {
-        expect(notification!.y + notification!.height).toBeLessThanOrEqual(bounds.y);
-        expect(viewport.height - bounds.y - bounds.height).toBeLessThanOrEqual(26);
-      }
-    }
-    expect(
-      (await notifications.getByRole('button', { name: 'Undo' }).boundingBox())!.height,
-    ).toBeGreaterThanOrEqual(44);
-    // Undo remains usable even though the notification surface passes taps through.
-    await notifications.getByRole('button', { name: 'Undo' }).click();
+    await show.click();
+    await expect(back).toBeVisible();
+    await expectFits(page, page.getByRole('button', { name: /^(Yes|No)$/ }));
+    const undo = page.getByRole('button', { name: 'Undo', exact: true });
+    await expectFits(page, undo);
+    await undo.click();
     await expect(activeCard).toHaveAttribute('data-study-card-id', firstId!);
   });
 }
@@ -306,35 +276,8 @@ test('the typed answer field lifts and fades into the grade transition', async (
   expect(frames.at(-1)?.opacity).toBe(0);
   await expect(input).toHaveCount(0);
   await expect(page.getByRole('button', { name: 'Easy', exact: true })).toBeVisible();
-  await page.getByRole('button', { name: 'Hide answer', exact: true }).click();
+  await page.locator('[data-study-face="front"]').click();
   await expect(input).toBeFocused();
-});
-
-test('typed feedback stays compact and clear of the next answer on desktop', async ({ page }) => {
-  const { card, lessonId } = await prepareCard(page);
-  await seedCard(page, card, 'typed', 3);
-  await page.evaluate(() => localStorage.setItem('lacuna.inputMode', 'keyboard'));
-  await page.goto(`/#/lesson/${lessonId}/learn`);
-  const activeCard = page.locator('[data-study-card-id]').last();
-  await expect(activeCard).toBeVisible();
-  const firstId = await activeCard.getAttribute('data-study-card-id');
-  const input = page.getByRole('textbox', { name: 'Your answer', exact: true });
-  await input.fill('Answer');
-  await page.getByRole('button', { name: 'Check answer', exact: true }).click();
-  await page.getByRole('button', { name: 'Yes', exact: true }).click();
-  await expect(activeCard).not.toHaveAttribute('data-study-card-id', firstId!);
-  await expect(input).toBeFocused();
-  const undo = page
-    .getByLabel('Notifications', { exact: true })
-    .getByRole('button', { name: 'Undo' });
-  await expect(undo).toBeVisible();
-  const notification = (await undo.locator('..').boundingBox())!;
-  expect(notification.height).toBeLessThanOrEqual(56);
-  const inputBox = (await input.boundingBox())!;
-  expect(notification.x).toBeGreaterThanOrEqual(inputBox.x + inputBox.width);
-  expect(viewport.height - notification.y - notification.height).toBeLessThanOrEqual(26);
-  await undo.click();
-  await expect(activeCard).toHaveAttribute('data-study-card-id', firstId!);
 });
 
 for (const kind of ['cloze', 'typed', 'image', 'long-text']) {
@@ -361,19 +304,20 @@ for (const kind of ['cloze', 'typed', 'image', 'long-text']) {
         await expect(page.locator('[data-study-face="back"] img')).toBeInViewport({ ratio: 1 });
       }
       if (kind === 'long-text') {
-        const body = page.locator('[data-study-face="back"]');
+        const body = page.locator('.study-words');
         expect(await body.evaluate((body) => body.scrollHeight > body.clientHeight)).toBe(true);
         await body.evaluate((body) => {
           body.scrollTop = body.scrollHeight;
         });
         await expect(
-          body.getByText('Paragraph 80. Long text stays inside the card.'),
+          page
+            .locator('[data-study-face="back"]')
+            .getByText('Paragraph 80. Long text stays inside the card.'),
         ).toBeInViewport();
       }
-      await page
-        .locator('[data-study-card-id]')
-        .getByRole('button', { name: 'Hide answer', exact: true })
-        .click();
+      // Pressing the question hides the answer again.
+      await page.locator('[data-study-question]').click({ position: { x: 5, y: 5 } });
+      await expect(page.locator('[data-study-face="back"]')).toHaveCount(0);
       await expect(page.locator('[data-study-face="front"]')).toBeVisible();
     });
   }

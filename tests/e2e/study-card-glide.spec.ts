@@ -27,10 +27,7 @@ async function reveal(page: Page) {
   await expect(page.locator('[data-study-face="back"]')).toBeVisible();
   await expect
     .poll(() =>
-      page
-        .locator('[data-study-face="back"]')
-        .locator('..')
-        .evaluate((node) => getComputedStyle(node).opacity),
+      page.locator('[data-study-face="back"]').evaluate((node) => getComputedStyle(node).opacity),
     )
     .toBe('1');
 }
@@ -40,10 +37,8 @@ test('touch drag follows the finger, cancels and commits without a hand-off paus
 }) => {
   await startStudy(page);
   const session = await page.context().newCDPSession(page);
-  const control = page
-    .getByRole('button', { name: 'Hide answer', exact: true })
-    .filter({ has: page.locator('[data-study-face]') });
-  const surface = (await control.locator('[data-study-face]').locator('..').elementHandle())!;
+  const control = page.locator('[data-study-card-id]');
+  const surface = (await control.elementHandle())!;
   const box = (await control.boundingBox())!;
   const x = box.x + box.width / 2;
   const y = box.y + box.height / 2;
@@ -57,6 +52,8 @@ test('touch drag follows the finger, cancels and commits without a hand-off paus
       const box = node.getBoundingClientRect();
       return box.x + box.width / 2;
     });
+  // The question's own line, which is what leaves for the strip.
+  const line = (await control.locator('[data-study-question]').boundingBox())!;
   const origin = await centre();
   await touch('touchStart');
   await touch('touchMove', 35);
@@ -74,17 +71,22 @@ test('touch drag follows the finger, cancels and commits without a hand-off paus
   await expect(control).toBeVisible();
   await touch('touchStart');
   await touch('touchMove', 100);
-  const release = await surface.evaluateHandle((node) => {
-    const finished = new Promise<{ time: number; centre: number }[]>((done) => {
+  const release = await page.evaluateHandle(() => {
+    const finished = new Promise<{ time: number; bottom: number; left: number }[]>((done) => {
       window.addEventListener(
         'pointerup',
         () => {
           const started = performance.now();
-          const frames: { time: number; centre: number }[] = [];
+          const frames: { time: number; bottom: number; left: number }[] = [];
           function sample() {
-            const box = node.getBoundingClientRect();
-            frames.push({ time: performance.now() - started, centre: box.x + box.width / 2 });
-            if (performance.now() - started > 100) done(frames);
+            const box = document.querySelector('.study-flight')?.getBoundingClientRect();
+            if (box)
+              frames.push({
+                time: performance.now() - started,
+                bottom: box.bottom,
+                left: box.left,
+              });
+            if (performance.now() - started > 200) done(frames);
             else requestAnimationFrame(sample);
           }
           requestAnimationFrame(sample);
@@ -97,24 +99,22 @@ test('touch drag follows the finger, cancels and commits without a hand-off paus
   await touch('touchEnd');
   const frames = await release.evaluate((result) => result.finished);
   await release.dispose();
-  expect(
-    frames.some((frame) => frame.time < 60 && frame.centre > origin + 102),
-    JSON.stringify(frames),
-  ).toBe(true);
-  await expect(control).toHaveCount(0);
+  // It sets off from under the finger, and is already rising within a few frames.
+  expect(frames[0].time, JSON.stringify(frames)).toBeLessThan(60);
+  expect(frames[0].left).toBeGreaterThan(line.x + 70);
+  expect(frames.at(-1)!.bottom).toBeLessThan(frames[0].bottom - 20);
+  await expect(page.locator('[data-study-face="back"]')).toHaveCount(0);
+  await expect(page.locator('.study-flight')).toHaveCount(0);
   await expect(page.locator('[data-study-face="front"]')).toBeVisible();
   await session.detach();
 });
 
 test('vertical touch scrolling leaves the answer ungraded', async ({ page }) => {
   await startStudy(page);
-  const control = page
-    .getByRole('button', { name: 'Hide answer', exact: true })
-    .filter({ has: page.locator('[data-study-face]') });
-  // The session fills the viewport, so the answer face is the vertical scroller.
-  // Give it more content than fits on this small viewport.
-  const face = page.locator('[data-study-face="back"]');
-  await face.evaluate((node) => {
+  const control = page.locator('[data-study-card-id]');
+  // The words scroll between the strip and the buttons once they are too long to fit.
+  const face = page.locator('.study-words');
+  await page.locator('[data-study-face="back"]').evaluate((node) => {
     const spacer = document.createElement('div');
     spacer.style.height = '1600px';
     spacer.style.flexShrink = '0';
@@ -169,15 +169,13 @@ test('first grade starts departing while write completion is delayed', async ({ 
     .getByRole('button', { name: 'Yes', exact: true })
     .evaluate((button) => (button as HTMLButtonElement).click());
   await expect
-    .poll(
-      () => card.evaluate((node) => new DOMMatrixReadOnly(getComputedStyle(node).transform).m41),
-      {
-        timeout: 200,
-        intervals: [10],
-      },
-    )
-    .toBeGreaterThan(20);
-  await expect(page.locator('[data-study-face="front"]')).toHaveCount(0);
+    .poll(() => card.evaluate((node) => node.hasAttribute('data-departing')), {
+      timeout: 200,
+      intervals: [10],
+    })
+    .toBe(true);
+  await expect(page.locator('.study-flight')).toHaveCount(1);
+  await expect(page.locator('[data-study-face="back"]')).toHaveCount(0);
   await expect(page.locator('[data-study-face="front"]')).toBeVisible();
   const count = await page.evaluate(
     (id) =>

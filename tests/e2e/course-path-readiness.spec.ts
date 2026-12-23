@@ -67,7 +67,7 @@ test('opens a course with an assessment and keeps forecasts available without wo
     .first()
     .getByRole('link', { name: 'Progress', exact: true })
     .click();
-  await expect(page.getByRole('heading', { name: 'Exam-day forecast', exact: true })).toBeVisible();
+  await expect(page.getByRole('radiogroup', { name: 'Arrange by' })).toBeVisible();
 
   await page.goto('/#/');
   await expect(page.locator('.study-page')).toBeVisible();

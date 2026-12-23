@@ -1,7 +1,7 @@
 import { expect, test } from '@playwright/test';
 import { chooseScheduledStudy, createCourse, enterFreshLacuna } from './fixtures/lacunaApp';
 
-test('makes the revealed answer readable during the deliberate card flip', async ({ page }) => {
+test('shows the answer under its question straight away', async ({ page }) => {
   const frontText = 'Which value is the response marker?';
   const backText = 'The response marker is forty-two.';
   await enterFreshLacuna(page);
@@ -13,7 +13,7 @@ test('makes the revealed answer readable during the deliberate card flip', async
   await expect(page).not.toHaveURL(/\/cards\/new$/);
   await expect(
     page
-      .getByRole('complementary', { name: 'Cards in this lesson' })
+      .getByRole('region', { name: 'Cards in this lesson' })
       .getByText(frontText, { exact: true }),
   ).toBeVisible();
   await page
@@ -27,13 +27,18 @@ test('makes the revealed answer readable during the deliberate card flip', async
   await expect(
     page.locator('[data-study-face="front"]').getByText(frontText, { exact: true }),
   ).toBeVisible();
-  // Measure the flip after the study entrance settles, not two overlapping transitions.
+  // Measure the reveal after the study entrance settles, not two overlapping transitions.
   await page.evaluate(async () => {
     await document.fonts.ready;
     await Promise.all(
       document
         .getAnimations()
-        .filter((animation) => animation.effect?.getComputedTiming().iterations !== Infinity)
+        .filter(
+          (animation) =>
+            // The scroll-edge fade follows scrolling, so it never finishes by itself.
+            animation.timeline instanceof DocumentTimeline &&
+            animation.effect?.getComputedTiming().iterations !== Infinity,
+        )
         .map((animation) => animation.finished.catch(() => {})),
     );
   });
@@ -43,18 +48,16 @@ test('makes the revealed answer readable during the deliberate card flip', async
     .first()
     .evaluate((face) => face.closest('[data-study-card-id]')?.getAttribute('data-study-card-id'));
   const elapsed = await reveal.evaluate((button) => {
-    const front = document.querySelector('[data-study-face] .prose-lacuna')?.textContent;
-    if (!front) throw new Error('The front of the study Card is missing.');
     return new Promise<number>((resolve, reject) => {
       const started = performance.now();
       (button as HTMLButtonElement).click();
       function sample() {
-        const content = document.querySelector('[data-study-face] .prose-lacuna');
+        const content = document.querySelector('[data-study-face="back"] .prose-lacuna');
         let opacity = 1;
         for (let element = content; element; element = element.parentElement) {
           opacity *= Number(getComputedStyle(element).opacity);
         }
-        if (content?.textContent && content.textContent !== front && opacity >= 0.9) {
+        if (content?.textContent && opacity >= 0.9) {
           resolve(performance.now() - started);
         } else if (performance.now() - started > 3_000) {
           reject(new Error('The answer did not become readable.'));
@@ -63,11 +66,12 @@ test('makes the revealed answer readable during the deliberate card flip', async
       requestAnimationFrame(sample);
     });
   });
-  expect(elapsed).toBeGreaterThan(300);
   expect(elapsed).toBeLessThan(650);
+  // The question stays where it was, so the two can be read together.
+  await expect(page.locator('[data-study-face="front"]').getByText(frontText)).toBeVisible();
   const study = page.getByRole('region', { name: 'Study card', exact: true });
   await study.getByRole('button', { name: 'Yes', exact: true }).click();
-  await expect(page.locator('[data-study-face="back"]')).toHaveCount(0);
+  await expect(page.locator('[data-study-face="back"]')).toBeHidden();
   // The reveal fallback records one normal FSRS review.
   await expect
     .poll(() =>

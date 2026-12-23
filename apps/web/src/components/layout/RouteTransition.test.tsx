@@ -90,7 +90,7 @@ describe('RouteTransition', () => {
         <RouterProvider router={router} />
       </LazyMotion>,
     );
-    expect(view.container.querySelector('.min-h-screen')).not.toHaveStyle({ opacity: '0.001' });
+    expect(view.container.querySelector('.min-h-dvh')).not.toHaveStyle({ opacity: '0.001' });
     fireEvent.click(screen.getByRole('button', { name: 'Show' }));
     expect(screen.getByText('late')).toHaveStyle({ opacity: '0.001' });
   });

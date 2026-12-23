@@ -60,8 +60,7 @@ async function measureAdvance(page: Page, cardId: string) {
           const face = document.querySelector<HTMLElement>(
             `[data-study-card-id="${cardId}"]:not([inert]) [data-study-face="front"]`,
           );
-          const surface = face?.closest<HTMLElement>('.study-card-surface');
-          const height = surface?.getBoundingClientRect().height ?? 0;
+          const height = face?.getBoundingClientRect().height ?? 0;
           if (face && height > 0 && frameMs < 0) {
             frameMs = performance.now() - gradeAt;
             firstFrameHeight = height;
@@ -270,11 +269,6 @@ test('measures original-sized JPEG and PNG card advances at 4x CPU slowdown', as
   await cdp.send('Emulation.setCPUThrottlingRate', { rate: 4 });
   await page.goto('/#/course/heavy-course-0');
   await page.getByRole('link', { name: 'Study', exact: true }).click();
-  await page
-    .getByRole('region', { name: 'Other ways to study' })
-    .getByRole('button', { name: 'Start session' })
-    .first()
-    .click();
   await expect(page.locator('[data-study-face="front"] img')).toBeVisible();
   const samples: AdvanceSample[] = [];
   const handoffs: number[] = [];
@@ -282,7 +276,7 @@ test('measures original-sized JPEG and PNG card advances at 4x CPU slowdown', as
     // Short reading dwell plus the normal answer flip; never await a speculative decode.
     await page.waitForTimeout(250);
     const currentCard = page.locator('[data-study-card-id]:not([inert])');
-    await currentCard.getByRole('button', { name: 'Show answer', exact: true }).press('Enter');
+    await page.getByRole('button', { name: 'Show answer', exact: true }).press('Enter');
     await expect(currentCard.locator('[data-study-face="back"]')).toBeVisible();
     const nextId = `biology-card-${String(i).padStart(3, '0')}`;
     // The scheduler opens a fresh block every ten reviews. Sample paints within each block.

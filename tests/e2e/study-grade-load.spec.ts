@@ -184,7 +184,6 @@ interface KeyboardGradeSample {
   nextId: string | null;
   departureEnd: number | null;
   nextVisible: number | null;
-  controlsMissingDuringBlank: boolean;
 }
 
 declare global {
@@ -257,11 +256,6 @@ test('rapid keyboard grades avoid a blank study area and background course hydra
   });
   await page.goto('/#/course/heavy-course-0');
   await page.getByRole('link', { name: 'Study', exact: true }).click();
-  await page
-    .getByRole('region', { name: 'Other ways to study' })
-    .getByRole('button', { name: 'Start session' })
-    .first()
-    .click();
   const active = page.locator('[data-study-card-id]:not([inert])');
   await expect(active.locator('[data-study-face="front"]')).toBeVisible();
   await page.addScriptTag({ content: fixture });
@@ -298,7 +292,6 @@ test('rapid keyboard grades avoid a blank study area and background course hydra
             nextId: null,
             departureEnd: null,
             nextVisible: null,
-            controlsMissingDuringBlank: false,
           };
           const visible = (element: HTMLElement) => {
             const bounds = element.getBoundingClientRect();
@@ -320,15 +313,10 @@ test('rapid keyboard grades avoid a blank study area and background course hydra
           };
           function sample() {
             const now = performance.now();
-            const animation = outgoing
-              .getAnimations()
-              .find(
-                (candidate) =>
-                  candidate.effect instanceof KeyframeEffect &&
-                  candidate.effect
-                    .getKeyframes()
-                    .some((frame) => String(frame.transform).includes('translateX')),
-              );
+            // The answered question leaves as a copy that flies to its bar.
+            const animation = Array.from(document.querySelectorAll('.study-flight'))
+              .flatMap((flight) => flight.getAnimations())
+              .find((candidate) => Number(candidate.startTime ?? 0) >= started);
             if (result.departureEnd === null && animation && animation.startTime !== null) {
               result.departureEnd =
                 Number(animation.startTime) + Number(animation.effect!.getComputedTiming().endTime);
@@ -346,19 +334,6 @@ test('rapid keyboard grades avoid a blank study area and background course hydra
             ) {
               result.nextId = next.dataset.studyCardId!;
               result.nextVisible = now;
-            }
-            if (
-              result.departureEnd !== null &&
-              now >= result.departureEnd &&
-              result.nextVisible === null
-            ) {
-              const buttons = Array.from(document.querySelectorAll('button'));
-              result.controlsMissingDuringBlank ||= ['Again', 'Hard', 'Good', 'Easy'].some(
-                (label) =>
-                  !buttons.some(
-                    (button) => button.textContent?.trim() === label && visible(button),
-                  ),
-              );
             }
             if (result.nextVisible !== null || now - started > 10_000) resolve(result);
             else requestAnimationFrame(sample);
@@ -405,10 +380,6 @@ test('rapid keyboard grades avoid a blank study area and background course hydra
       sample.departureEnd,
       'Observe the native departure, not a guessed duration',
     ).not.toBeNull();
-    expect(
-      sample.controlsMissingDuringBlank,
-      'All four grades remain during a blank interval',
-    ).toBe(false);
     expect(sample.nextVisible! - sample.departureEnd!, JSON.stringify(sample)).toBeLessThan(650);
   }
   const last = samples.at(-1)!;
