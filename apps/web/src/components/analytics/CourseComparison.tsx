@@ -274,7 +274,6 @@ export function CourseComparison({ courses, cards, reviewHistory }: CourseCompar
   return (
     <ChartCard
       title="Course comparison"
-      emptyDrawing="comparison"
       empty={courses.length < 2}
       emptyMessage="Create two courses to compare."
       delay={0}

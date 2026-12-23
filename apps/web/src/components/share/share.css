@@ -1,12 +1,4 @@
 /* Sharing shows one thing at a time: the cards that will go, then the code they become. */
-.card-mote {
-  position: fixed;
-  z-index: 20;
-  border-radius: 1px;
-  pointer-events: none;
-  transform-origin: left top;
-  will-change: transform;
-}
 .share-page {
   display: flex;
   flex: 1;

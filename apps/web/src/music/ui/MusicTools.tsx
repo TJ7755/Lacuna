@@ -1,7 +1,6 @@
 import { useEffect, type ReactNode, useRef, useState, type ChangeEvent } from 'react';
 import { AnimatePresence } from 'motion/react';
 import { ExpandingActionPanel } from '../../components/ui/ExpandingActionPanel';
-import { StudyDrawing } from '../../components/ui/StudyDrawing';
 import { SegmentedPills } from '../../components/ui/SegmentedPills';
 import { toDateTimeLocalValue } from '../../utils/datetime';
 import { Button } from '../../components/ui/Button';
@@ -14,6 +13,7 @@ import {
   type MusicHighScore,
 } from '../store/musicDb';
 import { MUSIC_MODULES } from '../store/musicCourse';
+import { points } from './SkillMap';
 import { INSTRUMENT_ENTRIES } from '../curriculum/instruments';
 
 export function CourseSettings({
@@ -72,7 +72,7 @@ export function CourseSettings({
 
   return (
     <>
-      <div className="px-5">
+      <div className="px-5 pt-5">
         <h2 className="mb-4 text-xl">Course settings</h2>
         <SegmentedPills
           value={section}
@@ -206,7 +206,6 @@ export function HighScores({
     <div className="px-6 py-5">
       {scores.length === 0 ? (
         <div className="flex h-full flex-col items-center justify-center gap-4 text-center">
-          <StudyDrawing kind="time" />
           <h3 className="text-xl">No sprints yet</h3>
           <p className="max-w-xs text-sm text-ink-soft">
             Finish a timed sprint to see your best scores here.
@@ -221,7 +220,7 @@ export function HighScores({
                 <li key={row.key} className="border-b border-line py-3">
                   <details>
                     <summary className="cursor-pointer">
-                      {mod?.title} · {row.variant} · {row.score} points
+                      {mod?.title} · {row.variant} · {points(row.score)}
                     </summary>
                     <table className="mt-3 w-full text-left text-xs tabular-nums">
                       <thead>
@@ -318,12 +317,15 @@ export function HighScores({
 export function MusicTool({
   label,
   icon,
+  rise = false,
   open,
   onChange,
   children,
 }: {
   label: string;
   icon?: ReactNode;
+  /** Opens upwards and to the right, from the foot of the sidebar. */
+  rise?: boolean;
   open: boolean;
   onChange: (open: boolean) => void;
   children: ReactNode;
@@ -338,6 +340,7 @@ export function MusicTool({
     const escape = (event: KeyboardEvent) => {
       if (event.key !== 'Escape') return;
       event.preventDefault();
+      event.stopPropagation();
       onChange(false);
       trigger.current?.focus();
     };
@@ -368,6 +371,8 @@ export function MusicTool({
           <ExpandingActionPanel
             anchor={trigger.current}
             label={label}
+            align={rise ? 'start' : 'end'}
+            rise={rise}
             width={440}
             className="max-h-[calc(100dvh-136px)] overflow-y-auto overscroll-contain"
           >

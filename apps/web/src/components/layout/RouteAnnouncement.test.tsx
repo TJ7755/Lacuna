@@ -49,8 +49,8 @@ it('names and announces Lacuna Music and its modules', async () => {
   expect(await screen.findByRole('status')).toHaveTextContent('Music');
 
   rerender(<RouteAnnouncement pathname="/music/note-reading" />);
-  await waitFor(() => expect(document.title).toBe('Note Reading – Lacuna'));
-  expect(await screen.findByRole('status')).toHaveTextContent('Note Reading');
+  await waitFor(() => expect(document.title).toBe('Note reading – Lacuna'));
+  expect(await screen.findByRole('status')).toHaveTextContent('Note reading');
 
   rerender(<RouteAnnouncement pathname="/music/unknown-module" />);
   await waitFor(() => expect(document.title).toBe('Music – Lacuna'));

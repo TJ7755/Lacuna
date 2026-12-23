@@ -204,7 +204,6 @@ export function Analytics() {
                   point.courses ?? 1,
                 ]),
               }}
-              emptyDrawing="prediction"
               empty={trajectory.length < 2}
               emptyMessage={
                 trajectory.length === 1
@@ -236,7 +235,6 @@ export function Analytics() {
                 columns: ['Date', 'Reviews'],
                 rows: volume.map((point) => [point.label, point.reviews]),
               }}
-              emptyDrawing="activity"
               empty={!hasReviews}
               emptyMessage="Complete a review to see activity."
             >
@@ -258,7 +256,6 @@ export function Analytics() {
                 columns: ['Date', 'Minutes'],
                 rows: studyTime.map((point) => [point.label, Math.round(point.minutes * 10) / 10]),
               }}
-              emptyDrawing="time"
               empty={!hasReviews}
               emptyMessage="Complete a review to see study time."
             >
@@ -281,7 +278,6 @@ export function Analytics() {
                 columns: ['Card age', 'Observed recall (%)', 'Reviews'],
                 rows: retention.map((point) => [point.ageLabel, point.retention, point.count]),
               }}
-              emptyDrawing="recall"
               empty={!hasReviews}
               emptyMessage="Complete a review to see recall."
             >
@@ -314,7 +310,6 @@ export function Analytics() {
                   columns: ['Stability', 'Cards'],
                   rows: profile.map((point) => [point.range, point.count]),
                 }}
-                emptyDrawing="stability"
                 empty={cards.length === 0}
                 emptyMessage="Add cards to see stability."
               >
@@ -346,7 +341,6 @@ export function Analytics() {
                 columns: ['Course', advancedDetails ? 'Leeches' : 'Cards you often miss'],
                 rows: leeches.map((point) => [point.name, point.count]),
               }}
-              emptyDrawing="leech"
               empty={leeches.length === 0}
               emptyMessage={advancedDetails ? 'No leech cards.' : 'No cards you often miss.'}
             >

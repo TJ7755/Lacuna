@@ -19,8 +19,8 @@ import {
   type IntervalQuestion,
 } from '../theory/intervals';
 import { LETTERS, formatPitch, midiOf, type Letter } from '../theory/pitch';
-import { selectNextDueSkill } from '../store/musicDb';
-import { DrillShell, ListenPrompt } from '../ui/DrillShell';
+import { DrillShell } from '../ui/DrillShell';
+import { ListenPanel } from '../ui/ListenPanel';
 import { SplitPianoKeys, stepSplitPianoCursor } from '../ui/Piano';
 import { useMusicShortcuts } from '../ui/useMusicShortcuts';
 import { useDrillSession, type CommonDrillProps } from '../ui/useDrillSession';
@@ -32,12 +32,12 @@ const EAR_COLS = 4;
 export function IntervalsDrill(props: CommonDrillProps) {
   const { mode } = props;
   const [taskMode, setTaskMode] = useState<IntervalMode>('name');
-  const [harder, setHarder] = useState(() =>
-    intervalsForDifficulty(true).some((q) => q.id === props.initialSkillId && q.harderOnly),
-  );
+  const [harder, setHarder] = useState(false);
   const [question, setQuestion] = useState<IntervalQuestion>(() =>
     generateIntervalQuestion({ harder: false }),
   );
+  // Practice takes whichever interval is due; a round keeps to the chosen difficulty.
+  const hard = mode === 'timed' ? harder : Boolean(question.spec.harderOnly);
 
   // Name mode state
   const [selNum, setSelNum] = useState<IntervalNumber | undefined>(undefined);
@@ -51,11 +51,11 @@ export function IntervalsDrill(props: CommonDrillProps) {
   const [wrongKeys, setWrongKeys] = useState<ReadonlySet<string>>(() => new Set());
 
   // By ear mode state
-  const earChoices = useMemo(() => earIntervalsForDifficulty(harder), [harder]);
+  const earChoices = useMemo(() => earIntervalsForDifficulty(hard), [hard]);
   const [earCursor, setEarCursor] = useState(() => Math.floor(earChoices.length / 2));
   const [wrongEars, setWrongEars] = useState<ReadonlySet<string>>(() => new Set());
 
-  const numbers = useMemo(() => intervalNumbersForDifficulty(harder), [harder]);
+  const numbers = useMemo(() => intervalNumbersForDifficulty(hard), [hard]);
 
   const session = useDrillSession(
     props,
@@ -64,7 +64,7 @@ export function IntervalsDrill(props: CommonDrillProps) {
     120,
     { retryOnWrong: true },
   );
-  const { feedback, locked, reset, answer } = session;
+  const { feedback, locked, reset, answer, nextSkill } = session;
 
   const playInterval = useCallback((q: IntervalQuestion) => {
     const low = midiOf(q.lower);
@@ -77,7 +77,7 @@ export function IntervalsDrill(props: CommonDrillProps) {
   }, []);
 
   const loadNext = useCallback(
-    async (nextHarder = harder, nextTaskMode = taskMode, excludeId?: string) => {
+    async (excludeId?: string) => {
       pianoSynth.stopAll();
       const isCurrent = reset();
       setSelNum(undefined);
@@ -88,13 +88,10 @@ export function IntervalsDrill(props: CommonDrillProps) {
       setPianoCursor('F');
       setWrongKeys(new Set());
       setWrongEars(new Set());
-      setEarCursor(Math.floor(earIntervalsForDifficulty(nextHarder).length / 2));
-
       let nextQ: IntervalQuestion;
       if (mode === 'fsrs') {
-        const pool = intervalsForDifficulty(nextHarder);
-        const due = await selectNextDueSkill({
-          moduleId: 'intervals',
+        const pool = intervalsForDifficulty(true);
+        const due = await nextSkill({
           excludeId,
           matches: (id) => pool.some((spec) => spec.id === id),
         });
@@ -102,23 +99,29 @@ export function IntervalsDrill(props: CommonDrillProps) {
         const forced = due ? pool.find((s) => s.id === due.skillId) : undefined;
         nextQ = generateIntervalQuestion({
           spec: forced,
-          harder: nextHarder,
-          byEar: nextTaskMode === 'ear',
-          requireKeyboardUpper: nextTaskMode === 'write',
+          harder: forced?.harderOnly ?? false,
+          byEar: taskMode === 'ear',
+          requireKeyboardUpper: taskMode === 'write',
         });
       } else {
         nextQ = generateIntervalQuestion({
-          harder: nextHarder,
-          byEar: nextTaskMode === 'ear',
-          requireKeyboardUpper: nextTaskMode === 'write',
+          harder,
+          byEar: taskMode === 'ear',
+          requireKeyboardUpper: taskMode === 'write',
         });
       }
       setQuestion(nextQ);
-      if (nextTaskMode === 'ear') {
+      setEarCursor(
+        Math.floor(
+          earIntervalsForDifficulty(mode === 'timed' ? harder : Boolean(nextQ.spec.harderOnly))
+            .length / 2,
+        ),
+      );
+      if (taskMode === 'ear') {
         playInterval(nextQ);
       }
     },
-    [reset, harder, mode, playInterval, taskMode],
+    [reset, harder, mode, nextSkill, playInterval, taskMode],
   );
 
   const recordOutcome = useCallback(
@@ -158,16 +161,15 @@ export function IntervalsDrill(props: CommonDrillProps) {
                 </>
               ),
             },
-            summary: wrongSummary ?? 'Incorrect (−5) — try again',
+            summary: wrongSummary ?? 'Try again',
             detail: wrongDetail,
           },
-          () => void loadNext(harder, taskMode, question.spec.id),
+          () => void loadNext(question.spec.id),
         );
         return;
       }
 
       const label = taskMode === 'ear' ? question.earSpec.name : question.spec.name;
-      const summary = correct ? `Correct — ${label}` : `Expected ${label}`;
       const detail =
         wrongDetail ??
         `${formatPitch(question.lower, true)} → ${formatPitch(question.upper, true)}`;
@@ -176,13 +178,13 @@ export function IntervalsDrill(props: CommonDrillProps) {
         question.spec.id,
         {
           correct,
-          summary,
+          summary: label,
           detail,
         },
-        () => void loadNext(harder, taskMode, question.spec.id),
+        () => void loadNext(question.spec.id),
       );
     },
-    [answer, harder, loadNext, mode, playInterval, question, taskMode],
+    [answer, loadNext, mode, playInterval, question, taskMode],
   );
 
   const handleCheckName = useCallback(() => {
@@ -194,10 +196,8 @@ export function IntervalsDrill(props: CommonDrillProps) {
 
     const numWrong = selNum !== question.spec.number;
     const qualWrong = selQual !== question.spec.quality;
-    if (mode === 'timed') {
-      if (numWrong) setWrongNums((prev) => new Set(prev).add(selNum));
-      if (qualWrong) setWrongQuals((prev) => new Set(prev).add(selQual));
-    }
+    if (numWrong) setWrongNums((prev) => new Set(prev).add(selNum));
+    if (qualWrong) setWrongQuals((prev) => new Set(prev).add(selQual));
 
     let detail: string;
     if (!isValidIntervalQuality(selNum, selQual)) {
@@ -212,11 +212,11 @@ export function IntervalsDrill(props: CommonDrillProps) {
 
     recordOutcome(
       false,
-      'Incorrect (−5) — try again',
+      'Try again',
       detail,
       INTERVAL_QUALITIES.find((q) => q.id === selQual)?.label + ' ' + INTERVAL_NUM_LABELS[selNum],
     );
-  }, [locked, mode, question.spec.number, question.spec.quality, recordOutcome, selNum, selQual]);
+  }, [locked, question.spec.number, question.spec.quality, recordOutcome, selNum, selQual]);
 
   const handleWriteSelect = useCallback(
     (chosen: string) => {
@@ -227,9 +227,7 @@ export function IntervalsDrill(props: CommonDrillProps) {
         return;
       }
 
-      if (mode === 'timed') {
-        setWrongKeys((prev) => new Set(prev).add(chosen));
-      }
+      setWrongKeys((prev) => new Set(prev).add(chosen));
 
       const chosenInfo = parseAsciiPitchClass(chosen);
       const expectedInfo = parseAsciiPitchClass(question.upperAscii);
@@ -240,9 +238,9 @@ export function IntervalsDrill(props: CommonDrillProps) {
         hint = 'Right sound, wrong letter name — count the letters';
       }
 
-      recordOutcome(false, 'Incorrect (−5) — try again', hint, chosen);
+      recordOutcome(false, 'Try again', hint, chosen);
     },
-    [locked, mode, question.upperAscii, recordOutcome],
+    [locked, question.upperAscii, recordOutcome],
   );
 
   const handleEarSelect = useCallback(
@@ -253,12 +251,10 @@ export function IntervalsDrill(props: CommonDrillProps) {
         recordOutcome(true);
         return;
       }
-      if (mode === 'timed') {
-        setWrongEars((prev) => new Set(prev).add(spec.id));
-      }
-      recordOutcome(false, 'Incorrect (−5) — try again', undefined, spec.name);
+      setWrongEars((prev) => new Set(prev).add(spec.id));
+      recordOutcome(false, 'Try again', undefined, spec.name);
     },
-    [locked, mode, question.earSpec.semitones, recordOutcome],
+    [locked, question.earSpec.semitones, recordOutcome],
   );
 
   useMusicShortcuts(
@@ -361,17 +357,17 @@ export function IntervalsDrill(props: CommonDrillProps) {
 
   return (
     <DrillShell
-      title="Intervals"
-      subtitle={
-        taskMode === 'name'
-          ? 'Name the number and quality of this interval.'
-          : taskMode === 'write'
-            ? 'Choose the upper note that makes this interval.'
-            : 'Listen to the interval and name it.'
+      question={
+        taskMode === 'write'
+          ? `${question.spec.name} above this note`
+          : taskMode === 'ear'
+            ? 'Which interval is this?'
+            : 'What is this interval?'
       }
+      optionsKey={mode === 'timed' ? session.variant : taskMode}
       mode={mode}
       session={session}
-      onStart={() => void loadNext()}
+      onStart={() => loadNext()}
       controls={
         <>
           <SegmentedPills
@@ -385,48 +381,45 @@ export function IntervalsDrill(props: CommonDrillProps) {
               { value: 'ear', label: 'By ear' },
             ]}
           />
-          <SegmentedPills
-            value={harder ? 'harder' : 'standard'}
-            onChange={(v) => setHarder(v === 'harder')}
-            label="Difficulty"
-            size="sm"
-            options={[
-              { value: 'standard', label: 'Standard' },
-              { value: 'harder', label: 'Harder' },
-            ]}
-          />
+          {mode === 'timed' && (
+            <SegmentedPills
+              value={harder ? 'harder' : 'standard'}
+              onChange={(v) => setHarder(v === 'harder')}
+              label="Difficulty"
+              size="sm"
+              options={[
+                { value: 'standard', label: 'Standard' },
+                { value: 'harder', label: 'Harder' },
+              ]}
+            />
+          )}
         </>
       }
       audioAction={
-        <Button
-          variant="secondary"
-          size="sm"
-          onClick={() =>
-            taskMode === 'write' && !locked
-              ? pianoSynth.playNote(midiOf(question.lower), 0.7)
-              : playInterval(question)
-          }
-        >
-          {taskMode === 'write' && !locked ? 'Play lower note' : 'Play interval'}
-        </Button>
+        (taskMode !== 'ear' || locked) && (
+          <Button
+            variant="secondary"
+            onClick={() =>
+              taskMode === 'write' && !locked
+                ? pianoSynth.playNote(midiOf(question.lower), 0.7)
+                : playInterval(question)
+            }
+          >
+            {taskMode === 'write' && !locked ? 'Play lower note' : 'Play interval'}
+          </Button>
+        )
       }
       stage={
         taskMode === 'ear' && !locked ? (
-          <ListenPrompt>Which interval do you hear?</ListenPrompt>
+          <ListenPanel onPlay={() => playInterval(question)} />
         ) : (
-          <div className="flex w-full max-w-md flex-col items-center gap-2">
-            {taskMode === 'write' && (
-              <div className="font-display text-2xl font-medium text-ink">
-                <span className="text-accent-ink">{question.spec.name}</span> above
-              </div>
-            )}
-            <Stave
-              clef={question.clef}
-              height={harder ? 168 : 148}
-              events={staveEvents}
-              ariaLabel="Interval stave"
-            />
-          </div>
+          <Stave
+            clef={question.clef}
+            width={600}
+            height={hard ? 186 : 168}
+            events={staveEvents}
+            ariaLabel="Interval stave"
+          />
         )
       }
       answerArea={
@@ -460,7 +453,13 @@ export function IntervalsDrill(props: CommonDrillProps) {
             </div>
             <div className="ks-row-wrap" data-active={activeRow === 1}>
               <div className="ks-row-label">Quality</div>
-              <div className="ks-row" data-cols={5} role="group" aria-label="Interval quality">
+              <div
+                className="ks-row"
+                data-long
+                data-cols={5}
+                role="group"
+                aria-label="Interval quality"
+              >
                 {INTERVAL_QUALITIES.map((q) => (
                   <button
                     key={q.id}
@@ -498,7 +497,7 @@ export function IntervalsDrill(props: CommonDrillProps) {
             onSelect={handleWriteSelect}
           />
         ) : (
-          <div className="iv-ear-grid mx-auto grid">
+          <div className="iv-ear-grid">
             {earChoices.map((spec, idx) => (
               <Button
                 key={spec.id}
@@ -506,7 +505,6 @@ export function IntervalsDrill(props: CommonDrillProps) {
                 data-cursor={!locked && earCursor === idx}
                 data-wrong={wrongEars.has(spec.id)}
                 variant="secondary"
-                size="sm"
                 disabled={locked}
                 onClick={() => handleEarSelect(spec, idx)}
               >

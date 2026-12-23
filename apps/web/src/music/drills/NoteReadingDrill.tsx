@@ -1,5 +1,6 @@
 import { PianoKeys, pianoPitchNames } from '../ui/Piano';
-import { useCallback, useEffect, useRef, useState } from 'react';
+import { useCallback, useEffect, useLayoutEffect, useRef, useState } from 'react';
+import { speedMultiplier, useMotionSpeed } from '../../state/motionSpeed';
 import { Button } from '../../components/ui/Button';
 import { SegmentedPills } from '../../components/ui/SegmentedPills';
 import { Stave } from '../notation/Stave';
@@ -18,21 +19,37 @@ import {
   noteReadingMistakeHint,
   type NoteReadingQuestion,
 } from '../theory/noteReading';
-import { selectNextDueSkill } from '../store/musicDb';
 import { DrillShell } from '../ui/DrillShell';
 import { useMusicShortcuts } from '../ui/useMusicShortcuts';
 import { useDrillSession, type CommonDrillProps } from '../ui/useDrillSession';
 
 const DEFAULT_CURSOR_PC = LETTER_SEMITONES.F;
 
+/** One note moves along the stave to its next place, unless the clef changed. */
+function useSlidingNote(question: NoteReadingQuestion) {
+  const stave = useRef<HTMLDivElement>(null);
+  const last = useRef<{ clef: ClefId; y: number } | undefined>(undefined);
+  const [speed] = useMotionSpeed();
+  const m = speedMultiplier(speed);
+  useLayoutEffect(() => {
+    const note = [...(stave.current?.querySelectorAll('svg > g') ?? [])].at(-1);
+    const head = note?.querySelector('path, ellipse')?.getAttribute('transform');
+    const y = Number(/translate\([^,]+,([\d.-]+)/.exec(head ?? '')?.[1]);
+    const from = last.current;
+    last.current = Number.isNaN(y) ? undefined : { clef: question.clef, y };
+    if (!note || !last.current || !from || from.clef !== question.clef || !m) return;
+    note.animate([{ transform: `translateY(${from.y - y}px)` }, { transform: 'none' }], {
+      duration: 340 * m,
+      easing: 'cubic-bezier(.3, 1.35, .4, 1)',
+    });
+  }, [question, m]);
+  return stave;
+}
+
 export function NoteReadingDrill(props: CommonDrillProps) {
   const { mode } = props;
-  const [clef, setClef] = useState<ClefId>(
-    (props.initialSkillId?.split(':')[1] as ClefId) ?? 'treble',
-  );
-  const [harder, setHarder] = useState(
-    Boolean(props.initialSkillId && !props.initialSkillId.endsWith(':staff')),
-  );
+  const [clef, setClef] = useState<ClefId>('treble');
+  const [harder, setHarder] = useState(false);
   const [question, setQuestion] = useState<NoteReadingQuestion>(() =>
     generateNoteReadingQuestion({ clef: 'treble', harder: false }),
   );
@@ -49,47 +66,32 @@ export function NoteReadingDrill(props: CommonDrillProps) {
     60,
     { retryOnWrong: true },
   );
-  const { feedback, locked, reset, answer } = session;
+  const { feedback, locked, reset, answer, nextSkill } = session;
+  const stave = useSlidingNote(question);
 
   const loadNext = useCallback(
-    async (
-      nextClef = clef,
-      nextHarder = harder,
-      previous?: Pick<NoteReadingQuestion, 'step' | 'shownAccidental'>,
-    ) => {
+    async (previous?: NoteReadingQuestion) => {
       window.clearTimeout(wrongTimer.current);
       setWrongKey(undefined);
       setCursor(DEFAULT_CURSOR_PC);
       const isCurrent = reset();
 
       if (mode === 'fsrs') {
-        const due = await selectNextDueSkill({
-          moduleId: 'note-reading',
-          matches: (id) => id.startsWith(`note:${nextClef}:`),
-        });
+        const due = await nextSkill({ excludeId: previous?.skillId });
         if (!isCurrent()) return;
         if (due) {
-          const band = due.skillId.split(':')[2] as 'staff' | 'low' | 'high';
-          setQuestion(
-            generateNoteReadingQuestion({
-              clef: nextClef,
-              harder: nextHarder,
-              band,
-              previous,
-            }),
-          );
+          const [, dueClef, band] = due.skillId.split(':') as [
+            string,
+            ClefId,
+            'staff' | 'low' | 'high',
+          ];
+          setQuestion(generateNoteReadingQuestion({ clef: dueClef, harder, band, previous }));
           return;
         }
       }
-      setQuestion(
-        generateNoteReadingQuestion({
-          clef: nextClef,
-          harder: nextHarder,
-          previous,
-        }),
-      );
+      setQuestion(generateNoteReadingQuestion({ clef, harder, previous }));
     },
-    [reset, clef, harder, mode],
+    [reset, clef, harder, mode, nextSkill],
   );
 
   const handleAnswer = useCallback(
@@ -103,17 +105,14 @@ export function NoteReadingDrill(props: CommonDrillProps) {
         pianoSynth.playNote(midiOf(question.pitch), 0.55);
       }
 
-      if (!correct && mode === 'timed') {
+      if (!correct) {
         setWrongKey(keyIndex);
         window.clearTimeout(wrongTimer.current);
-        wrongTimer.current = window.setTimeout(() => setWrongKey(undefined), 350);
+        if (mode === 'timed')
+          wrongTimer.current = window.setTimeout(() => setWrongKey(undefined), 350);
       }
 
-      const summary = correct
-        ? `Correct — ${formatPitch(question.pitch, true)}`
-        : mode === 'timed'
-          ? 'Incorrect (−5) — try again'
-          : `Expected ${formatPitch(question.pitch, true)}`;
+      const summary = correct || mode === 'fsrs' ? formatPitch(question.pitch, true) : 'Try again';
 
       const detail = !correct && mode === 'fsrs' ? noteReadingMistakeHint(question) : undefined;
 
@@ -141,14 +140,10 @@ export function NoteReadingDrill(props: CommonDrillProps) {
           summary,
           detail,
         },
-        () =>
-          void loadNext(clef, harder, {
-            step: question.step,
-            shownAccidental: question.shownAccidental,
-          }),
+        () => void loadNext(question),
       );
     },
-    [answer, clef, harder, loadNext, locked, mode, question],
+    [answer, loadNext, locked, mode, question],
   );
 
   useMusicShortcuts(
@@ -179,25 +174,26 @@ export function NoteReadingDrill(props: CommonDrillProps) {
 
   return (
     <DrillShell
-      title="Note Reading"
-      subtitle="Which note is on the stave?"
+      question="Which note is this?"
       mode={mode}
       session={session}
-      onStart={() => void loadNext()}
+      onStart={() => loadNext()}
       controls={
         <>
-          <SegmentedPills
-            value={clef}
-            onChange={setClef}
-            label="Clef"
-            size="sm"
-            options={[
-              { value: 'treble', label: 'Treble' },
-              { value: 'bass', label: 'Bass' },
-              { value: 'alto', label: 'Alto' },
-              { value: 'tenor', label: 'Tenor' },
-            ]}
-          />
+          {mode === 'timed' && (
+            <SegmentedPills
+              value={clef}
+              onChange={setClef}
+              label="Clef"
+              size="sm"
+              options={[
+                { value: 'treble', label: 'Treble' },
+                { value: 'bass', label: 'Bass' },
+                { value: 'alto', label: 'Alto' },
+                { value: 'tenor', label: 'Tenor' },
+              ]}
+            />
+          )}
           <SegmentedPills
             value={harder ? 'harder' : 'easier'}
             onChange={(next) => {
@@ -213,11 +209,12 @@ export function NoteReadingDrill(props: CommonDrillProps) {
         </>
       }
       stage={
-        <div className="w-full max-w-md">
+        <div ref={stave}>
           <Stave
             clef={question.clef}
             fifths={question.fifths}
-            height={harder ? 196 : 148}
+            width={600}
+            height={186}
             events={[
               {
                 pitches: [question.pitch],
@@ -230,7 +227,12 @@ export function NoteReadingDrill(props: CommonDrillProps) {
         </div>
       }
       audioAction={
-        <Button onClick={() => pianoSynth.playNote(midiOf(question.pitch), 0.6)}>Play pitch</Button>
+        <Button
+          variant="secondary"
+          onClick={() => pianoSynth.playNote(midiOf(question.pitch), 0.6)}
+        >
+          Play note
+        </Button>
       }
       answerArea={
         <PianoKeys

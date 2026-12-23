@@ -52,7 +52,6 @@ export function CourseAnalytics({ course, lessons, cards, reviewHistory }: Cours
               columns: ['Stability', 'Cards'],
               rows: profile.map((point) => [point.range, point.count]),
             }}
-            emptyDrawing="stability"
             empty={cards.length === 0}
             emptyMessage="Add cards to see their stability profile."
           >
@@ -76,7 +75,6 @@ export function CourseAnalytics({ course, lessons, cards, reviewHistory }: Cours
             columns: ['Date', 'Reviews'],
             rows: volume.map((point) => [point.label, point.reviews]),
           }}
-          emptyDrawing="activity"
           empty={!hasReviews}
           emptyMessage="Your daily review counts will appear here."
         >

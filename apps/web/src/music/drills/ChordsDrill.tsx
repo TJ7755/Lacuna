@@ -19,8 +19,8 @@ import {
   type ChordScope,
 } from '../theory/chords';
 import { LETTERS, type Letter } from '../theory/pitch';
-import { selectNextDueSkill } from '../store/musicDb';
-import { DrillShell, ListenPrompt } from '../ui/DrillShell';
+import { DrillShell } from '../ui/DrillShell';
+import { ListenPanel } from '../ui/ListenPanel';
 import { SplitPianoKeys, stepSplitPianoCursor } from '../ui/Piano';
 import { useMusicShortcuts } from '../ui/useMusicShortcuts';
 import { useDrillSession, type CommonDrillProps } from '../ui/useDrillSession';
@@ -28,11 +28,15 @@ import { useDrillSession, type CommonDrillProps } from '../ui/useDrillSession';
 export function ChordsDrill(props: CommonDrillProps) {
   const { mode } = props;
   const [kind, setKind] = useState<ChordQuestionKind>('quality');
-  const [scope, setScope] = useState<ChordScope>(() =>
-    qualitiesForScope('sevenths').some((q) => q.skillId === props.initialSkillId)
-      ? 'sevenths'
-      : 'both',
-  );
+  const [chosenScope, setScope] = useState<ChordScope>('both');
+  const scope: ChordScope =
+    mode === 'timed'
+      ? chosenScope
+      : props.topic === 'Triads'
+        ? 'triads'
+        : props.topic
+          ? 'sevenths'
+          : 'both';
   const [question, setQuestion] = useState<ChordQuestion>(() =>
     generateChordQuestion({ kind: 'quality', scope: 'both' }),
   );
@@ -66,7 +70,7 @@ export function ChordsDrill(props: CommonDrillProps) {
   const session = useDrillSession(props, 'chords', `${kind} · ${scope}`, 120, {
     retryOnWrong: true,
   });
-  const { feedback, locked, reset, answer } = session;
+  const { feedback, locked, reset, answer, nextSkill } = session;
 
   // Chord -> broken upward arpeggio -> chord again
   const playChordSequence = useCallback((q: ChordQuestion) => {
@@ -80,7 +84,7 @@ export function ChordsDrill(props: CommonDrillProps) {
   }, []);
 
   const loadNext = useCallback(
-    async (nextKind = kind, nextScope = scope, excludeId?: string) => {
+    async (excludeId?: string) => {
       pianoSynth.stopAll();
       const isCurrent = reset();
       setActiveSection(0);
@@ -93,26 +97,25 @@ export function ChordsDrill(props: CommonDrillProps) {
       setWrongDegrees(new Set());
       setWrongQualities(new Set());
       setWrongInversions(new Set());
-      setEarCursor(Math.floor(qualitiesForScope(nextScope).length / 2));
+      setEarCursor(Math.floor(qualitiesForScope(scope).length / 2));
 
       let nextQ: ChordQuestion;
-      if (mode === 'fsrs' && nextKind !== 'roman') {
-        const pool = qualitiesForScope(nextScope);
-        const due = await selectNextDueSkill({
-          moduleId: 'chords',
+      if (mode === 'fsrs' && kind !== 'roman') {
+        const pool = qualitiesForScope(scope);
+        const due = await nextSkill({
           excludeId,
           matches: (id) => pool.some((q) => q.skillId === id),
         });
         if (!isCurrent()) return;
         const forced = due ? pool.find((c) => c.skillId === due.skillId) : undefined;
-        nextQ = generateChordQuestion({ kind: nextKind, scope: nextScope, quality: forced });
+        nextQ = generateChordQuestion({ kind, scope, quality: forced });
       } else {
-        nextQ = generateChordQuestion({ kind: nextKind, scope: nextScope });
+        nextQ = generateChordQuestion({ kind, scope });
       }
       setQuestion(nextQ);
-      if (nextKind === 'ear') playChordSequence(nextQ);
+      if (kind === 'ear') playChordSequence(nextQ);
     },
-    [reset, kind, mode, playChordSequence, scope],
+    [reset, kind, mode, nextSkill, playChordSequence, scope],
   );
 
   const recordOutcome = useCallback(
@@ -143,29 +146,25 @@ export function ChordsDrill(props: CommonDrillProps) {
                 </>
               ),
             },
-            summary: 'Incorrect (−5) — try again',
+            summary: 'Try again',
             detail: wrongDetail,
           },
-          () => void loadNext(kind, scope, question.quality.skillId),
+          () => void loadNext(question.quality.skillId),
         );
         return;
       }
-
-      const summary = correct
-        ? `Correct — ${chordSummary(question)}`
-        : `Expected ${chordSummary(question)}`;
 
       answer(
         question.quality.skillId,
         {
           correct,
-          summary,
+          summary: chordSummary(question),
           detail: !correct ? wrongDetail : undefined,
         },
-        () => void loadNext(kind, scope, question.quality.skillId),
+        () => void loadNext(question.quality.skillId),
       );
     },
-    [answer, kind, loadNext, mode, playChordSequence, question, scope],
+    [answer, loadNext, mode, playChordSequence, question],
   );
 
   const canCheck =
@@ -182,26 +181,23 @@ export function ChordsDrill(props: CommonDrillProps) {
     if (kind === 'quality') {
       if (selRoot !== question.rootAscii) {
         wrongParts.push('the root');
-        if (mode === 'timed' && selRoot) setWrongRoots((prev) => new Set(prev).add(selRoot));
+        if (selRoot) setWrongRoots((prev) => new Set(prev).add(selRoot));
       }
     } else if (kind === 'roman') {
       if (selDegree !== question.degree) {
         wrongParts.push('the numeral');
-        if (mode === 'timed' && selDegree !== undefined)
-          setWrongDegrees((prev) => new Set(prev).add(selDegree));
+        if (selDegree !== undefined) setWrongDegrees((prev) => new Set(prev).add(selDegree));
       }
     }
 
     if (selQuality !== question.quality.id) {
       wrongParts.push('the chord type');
-      if (mode === 'timed' && selQuality)
-        setWrongQualities((prev) => new Set(prev).add(selQuality));
+      if (selQuality) setWrongQualities((prev) => new Set(prev).add(selQuality));
     }
 
     if (selInversion !== question.inversion) {
       wrongParts.push('the inversion');
-      if (mode === 'timed' && selInversion !== undefined)
-        setWrongInversions((prev) => new Set(prev).add(selInversion));
+      if (selInversion !== undefined) setWrongInversions((prev) => new Set(prev).add(selInversion));
     }
 
     if (wrongParts.length === 0) {
@@ -227,7 +223,6 @@ export function ChordsDrill(props: CommonDrillProps) {
     canCheck,
     kind,
     locked,
-    mode,
     typePool,
     question.degree,
     question.inversion,
@@ -248,12 +243,10 @@ export function ChordsDrill(props: CommonDrillProps) {
         recordOutcome(true);
         return;
       }
-      if (mode === 'timed') {
-        setWrongQualities((prev) => new Set(prev).add(spec.id));
-      }
+      setWrongQualities((prev) => new Set(prev).add(spec.id));
       recordOutcome(false, undefined, spec.label);
     },
-    [locked, mode, question.quality.id, recordOutcome],
+    [locked, question.quality.id, recordOutcome],
   );
 
   const earCols = typePool.length === 4 ? 4 : 3;
@@ -366,17 +359,16 @@ export function ChordsDrill(props: CommonDrillProps) {
 
   return (
     <DrillShell
-      title="Chords"
-      subtitle={
-        kind === 'quality'
-          ? 'Name the root, chord type and inversion.'
-          : kind === 'roman'
-            ? 'Give the Roman numeral, chord type and inversion.'
-            : 'Listen to the chord and choose its type.'
+      question={
+        kind === 'ear'
+          ? 'Which type of chord is this?'
+          : kind === 'roman' && question.key
+            ? `Which chord is this in ${question.key.name}?`
+            : 'Which chord is this?'
       }
       mode={mode}
       session={session}
-      onStart={() => void loadNext()}
+      onStart={() => loadNext()}
       controls={
         <>
           <SegmentedPills
@@ -390,53 +382,51 @@ export function ChordsDrill(props: CommonDrillProps) {
               { value: 'ear', label: 'By ear' },
             ]}
           />
-          <SegmentedPills
-            value={scope}
-            onChange={setScope}
-            label="Chords"
-            size="sm"
-            options={[
-              { value: 'triads', label: 'Triads' },
-              { value: 'sevenths', label: '7th chords' },
-              { value: 'both', label: 'Both' },
-            ]}
-          />
+          {mode === 'timed' && (
+            <SegmentedPills
+              value={scope}
+              onChange={setScope}
+              label="Chords"
+              size="sm"
+              options={[
+                { value: 'triads', label: 'Triads' },
+                { value: 'sevenths', label: '7th chords' },
+                { value: 'both', label: 'Both' },
+              ]}
+            />
+          )}
         </>
       }
       audioAction={
-        <Button variant="secondary" size="sm" onClick={() => playChordSequence(question)}>
-          Play chord
-        </Button>
+        (kind !== 'ear' || locked) && (
+          <Button variant="secondary" onClick={() => playChordSequence(question)}>
+            Play chord
+          </Button>
+        )
       }
       stage={
         kind === 'ear' && !locked ? (
-          <ListenPrompt>Which type of chord do you hear?</ListenPrompt>
+          <ListenPanel onPlay={() => playChordSequence(question)} />
         ) : (
-          <div className="flex w-full max-w-md flex-col items-center gap-1">
-            {kind === 'roman' && question.key && (
-              <div className="font-display text-lg font-medium text-ink">
-                Key: {question.key.name}
-              </div>
-            )}
-            <Stave
-              clef={question.clef}
-              fifths={question.key?.fifths ?? 0}
-              height={132}
-              events={[
-                {
-                  pitches: question.pitches,
-                  beats: 4,
-                  state: locked ? (feedback?.correct ? 'correct' : 'wrong') : 'default',
-                },
-              ]}
-              ariaLabel="Chord on stave"
-            />
-          </div>
+          <Stave
+            clef={question.clef}
+            fifths={question.key?.fifths ?? 0}
+            width={600}
+            height={168}
+            events={[
+              {
+                pitches: question.pitches,
+                beats: 4,
+                state: locked ? (feedback?.correct ? 'correct' : 'wrong') : 'default',
+              },
+            ]}
+            ariaLabel="Chord on stave"
+          />
         )
       }
       answerArea={
         kind === 'ear' ? (
-          <div className="ch-ear-grid mx-auto grid" data-cols={earCols}>
+          <div className="ch-ear-grid" data-cols={earCols}>
             {typePool.map((spec, idx) => (
               <Button
                 key={spec.id}
@@ -444,7 +434,6 @@ export function ChordsDrill(props: CommonDrillProps) {
                 data-cursor={!locked && earCursor === idx}
                 data-wrong={wrongQualities.has(spec.id)}
                 variant="secondary"
-                size="sm"
                 disabled={locked}
                 onClick={() => handleEarSelect(spec, idx)}
               >
@@ -505,6 +494,7 @@ export function ChordsDrill(props: CommonDrillProps) {
                   <div className="ks-row-label">Inversion</div>
                   <div
                     className="ks-row"
+                    data-long
                     data-cols={inversionCount}
                     role="group"
                     aria-label="Inversion"

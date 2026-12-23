@@ -24,7 +24,6 @@ import {
   stepSwapTiming,
   type StepDeparture,
 } from '../../components/ui/StepSwap';
-import { StudyDrawing } from '../../components/ui/StudyDrawing';
 import { cn } from '../../components/ui/cn';
 import { assetUrl, backupAssetToMediaAsset, referencedAssetHashes, toBlob } from '../../db/assets';
 import type { CourseFile } from '../../db/courseFile';
@@ -712,7 +711,6 @@ export function MergeWorkspace({
                   ) : (
                     // Centre across the grid while the outgoing card keeps its column.
                     <div className="ms-[calc(100%_-_100cqi)] flex min-h-56 w-[100cqi] flex-col items-center justify-center gap-4 px-4 py-8 text-center">
-                      <StudyDrawing kind="course" />
                       <h2 className="font-display text-2xl">
                         {hasChanges ? 'Ready to merge' : 'Nothing to merge'}
                       </h2>
@@ -753,7 +751,6 @@ export function MergeWorkspace({
             !preview.newLessons.length &&
             (preview.progressUpdates > 0 ? (
               <div className="flex min-h-56 flex-col items-center justify-center gap-4 px-4 py-8 text-center">
-                <StudyDrawing kind="course" />
                 <h2 className="font-display text-2xl">Ready to merge</h2>
               </div>
             ) : (

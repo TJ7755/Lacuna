@@ -264,12 +264,8 @@ export const router = createHashRouter([
       },
       {
         // Music studio runs full-viewport outside AppShell with its own distinct layout.
-        path: '/music',
-        element: isolatedRoute('Lacuna Music', lazyRoute(MusicApp)),
-      },
-      {
-        path: '/music/:moduleId',
-        element: isolatedRoute('Lacuna Music', lazyRoute(MusicApp)),
+        path: '/music/:moduleId?',
+        element: isolatedRoute('Lacuna Music', lazyRoute(MusicApp, true)),
       },
       {
         // The landing page is a full-screen editorial experience outside the shell.

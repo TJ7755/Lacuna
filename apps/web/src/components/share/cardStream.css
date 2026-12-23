@@ -1,0 +1,9 @@
+/* One bar on its way from one drawing to another. */
+.card-mote {
+  position: fixed;
+  z-index: 20;
+  border-radius: 1px;
+  pointer-events: none;
+  transform-origin: left top;
+  will-change: transform;
+}

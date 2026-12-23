@@ -12,7 +12,6 @@ import {
   type CadenceQuestion,
 } from '../theory/cadences';
 import type { KeyMode, KeySignature } from '../theory/keys';
-import { selectNextDueSkill } from '../store/musicDb';
 import { DrillShell } from '../ui/DrillShell';
 import { useMusicShortcuts } from '../ui/useMusicShortcuts';
 import { useDrillSession, type CommonDrillProps } from '../ui/useDrillSession';
@@ -28,7 +27,9 @@ function shortKeyLabel(key: KeySignature): string {
 
 export function CadencesDrill(props: CommonDrillProps) {
   const { mode } = props;
-  const [modeFilter, setModeFilter] = useState<'both' | KeyMode>('both');
+  const [tonality, setTonality] = useState<'both' | KeyMode>('both');
+  const modeFilter =
+    mode === 'timed' ? tonality : props.topic ? (props.topic.toLowerCase() as KeyMode) : 'both';
   const [harder, setHarder] = useState(false);
   const [question, setQuestion] = useState<CadenceQuestion>(() =>
     generateCadenceQuestion({ modeFilter: 'both', harder: false }),
@@ -59,7 +60,7 @@ export function CadencesDrill(props: CommonDrillProps) {
     180,
     { retryOnWrong: true },
   );
-  const { feedback, locked, reset, answer } = session;
+  const { feedback, locked, reset, answer, nextSkill } = session;
 
   const majorDisabled = !harder && modeFilter === 'minor';
   const minorDisabled = !harder && modeFilter === 'major';
@@ -113,31 +114,27 @@ export function CadencesDrill(props: CommonDrillProps) {
   );
 
   const loadNext = useCallback(
-    async (nextModeFilter = modeFilter, nextHarder = harder, excludeId?: string) => {
+    async (excludeId?: string) => {
       pianoSynth.stopAll();
       clearPlayTimers();
       const isCurrent = reset();
       let nextQ: CadenceQuestion;
 
       if (mode === 'fsrs') {
-        const due = await selectNextDueSkill({
-          moduleId: 'cadences',
-          excludeId,
-          matches: (id) => nextModeFilter === 'both' || id.endsWith(':' + nextModeFilter),
-        });
+        const due = await nextSkill({ excludeId });
         if (!isCurrent()) return;
         if (due) {
           const [, cadId, keyMode] = due.skillId.split(':') as [string, CadenceId, KeyMode];
           nextQ = generateCadenceQuestion({
             cadenceId: cadId,
             modeFilter: keyMode,
-            harder: nextHarder,
+            harder,
           });
         } else {
-          nextQ = generateCadenceQuestion({ modeFilter: nextModeFilter, harder: nextHarder });
+          nextQ = generateCadenceQuestion({ modeFilter, harder });
         }
       } else {
-        nextQ = generateCadenceQuestion({ modeFilter: nextModeFilter, harder: nextHarder });
+        nextQ = generateCadenceQuestion({ modeFilter, harder });
       }
 
       setQuestion(nextQ);
@@ -148,7 +145,7 @@ export function CadencesDrill(props: CommonDrillProps) {
       setActiveRow(0);
       playProgression(nextQ);
     },
-    [clearPlayTimers, reset, harder, mode, modeFilter, playProgression],
+    [clearPlayTimers, reset, harder, mode, modeFilter, nextSkill, playProgression],
   );
 
   const skillId = `cad:${question.cadence.id}:${question.endKey.mode}`;
@@ -183,7 +180,7 @@ export function CadencesDrill(props: CommonDrillProps) {
           : 'The cadence is right, but the ending key is wrong.';
 
     const summary = correct
-      ? `Correct — ${question.cadence.label} cadence (${question.cadenceRomans}) in ${question.endKey.name}`
+      ? `${question.cadence.label} cadence (${question.cadenceRomans}) in ${question.endKey.name}`
       : mode === 'timed'
         ? partHint
         : `${question.cadence.label} cadence (${question.cadenceRomans}) in ${question.endKey.name}`;
@@ -225,15 +222,13 @@ export function CadencesDrill(props: CommonDrillProps) {
         summary,
         detail,
       },
-      () => void loadNext(modeFilter, harder, skillId),
+      () => void loadNext(skillId),
     );
   }, [
     answer,
-    harder,
     loadNext,
     locked,
     mode,
-    modeFilter,
     question,
     playProgression,
     selectedCadence,
@@ -309,36 +304,28 @@ export function CadencesDrill(props: CommonDrillProps) {
 
   return (
     <DrillShell
-      title="Cadences"
-      subtitle="Name the cadence at the end of the phrase, and its key."
+      question="Which cadence, and in which key?"
       mode={mode}
       session={session}
-      onStart={() => void loadNext()}
+      onStart={() => loadNext()}
       controls={
         <>
-          <SegmentedPills
-            value={modeFilter}
-            onChange={(v) => {
-              setModeFilter(v);
-              setSelectedKeyId(null);
-              if (session.active) void loadNext(v, harder);
-            }}
-            label="Tonality"
-            size="sm"
-            options={[
-              { value: 'both', label: 'Major & minor' },
-              { value: 'major', label: 'Major only' },
-              { value: 'minor', label: 'Minor only' },
-            ]}
-          />
+          {mode === 'timed' && (
+            <SegmentedPills
+              value={tonality}
+              onChange={setTonality}
+              label="Tonality"
+              size="sm"
+              options={[
+                { value: 'both', label: 'Major & minor' },
+                { value: 'major', label: 'Major only' },
+                { value: 'minor', label: 'Minor only' },
+              ]}
+            />
+          )}
           <SegmentedPills
             value={harder ? 'harder' : 'standard'}
-            onChange={(v) => {
-              const nextHarder = v === 'harder';
-              setHarder(nextHarder);
-              setSelectedKeyId(null);
-              if (session.active) void loadNext(modeFilter, nextHarder);
-            }}
+            onChange={(v) => setHarder(v === 'harder')}
             label="Difficulty"
             size="sm"
             options={[
@@ -349,12 +336,12 @@ export function CadencesDrill(props: CommonDrillProps) {
         </>
       }
       audioAction={
-        <Button variant="secondary" size="sm" onClick={() => playProgression(question)}>
+        <Button variant="secondary" onClick={() => playProgression(question)}>
           Play phrase
         </Button>
       }
       stage={
-        <div className="cadence-score w-full">
+        <div className="cadence-score">
           <CadenceMelodyStave
             question={question}
             activeIndex={activeNoteIndex}
@@ -366,7 +353,7 @@ export function CadencesDrill(props: CommonDrillProps) {
         <div className="ks-board cadences-board">
           <div className="ks-row-wrap" data-active={activeRow === 0}>
             <span className="ks-row-label">Cadence</span>
-            <div className="ks-row" data-cols="4" role="group" aria-label="Cadence type">
+            <div className="ks-row" data-long data-cols="4" role="group" aria-label="Cadence type">
               {CADENCE_SPECS.map((cad) => (
                 <button
                   key={cad.id}
@@ -433,7 +420,6 @@ export function CadencesDrill(props: CommonDrillProps) {
           <div className="ks-actions">
             <Button
               variant="primary"
-              size="sm"
               disabled={locked || !selectedCadence || !selectedKeyId}
               onClick={handleCheck}
             >

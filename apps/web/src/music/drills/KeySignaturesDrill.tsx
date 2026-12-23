@@ -4,7 +4,6 @@ import { SegmentedPills } from '../../components/ui/SegmentedPills';
 import { Stave } from '../notation/Stave';
 import { ALL_KEYS, describeFifths, keysForFilter, type KeySignature } from '../theory/keys';
 import { LETTERS, pickRandom, type ClefId, type Letter } from '../theory/pitch';
-import { selectNextDueSkill } from '../store/musicDb';
 import { DrillShell } from '../ui/DrillShell';
 import { SplitPianoKeys, stepSplitPianoCursor } from '../ui/Piano';
 import { useMusicShortcuts } from '../ui/useMusicShortcuts';
@@ -48,7 +47,9 @@ function buildKeyQuestion(pool: readonly KeySignature[], forcedKey?: KeySignatur
 export function KeySignaturesDrill(props: CommonDrillProps) {
   const { mode } = props;
   const [taskMode, setTaskMode] = useState<KeyTaskMode>('write');
-  const [modeFilter, setModeFilter] = useState<'both' | 'major' | 'minor'>('both');
+  const [tonality, setTonality] = useState<'both' | 'major' | 'minor'>('both');
+  // Practice takes whichever key is due; a round keeps to the chosen ones.
+  const modeFilter = mode === 'timed' ? tonality : 'both';
   const [includeSeven, setIncludeSeven] = useState(() =>
     ALL_KEYS.some((k) => k.id === props.initialSkillId && Math.abs(k.fifths) === 7),
   );
@@ -79,46 +80,38 @@ export function KeySignaturesDrill(props: CommonDrillProps) {
     60,
     { retryOnWrong: true },
   );
-  const { locked, reset, answer } = session;
+  const { locked, reset, answer, nextSkill } = session;
 
   const loadNext = useCallback(
-    async (nextModeFilter = modeFilter, nextIncludeSeven = includeSeven, excludeId?: string) => {
+    async (excludeId?: string) => {
       const isCurrent = reset();
       setSelectedAccs(new Set());
       setActiveRow(0);
       setCursor('F');
       setWrongKeys(new Set());
 
-      const currentPool = keysForFilter({
-        modeFilter: nextModeFilter,
-        includeSeven: nextIncludeSeven,
-      });
-
       if (mode === 'fsrs') {
-        const due = await selectNextDueSkill({
-          moduleId: 'key-signatures',
-          matches: (id) => currentPool.some((key) => key.id === id),
+        const due = await nextSkill({
+          matches: (id) => pool.some((key) => key.id === id),
           excludeId,
         });
         if (!isCurrent()) return;
-        const forced = due ? currentPool.find((k) => k.id === due.skillId) : undefined;
+        const forced = due ? pool.find((k) => k.id === due.skillId) : undefined;
         if (forced) {
-          setQuestion(buildKeyQuestion(currentPool, forced));
+          setQuestion(buildKeyQuestion(pool, forced));
           return;
         }
       }
-      const filtered = currentPool.filter((k) => k.id !== excludeId);
-      setQuestion(buildKeyQuestion(filtered.length ? filtered : currentPool));
+      const filtered = pool.filter((k) => k.id !== excludeId);
+      setQuestion(buildKeyQuestion(filtered.length ? filtered : pool));
     },
-    [reset, includeSeven, mode, modeFilter],
+    [reset, mode, nextSkill, pool],
   );
 
   const submitResult = useCallback(
     (correct: boolean, wrongTonic?: string, given: readonly string[] = []) => {
+      if (wrongTonic) setWrongKeys((prev) => new Set(prev).add(wrongTonic));
       if (!correct && mode === 'timed') {
-        if (wrongTonic) {
-          setWrongKeys((prev) => new Set(prev).add(wrongTonic));
-        }
         answer(
           question.key.id,
           {
@@ -159,15 +152,15 @@ export function KeySignaturesDrill(props: CommonDrillProps) {
                 </>
               ),
             },
-            summary: 'Incorrect (−5) — try again',
+            summary: 'Try again',
           },
-          () => void loadNext(modeFilter, includeSeven, question.key.id),
+          () => void loadNext(question.key.id),
         );
         return;
       }
 
       const expected = expectedAccidentals(question.key.fifths);
-      const summary = correct ? `Correct — ${question.key.name}` : `Expected ${question.key.name}`;
+      const summary = question.key.name;
       const detail =
         taskMode === 'write'
           ? `${describeFifths(question.key.fifths)}${expected.length ? `: ${formatAccList(expected)}` : ''}`
@@ -180,10 +173,10 @@ export function KeySignaturesDrill(props: CommonDrillProps) {
           summary,
           detail,
         },
-        () => void loadNext(modeFilter, includeSeven, question.key.id),
+        () => void loadNext(question.key.id),
       );
     },
-    [answer, includeSeven, loadNext, mode, modeFilter, question, taskMode],
+    [answer, loadNext, mode, question, taskMode],
   );
 
   const toggleAcc = useCallback(
@@ -273,16 +266,13 @@ export function KeySignaturesDrill(props: CommonDrillProps) {
 
   return (
     <DrillShell
-      title="Key Signatures"
-      subtitle={
-        taskMode === 'write'
-          ? 'Select the sharps or flats for this key.'
-          : `Which ${question.key.mode} key has this signature?`
+      question={
+        taskMode === 'write' ? question.key.name : `Which ${question.key.mode} key is this?`
       }
       mode={mode}
       session={session}
-      optionsKey={`${session.variant}:${includeSeven}`}
-      onStart={() => void loadNext()}
+      optionsKey={`${session.variant}:${includeSeven}:${modeFilter}`}
+      onStart={() => loadNext()}
       controls={
         <>
           <SegmentedPills
@@ -295,17 +285,19 @@ export function KeySignaturesDrill(props: CommonDrillProps) {
               { value: 'name', label: 'Name key' },
             ]}
           />
-          <SegmentedPills
-            value={modeFilter}
-            onChange={setModeFilter}
-            label="Tonality"
-            size="sm"
-            options={[
-              { value: 'both', label: 'Both' },
-              { value: 'major', label: 'Major' },
-              { value: 'minor', label: 'Minor' },
-            ]}
-          />
+          {mode === 'timed' && (
+            <SegmentedPills
+              value={tonality}
+              onChange={setTonality}
+              label="Tonality"
+              size="sm"
+              options={[
+                { value: 'both', label: 'Both' },
+                { value: 'major', label: 'Major' },
+                { value: 'minor', label: 'Minor' },
+              ]}
+            />
+          )}
           <Button
             aria-pressed={includeSeven}
             aria-label="Include seven sharps or flats"
@@ -318,18 +310,13 @@ export function KeySignaturesDrill(props: CommonDrillProps) {
         </>
       }
       stage={
-        taskMode === 'write' ? (
-          <div className="font-display text-4xl font-semibold tracking-tight text-ink sm:text-5xl">
-            {question.key.name}
-          </div>
-        ) : (
-          <div className="flex w-full max-w-md flex-col items-center gap-2">
-            <Stave
-              clef={question.clef}
-              fifths={question.key.fifths}
-              ariaLabel="Key signature to identify"
-            />
-          </div>
+        taskMode === 'name' && (
+          <Stave
+            clef={question.clef}
+            fifths={question.key.fifths}
+            ariaLabel="Key signature to identify"
+            width={600}
+          />
         )
       }
       answerArea={

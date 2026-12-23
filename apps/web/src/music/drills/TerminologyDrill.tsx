@@ -5,7 +5,6 @@ import { createStoredValue } from '../../state/localSetting';
 import { IGCSE_TERMS, IGCSE_TOPICS, type IgcseTerm } from '../curriculum/igcseTerms';
 import { shuffle } from '../theory/pitch';
 import { markTyped, termOptions } from '../theory/terminology';
-import { selectNextDueSkill } from '../store/musicDb';
 import { DrillShell } from '../ui/DrillShell';
 import { useMusicShortcuts } from '../ui/useMusicShortcuts';
 import { useDrillSession, type CommonDrillProps } from '../ui/useDrillSession';
@@ -41,13 +40,7 @@ function TopicPicker({
     savedTopics.write(next);
   }
   return (
-    <details
-      className="term-topics"
-      onToggle={(e) => {
-        if (e.currentTarget.open)
-          e.currentTarget.closest('.setup-body')?.scrollIntoView({ block: 'nearest' });
-      }}
-    >
+    <details className="term-topics">
       <summary>
         {chosen.length === all.length
           ? 'All topics'
@@ -105,14 +98,11 @@ export function TerminologyDrill(props: CommonDrillProps) {
   const [task, setTask] = useState<Task>('options');
   const current = timed && task === 'define' ? 'options' : task;
   const define = current === 'define';
-  const [chosen, setChosen] = useState(() => {
-    const ids = savedTopics.read();
-    const initial = IGCSE_TERMS.find((t) => t.id === props.initialSkillId);
-    return initial && !ids.includes(initial.topicIndex)
-      ? [...ids, initial.topicIndex].sort((a, b) => a - b)
-      : ids;
-  });
-  const pool = IGCSE_TERMS.filter((t) => chosen.includes(t.topicIndex));
+  const [chosen, setChosen] = useState(savedTopics.read);
+  const pool = IGCSE_TERMS.filter((t) =>
+    props.topic ? t.topic === props.topic : Boolean(props.onNext) || chosen.includes(t.topicIndex),
+  );
+  const tooFew = !props.topic && pool.length < 4;
   const variant =
     labels[current] +
     ' · ' +
@@ -138,11 +128,11 @@ export function TerminologyDrill(props: CommonDrillProps) {
   const deck = useRef<IgcseTerm[]>([]);
   const queue = useRef<{ term: IgcseTerm; due: number }[]>([]);
   const [missed, setMissed] = useState(false);
-  const locked = !ready || session.locked || pool.length < 4;
+  const locked = !ready || session.locked || tooFew;
   async function draw(done: number) {
     const valid = session.reset();
     setReady(false);
-    if (pool.length < 4) return;
+    if (tooFew) return;
     const revisit = queue.current[0];
     let next: IgcseTerm;
     if (revisit && revisit.due <= done) {
@@ -154,11 +144,9 @@ export function TerminologyDrill(props: CommonDrillProps) {
       let index = available.length - 1;
       if (!timed) {
         const ids = new Set(available.map((t) => t.id));
-        const due = await selectNextDueSkill({ moduleId: 'terms', matches: (id) => ids.has(id) });
+        const due = await session.nextSkill({ matches: (id) => ids.has(id) });
         if (!valid()) return;
-        const initialIndex = available.findIndex((t) => t.id === props.initialSkillId);
-        if (initialIndex >= 0 && available.length === pool.length) index = initialIndex;
-        else if (due && !due.isNew) index = available.findIndex((t) => t.id === due.skillId);
+        if (due && !due.isNew) index = available.findIndex((t) => t.id === due.skillId);
       }
       next = available.splice(index, 1)[0]!;
     }
@@ -175,7 +163,7 @@ export function TerminologyDrill(props: CommonDrillProps) {
     queue.current = [];
     setStats({ done: 0, got: 0 });
     setHistory([]);
-    void draw(0);
+    return draw(0);
   }
   useEffect(() => {
     if (locked || session.modalOpen || !session.active || revealed) return;
@@ -212,13 +200,7 @@ export function TerminologyDrill(props: CommonDrillProps) {
       {
         correct,
         gaveUp,
-        summary: gaveUp
-          ? 'The answer was ' + term.term
-          : correct
-            ? 'Correct — ' + term.term
-            : define
-              ? 'Not quite'
-              : 'Try again',
+        summary: gaveUp ? term.term : correct ? term.term : define ? 'Not quite' : 'Try again',
       },
       () => void draw(done),
     );
@@ -256,9 +238,9 @@ export function TerminologyDrill(props: CommonDrillProps) {
   );
   const reviewable = !define && session.active && missed && !locked ? history.slice(1) : history;
   const review = reviewable.length > 0 && (
-    <details className="term-review">
+    <details className="music-mistakes">
       <summary>
-        {define ? 'To revisit' : 'Mistakes this round'} ({reviewable.length})
+        {define ? 'To revisit' : 'Mistakes'} ({reviewable.length})
       </summary>
       {reviewable.map((r, i) => (
         <details key={reviewable.length - i}>
@@ -267,7 +249,7 @@ export function TerminologyDrill(props: CommonDrillProps) {
             {timed ? ' · −' + 5 * r.attempts : ''}
           </summary>
           <p>{r.term.definition}</p>
-          <p>{IGCSE_TOPICS[r.term.topicIndex]}</p>
+          <p>{IGCSE_TOPICS[r.term.topicIndex]?.replace(/^AoS \d+ /, '')}</p>
           {timed && missed && !locked && i === 0 && !session.active && (
             <p>Unfinished when the round ended.</p>
           )}
@@ -284,21 +266,20 @@ export function TerminologyDrill(props: CommonDrillProps) {
     </details>
   );
   const tally = (
-    <p className="text-sm text-ink-soft">
-      {stats.done} marked · {stats.got} got it · {stats.done - stats.got} not quite
+    <p className="term-tally">
+      {stats.got} of {stats.done} right
     </p>
   );
   return (
     <DrillShell
-      title="Music terminology"
-      subtitle={
-        define ? 'Write the definition in your own words.' : 'Which term matches this definition?'
-      }
+      question={define ? term.term : term.definition}
+      long={!define}
       mode={props.mode}
       session={session}
       onStart={start}
-      startDisabled={pool.length < 4}
-      onFinishStudy={define ? session.configure : undefined}
+      startDisabled={tooFew}
+      optionsKey={`${variant}:${define}`}
+      open
       controls={
         <>
           <SegmentedPills<Task>
@@ -314,52 +295,41 @@ export function TerminologyDrill(props: CommonDrillProps) {
               .filter((t) => !timed || t !== 'define')
               .map((value) => ({ value, label: labels[value] }))}
           />
-          <TopicPicker chosen={chosen} change={setChosen} count={pool.length} />
-          {pool.length < 4 && <p>Choose at least four terms.</p>}
-          {define && !session.active && stats.done > 0 && (
-            <>
-              {tally}
-              {review}
-            </>
-          )}
+          {!props.topic && <TopicPicker chosen={chosen} change={setChosen} count={pool.length} />}
+          {tooFew && <p>Choose at least four terms.</p>}
         </>
       }
       stage={
-        <div className="term-question">
-          {define && tally}
-          <p className="text-ink-soft">{term.topic.replace(/^AoS (\d) /, 'Area of study $1 · ')}</p>
-          <h2>{define ? term.term : term.definition}</h2>
-          {define && (
-            <>
-              <textarea
-                ref={attachArea}
-                aria-label="Your definition"
-                placeholder="Write your definition…"
-                value={text}
-                readOnly={revealed}
-                disabled={locked}
-                onChange={(e) => setText(e.target.value)}
-                onKeyDown={(e) => {
-                  if (e.key === 'Enter' && (e.ctrlKey || e.metaKey)) {
-                    e.preventDefault();
-                    reveal();
-                  }
-                }}
-              />
-              {revealed && (
-                <div aria-live="polite">
-                  <strong>Model answer</strong>
-                  <p>{term.definition}</p>
-                  {term.aliases.length > 0 && <p>Also accepted — {term.aliases.join(', ')}</p>}
-                </div>
-              )}
-            </>
-          )}
-        </div>
+        define && (
+          <div className="term-question">
+            <textarea
+              ref={attachArea}
+              aria-label="Your definition"
+              placeholder="Write your definition…"
+              value={text}
+              readOnly={revealed}
+              disabled={locked}
+              onChange={(e) => setText(e.target.value)}
+              onKeyDown={(e) => {
+                if (e.key === 'Enter' && (e.ctrlKey || e.metaKey)) {
+                  e.preventDefault();
+                  reveal();
+                }
+              }}
+            />
+            {revealed && (
+              <div aria-live="polite">
+                <strong>Model answer</strong>
+                <p>{term.definition}</p>
+                {term.aliases.length > 0 && <p>Also {term.aliases.join(', ')}</p>}
+              </div>
+            )}
+          </div>
+        )
       }
       answerArea={
         current === 'options' ? (
-          <div className="grid grid-cols-2 mx-auto">
+          <div className="music-choices">
             {choices.map((t, i) => {
               const wrong = missed && history[0]?.answers.includes(t.term);
               return (
@@ -394,7 +364,7 @@ export function TerminologyDrill(props: CommonDrillProps) {
               </>
             ) : (
               <Button disabled={locked} onClick={reveal}>
-                Show model answer <kbd>Ctrl / ⌘ + Enter</kbd>
+                Show answer <kbd>⌘ Enter</kbd>
               </Button>
             )}
           </div>
@@ -431,15 +401,16 @@ export function TerminologyDrill(props: CommonDrillProps) {
             >
               Show answer
             </Button>
-            {close && (
-              <p role="status">
-                Close — check the spelling and try again.{timed ? ' No points lost.' : ''}
-              </p>
-            )}
+            {close && <p role="status">Nearly. Check the spelling.</p>}
           </form>
         )
       }
-      history={review}
+      history={
+        <>
+          {define && stats.done > 0 && tally}
+          {review}
+        </>
+      }
     />
   );
 }

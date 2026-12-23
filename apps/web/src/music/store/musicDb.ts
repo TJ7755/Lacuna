@@ -1,5 +1,6 @@
 import Dexie, { type Table } from 'dexie';
-import { applyReview, makeEngine, type SchedulingMemory } from '@lacuna/core/fsrs/fsrs';
+import { rAtExam } from '@lacuna/core/fsrs/forwardSim';
+import { applyReview, makeEngine, modelOf, type SchedulingMemory } from '@lacuna/core/fsrs/fsrs';
 import {
   DEFAULT_REQUEST_RETENTION,
   MS_PER_DAY,
@@ -280,6 +281,47 @@ export async function getAllModuleProgress(
     });
   }
   return grouped;
+}
+
+export interface SkillStanding {
+  /** The chance of getting it right now, 0 before the first answer. */
+  readonly recall: number;
+  readonly tone: 'due' | 'done' | 'rest';
+}
+
+/** How every skill stands now. Done means answered correctly today and not due again yet. */
+export async function getSkillStandings(
+  now = Date.now(),
+  db: LacunaMusicDatabase = musicDb,
+): Promise<Map<string, SkillStanding>> {
+  const [stored, reviews] = await Promise.all([
+    db.skills.toArray(),
+    db.reviews
+      .where('timestamp')
+      .aboveOrEqual(new Date(now).setHours(0, 0, 0, 0))
+      .toArray(),
+  ]);
+  const correctToday = new Set<string>();
+  for (const review of reviews.sort((a, b) => a.timestamp - b.timestamp)) {
+    if (review.grade >= 3) correctToday.add(review.skillId);
+    else correctToday.delete(review.skillId);
+  }
+  const model = modelOf(defaultFsrsParameters());
+  const byId = new Map(stored.map((skill) => [skill.id, skill]));
+  return new Map(
+    MUSIC_SKILLS.map(({ id }) => {
+      const skill = byId.get(id);
+      const seen = skill && skill.reps > 0;
+      const due = seen && skill.due !== null && skill.due <= now;
+      return [
+        id,
+        {
+          recall: seen ? (rAtExam(skill, now, now, model) ?? 0) : 0,
+          tone: due ? 'due' : correctToday.has(id) ? 'done' : 'rest',
+        },
+      ];
+    }),
+  );
 }
 
 function dayKey(ts: number): string {

@@ -16,6 +16,7 @@ export function ExpandingActionPanel({
   anchor,
   label,
   align = 'end',
+  rise = false,
   width,
   multiplier: motionMultiplier,
   trapRef,
@@ -27,6 +28,8 @@ export function ExpandingActionPanel({
   anchor: HTMLElement;
   label: string;
   align?: 'start' | 'end';
+  /** Opens upwards, for a trigger near the foot of the window. */
+  rise?: boolean;
   width: number;
   multiplier?: number;
   trapRef?: RefObject<HTMLDivElement | null>;
@@ -63,7 +66,11 @@ export function ExpandingActionPanel({
         width: panelWidth,
         height,
         x: Math.max(16, Math.min(left, window.innerWidth - panelWidth - 16)) - left,
-        y: Math.max(16, Math.min(rect.top, window.innerHeight - height - 16)) - rect.top,
+        y:
+          Math.max(
+            16,
+            Math.min(rise ? rect.bottom - height : rect.top, window.innerHeight - height - 16),
+          ) - rect.top,
       });
     };
     measure();
@@ -77,7 +84,7 @@ export function ExpandingActionPanel({
       window.removeEventListener('resize', measure);
       window.removeEventListener('scroll', measure, true);
     };
-  }, [anchor, align, width]);
+  }, [anchor, align, rise, width]);
 
   useLayoutEffect(() => {
     anchor.setAttribute('data-flow-expanded-trigger', '');
@@ -107,7 +114,7 @@ export function ExpandingActionPanel({
       <div data-flow-expansion-content className="absolute inset-0 overflow-clip">
         <motion.div
           className={`absolute ${align === 'end' ? 'right-0' : 'left-0'}`}
-          style={{ top: origin.height, width: bounds.width }}
+          style={{ [rise ? 'bottom' : 'top']: origin.height, width: bounds.width }}
           initial={multiplier > 0 ? { opacity: 0 } : false}
           animate={{ opacity: present ? 1 : 0 }}
           transition={{ duration: 0.12 * multiplier }}

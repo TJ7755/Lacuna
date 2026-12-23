@@ -1,94 +1,50 @@
 import { useEffect, useState } from 'react';
 import { AppLink } from '../ui/AppLink';
-import { MiniRing } from '../ui/MiniRing';
 import { SectionCard } from '../ui/SectionCard';
-import { buttonClassName } from '../ui/buttonStyles';
-import { ChevronRightIcon, FlameIcon, MusicIcon } from '../ui/icons';
-import type { MusicCourseSettings, MusicOverviewStats } from '../../music/store/musicDb';
-import { calendarDaysUntil } from '../../utils/datetime';
+import type { SkillStanding } from '../../music/store/musicDb';
+import '../course/CardStrip.css';
 
-interface MusicSnapshot {
-  stats: MusicOverviewStats;
-  settings: MusicCourseSettings;
-}
-
-function useMusicSnapshot(): MusicSnapshot | null {
-  const [snapshot, setSnapshot] = useState<MusicSnapshot | null>(null);
-
+/** Music on Progress, drawn as its skills in the way a course is drawn as its cards. */
+export function MusicSummaryCard() {
+  const [skills, setSkills] = useState<readonly SkillStanding[]>();
   useEffect(() => {
     if (typeof indexedDB === 'undefined') return;
     let cancelled = false;
     void import('../../music/store/musicDb')
-      .then(async ({ getCourseSettings, getOverviewStats }) => {
-        const [stats, settings] = await Promise.all([getOverviewStats(), getCourseSettings()]);
-        if (!cancelled) setSnapshot({ stats, settings });
+      .then(({ getSkillStandings }) => getSkillStandings())
+      .then((standings) => {
+        if (!cancelled) setSkills([...standings.values()]);
       })
       .catch(() => {});
     return () => {
       cancelled = true;
     };
   }, []);
+  if (!skills) return null;
 
-  return snapshot;
-}
-
-/** Compact Lacuna-native Music FSRS summary shown on Progress. */
-export function MusicSummaryCard() {
-  const snapshot = useMusicSnapshot();
-  if (!snapshot) return null;
-
-  const { stats, settings } = snapshot;
-  const mastery = stats.totalSkills > 0 ? stats.masteredTotal / stats.totalSkills : 0;
-  const daysToExam =
-    settings.examDate && settings.examDate > Date.now()
-      ? calendarDaysUntil(settings.examDate, Date.now())
-      : null;
-
+  const due = skills.filter((skill) => skill.tone === 'due').length;
   return (
-    <SectionCard compact className="flex flex-wrap items-center justify-between gap-4">
-      <div className="flex min-w-0 items-center gap-3.5">
-        <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-2xl bg-accent-soft text-accent-ink">
-          <MusicIcon width={20} height={20} />
-        </span>
-        <div className="min-w-0">
-          <div className="flex items-center gap-2">
-            <h2 className="font-display text-base font-medium text-ink">Cambridge IGCSE Music</h2>
-            {stats.dueTotal > 0 && (
-              <span className="rounded-full bg-accent-soft px-2 py-0.5 font-mono text-[11px] font-semibold text-accent-ink">
-                {stats.dueTotal} due
-              </span>
-            )}
-          </div>
-          <div className="mt-0.5 flex flex-wrap items-center gap-x-3 gap-y-0.5 text-xs text-ink-soft">
-            <span>
-              {stats.masteredTotal} / {stats.totalSkills} skills mastered
-            </span>
-            <span>·</span>
-            <span>{stats.reviewedToday} reviewed today</span>
-            {stats.streak > 0 && (
-              <>
-                <span>·</span>
-                <span className="inline-flex items-center gap-1">
-                  <FlameIcon width={12} height={12} /> {stats.streak}d streak
-                </span>
-              </>
-            )}
-            {daysToExam !== null && (
-              <>
-                <span>·</span>
-                <span>{daysToExam}d to exam</span>
-              </>
-            )}
-          </div>
-        </div>
+    <SectionCard className="relative min-w-0 rounded-3xl bg-surface p-5 card-surface md:p-6">
+      <div className="flex items-baseline justify-between gap-4">
+        <h3 className="font-display text-lg font-semibold tracking-tight">
+          <AppLink to="/music" className="after:absolute after:inset-0 after:rounded-3xl">
+            Music
+          </AppLink>
+        </h3>
+        {due > 0 && <span className="text-ink-soft">{due} due</span>}
       </div>
-
-      <div className="flex items-center gap-3">
-        <MiniRing value={mastery} size={28} strokeWidth={3} />
-        <AppLink to="/music" className={buttonClassName('secondary', 'sm')}>
-          {stats.dueTotal > 0 ? 'Practise Music' : 'Open Music'}
-          <ChevronRightIcon width={15} height={15} />
-        </AppLink>
+      <div
+        className="card-strip mt-5"
+        style={{ height: 48, gap: 0, ['--strip-hue' as string]: '#c8407a' }}
+        aria-hidden="true"
+      >
+        {skills.map(({ tone, recall }, index) => (
+          <i
+            key={index}
+            data-state={tone === 'rest' ? undefined : tone}
+            style={{ transform: `scaleY(${Math.max(0.05, recall)})` }}
+          />
+        ))}
       </div>
     </SectionCard>
   );

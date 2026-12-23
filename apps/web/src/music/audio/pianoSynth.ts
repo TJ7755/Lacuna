@@ -9,6 +9,11 @@ export interface ScheduledTone {
   readonly gain?: number;
 }
 
+interface PlayingPhrase {
+  readonly startedAt: number;
+  readonly seconds: number;
+}
+
 /**
  * Shared Web Audio synthesised piano voice for aural drills.
  * Tracks active nodes so switching questions or leaving a drill stops audio immediately.
@@ -16,6 +21,22 @@ export interface ScheduledTone {
 class PianoSynth {
   private ctx: AudioContext | null = null;
   private activeNodes = new Set<AudioNode>();
+  private listeners = new Set<(playing: PlayingPhrase | null) => void>();
+  private playing: PlayingPhrase | null = null;
+
+  private notify(next: PlayingPhrase | null): void {
+    this.playing = next;
+    for (const listener of this.listeners) listener(next);
+  }
+
+  /** Hears about each phrase as it starts, including one already under way, and when it is cut off. */
+  subscribe(listener: (playing: PlayingPhrase | null) => void): () => void {
+    this.listeners.add(listener);
+    if (this.playing) listener(this.playing);
+    return () => {
+      this.listeners.delete(listener);
+    };
+  }
 
   private ensureContext(): AudioContext | null {
     if (typeof window === 'undefined') return null;
@@ -59,6 +80,7 @@ class PianoSynth {
   }
 
   stopAll(): void {
+    this.notify(null);
     const ctx = this.ctx;
     if (!ctx) return;
     const now = ctx.currentTime;
@@ -81,6 +103,11 @@ class PianoSynth {
     const ctx = this.ensureContext();
     if (!ctx) return;
     this.stopAll();
+
+    this.notify({
+      startedAt: performance.now(),
+      seconds: Math.max(0, ...events.map((event) => event.atSec + event.durationSec)),
+    });
 
     const baseTime = ctx.currentTime + 0.03;
     for (const event of events) {

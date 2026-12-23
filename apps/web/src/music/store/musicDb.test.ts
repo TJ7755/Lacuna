@@ -7,6 +7,7 @@ import {
   getAllModuleProgress,
   getHighScores,
   getOverviewStats,
+  getSkillStandings,
   importMusicBackup,
   recordSprintScore,
   recordSkillReview,
@@ -184,5 +185,24 @@ describe('music FSRS-7 store', () => {
     const db2 = freshDb();
     await importMusicBackup(backup, db2);
     expect((await getHighScores('note-reading', db2))[0]?.score).toBe(120);
+  });
+
+  it('marks a skill done while its last answer today was right, and due once its time comes', async () => {
+    const db = freshDb();
+    const now = new Date(2026, 5, 10, 12).getTime();
+    const [right, slipped, late, untouched] = MUSIC_SKILLS.map((skill) => skill.id);
+    await recordSkillReview(right!, 3, 1000, now - 1000, db);
+    await recordSkillReview(slipped!, 3, 1000, now - 2000, db);
+    await recordSkillReview(slipped!, 1, 1000, now - 1000, db);
+    await db.skills.update(slipped!, { due: now + 1000 });
+    await recordSkillReview(late!, 3, 1000, now - 1000, db);
+    await db.skills.update(late!, { due: now });
+    const standings = await getSkillStandings(now, db);
+    expect(standings.size).toBe(MUSIC_SKILLS.length);
+    expect(standings.get(right!)?.tone).toBe('done');
+    expect(standings.get(right!)?.recall).toBeGreaterThan(0.9);
+    expect(standings.get(slipped!)?.tone).toBe('rest');
+    expect(standings.get(late!)?.tone).toBe('due');
+    expect(standings.get(untouched!)).toEqual({ recall: 0, tone: 'rest' });
   });
 });

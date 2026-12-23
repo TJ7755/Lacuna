@@ -1,16 +1,16 @@
 import { useEffect, useState } from 'react';
 
 const MUSIC_MODULE_LABELS: Record<string, string> = {
-  'note-reading': 'Note Reading',
-  'key-signatures': 'Key Signatures',
+  'note-reading': 'Note reading',
+  'key-signatures': 'Key signatures',
   intervals: 'Intervals',
   chords: 'Chords',
   transposition: 'Transposition',
   cadences: 'Cadences',
   dictation: 'Dictation',
-  terms: 'Music terminology',
-  orchestral: 'Orchestral Instruments',
-  world: 'World Music Instruments',
+  terms: 'Terms',
+  orchestral: 'Orchestral instruments',
+  world: 'World instruments',
 };
 
 function routeLabel(pathname: string): string {

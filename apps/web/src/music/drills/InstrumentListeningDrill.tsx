@@ -8,7 +8,6 @@ import {
   type InstrumentEntry,
 } from '../curriculum/instruments';
 import { pickRandom, shuffle } from '../theory/pitch';
-import { selectNextDueSkill } from '../store/musicDb';
 import { DrillShell } from '../ui/DrillShell';
 import { useMusicShortcuts } from '../ui/useMusicShortcuts';
 import { useDrillSession, type CommonDrillProps } from '../ui/useDrillSession';
@@ -55,20 +54,16 @@ export function InstrumentListeningDrill(
     const current = session.reset();
     clipPlayer.stop();
     setQuestion(null);
-    const options = pool.filter((i) => i !== previous?.instrument);
-    let instrument = previous
-      ? undefined
-      : options.find((i) => i.id === props.initialSkillId && !timed);
-    if (!timed && !instrument) {
-      const due = await selectNextDueSkill({
-        moduleId: category,
-        excludeId: previous?.instrument.id,
-        matches: (id) => options.some((i) => i.id === id),
-      });
+    const options = pool.filter(
+      (i) => i !== previous?.instrument && (!props.topic || i.family === props.topic),
+    );
+    let instrument: InstrumentEntry | undefined;
+    if (!timed) {
+      const due = await session.nextSkill({ excludeId: previous?.instrument.id });
       if (!current()) return;
-      instrument = options.find((i) => i.id === due?.skillId);
+      instrument = pool.find((i) => i.id === due?.skillId);
     }
-    instrument ??= pickRandom(options);
+    instrument ??= pickRandom(options.length ? options : pool);
     let bag = bags.current.get(instrument.id);
     if (!bag?.length) {
       bag = shuffle(instrument.clips);
@@ -89,7 +84,7 @@ export function InstrumentListeningDrill(
     }
     session.answer(
       question.instrument.id,
-      { correct, summary: correct ? 'Correct — ' + entry.name : 'Try again' },
+      { correct, summary: correct ? entry.name : 'Try again' },
       () => void draw(question),
     );
   }
@@ -137,21 +132,19 @@ export function InstrumentListeningDrill(
       : history;
   return (
     <DrillShell
-      title={category === 'orchestral' ? 'Orchestral instruments' : 'World music instruments'}
-      subtitle="Which instrument is playing?"
+      question="Which instrument is playing?"
       mode={mode}
       session={session}
       onStart={() => {
         bags.current.clear();
         setHistory([]);
         setCursor(0);
-        void draw();
+        return draw();
       }}
-      instructions="Use the arrow keys to move, Enter to answer and Space to replay."
-      onFinishStudy={session.configure}
       stage={
-        <Button
-          variant="secondary"
+        <button
+          type="button"
+          className="listen"
           disabled={!question}
           onClick={(event) => {
             event.currentTarget.blur();
@@ -165,8 +158,8 @@ export function InstrumentListeningDrill(
             <i />
             <i />
           </span>
-          {failed ? 'Playback failed. Retry' : playing ? 'Replay' : 'Play excerpt'}
-        </Button>
+          <b>{failed ? 'Could not play. Try again' : 'Listen'}</b>
+        </button>
       }
       answerArea={
         <div
@@ -209,11 +202,9 @@ export function InstrumentListeningDrill(
       }
       history={
         mistakes.length > 0 && (
-          <details className="instrument-history">
+          <details className="music-mistakes">
             <summary>Mistakes ({mistakes.length})</summary>
-            {failed && !session.active && (
-              <p role="alert">Playback failed. Try replaying the clip.</p>
-            )}
+            {failed && !session.active && <p role="alert">Could not play the clip.</p>}
             {mistakes.map((item) => (
               <details key={item.number}>
                 <summary>
@@ -222,9 +213,7 @@ export function InstrumentListeningDrill(
                 </summary>
                 <p>
                   You chose {Array.from(new Set(item.guesses)).join(', ')}.
-                  {item === question && !session.locked
-                    ? ' The round ended before you answered correctly.'
-                    : ''}
+                  {item === question && !session.locked ? ' Unfinished when the round ended.' : ''}
                 </p>
                 <Button
                   variant="secondary"

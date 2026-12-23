@@ -21,7 +21,6 @@ import {
   type Entry,
 } from '../theory/dictation';
 import type { Letter } from '../theory/pitch';
-import { selectNextDueSkill } from '../store/musicDb';
 import { DrillShell } from '../ui/DrillShell';
 import { useMusicShortcuts } from '../ui/useMusicShortcuts';
 import { useDrillSession, type CommonDrillProps } from '../ui/useDrillSession';
@@ -90,10 +89,14 @@ function Score({
 
 export function DictationDrill(props: CommonDrillProps) {
   const { mode } = props;
-  const [focus, setFocus] = useState<DictationFocus>(
-    (props.initialSkillId?.split(':')[1] as DictationFocus) ?? 'notes',
-  );
-  const [modeFilter, setModeFilter] = useState<'both' | 'major'>('both');
+  const [focus, setFocus] = useState<DictationFocus>('notes');
+  const [tonality, setTonality] = useState<'both' | 'major'>('both');
+  const modeFilter =
+    mode === 'timed'
+      ? tonality
+      : props.topic
+        ? (props.topic.toLowerCase() as 'major' | 'minor')
+        : 'both';
   const [q, setQuestion] = useState(() => generateDictationQuestion({ focus, modeFilter }));
   const [entries, setEntries] = useState<Entry[]>([]);
   const [cursor, setCursor] = useState(0);
@@ -137,12 +140,9 @@ export function DictationDrill(props: CommonDrillProps) {
     const current = session.reset();
     const due =
       mode === 'fsrs'
-        ? await selectNextDueSkill({
-            moduleId: 'dictation',
+        ? await session.nextSkill({
             excludeId,
-            matches: (id) =>
-              id.startsWith('dict:' + focus + ':') &&
-              (modeFilter === 'both' || id.endsWith(':major')),
+            matches: (id) => id.startsWith('dict:' + focus + ':'),
           })
         : null;
     if (!current()) return;
@@ -223,8 +223,8 @@ export function DictationDrill(props: CommonDrillProps) {
       {
         correct: result.correct,
         summary: result.correct
-          ? 'Correct'
-          : result.wrong + ' incorrect ' + (result.wrong === 1 ? 'note' : 'notes'),
+          ? q.key.name
+          : result.wrong + ' wrong ' + (result.wrong === 1 ? 'note' : 'notes'),
         detail: result.octaves ? result.octaves + ' in the wrong octave.' : undefined,
       },
       () => void loadNext(q.id),
@@ -274,14 +274,21 @@ export function DictationDrill(props: CommonDrillProps) {
   const bar = playing?.q === q ? playing.bar : -1;
   return (
     <DrillShell
-      title="Dictation"
-      subtitle="Complete bars 2 and 3 of a four-bar phrase by ear."
+      question={
+        pitch
+          ? rhythm
+            ? 'Write what’s missing from the middle'
+            : 'Write the notes missing from the middle'
+          : 'Write the rhythm missing from the middle'
+      }
+      long
+      open
       mode={mode}
       session={session}
       optionsKey={focus + modeFilter}
       onStart={() => {
         setMistakes([]);
-        void loadNext();
+        return loadNext();
       }}
       controls={
         <>
@@ -296,28 +303,22 @@ export function DictationDrill(props: CommonDrillProps) {
               { value: 'both', label: 'Pitch & rhythm' },
             ]}
           />
-          <SegmentedPills
-            value={modeFilter}
-            onChange={setModeFilter}
-            label="Tonality"
-            size="sm"
-            options={[
-              { value: 'both', label: 'Major & minor' },
-              { value: 'major', label: 'Major only' },
-            ]}
-          />
+          {mode === 'timed' && (
+            <SegmentedPills
+              value={tonality}
+              onChange={setTonality}
+              label="Tonality"
+              size="sm"
+              options={[
+                { value: 'both', label: 'Major & minor' },
+                { value: 'major', label: 'Major only' },
+              ]}
+            />
+          )}
         </>
       }
       stage={
         <div className="dict-stage">
-          <p>
-            {q.key.name} · {q.timeSig} ·{' '}
-            {pitch
-              ? rhythm
-                ? 'Write the notes and rhythm of bars 2–3'
-                : 'Place the pitches in bars 2–3'
-              : 'Build the rhythm of bars 2–3'}
-          </p>
           <Score q={q} notes={whole} bar={bar} label="Whole phrase" />
           {!pitch && (
             <div className="dict-bank">
@@ -360,7 +361,7 @@ export function DictationDrill(props: CommonDrillProps) {
         </div>
       }
       audioAction={
-        <div className="flex items-center gap-2">
+        <>
           <Button variant="secondary" onClick={() => play(q)}>
             Play phrase
           </Button>
@@ -370,11 +371,11 @@ export function DictationDrill(props: CommonDrillProps) {
           <Button variant="ghost" disabled={!complete} onClick={() => play(q, whole)}>
             Play mine
           </Button>
-        </div>
+        </>
       }
       answerArea={
         <div className="dict-tools">
-          <div className="flex flex-wrap justify-center gap-2">
+          <div className="dict-keys">
             {rhythm && (
               <>
                 {durations.map((d, i) => (
@@ -436,13 +437,13 @@ export function DictationDrill(props: CommonDrillProps) {
       }
       history={
         reviewable.length > 0 && (
-          <details className="dict-history">
-            <summary>Mistakes this round ({reviewable.length})</summary>
+          <details className="music-mistakes">
+            <summary>Mistakes ({reviewable.length})</summary>
             {reviewable.map(({ q: past, first, attempts }, i) => (
               <details key={reviewable.length - i}>
                 <summary>
-                  {past.key.name} · {past.timeSig} · First attempt{' '}
-                  {mode === 'timed' && '(−' + 5 * attempts + ')'}
+                  {past.key.name} · {past.timeSig}
+                  {mode === 'timed' && ` · −${5 * attempts}`}
                 </summary>
                 {past === q && !locked && <p>Unfinished when the round ended.</p>}
                 <Score

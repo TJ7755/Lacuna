@@ -1,6 +1,6 @@
 import { type ReactNode, useCallback, useEffect, useRef, useState } from 'react';
-import { recordSkillReview, type MusicHighScore } from '../store/musicDb';
-import type { MusicModuleId } from '../store/musicCourse';
+import { recordSkillReview, selectNextDueSkill, type MusicHighScore } from '../store/musicDb';
+import { MUSIC_SKILLS_BY_ID, type MusicModuleId } from '../store/musicCourse';
 import type { PracticeMode } from './DrillShell';
 import { useTimedSprint } from './useTimedSprint';
 import { useMusicShortcuts } from './useMusicShortcuts';
@@ -10,7 +10,12 @@ export interface CommonDrillProps {
   onModeChange: (mode: PracticeMode) => void;
   onProgressChange: () => void;
   modalOpen: boolean;
+  /** The skill to ask about first. */
   initialSkillId?: string;
+  /** Practice keeps to this topic of the module. */
+  topic?: string;
+  /** Replaces the next question when practice moves between modules. */
+  onNext?: () => void;
   scores?: readonly MusicHighScore[];
   onExit: () => void;
 }
@@ -36,7 +41,17 @@ export interface DrillFeedback {
 }
 
 export function useDrillSession(
-  { mode, scores, modalOpen: toolOpen, onModeChange, onProgressChange, onExit }: CommonDrillProps,
+  {
+    mode,
+    scores,
+    modalOpen: toolOpen,
+    initialSkillId,
+    topic,
+    onNext,
+    onModeChange,
+    onProgressChange,
+    onExit,
+  }: CommonDrillProps,
   moduleId: MusicModuleId,
   variant: string,
   duration: number,
@@ -56,7 +71,10 @@ export function useDrillSession(
   const [optionsOpen, setOptionsOpen] = useState(false);
   const modalOpen = toolOpen || optionsOpen;
   const [studying, setStudying] = useState(false);
-  const active = mode === 'fsrs' ? studying : sprint.phase === 'active';
+  // A round's clock starts with the first answer, so its first question is already there to read.
+  const active = mode === 'fsrs' ? studying : sprint.phase !== 'summary';
+  const [answered, setAnswered] = useState<string | null>(null);
+  const asked = useRef(0);
 
   const generation = useRef(0);
   const reset = useCallback(() => {
@@ -78,9 +96,26 @@ export function useDrillSession(
     await save;
     if (next.current !== proceed || pending.current !== save) return;
     next.current = null;
+    asked.current++;
     setQuestionIndex((index) => index + 1);
-    proceed();
-  }, []);
+    if (onNext) onNext();
+    else proceed();
+  }, [onNext]);
+
+  const nextSkill = useCallback(
+    async (options: Parameters<typeof selectNextDueSkill>[0] = {}) => {
+      const first = asked.current ? undefined : MUSIC_SKILLS_BY_ID.get(initialSkillId ?? '');
+      if (first) return { skillId: first.id, moduleId: first.moduleId, isNew: false };
+      return selectNextDueSkill({
+        ...options,
+        moduleId,
+        matches: (id) =>
+          (!topic || MUSIC_SKILLS_BY_ID.get(id)?.topic === topic) &&
+          (options.matches?.(id) ?? true),
+      });
+    },
+    [initialSkillId, moduleId, topic],
+  );
 
   useEffect(
     () => () => {
@@ -92,8 +127,9 @@ export function useDrillSession(
 
   useEffect(() => {
     if (!feedback || !locked || !active || paused || modalOpen) return;
-    const delay =
-      mode === 'timed' ? (feedback.correct ? 250 : 1050) : feedback.correct ? 350 : 4000;
+    // A wrong answer in practice waits to be read.
+    if (mode === 'fsrs' && !feedback.correct) return;
+    const delay = mode === 'timed' ? (feedback.correct ? 250 : 1050) : feedback.detail ? 1500 : 620;
     const timer = window.setTimeout(() => void advance(), delay);
     return () => window.clearTimeout(timer);
   }, [active, advance, feedback, locked, modalOpen, mode, paused]);
@@ -101,7 +137,9 @@ export function useDrillSession(
   const answer = useCallback(
     (id: string, result: DrillFeedback, proceed: () => void) => {
       if (!active || next.current) return;
+      setAnswered(mode === 'timed' || !missed.current ? id : null);
       if (mode === 'timed') {
+        if (sprint.phase === 'ready') sprint.start();
         const firstTry = !missed.current;
         const completed = result.correct || Boolean(result.gaveUp) || !retryOnWrong;
         if (!sprint.recordAnswer(result.correct, { firstTry, completed })) return;
@@ -167,21 +205,19 @@ export function useDrillSession(
     [active, mode, onProgressChange, retryOnWrong, sprint, options?.retryForMastery],
   );
 
-  function configure() {
-    reset();
-    setStudying(false);
-    sprint.resetToReady();
-  }
-
-  function start() {
+  /** Clears the last round or question, ready for a new first answer. */
+  function ready() {
     setMistakes([]);
-    if (mode === 'timed') sprint.start();
+    asked.current = 0;
+    if (mode === 'timed') sprint.resetToReady();
     else setStudying(true);
   }
 
   function changeMode(value: PracticeMode) {
-    if (value === mode || sprint.phase === 'active') return;
-    configure();
+    if (value === mode) return;
+    // Leaving a round part way still counts what it scored.
+    sprint.end();
+    reset();
     onModeChange(value);
   }
 
@@ -197,9 +233,6 @@ export function useDrillSession(
       } else if (locked && feedback && mode === 'fsrs' && event.key === 'Enter') {
         event.preventDefault();
         void advance();
-      } else if (locked && feedback && mode === 'fsrs' && event.key.toLowerCase() === 'p') {
-        event.preventDefault();
-        setPaused(!paused);
       }
     },
     { enabled: !modalOpen },
@@ -213,12 +246,17 @@ export function useDrillSession(
     locked,
     reset,
     feedback,
-    mistakes: mode === 'timed' ? mistakes.filter((item) => item.done || !active) : [],
+    mistakes: mode === 'timed' && !active ? mistakes : [],
+    answered,
+    nextSkill,
+    topic,
+    /** Practice moves between modules, so this one has no options of its own. */
+    mixed: Boolean(onNext),
     retryForMastery: options?.retryForMastery,
     clearFeedback: () => setFeedback(null),
     answer,
-    start,
-    configure,
+    ready,
+    changeMode,
     variant,
     best: Math.max(
       0,
@@ -228,6 +266,5 @@ export function useDrillSession(
     setOptionsOpen,
     advance,
     paused,
-    setPaused,
   };
 }

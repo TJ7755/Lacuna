@@ -59,7 +59,6 @@ export function WorkloadForecastCard({
         { label: 'Due', colour: s.c.accent, value: String(due) },
         { label: 'New', colour: s.c.positive, value: String(fresh) },
       ]}
-      emptyDrawing="prediction"
       empty={!hasCards}
       emptyMessage="Add cards to forecast reviews."
     >
@@ -134,7 +133,6 @@ export function PredictionAccuracyCard({ prediction }: { prediction: PredictionA
             ]
           : undefined
       }
-      emptyDrawing="accuracy"
       empty={prediction.length === 0}
       emptyMessage="Complete reviews to measure accuracy."
     >
@@ -244,7 +242,6 @@ export function LessonBreakdownCard({
           ),
         },
       ]}
-      emptyDrawing="course"
       empty={breakdown.length === 0}
       emptyMessage="No lessons in this scope."
       className="h-72"

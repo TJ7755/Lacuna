@@ -1,10 +1,9 @@
 import { SectionCard } from '../ui/SectionCard';
-import { createContext, useContext, type ComponentProps, type ReactNode } from 'react';
+import { createContext, useContext, type ReactNode } from 'react';
 import { ResponsiveContainer } from 'recharts';
 import { m as motion } from 'motion/react';
 import { useMotionSpeed, speedMultiplier } from '../../state/motionSpeed';
 import { cn } from '../ui/cn';
-import { StudyDrawing } from '../ui/StudyDrawing';
 import { useRevealOnce } from './useRevealOnce';
 import { ContentDisclosure } from '../ui/ContentDisclosure';
 
@@ -40,7 +39,6 @@ export function ChartCard({
   legend,
   empty,
   emptyMessage,
-  emptyDrawing = 'recall',
   children,
   className,
   compactEmpty = false,
@@ -53,7 +51,6 @@ export function ChartCard({
   legend?: LegendItem[];
   empty?: boolean;
   emptyMessage?: string;
-  emptyDrawing?: ComponentProps<typeof StudyDrawing>['kind'];
   children: ReactNode;
   /** Retained for callers that stagger cards; the reveal now follows scrolling. */
   delay?: number;
@@ -94,17 +91,7 @@ export function ChartCard({
         )}
       </header>
       {empty ? (
-        <div
-          className={cn(
-            'flex flex-col items-center justify-center gap-5 text-center text-sm text-ink-faint',
-            compactEmpty ? 'min-h-24 py-6' : 'h-64 min-h-[14rem]',
-            className,
-          )}
-        >
-          <StudyDrawing
-            kind={emptyDrawing}
-            className={compactEmpty ? 'h-16 w-16 opacity-70' : 'h-24 w-24 opacity-70'}
-          />
+        <div className={cn('text-ink-soft', compactEmpty ? 'pb-2' : 'min-h-24', className)}>
           <p>{emptyMessage ?? 'Not enough data yet.'}</p>
         </div>
       ) : (

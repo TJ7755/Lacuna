@@ -32,7 +32,7 @@ afterEach(async () => {
 describe('music practice', () => {
   it('keeps the first attempt, charges every retry and only reveals an unfinished answer at the end', async () => {
     const { result } = session('timed', true);
-    act(() => result.current.start());
+    act(() => result.current.ready());
     for (const guess of ['C', 'C', 'D']) {
       act(() =>
         result.current.answer(
@@ -49,17 +49,17 @@ describe('music practice', () => {
     ]);
     expect(result.current.sprint).toMatchObject({ score: -15, answered: 0, correctCount: 0 });
     await waitFor(async () => expect(await musicDb.highScores.count()).toBe(1));
-    act(() => result.current.start());
+    act(() => result.current.ready());
     expect(result.current.mistakes).toHaveLength(0);
   });
   it('sounds the end cue once on expiry and stays quiet when ended early', async () => {
     vi.useFakeTimers();
     const cue = vi.spyOn(pianoSynth, 'timeUp');
     const { result } = session('timed', true);
-    act(() => result.current.start());
+    act(() => result.current.sprint.start());
     act(() => result.current.sprint.end());
     expect(cue).not.toHaveBeenCalled();
-    act(() => result.current.start());
+    act(() => result.current.sprint.start());
     await act(async () => vi.advanceTimersByTimeAsync(61000));
     expect(cue).toHaveBeenCalledOnce();
     expect(result.current.sprint.phase).toBe('summary');
@@ -69,7 +69,7 @@ describe('music practice', () => {
     vi.spyOn(musicDb.skills, 'put').mockRejectedValueOnce(new Error('Storage full'));
     const { result } = session('fsrs');
     const next = vi.fn();
-    act(() => result.current.start());
+    act(() => result.current.ready());
     await act(async () => {
       result.current.answer('term:ascending', { correct: true, summary: 'Got it' }, next);
       await result.current.advance();
@@ -87,7 +87,7 @@ describe('music practice', () => {
   it('counts showing a term as a completed miss after a retry', async () => {
     const { result } = session('timed', true);
     const next = vi.fn();
-    act(() => result.current.start());
+    act(() => result.current.ready());
     for (const gaveUp of [false, true])
       act(() =>
         result.current.answer(
@@ -106,7 +106,7 @@ describe('music practice', () => {
   it.each(['timed', 'fsrs'] as const)('counts a corrected phrase once in %s', async (mode) => {
     const { result } = session(mode, true);
     const next = vi.fn();
-    act(() => result.current.start());
+    act(() => result.current.ready());
     for (const correct of [false, false, true]) {
       expect(result.current.locked).toBe(false);
       act(() => result.current.answer('term:ascending', { correct, summary: 'Answer' }, next));
@@ -126,7 +126,7 @@ describe('music practice', () => {
   ] as const)('automatically records a %s answer once as grade %i', async (correct, grade) => {
     const { result } = session('fsrs');
     expect(result.current.active).toBe(false);
-    act(() => result.current.start());
+    act(() => result.current.ready());
     expect(result.current.active).toBe(true);
     const next = vi.fn();
     const submit = () =>
@@ -149,7 +149,7 @@ describe('music practice', () => {
     vi.useFakeTimers();
     const { result } = session('timed');
     const next = vi.fn();
-    act(() => result.current.start());
+    act(() => result.current.ready());
     act(() =>
       result.current.answer('term:ascending', { correct: false, summary: 'Ascending' }, next),
     );
@@ -175,7 +175,7 @@ describe('music practice', () => {
       useDrillSession(props, 'note-reading', 'Treble · Easier', 60, { retryOnWrong: true }),
     );
     const next = vi.fn();
-    act(() => result.current.start());
+    act(() => result.current.ready());
     act(() =>
       result.current.answer('note:treble:staff', { correct: false, summary: 'Try again' }, next),
     );
@@ -200,11 +200,11 @@ describe('music practice', () => {
     vi.useFakeTimers();
     const { result } = session('fsrs');
     const next = vi.fn();
-    act(() => result.current.start());
+    act(() => result.current.ready());
     act(() =>
       result.current.answer('term:ascending', { correct: true, summary: 'Ascending' }, next),
     );
-    await act(() => vi.advanceTimersByTimeAsync(300));
+    await act(() => vi.advanceTimersByTimeAsync(600));
     expect(next).not.toHaveBeenCalled();
     await act(() => vi.advanceTimersByTimeAsync(60));
     expect(next).toHaveBeenCalledTimes(1);

@@ -26,27 +26,24 @@ export interface MusicModuleMeta {
   readonly group: 'theory' | 'aural' | 'igcse';
   readonly description: string;
   readonly available: boolean;
-  readonly shortcut: string;
 }
 
 export const MUSIC_MODULES: readonly MusicModuleMeta[] = [
   {
     id: 'note-reading',
-    title: 'Note Reading',
+    title: 'Note reading',
     shortTitle: 'Notes',
     group: 'theory',
     description: 'Read notes in four clefs',
     available: true,
-    shortcut: '1',
   },
   {
     id: 'key-signatures',
-    title: 'Key Signatures',
+    title: 'Key signatures',
     shortTitle: 'Keys',
     group: 'theory',
     description: 'Name and write major and minor keys',
     available: true,
-    shortcut: '2',
   },
   {
     id: 'intervals',
@@ -55,7 +52,6 @@ export const MUSIC_MODULES: readonly MusicModuleMeta[] = [
     group: 'theory',
     description: 'Name, write or hear intervals',
     available: true,
-    shortcut: '3',
   },
   {
     id: 'chords',
@@ -64,7 +60,6 @@ export const MUSIC_MODULES: readonly MusicModuleMeta[] = [
     group: 'theory',
     description: 'Identify triads and sevenths',
     available: true,
-    shortcut: '4',
   },
   {
     id: 'transposition',
@@ -73,7 +68,6 @@ export const MUSIC_MODULES: readonly MusicModuleMeta[] = [
     group: 'theory',
     description: 'Switch between concert and written pitch',
     available: true,
-    shortcut: '5',
   },
   {
     id: 'cadences',
@@ -82,7 +76,6 @@ export const MUSIC_MODULES: readonly MusicModuleMeta[] = [
     group: 'aural',
     description: 'Recognise four harmonic endings',
     available: true,
-    shortcut: '6',
   },
   {
     id: 'dictation',
@@ -91,34 +84,30 @@ export const MUSIC_MODULES: readonly MusicModuleMeta[] = [
     group: 'aural',
     description: 'Complete a four-bar melody',
     available: true,
-    shortcut: '7',
   },
   {
     id: 'terms',
-    title: 'Music terminology',
+    title: 'Terms',
     shortTitle: 'Terms',
     group: 'igcse',
     description: `Recall terms across ${IGCSE_TOPICS.length} topics`,
     available: true,
-    shortcut: '8',
   },
   {
     id: 'orchestral',
-    title: 'Orchestral Instruments',
+    title: 'Orchestral instruments',
     shortTitle: 'Orchestral',
     group: 'igcse',
     description: 'Identify orchestral sounds by ear',
     available: true,
-    shortcut: '9',
   },
   {
     id: 'world',
-    title: 'World Music Instruments',
+    title: 'World instruments',
     shortTitle: 'World Music',
     group: 'igcse',
     description: 'Recognise instruments across traditions',
     available: true,
-    shortcut: '0',
   },
 ];
 

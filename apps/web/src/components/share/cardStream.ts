@@ -1,3 +1,5 @@
+import './cardStream.css';
+
 /** A place on screen that a bar leaves or lands on, with the colour it has there. */
 export interface Spot {
   rect: DOMRect;
