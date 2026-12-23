@@ -41,7 +41,8 @@ it('opens Share with course counts and a plain-text export without reading revie
       await screen.findByRole('menuitem', { name: 'Biology', description: '1 lesson, 1 card' }),
     ).toBeVisible();
 
-    fireEvent.click(screen.getByRole('button', { name: 'Plain text' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Other ways' }));
+    fireEvent.click(screen.getByRole('radio', { name: 'Plain text' }));
     const exportCards = await screen.findByRole('button', { name: 'Export cards as plain text' });
     // The stored card query may settle after the buttons appear.
     await waitFor(() => expect(exportCards).toBeEnabled());

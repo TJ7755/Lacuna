@@ -10,6 +10,7 @@ import { LinkCardsDialog } from './LinkCardsDialog';
 import { Button } from '../ui/Button';
 import { useToast } from '../ui/Toast';
 import { useCourseCards, useLessons } from '../../state/useCourseData';
+import { useCourseColours } from '../../state/ShellCourseData';
 import { ensureCourseBankBackingDeck, ensureLessonBackingDeck } from '../../db/backingDecks';
 import {
   importCardCount,
@@ -38,6 +39,7 @@ export function CardSources({
   onAdded: () => void;
 }) {
   const { notify } = useToast();
+  const hue = useCourseColours().get(courseId);
   const [open, setOpen] = useState<'import' | 'link'>();
   // Only linking needs the course's other cards and lessons.
   const courseCards = useCourseCards(lessonId ? courseId : undefined);
@@ -75,6 +77,7 @@ export function CardSources({
       {open === 'import' && (
         <CardImportDialog
           targetName={targetName}
+          hue={hue}
           schedulingUnitId={schedulingUnitId}
           onCancel={() => setOpen(undefined)}
           onImport={handleImport}

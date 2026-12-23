@@ -1,12 +1,16 @@
-import { DialogHeader, DialogPanel } from '../ui/DialogPanel';
-import { fieldLabelClassName, inputFrameClassName } from '../ui/Field';
-import { scaledSpring } from '../ui/motion';
-import { type ReactNode, useEffect, useId, useMemo, useRef, useState } from 'react';
+import {
+  useDeferredValue,
+  useEffect,
+  useId,
+  useMemo,
+  useRef,
+  useState,
+  type KeyboardEvent,
+  type ReactNode,
+} from 'react';
 import { createPortal } from 'react-dom';
-import { m as motion } from 'motion/react';
-import { useFocusTrap } from '../../hooks/useFocusTrap';
 import { dialogKeyDown, useEditorKeys } from '../../hooks/dialogKeys';
-import { useMotionSpeed, speedMultiplier } from '../../state/motionSpeed';
+import { useFocusTrap } from '../../hooks/useFocusTrap';
 import { checkDuplicatesBatch } from '../../db/cardRepository';
 import {
   canReverseImportCard,
@@ -14,147 +18,159 @@ import {
   MAX_IMPORT_CARDS,
   type CardImportContent,
 } from '../../db/cardImport';
-import { ChevronLeftIcon } from '../ui/icons';
-import { Button } from '../ui/Button';
-import { Toggle } from '../ui/Toggle';
-import { StepSwap } from '../ui/StepSwap';
-import { CountUp } from '../ui/Celebration';
-import { ImportStepper } from './ImportStepper';
-import { useCardImportSource } from './useCardImportSource';
-import { CardImportInput } from './CardImportInput';
-import { CardImportPreview } from './CardImportPreview';
-import './CardImportDialog.css';
-import { countOf } from '../../utils/plural';
+import { FORMAT_LABELS, type ImportFormat } from '../../db/importEngine';
+import type { ParsedCard } from '../../db/import';
 import { recordUsageAction } from '../../usage/actions';
+import { countOf } from '../../utils/plural';
+import { CourseFoot } from '../course/CourseFoot';
+import '../course/coursePage.css';
+import { Button } from '../ui/Button';
+import { DialogHeader, DialogPanel } from '../ui/DialogPanel';
+import { Select } from '../ui/Select';
+import { Toggle } from '../ui/Toggle';
+import { CardImportPreview } from './CardImportPreview';
+import { CardImportStrip } from './CardImportStrip';
+import { useCardImportSource } from './useCardImportSource';
+import './CardImportDialog.css';
+
+const FORMATS = ['csv', 'tsv', 'markdown-table', 'markdown-list', 'json', 'plain-text'] as const;
+const turned = (card: ParsedCard): ParsedCard =>
+  canReverseImportCard(card) ? { ...card, front: card.back, back: card.front } : card;
 
 export interface CardImportDialogProps {
   initialTitle?: string;
-  presentation?: 'dialog' | 'page' | 'panel';
+  presentation?: 'dialog' | 'panel';
   initialFile?: File;
-  reviewOptions?: ReactNode;
-  panelNavigation?: ReactNode;
+  /** Where the cards go, for callers that let the learner choose. */
+  destination?: ReactNode;
   canImport?: boolean;
-  preferPackage?: boolean;
   onBusyChange?: (busy: boolean) => void;
   /** Omit for an existing destination, whose name is shown without renaming it. */
   titleLabel?: 'Course title' | 'Lesson title';
   targetName?: string;
   schedulingUnitId?: string;
+  /** The colour of the course receiving the cards. */
+  hue?: string;
   /** Pasted text kept by the caller across this form's unmount. */
   initialText?: string;
   onTextChange?: (text: string) => void;
+  /** A file's own name, which may suit what it becomes. */
+  onSourceName?: (name: string) => void;
   onCancel: () => void;
   onImport: (content: CardImportContent, title: string) => Promise<void>;
 }
 
+/** Cards from text or a file: what is read shows straight away, and one press brings it in. */
 export function CardImportDialog({
   initialTitle = '',
   presentation = 'dialog',
   initialFile,
-  reviewOptions,
-  panelNavigation,
+  destination,
   canImport = true,
-  preferPackage = false,
   onBusyChange,
   titleLabel,
   targetName,
   schedulingUnitId,
+  hue,
   initialText,
   onTextChange,
+  onSourceName,
   onCancel,
   onImport,
 }: CardImportDialogProps) {
+  const dialog = presentation === 'dialog';
   const reverseId = useId();
   const source = useCardImportSource(initialText, onTextChange);
+  const fileInput = useRef<HTMLInputElement>(null);
+  const primary = useRef<HTMLButtonElement>(null);
   const loadedFile = useRef<File | undefined>(undefined);
-  useEffect(() => {
-    if (initialFile && loadedFile.current !== initialFile) {
-      loadedFile.current = initialFile;
-      void source.readFile(initialFile);
-    }
-  }, [initialFile, source]);
   const [title, setTitle] = useState(initialTitle);
-  const [step, setStep] = useState<'input' | 'review' | 'destination'>('input');
-  const [direction, setDirection] = useState(1);
-  const panel = presentation === 'panel';
-  const separateDestination = panel && !!reviewOptions;
-  const finalStep = step === (separateDestination ? 'destination' : 'review');
-  const stepNumber = step === 'input' ? 1 : step === 'review' ? 2 : 3;
+  const [swapped, setSwapped] = useState(false);
   const [reverse, setReverse] = useState(false);
+  const [dragging, setDragging] = useState(false);
   const [busy, setBusy] = useState(false);
   const busyRef = useRef(false);
   const [error, setError] = useState('');
-  const [duplicates, setDuplicates] = useState<number | null>(null);
-  const [speed] = useMotionSpeed();
-  const m = speedMultiplier(speed);
-  const trapRef = useFocusTrap(presentation === 'dialog', {
-    autoFocusSelector: titleLabel ? '#card-import-title' : '#card-import-text',
+  const [duplicates, setDuplicates] = useState(0);
+  const trapRef = useFocusTrap(dialog, {
+    autoFocusSelector: titleLabel && !initialTitle ? '#card-import-title' : '#card-import-text',
   });
-  const cards = source.apkg?.cards ?? source.result.cards;
+
+  async function read(file: File | undefined) {
+    if (!file || busyRef.current) return;
+    setError('');
+    onSourceName?.(file.name.replace(/\.[^.]+$/, ''));
+    await source.readFile(file);
+  }
+  useEffect(() => {
+    if (!initialFile || loadedFile.current === initialFile) return;
+    loadedFile.current = initialFile;
+    void read(initialFile);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [initialFile]);
+
+  const parsed = source.apkg?.cards ?? source.result.cards;
+  const cards = useMemo(
+    () => (swapped && !source.apkg ? parsed.map(turned) : parsed),
+    [parsed, swapped, source.apkg],
+  );
+  const shown = useDeferredValue(cards);
   const content: CardImportContent = source.apkg
     ? { kind: 'apkg', result: source.apkg }
     : { kind: 'text', cards, reverse };
   const count = importCardCount(content);
-  const eligible = source.apkg ? 0 : cards.filter(canReverseImportCard).length;
+  const shownCount = useDeferredValue(count);
+  const reversible = !source.apkg && cards.some(canReverseImportCard);
+
   const candidates = useMemo(
     () =>
       reverse && !source.apkg
-        ? [
-            ...cards,
-            ...cards
-              .filter(canReverseImportCard)
-              .map((card) => ({ ...card, front: card.back, back: card.front })),
-          ]
+        ? [...cards, ...cards.filter(canReverseImportCard).map(turned)]
         : cards,
     [cards, reverse, source.apkg],
   );
   useEffect(() => {
-    if (!schedulingUnitId || !candidates.length) {
-      setDuplicates(null);
-      return;
-    }
+    setDuplicates(0);
+    if (!schedulingUnitId || !candidates.length) return;
     let stale = false;
-    setDuplicates(null);
-    void checkDuplicatesBatch(schedulingUnitId, candidates)
-      .then((result) => {
-        if (!stale) setDuplicates(result.size);
-      })
-      .catch(() => {
-        if (!stale) setDuplicates(null);
-      });
+    void checkDuplicatesBatch(schedulingUnitId, candidates).then(
+      (found) => {
+        if (!stale) setDuplicates(found.size);
+      },
+      () => {},
+    );
     return () => {
       stale = true;
     };
   }, [schedulingUnitId, candidates]);
-  const limitError =
-    count > MAX_IMPORT_CARDS
-      ? `This would create ${count.toLocaleString()} cards. Use at most ${MAX_IMPORT_CARDS.toLocaleString()} per import.`
-      : '';
-  const sourceError =
-    source.detected === 'share-code' && !source.apkg
-      ? 'Import shared courses from Import → Lacuna course.'
-      : source.error;
-  const canContinue =
-    count > 0 && !limitError && !sourceError && !source.reading && (!titleLabel || !!title.trim());
+
+  const problem =
+    error ||
+    (source.detected === 'share-code' && !source.apkg
+      ? 'This is a course code. Import it from Lacuna course.'
+      : source.error) ||
+    (count > MAX_IMPORT_CARDS
+      ? `This would create ${count.toLocaleString('en-GB')} cards. Use at most ${MAX_IMPORT_CARDS.toLocaleString('en-GB')} per import.`
+      : '');
+  const blocked = !!problem && problem !== error;
+  const ready =
+    count > 0 && !blocked && !source.reading && canImport && (!titleLabel || !!title.trim());
+  const skipped = source.apkg?.skippedCards ?? source.result.skipped;
+  const missingMedia = source.apkg?.skippedMedia ?? 0;
+  const notes = [
+    duplicates && `${countOf(duplicates, 'card')} already added`,
+    skipped && `${countOf(skipped, source.apkg ? 'card' : 'line')} skipped`,
+    missingMedia && `${countOf(missingMedia, 'media file')} missing`,
+  ].filter(Boolean);
+  const empty = !source.text && !source.apkg;
+
   function cancel() {
     if (busyRef.current) return;
     recordUsageAction('import-cancelled');
     onCancel();
   }
   async function confirm() {
-    if (!canContinue || busyRef.current || (finalStep && !canImport)) return;
-    if (step === 'input') {
-      setError('');
-      setDirection(1);
-      setStep('review');
-      return;
-    }
-    if (step === 'review' && separateDestination) {
-      setError('');
-      setDirection(1);
-      setStep('destination');
-      return;
-    }
+    if (!ready || busyRef.current) return;
     busyRef.current = true;
     setBusy(true);
     onBusyChange?.(true);
@@ -163,9 +179,11 @@ export function CardImportDialog({
     try {
       await onImport(content, title.trim());
       recordUsageAction('import-completed');
-    } catch (err) {
+    } catch (cause) {
       setError(
-        err instanceof Error ? err.message : 'Could not import cards. Your input has been kept.',
+        cause instanceof Error
+          ? cause.message
+          : 'Could not import cards. Your input has been kept.',
       );
     } finally {
       busyRef.current = false;
@@ -173,282 +191,240 @@ export function CardImportDialog({
       onBusyChange?.(false);
     }
   }
-  const primaryRef = useRef<HTMLButtonElement>(null);
-  // As a dialog it owns the keyboard (Escape cancels, Ctrl/Cmd+Enter continues or imports);
-  // inline it leaves keys to the shell and only cancels while nothing has been entered.
+
+  // As a dialog it owns the keyboard (Escape cancels, Ctrl/Cmd+Enter imports); inline it leaves
+  // keys to the shell and only cancels while nothing has been entered.
   const dialogKeys = dialogKeyDown({ onCancel: cancel, onSubmit: () => void confirm() });
   const pageKeys = useEditorKeys({ onCancel: cancel, onSubmit: () => void confirm() });
-  useEffect(() => {
-    if (presentation === 'dialog') return;
-    trapRef.current
-      ?.querySelector<HTMLElement>(titleLabel ? '#card-import-title' : '#card-import-text')
-      ?.focus({ preventScroll: true });
-    // Only on first show: later focus belongs to the person.
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, []);
-  const contentView = (
-    <>
-      {presentation === 'dialog' ? (
-        <div>
-          <DialogHeader title="Import cards" onClose={cancel} closeLabel="Close import" />
-          <div className="flex px-6 py-3">
-            <ImportStepper step={step === 'destination' ? 'review' : step} />
-          </div>
-        </div>
-      ) : (
-        <header className={panel ? 'import-step-header' : 'card-import-header'}>
-          {/* On the Import page, the page's own title and Back link already do these jobs. */}
-          <h2 id="card-import-heading" className="sr-only">
-            Import cards
-          </h2>
-          {panel ? (
-            <>
-              {panelNavigation}
-              <p className="card-import-progress" aria-label="Import progress">
-                <span className="sr-only">
-                  {step === 'input'
-                    ? 'Add cards'
-                    : step === 'review'
-                      ? 'Review cards'
-                      : 'Choose destination'}
-                  {' (Step '}
-                  {stepNumber} of {separateDestination ? 3 : 2})
-                </span>
-                <span aria-hidden="true">
-                  {stepNumber} / {separateDestination ? 3 : 2}
-                </span>
-              </p>
-            </>
-          ) : (
-            <ImportStepper step={step === 'destination' ? 'review' : step} />
-          )}
-        </header>
-      )}
-      <div
-        className="card-import-scroll"
-        onKeyDown={(event) => {
-          if (
-            event.defaultPrevented ||
-            event.nativeEvent.isComposing ||
-            event.nativeEvent.keyCode === 229
-          )
-            return;
-          const target = event.target as Element;
-          const destinationTitle =
-            finalStep && target.hasAttribute('data-import-destination-title');
-          const plainKey = !event.shiftKey && !event.ctrlKey && !event.metaKey && !event.altKey;
-          if (destinationTitle && plainKey && primaryRef.current && !primaryRef.current.disabled) {
-            if (event.key === 'Tab') {
-              event.preventDefault();
-              primaryRef.current.focus();
-            } else if (event.key === 'Enter') {
-              event.preventDefault();
-              void confirm();
-            }
-          }
-          if (
-            event.key === 'Tab' &&
-            !event.shiftKey &&
-            (event.target as Element).id === 'card-import-text' &&
-            canContinue
-          ) {
-            event.preventDefault();
-            primaryRef.current?.focus();
-          }
-        }}
-      >
-        <StepSwap stepKey={step} direction={direction} moveFocus>
-          <div className="card-import-body" data-step={step}>
-            <div className="card-import-options">
-              {/* The stepper shows the step; this heading stays as the focus target. */}
-              <h2 tabIndex={-1} className="sr-only">
-                {step === 'input'
-                  ? 'Add content'
-                  : step === 'review'
-                    ? 'Review cards'
-                    : 'Choose destination'}
-              </h2>
-              {titleLabel ? (
-                <label
-                  className={`${fieldLabelClassName} card-import-title-label`}
-                  htmlFor="card-import-title"
-                >
-                  {titleLabel}
-                  <input
-                    className={`${inputFrameClassName} w-full`}
-                    id="card-import-title"
-                    value={title}
-                    onChange={(event) => setTitle(event.target.value)}
-                    disabled={busy}
-                  />
-                </label>
-              ) : targetName ? (
-                <div className="card-import-destination">
-                  <span>Adding to</span>
-                  <strong>{targetName}</strong>
-                </div>
-              ) : null}
-              {(separateDestination ? step === 'destination' : step === 'review') &&
-                reviewOptions && <fieldset disabled={busy}>{reviewOptions}</fieldset>}
-              {step === 'review' && (
-                <>
-                  {!source.apkg && (
-                    <div className="card-import-reverse">
-                      <label htmlFor={reverseId} className={fieldLabelClassName}>
-                        Also create reverse
-                      </label>
-                      <Toggle
-                        id={reverseId}
-                        checked={reverse}
-                        onChange={setReverse}
-                        ariaLabel="Also create reverse"
-                        disabled={busy || !eligible}
-                      />
-                    </div>
-                  )}
-                  <div className="card-import-total">
-                    <strong>
-                      <CountUp value={count} multiplier={m} duration={0.7} />
-                    </strong>
-                    <span>
-                      cards
-                      {!source.apkg && reverse && eligible > 0 && (
-                        <small>Including {eligible} reversed</small>
-                      )}
-                    </span>
-                  </div>
-                  <div className="card-import-notices">
-                    {!!duplicates && (
-                      <p className="card-import-notice" data-tone="warning">
-                        {duplicates} already exist. Importing will add copies.
-                      </p>
-                    )}
-                    {source.apkg && (
-                      <p className="card-import-notice">Anki scheduling and media are preserved.</p>
-                    )}
-                    {(source.apkg?.skippedCards ?? source.result.skipped) > 0 && (
-                      <p className="card-import-notice">
-                        {source.apkg?.skippedCards ?? source.result.skipped}{' '}
-                        {source.apkg ? 'unsupported cards' : 'rows'} skipped.
-                      </p>
-                    )}
-                    {(source.apkg?.skippedMedia ?? 0) > 0 && (
-                      <p className="card-import-notice">
-                        {source.apkg?.skippedMedia} media{' '}
-                        {(source.apkg?.skippedMedia ?? 0) === 1 ? 'file' : 'files'} missing: some
-                        cards link to media that was not in the package.
-                      </p>
-                    )}
-                  </div>
-                </>
-              )}
-            </div>
-            {step !== 'destination' && (
-              <div className="card-import-content">
-                {step === 'input' ? (
-                  <CardImportInput source={source} preferPackage={preferPackage} panel={panel} />
-                ) : (
-                  <CardImportPreview
-                    cards={cards}
-                    reverse={reverse && !source.apkg}
-                    media={source.apkg?.media}
-                  />
-                )}
-              </div>
-            )}
-          </div>
-        </StepSwap>
-      </div>
-      <footer className="card-import-footer">
-        <div className="card-import-feedback">
-          {(error || sourceError || limitError) && (
-            <p role="alert">{error || sourceError || limitError}</p>
-          )}
-        </div>
-        <div className="card-import-actions">
-          {step !== 'input' ? (
-            <Button
-              variant="ghost"
-              className={panel ? 'import-back' : undefined}
-              disabled={busy}
-              onClick={() => {
-                setError('');
-                setDirection(-1);
-                setStep(step === 'destination' ? 'review' : 'input');
-              }}
-            >
-              <ChevronLeftIcon width={16} height={16} />
-              Back
-            </Button>
-          ) : !panel ? (
-            <Button variant="ghost" disabled={busy} onClick={cancel}>
-              Cancel
-            </Button>
-          ) : null}
 
+  /** Tab goes from the cards to what they still need, then straight to the button. */
+  function onFieldKeys(event: KeyboardEvent<HTMLElement>) {
+    if (
+      event.defaultPrevented ||
+      event.nativeEvent.isComposing ||
+      event.nativeEvent.keyCode === 229 ||
+      event.shiftKey ||
+      event.ctrlKey ||
+      event.metaKey ||
+      event.altKey
+    )
+      return;
+    const target = event.target as HTMLElement;
+    const named = target.matches('[data-import-destination-title], #card-import-title');
+    if (event.key === 'Enter' && named && ready) {
+      event.preventDefault();
+      void confirm();
+    } else if (event.key === 'Tab' && target.id === 'card-import-title') {
+      event.preventDefault();
+      trapRef.current?.querySelector<HTMLElement>('#card-import-text')?.focus();
+    } else if (event.key === 'Tab' && (named || target.id === 'card-import-text')) {
+      const next = ready
+        ? primary.current
+        : named || !count || blocked
+          ? null
+          : trapRef.current?.querySelector<HTMLInputElement>(
+              '[data-import-destination-title], #card-import-title',
+            );
+      if (!next) return;
+      event.preventDefault();
+      next.focus();
+    }
+  }
+
+  const body = (
+    <section
+      className="card-import"
+      aria-label={dialog ? undefined : 'Import cards'}
+      aria-busy={busy || source.reading}
+      data-dragging={dragging || undefined}
+      onKeyDown={onFieldKeys}
+      onDragOver={(event) => {
+        event.preventDefault();
+        setDragging(true);
+      }}
+      onDragLeave={(event) => {
+        if (!event.currentTarget.contains(event.relatedTarget as Node)) setDragging(false);
+      }}
+      onDrop={(event) => {
+        event.preventDefault();
+        // The page behind takes files too.
+        event.stopPropagation();
+        setDragging(false);
+        void read(event.dataTransfer.files[0]);
+      }}
+    >
+      {titleLabel && (
+        <input
+          id="card-import-title"
+          className="card-import-name"
+          aria-label={titleLabel}
+          placeholder={titleLabel}
+          value={title}
+          onChange={(event) => setTitle(event.target.value)}
+          disabled={busy}
+        />
+      )}
+      {source.apkg ? (
+        <div className="card-import-file">
+          <strong>{source.filename}</strong>
+          <span>Progress and media included</span>
           <Button
-            ref={primaryRef}
-            variant="primary"
-            aria-label={
-              step === 'input'
-                ? 'Review cards'
-                : step === 'review' && separateDestination
-                  ? 'Choose destination'
-                  : undefined
-            }
-            disabled={!canContinue || busy || (finalStep && !canImport)}
-            onClick={() => void confirm()}
+            variant="ghost"
+            size="sm"
+            disabled={busy}
+            onClick={() => {
+              source.changeText('');
+              requestAnimationFrame(() =>
+                trapRef.current?.querySelector<HTMLElement>('#card-import-text')?.focus(),
+              );
+            }}
           >
-            {step === 'input'
-              ? 'Review'
-              : step === 'review' && separateDestination
-                ? 'Destination'
-                : `Import ${countOf(count, 'card')}`}
-            <span aria-hidden="true">→</span>
+            Paste instead
           </Button>
         </div>
-      </footer>
-    </>
+      ) : (
+        <textarea
+          id="card-import-text"
+          className="card-import-paste"
+          data-empty={empty || undefined}
+          aria-label="Paste your cards"
+          placeholder={
+            'One card per line. Separate question and answer with a tab or comma.\nQuizlet: choose Export, then paste here.'
+          }
+          value={source.text}
+          onChange={(event) => {
+            setError('');
+            source.changeText(event.target.value);
+          }}
+          spellCheck={false}
+          readOnly={busy}
+          disabled={source.reading}
+        />
+      )}
+      {!empty && (
+        <>
+          <div className="card-import-options">
+            {!source.apkg && (
+              <>
+                <Toggle
+                  id={reverseId}
+                  label="Ask both ways"
+                  checked={reverse}
+                  onChange={setReverse}
+                  disabled={busy || !reversible}
+                />
+                <Button
+                  variant="ghost"
+                  size="sm"
+                  disabled={busy || !reversible}
+                  onClick={() => setSwapped(!swapped)}
+                >
+                  Swap sides
+                </Button>
+                <label className="card-import-format">
+                  <span className="sr-only">Format</span>
+                  <Select
+                    value={source.format}
+                    disabled={busy}
+                    onChange={(event) => source.setFormat(event.target.value as ImportFormat | '')}
+                  >
+                    <option value="">Detect format</option>
+                    {FORMATS.map((format) => (
+                      <option key={format} value={format}>
+                        {FORMAT_LABELS[format]}
+                      </option>
+                    ))}
+                  </Select>
+                </label>
+              </>
+            )}
+            <p role="status">{notes.join('. ')}</p>
+          </div>
+          {count > 0 && (
+            <>
+              <CardImportStrip count={shownCount} hue={hue} />
+              {destination && (
+                <fieldset disabled={busy} className="contents">
+                  {destination}
+                </fieldset>
+              )}
+              <CardImportPreview cards={shown} media={source.apkg?.media} />
+            </>
+          )}
+        </>
+      )}
+      <input
+        ref={fileInput}
+        type="file"
+        aria-label="Upload cards"
+        hidden
+        accept=".csv,.tsv,.txt,.json,.md,.markdown,.html,.xml,.apkg"
+        onChange={(event) => {
+          void read(event.target.files?.[0]);
+          event.target.value = '';
+        }}
+      />
+      <CourseFoot
+        form={
+          <>
+            {source.reading && (
+              <p role="status" className="sr-only">
+                Reading file
+              </p>
+            )}
+            {problem && (
+              <p role="alert" className="text-center text-sm text-negative">
+                {problem}
+              </p>
+            )}
+            {empty ? (
+              <Button
+                variant="secondary"
+                size="lg"
+                className="w-full max-w-md"
+                disabled={source.reading}
+                onClick={() => fileInput.current?.click()}
+              >
+                Choose a file
+              </Button>
+            ) : (
+              <Button
+                ref={primary}
+                variant="primary"
+                size="lg"
+                className="w-full max-w-md"
+                disabled={!ready || busy}
+                onClick={() => void confirm()}
+              >
+                {count ? `Import ${countOf(count, 'card')}` : 'Import cards'}
+              </Button>
+            )}
+          </>
+        }
+      />
+    </section>
   );
-  if (presentation === 'dialog') {
+
+  if (dialog)
     return createPortal(
       <DialogPanel
         label="Import cards"
         trapRef={trapRef}
         onKeyDown={dialogKeys}
         className="card-import-dialog"
-        overlayClassName="card-import-overlay"
       >
-        <div
-          className="contents"
-          aria-busy={busy || source.reading}
-          style={{ '--import-motion': m } as React.CSSProperties}
-        >
-          {contentView}
-        </div>
+        <DialogHeader
+          title={targetName ? `Import into ${targetName}` : 'Import cards'}
+          onClose={cancel}
+          closeLabel="Close import"
+        />
+        {body}
       </DialogPanel>,
       document.body,
     );
-  }
   return (
-    <div
-      ref={trapRef}
-      className={panel ? 'card-import-panel' : 'card-import-page'}
-      style={{ '--import-motion': m } as React.CSSProperties}
-      onInput={pageKeys.onInput}
-      onClick={pageKeys.onClick}
-      onKeyDown={pageKeys.onKeyDown}
-    >
-      <motion.section
-        className="card-import-dialog"
-        aria-labelledby="card-import-heading"
-        aria-busy={busy || source.reading}
-        initial={m ? { opacity: 0, y: 16 } : false}
-        animate={{ opacity: 1, y: 0 }}
-        transition={scaledSpring(m, 320, 30)}
-      >
-        {contentView}
-      </motion.section>
+    <div ref={trapRef} className="contents" {...pageKeys}>
+      {body}
     </div>
   );
 }

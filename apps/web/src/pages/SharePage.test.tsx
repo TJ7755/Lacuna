@@ -1,11 +1,11 @@
 import './SharePage.testSupport';
 import {
   chooseCourse,
-  expectShareLinkRevision,
+  expectLink,
+  expectNoLink,
   given,
   linked,
   mockCourse,
-  mockSummary,
   render,
   sharePageState,
 } from './SharePage.testSupport';
@@ -79,37 +79,31 @@ describe('SharePage', () => {
     expect(screen.queryByRole('button', { name: 'Course to share' })).not.toBeInTheDocument();
   });
 
-  it('keeps sharing frames mounted through rapid linked, unlinked and empty course switches', async () => {
-    const shared = linked('e'.repeat(32), 1);
+  it('shows only the chosen course through rapid linked and unlinked switches', async () => {
+    const shareId = 'e'.repeat(32);
+    const shared = linked(shareId, 1);
     const unlinked = { ...mockCourse, id: 'unlinked', name: 'Unlinked course' };
-    const empty = { ...mockCourse, id: 'empty', name: 'Empty course' };
-    given(shared, unlinked, empty);
-    sharePageState.mockSummaries![empty.id] = { ...mockSummary, cardCount: 0, lessonCount: 0 };
+    given(shared, unlinked);
     render(<SharePage />);
-    await expectShareLinkRevision(1);
-    const surface = screen.getByRole('region', { name: 'Share link' }).closest('section');
-    const alternatives = screen.getByRole('region', { name: 'Other ways' });
-    for (const name of ['Unlinked course', 'Empty course', 'Test Course', 'Empty course']) {
+    await expectLink(shareId);
+    for (const name of ['Unlinked course', 'Test Course', 'Unlinked course']) {
       chooseCourse(name);
-      expect(screen.getByRole('region', { name: 'Other ways' })).toBe(alternatives);
-      expect(screen.getByRole('region', { name: 'Share link' }).closest('section')).toBe(surface);
-      expect(screen.queryByRole('textbox', { name: 'Share link' })).not.toBeInTheDocument();
-      if (name !== 'Test Course') {
-        expect(screen.getByRole('button', { name: 'Create share link' })).toBeEnabled();
-        expect(screen.queryByRole('button', { name: 'Update link' })).not.toBeInTheDocument();
-      }
+      expectNoLink();
+      expect(screen.queryByRole('button', { name: 'Update link' })).not.toBeInTheDocument();
+      if (name !== 'Test Course')
+        expect(screen.getByRole('button', { name: 'Create link' })).toBeEnabled();
     }
   });
 
-  it('opens on a course with the share link as the one primary action', () => {
+  it('opens on a course with its size and the link as the one main action', () => {
     given(mockCourse);
     render(<SharePage />);
-    expect(screen.getByRole('heading', { name: 'Share link' })).toBeInTheDocument();
-    expect(screen.getByRole('button', { name: 'Create share link' })).toBeEnabled();
+    expect(screen.getByRole('heading', { name: '1 lesson, 0 cards' })).toBeVisible();
+    expect(screen.getByRole('button', { name: 'Create link' })).toBeEnabled();
     expect(screen.getByText('Test Course')).toBeInTheDocument();
     // One course needs no picker, and the alternatives stay folded away.
     expect(screen.queryByRole('button', { name: 'Course to share' })).not.toBeInTheDocument();
-    expect(screen.queryByRole('button', { name: 'Create share code' })).not.toBeInTheDocument();
+    expect(screen.queryByRole('radio', { name: 'Share code' })).not.toBeInTheDocument();
   });
 
   it('opens on the requested course from a courseId query', () => {
@@ -142,7 +136,7 @@ describe('SharePage', () => {
   it('renders nothing but the frame while courses load', () => {
     render(<SharePage />);
     expect(screen.getByRole('heading', { name: 'Share' })).toBeInTheDocument();
-    expect(screen.queryByRole('heading', { name: 'Share link' })).not.toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: 'Create link' })).not.toBeInTheDocument();
   });
 
   it('points to Today when there is nothing to share', () => {

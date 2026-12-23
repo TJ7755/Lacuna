@@ -108,7 +108,7 @@ it('imports with the onboarding exam date over a teacher suggestion, without ask
   fireEvent.click(screen.getByRole('button', { name: 'Read code' }));
   const add = await screen.findByRole('button', { name: 'Add to my courses' });
   expect(add).toBeEnabled();
-  expect(screen.queryByRole('radio')).not.toBeInTheDocument();
+  expect(screen.queryByRole('button', { name: /exam date/ })).not.toBeInTheDocument();
   expect(screen.getByText(/^Exam on /)).toBeInTheDocument();
   fireEvent.click(add);
   await waitFor(async () => expect(await db.courseAssessments.count()).toBe(1));
@@ -133,7 +133,7 @@ it('starts a suggestion-free course with the onboarding choice', async () => {
   const add = await screen.findByRole('button', { name: 'Add to my courses' });
   expect(add).toBeEnabled();
   // Onboarding has just asked, so the picker is not repeated.
-  expect(screen.queryByRole('radio')).not.toBeInTheDocument();
+  expect(screen.queryByRole('button', { name: /exam date/ })).not.toBeInTheDocument();
   fireEvent.click(add);
   await waitFor(async () => expect(await db.courseAssessments.count()).toBe(1));
   expect((await db.courseAssessments.toArray())[0].schedulingMode).toBe('steady');
@@ -145,7 +145,7 @@ it('uses the suggested date for a code when the learner selects an exam', async 
   fireEvent.change(input, { target: { value: `LAC0${btoa(JSON.stringify(payload()))}` } });
   fireEvent.click(screen.getByRole('button', { name: 'Read code' }));
   const add = await screen.findByRole('button', { name: 'Add to my courses' });
-  fireEvent.click(screen.getByRole('radio', { name: /Exam date/ }));
+  fireEvent.click(screen.getByRole('button', { name: 'Set exam date' }));
   expect(await screen.findByLabelText('Exam instant')).toHaveValue(String(teacherDate));
   fireEvent.click(add);
   await waitFor(async () => expect(await db.courses.count()).toBe(1));
@@ -158,7 +158,7 @@ it('changes a file suggestion, refuses invalid input, and retains the choice on 
     target: { files: [courseFile(payload())] },
   });
   const add = await screen.findByRole('button', { name: 'Add to my courses' });
-  fireEvent.click(screen.getByRole('radio', { name: /Exam date/ }));
+  fireEvent.click(screen.getByRole('button', { name: 'Set exam date' }));
   const date = await screen.findByLabelText('Exam instant');
   fireEvent.change(date, { target: { value: 'invalid' } });
   expect(add).toBeDisabled();
@@ -174,7 +174,7 @@ it('changes a file suggestion, refuses invalid input, and retains the choice on 
   revised.course.e = teacherDate + 10000;
   render(<SharedCourseImport initialFile={courseFile(revised)} />);
   await screen.findByRole('heading', { name: 'Course update' });
-  expect(screen.queryByRole('radio', { name: /Exam date/ })).not.toBeInTheDocument();
+  expect(screen.queryByRole('button', { name: /exam date/ })).not.toBeInTheDocument();
   fireEvent.click(screen.getByRole('button', { name: 'Update course' }));
   await waitFor(async () =>
     expect((await db.courses.get(course.id))?.distributedCopy?.revision).toBe(2),
@@ -193,7 +193,7 @@ it.each([true, false])(
     const onImported = vi.fn();
     render(<SharedCourseImport initialFile={courseFile(source)} onImported={onImported} />);
     const add = await screen.findByRole('button', { name: 'Add to my courses' });
-    expect(screen.getByRole('radio', { name: /Steady retention/ })).toBeChecked();
+    expect(screen.getByRole('button', { name: 'Set exam date' })).toBeEnabled();
     expect(add).toBeEnabled();
     fireEvent.click(add);
     await waitFor(() => expect(onImported).toHaveBeenCalledOnce());
@@ -224,23 +224,15 @@ it.each(['exam', 'steady'] as const)(
     chooseStudyTarget({ mode: 'exam', examDate: learnerDate });
     render(<SharedCourseImport initialFile={courseFile(payload())} resolvedLink />);
     const add = await screen.findByRole('button', { name: 'Add to my courses' });
-    const steady = screen.getByRole('radio', { name: 'Steady retention' });
-    const exam = screen.getByRole('radio', { name: 'Exam date' });
-    expect(screen.getByRole('radiogroup', { name: 'Study target' })).toBeVisible();
-    expect(steady).toHaveAttribute('tabindex', '0');
-    expect(steady).toBeChecked();
     expect(add).toBeEnabled();
     expect(screen.queryByLabelText('Exam instant')).toBeNull();
-    if (mode === 'exam') {
-      steady.focus();
-      fireEvent.keyDown(steady, { key: 'ArrowLeft' });
-      expect(exam).toHaveFocus();
-      expect(exam).toBeChecked();
-      expect(exam).toHaveAttribute('tabindex', '0');
-      expect(steady).toHaveAttribute('tabindex', '-1');
-      fireEvent.change(await screen.findByLabelText('Exam instant'), {
-        target: { value: String(learnerDate) },
-      });
+    fireEvent.click(screen.getByRole('button', { name: 'Set exam date' }));
+    fireEvent.change(await screen.findByLabelText('Exam instant'), {
+      target: { value: String(learnerDate) },
+    });
+    if (mode === 'steady') {
+      fireEvent.click(screen.getByRole('button', { name: 'No exam date' }));
+      expect(screen.queryByLabelText('Exam instant')).toBeNull();
     }
     expect(await db.courses.count()).toBe(0);
     fireEvent.click(add);

@@ -104,7 +104,7 @@
   justify-items: center;
   margin: auto -20px 0;
   padding: 36px 20px max(20px, env(safe-area-inset-bottom));
-  background: linear-gradient(transparent, hsl(var(--paper)) 32px);
+  background: linear-gradient(transparent, hsl(var(--foot, var(--paper))) 32px);
   pointer-events: none;
 }
 .course-foot > * {

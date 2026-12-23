@@ -43,7 +43,7 @@ export function CourseFileExportButton({
   }
 
   return (
-    <Button variant="primary" disabled={!courseId || saving} onClick={() => void save()}>
+    <Button disabled={!courseId || saving} onClick={() => void save()}>
       <DownloadIcon width={18} height={18} />
       Save course file
     </Button>
@@ -100,7 +100,7 @@ export function CourseFileImportButton({
         }}
       />
       <Button
-        variant="secondary"
+        variant="ghost"
         aria-label="Upload course file"
         disabled={disabled || reading}
         onClick={() => input.current?.click()}

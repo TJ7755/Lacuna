@@ -26,7 +26,7 @@ vi.mock('../state/ShellCourseData', () => ({
   useSidebarData: () => (page.today ? { courses: [] } : undefined),
 }));
 vi.mock('./AddCourse', () => ({ AddCourse: () => <h1>Add course</h1> }));
-vi.mock('../components/import/ImportSurface', () => ({ ImportSurface: () => null }));
+vi.mock('../components/import/ImportSurface', () => ({ ImportSurface: () => <h1>Import</h1> }));
 
 const row = (id: string, state: Today['rows'][number]['state']): Today['rows'][number] => ({
   id,

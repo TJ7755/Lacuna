@@ -13,7 +13,7 @@ function Panel({ onClose }: { onClose?: () => void }) {
 }
 async function setup(onClose = vi.fn()) {
   const { ImportSurface } = await import('./ImportSurface');
-  return render(<ImportSurface startWithClass={false} onClose={onClose} onBusyChange={vi.fn()} />);
+  return render(<ImportSurface startWithClass={false} onClose={onClose} />);
 }
 beforeEach(() => {
   vi.resetModules();
@@ -35,7 +35,7 @@ it('offers a failed load again', async () => {
   loading.load.mockRejectedValueOnce(new Error('Offline')).mockResolvedValue({ default: Panel });
   await setup();
   expect(await screen.findByRole('alert')).toHaveTextContent('Couldn’t open the importer');
-  fireEvent.click(screen.getByRole('button', { name: 'Retry' }));
+  fireEvent.click(screen.getByRole('button', { name: 'Try again' }));
   expect(await screen.findByRole('region', { name: 'Import sources' })).toBeVisible();
   expect(loading.load).toHaveBeenCalledTimes(2);
 });

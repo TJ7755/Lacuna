@@ -80,5 +80,8 @@ Check light and dark, a short window, reduced motion and fast repeated key press
 - Sidebar: `apps/web/src/components/layout/TodaySidebar.tsx`
 - Theme previews, whose bars grow again when picked: `apps/web/src/pages/settings/AppearanceSection.tsx`
 - Tabs, whose mark slides between them: `apps/web/src/components/course/SlidingTabs.tsx`
+- Cards flowing along a shared link: `apps/web/src/components/share/cardStream.ts`
+- A shared course's bars standing up: `apps/web/src/components/course/sprout.ts`
+- Pasted cards becoming bars: `apps/web/src/components/import/CardImportStrip.tsx`
 
 Update this file when the way Lacuna moves changes.

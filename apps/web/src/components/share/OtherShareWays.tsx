@@ -1,5 +1,5 @@
-import { useEffect, useId, useMemo, useRef, useState, type ReactNode, type Ref } from 'react';
-import { AnimatePresence, m as motion, useIsPresent, type HTMLMotionProps } from 'motion/react';
+import { lazy, useEffect, useMemo, useRef, useState, type Ref } from 'react';
+import { m as motion } from 'motion/react';
 import QRCode from 'react-qr-code';
 import { referencedAssetHashes } from '../../db/assets';
 import { publishCourse } from '../../db/courseRepository';
@@ -8,9 +8,12 @@ import type { Card, Course } from '@lacuna/core/db/types';
 import { speedMultiplier, useMotionSpeed } from '../../state/motionSpeed';
 import { CourseFileExportButton } from '../import/CourseFileControls';
 import { Button } from '../ui/Button';
-import { DownloadIcon, FileTextIcon, QrCodeIcon, ShareIcon } from '../ui/icons';
-import { collapse, motionTransition } from '../ui/motion';
-import { SectionCard } from '../ui/SectionCard';
+import { buttonClassName } from '../ui/buttonStyles';
+import { WebLink } from '../ui/WebLink';
+import { gapsClassUrl, shareIdForCourse } from './gapsClassUrl';
+import { EditorKinds } from '../editor/EditorKinds';
+import { motionTransition } from '../ui/motion';
+import { PageLoadingBoundary } from '../ui/PageLoadingBoundary';
 import { useToast } from '../ui/Toast';
 import { CopyButton } from './CopyButton';
 import { useActionFocus } from '../../hooks/useActionFocus';
@@ -18,19 +21,21 @@ import { useActionFocus } from '../../hooks/useActionFocus';
 /** Maximum characters a single QR code (version 40, L error correction) can hold in Alphanumeric mode. */
 const MAX_QR_ALPHANUMERIC_CHARS = 4296;
 
-type Way = 'file' | 'code' | 'qr' | 'text';
+type Way = 'file' | 'code' | 'qr' | 'text' | 'gaps';
 
-function ShareWaySurface(props: HTMLMotionProps<'div'>) {
-  const present = useIsPresent();
-  return <motion.div {...props} inert={!present} aria-hidden={!present || undefined} />;
-}
-
-const WAYS: Array<{ id: Way; label: string; icon: ReactNode }> = [
-  { id: 'file', label: 'Course file', icon: <DownloadIcon width={16} height={16} /> },
-  { id: 'code', label: 'Share code', icon: <ShareIcon width={16} height={16} /> },
-  { id: 'qr', label: 'QR code', icon: <QrCodeIcon width={16} height={16} /> },
-  { id: 'text', label: 'Plain text', icon: <FileTextIcon width={16} height={16} /> },
+const WAYS: Array<{ value: Way; label: string }> = [
+  { value: 'file', label: 'Course file' },
+  { value: 'code', label: 'Share code' },
+  { value: 'qr', label: 'Offline QR code' },
+  { value: 'text', label: 'Plain text' },
+  { value: 'gaps', label: 'Gaps' },
 ];
+
+const GapsConnectionExport = lazy(() =>
+  import('../../teacher/GapsConnectionExport').then((module) => ({
+    default: module.GapsConnectionExport,
+  })),
+);
 
 function mediaCardLabel(card: Card, index: number): string {
   const firstTextLine = card.front
@@ -85,7 +90,7 @@ function Output({
         value={value}
         onFocus={(event) => event.currentTarget.select()}
         rows={rows}
-        className="w-full resize-none break-all rounded-2xl bg-paper px-4 py-3 font-mono text-xs text-ink-soft outline-none focus-visible:ring-2 focus-visible:ring-accent-ink"
+        className="share-out"
       />
       <div>
         <CopyButton copied={copied} onClick={() => void copy()} />
@@ -95,41 +100,23 @@ function Output({
 }
 
 /**
- * The share link's alternatives: a course file, a text code, a QR code and plain
- * text. One opens at a time; generated outputs survive switching between them.
- * The frame stays mounted; course-specific controls start afresh.
+ * The share link's alternatives: a course file, a text code, a QR code that needs no link,
+ * plain text and a connection to Gaps. Generated outputs survive switching between them.
  */
-export function OtherShareWaysFrame({ children }: { children: ReactNode }) {
-  const titleId = useId();
-  return (
-    <section aria-labelledby={titleId} className="mt-8">
-      <h2 id={titleId} className="mb-3 font-display text-xl">
-        Other ways
-      </h2>
-      {children}
-    </section>
-  );
-}
-
-export function OtherShareWays({ course, cards }: { course: Course; cards: Card[] | undefined }) {
-  return (
-    <OtherShareWaysFrame>
-      <OtherShareControls key={course.id} course={course} cards={cards} />
-    </OtherShareWaysFrame>
-  );
-}
-
-export function OtherShareControls({
+export function OtherShareWays({
   course,
   cards,
+  connectShareId,
 }: {
   course: Course;
   cards: Card[] | undefined;
+  /** Set when this device can hand control of the live link to Gaps. */
+  connectShareId?: string;
 }) {
   const { notify } = useToast();
   const [motionSpeed] = useMotionSpeed();
   const m = speedMultiplier(motionSpeed);
-  const [way, setWay] = useState<Way | null>(null);
+  const [way, setWay] = useState<Way>('file');
   const [busy, setBusy] = useState(false);
   const [publishing, setPublishing] = useState(false);
   const [code, setCode] = useState('');
@@ -230,7 +217,7 @@ export function OtherShareControls({
   }
 
   const mediaNote = mediaCards.length > 0 && (
-    <details className="mt-4 rounded-2xl bg-paper px-4 py-3 text-sm text-ink-soft">
+    <details className="mt-4 text-sm text-ink-soft">
       <summary className="cursor-pointer">
         Media in {mediaCards.length} {mediaCards.length === 1 ? 'card' : 'cards'} won&apos;t be
         included. A course file or the share link keeps it.
@@ -281,7 +268,7 @@ export function OtherShareControls({
                 rows={4}
               />
             ) : (
-              <Button variant="primary" onClick={() => void createCode()} disabled={busy}>
+              <Button onClick={() => void createCode()} disabled={busy}>
                 Create share code
               </Button>
             )}
@@ -305,7 +292,7 @@ export function OtherShareControls({
                 <Output inputRef={actionFocus.restore} label="QR code text" value={qr} rows={2} />
               </div>
             ) : (
-              <Button variant="primary" onClick={() => void createQr()} disabled={busy}>
+              <Button onClick={() => void createQr()} disabled={busy}>
                 Create QR code
               </Button>
             )}
@@ -324,51 +311,46 @@ export function OtherShareControls({
                 rows={6}
               />
             ) : (
-              <Button variant="primary" onClick={createText} disabled={!cards?.length}>
+              <Button onClick={createText} disabled={!cards?.length}>
                 Export cards as plain text
               </Button>
             )}
             {mediaNote}
           </>
         );
+      case 'gaps':
+        return (
+          <div className="flex flex-wrap items-start gap-3">
+            {connectShareId && (
+              <PageLoadingBoundary>
+                <GapsConnectionExport
+                  key={connectShareId}
+                  shareId={connectShareId}
+                  courseName={course.name}
+                />
+              </PageLoadingBoundary>
+            )}
+            <WebLink
+              href={gapsClassUrl(shareIdForCourse(course))}
+              target="_blank"
+              rel="noopener noreferrer"
+              className={buttonClassName('secondary')}
+            >
+              Class insights
+            </WebLink>
+          </div>
+        );
     }
   }
 
   return (
-    <>
-      <div role="group" aria-label="Other ways" className="flex flex-wrap gap-2">
-        {WAYS.map((option) => (
-          <Button
-            key={option.id}
-            size="sm"
-            variant={way === option.id ? 'inverse' : 'secondary'}
-            aria-pressed={way === option.id}
-            onClick={() => setWay((current) => (current === option.id ? null : option.id))}
-          >
-            {option.icon}
-            {option.label}
-          </Button>
-        ))}
+    <section aria-label="Other ways" className="share-ways">
+      <div>
+        <EditorKinds label="Other ways" value={way} options={WAYS} onChange={setWay} />
+        <div className="sheet">
+          <div className="sheet-pad">{panel(way)}</div>
+        </div>
       </div>
-      <AnimatePresence initial={false}>
-        {way && (
-          <ShareWaySurface key="panel" {...collapse(m)} className="overflow-hidden">
-            <AnimatePresence mode="wait" initial={false}>
-              <ShareWaySurface
-                key={way}
-                initial={m > 0 ? { opacity: 0, x: 8 } : false}
-                animate={{ opacity: 1, x: 0 }}
-                exit={m > 0 ? { opacity: 0, x: -8 } : undefined}
-                transition={motionTransition('feedback', m)}
-              >
-                <SectionCard compact className="mt-4">
-                  {panel(way)}
-                </SectionCard>
-              </ShareWaySurface>
-            </AnimatePresence>
-          </ShareWaySurface>
-        )}
-      </AnimatePresence>
-    </>
+    </section>
   );
 }

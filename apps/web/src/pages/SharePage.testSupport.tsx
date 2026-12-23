@@ -1,4 +1,4 @@
-import { fireEvent, render as renderUi, screen, waitFor, within } from '@testing-library/react';
+import { fireEvent, render as renderUi, screen } from '@testing-library/react';
 import { type ReactNode } from 'react';
 import type * as ReactRouterDom from 'react-router-dom';
 import { MemoryRouter as ReactRouterMemory } from 'react-router-dom';
@@ -131,7 +131,7 @@ export const mockCourse: Course = {
   practiceMaxGap: 3,
 };
 
-export const mockSummary: CourseSummary = {
+const mockSummary: CourseSummary = {
   lessonCount: 1,
   cardCount: 1,
   mastery: 0,
@@ -168,9 +168,9 @@ export function given(...courses: Course[]) {
 }
 
 export function otherWay(name: string) {
-  fireEvent.click(
-    within(screen.getByRole('group', { name: 'Other ways' })).getByRole('button', { name }),
-  );
+  const toggle = screen.getByRole('button', { name: 'Other ways' });
+  if (toggle.getAttribute('aria-expanded') === 'false') fireEvent.click(toggle);
+  fireEvent.click(screen.getByRole('radio', { name }));
 }
 
 export function chooseCourse(name: string) {
@@ -198,11 +198,17 @@ beforeEach(() => {
   });
 });
 
-export async function expectShareLinkRevision(revision: number) {
-  await waitFor(() => {
-    const heading = screen.getByRole('heading', { name: 'Share link', level: 2 });
-    expect(
-      within(heading.parentElement!).getByText(new RegExp(`^Revision ${revision}(?:\\.|$)`)),
-    ).toBeVisible();
-  });
+/** The address the page shows, without its scheme. */
+export function linkAddress(shareId: string, origin = window.location.origin) {
+  return `${origin.replace(/^https?:\/\//, '')}/#/s/${shareId}`;
+}
+
+export async function expectLink(shareId: string, origin?: string) {
+  expect(
+    await screen.findByRole('heading', { name: linkAddress(shareId, origin), level: 2 }),
+  ).toBeVisible();
+}
+
+export function expectNoLink() {
+  expect(screen.queryByRole('heading', { name: /#\/s\// })).not.toBeInTheDocument();
 }

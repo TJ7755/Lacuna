@@ -142,7 +142,7 @@ describe('SharedCourseImport with course codes and files', () => {
     fireEvent.change(screen.getByLabelText('Course file to import'), {
       target: { files: [new File(['contents'], 'Biology.lacuna')] },
     });
-    await screen.findByText('Ready to import');
+    await screen.findByRole('heading', { name: 'Test Course' });
     await act(async () => {
       finish({ v: 6 } as Awaited<ReturnType<typeof decodeShare>>);
     });
@@ -168,7 +168,7 @@ describe('SharedCourseImport with course codes and files', () => {
       target: { value: 'LAC2-newer' },
     });
     fireEvent.click(screen.getByRole('button', { name: 'Read code' }));
-    await screen.findByText('Ready to import');
+    await screen.findByRole('heading', { name: 'Test Course' });
     await act(async () => {
       finish({ payload: { v: 6 }, assets: [] });
     });
@@ -186,7 +186,7 @@ describe('SharedCourseImport with course codes and files', () => {
     fireEvent.change(screen.getByLabelText('Course file to import'), {
       target: { files: [new File(['contents'], 'Biology.lacuna')] },
     });
-    await screen.findByText('Ready to import');
+    await screen.findByRole('heading', { name: 'Test Course' });
     expect(mockDecodeCourseFile).toHaveBeenCalledWith('contents');
     expect(importSharePayload).not.toHaveBeenCalled();
     expect(mockWithCourseFileAssets).not.toHaveBeenCalled();
@@ -206,15 +206,16 @@ describe('SharedCourseImport with course codes and files', () => {
       new Error('The course file contains corrupt media.'),
     );
     render(<SharedCourseImport />);
-    const input = screen.getByLabelText('Course file to import');
-    fireEvent.change(input, { target: { files: [new File(['contents'], 'Biology.lacuna')] } });
-    await screen.findByText('Ready to import');
-    fireEvent.change(input, { target: { files: [new File(['bad data'], 'Biology.lacuna')] } });
+    const input = () => screen.getByLabelText('Course file to import');
+    fireEvent.change(input(), { target: { files: [new File(['contents'], 'Biology.lacuna')] } });
+    await screen.findByRole('heading', { name: 'Test Course' });
+    fireEvent.click(screen.getByRole('button', { name: 'Cancel' }));
+    fireEvent.change(input(), { target: { files: [new File(['bad data'], 'Biology.lacuna')] } });
     expect(await screen.findByRole('alert')).toHaveTextContent(
       'The course file contains corrupt media.',
     );
     expect(mockNotify).not.toHaveBeenCalledWith(expect.anything(), 'negative');
-    expect(screen.queryByText('Ready to import')).not.toBeInTheDocument();
+    expect(screen.queryByRole('heading', { name: 'Test Course' })).not.toBeInTheDocument();
     expect(importSharePayload).not.toHaveBeenCalled();
   });
 
@@ -244,8 +245,7 @@ describe('SharedCourseImport with course codes and files', () => {
     it('a plain (non-distributed) import is unaffected', async () => {
       mockDecodedPayload = { v: 6 };
       await inspectCode();
-      expect(screen.getByText('Ready to import')).toBeInTheDocument();
-      expect(screen.getByText('Test Course')).toBeInTheDocument();
+      expect(screen.getByRole('heading', { name: 'Test Course' })).toBeInTheDocument();
       fireEvent.click(screen.getByText('Add to my courses'));
       await waitFor(() => expect(mockNotify).toHaveBeenCalled());
       expect(mockMergeLineageUpdate).not.toHaveBeenCalled();
@@ -374,7 +374,7 @@ it('routes a typed short class code to the invitation importer', () => {
   expect(window.location.hash).toBe('#/s/K7QM4XTP');
 });
 
-it('offers import after the warning and before the lesson disclosure', async () => {
+it('warns about left-out media and lists every lesson before the import', async () => {
   vi.mocked(summariseShare).mockReturnValueOnce({
     kind: 'course',
     courseName: 'Large biology',
@@ -394,8 +394,8 @@ it('offers import after the warning and before the lesson disclosure', async () 
   const add = await screen.findByRole('button', { name: 'Add to my courses' });
   const warning = screen.getByText(/Images and audio .* will appear as placeholders/);
   expect(warning.compareDocumentPosition(add) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
-  const lessons = screen.getByText('164 lessons');
-  expect(add.compareDocumentPosition(lessons) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+  expect(screen.getByText('164 lessons, 1,322 cards')).toBeVisible();
+  expect(screen.getAllByRole('listitem')).toHaveLength(164);
   fireEvent.click(screen.getByRole('button', { name: 'Cancel' }));
   expect(screen.queryByRole('button', { name: 'Add to my courses' })).not.toBeInTheDocument();
 });

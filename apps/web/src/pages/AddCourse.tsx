@@ -14,6 +14,7 @@ import {
 } from '../library/catalogue';
 import { parseShareCode } from '../shareLinks/client';
 import { recordUsageAction } from '../usage/actions';
+import '../components/course/coursePage.css';
 import './AddCourse.css';
 
 const COUNT = new Intl.NumberFormat('en-GB');
@@ -191,7 +192,7 @@ export function AddCourse({
   if (chosen)
     return (
       <div className="add-course" data-chosen="">
-        <header>
+        <header className="course-head">
           <h1>{chosen.course.subject}</h1>
           <Button variant="ghost" disabled={busy} onClick={() => setChosen(undefined)}>
             Back

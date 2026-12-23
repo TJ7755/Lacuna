@@ -8,7 +8,6 @@ import {
   CourseLibraryPicker,
   type LibraryBrowseState,
 } from '../../components/import/CourseLibraryPicker';
-import '../../components/import/ImportPanel.css';
 import { getShareIdForCourse, recordShareImport } from '../../shareLinks/linkStore';
 import { fetchCourseLinkSource } from '../../shareLinks/linkCourseSource';
 import { linkCourse, previewCourseLink } from '../../db/linkCourse';

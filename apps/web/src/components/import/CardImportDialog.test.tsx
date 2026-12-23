@@ -35,13 +35,8 @@ beforeEach(() => {
 function paste(value = 'bonjour\thello\n{{c1::Paris}} is in France\t') {
   fireEvent.change(screen.getByLabelText('Paste your cards'), { target: { value } });
 }
-async function review() {
-  fireEvent.click(screen.getByRole('button', { name: 'Review cards' }));
-  await screen.findByRole('button', { name: 'Back' });
-}
-
 describe('CardImportDialog', () => {
-  it('Undo returns to input and retains title, text, format and reverse choice without writing', async () => {
+  it('imports what was pasted, in the chosen format and both ways', async () => {
     const onImport = vi.fn();
     render(
       <CardImportDialog
@@ -53,22 +48,18 @@ describe('CardImportDialog', () => {
     );
     paste('bonjour\thello');
     fireEvent.change(screen.getByLabelText('Format'), { target: { value: 'tsv' } });
-    await review();
-    fireEvent.click(screen.getByRole('switch', { name: 'Also create reverse' }));
-    expect(screen.getByRole('button', { name: 'Import 2 cards' })).toBeEnabled();
-    fireEvent.click(screen.getByRole('button', { name: 'Back' }));
-    expect(await screen.findByLabelText('Paste your cards')).toHaveValue('bonjour\thello');
-    expect(screen.getByLabelText('Lesson title')).toHaveValue('Greetings');
-    expect(screen.getByLabelText('Format')).toHaveValue('tsv');
+    const rows = screen.getByRole('list', { name: 'Cards to import' });
+    expect(rows).toHaveTextContent('bonjourhello');
+    fireEvent.click(screen.getByRole('button', { name: 'Swap sides' }));
+    expect(rows).toHaveTextContent('hellobonjour');
+    fireEvent.click(screen.getByRole('switch', { name: 'Ask both ways' }));
     expect(onImport).not.toHaveBeenCalled();
-    await review();
-    expect(screen.getByRole('switch')).toBeChecked();
     fireEvent.click(screen.getByRole('button', { name: 'Import 2 cards' }));
     await waitFor(() =>
       expect(onImport).toHaveBeenCalledWith(
         {
           kind: 'text',
-          cards: [{ type: 'front_back', front: 'bonjour', back: 'hello' }],
+          cards: [{ type: 'front_back', front: 'hello', back: 'bonjour' }],
           reverse: true,
         },
         'Greetings',
@@ -90,18 +81,16 @@ describe('CardImportDialog', () => {
         />,
       );
       paste();
-      await review();
       fireEvent.click(screen.getByRole('switch'));
       expect(screen.getByRole('button', { name: 'Import 3 cards' })).toBeEnabled();
-      expect(await screen.findByText('1 already exist. Importing will add copies.')).toBeVisible();
+      expect(await screen.findByText('1 card already added')).toBeVisible();
       fireEvent.click(screen.getByRole('switch'));
-      await waitFor(() => expect(screen.queryByText(/already exist/)).not.toBeInTheDocument());
+      await waitFor(() => expect(screen.queryByText(/already added/)).not.toBeInTheDocument());
     });
   });
   it('blocks generated totals above the import limit', async () => {
     render(<CardImportDialog targetName="French" onCancel={vi.fn()} onImport={vi.fn()} />);
     paste(Array.from({ length: 2501 }, (_, i) => `${i}\tanswer`).join('\n'));
-    await review();
     fireEvent.click(screen.getByRole('switch'));
     expect(screen.getByRole('button', { name: 'Import 5,002 cards' })).toBeDisabled();
     expect(screen.getByRole('alert')).toHaveTextContent('5,002');
@@ -117,22 +106,19 @@ describe('CardImportDialog', () => {
     const onCancel = vi.fn();
     render(<CardImportDialog targetName="French" onCancel={onCancel} onImport={onImport} />);
     paste('Q\tA');
-    await review();
     fireEvent.click(screen.getByRole('button', { name: 'Import 1 card' }));
     const importButton = screen.getByRole('button', { name: 'Import 1 card' });
     expect(importButton).toBeDisabled();
     expect(importButton.closest('[aria-busy]')).toHaveAttribute('aria-busy', 'true');
     fireEvent.click(importButton);
-    fireEvent.click(screen.getByRole('button', { name: 'Back' }));
     fireEvent.keyDown(screen.getByRole('dialog'), { key: 'Escape' });
     expect(onCancel).not.toHaveBeenCalled();
     expect(onImport).toHaveBeenCalledTimes(1);
     reject(new Error('Storage full'));
     expect(await screen.findByRole('alert')).toHaveTextContent('Storage full');
-    fireEvent.click(screen.getByRole('button', { name: 'Back' }));
-    expect(await screen.findByLabelText('Paste your cards')).toHaveValue('Q\tA');
+    expect(screen.getByLabelText('Paste your cards')).toHaveValue('Q\tA');
   });
-  it('retains the Anki package through Undo and does not offer automatic reverses', async () => {
+  it('imports an Anki package whole and does not offer automatic reverses', async () => {
     const result = {
       deckName: 'Anki',
       cards: [{ type: 'front_back', front: 'Q', back: 'A' }],
@@ -147,65 +133,37 @@ describe('CardImportDialog', () => {
       target: { files: [new File(['test'], 'CARDS.APKG')] },
     });
     await screen.findByText('CARDS.APKG');
-    await review();
     expect(screen.queryByRole('switch')).not.toBeInTheDocument();
-    fireEvent.click(screen.getByRole('button', { name: 'Back' }));
-    await screen.findByText('CARDS.APKG');
-    await review();
     fireEvent.click(screen.getByRole('button', { name: 'Import 1 card' }));
     await waitFor(() => expect(onImport).toHaveBeenCalledWith({ kind: 'apkg', result }, ''));
-  });
-  it('leaves the title and close to the Import page when shown on it', () => {
-    render(
-      <CardImportDialog
-        presentation="page"
-        targetName="French"
-        onCancel={vi.fn()}
-        onImport={vi.fn()}
-      />,
-    );
-    expect(screen.queryByRole('button', { name: 'Close import' })).not.toBeInTheDocument();
-    expect(screen.getByRole('heading', { name: 'Import cards' })).toHaveClass('sr-only');
   });
   it('wraps keyboard focus within the dialogue in both directions', () => {
     render(<CardImportDialog targetName="French" onCancel={vi.fn()} onImport={vi.fn()} />);
     paste('Q\tA');
     const first = screen.getByRole('button', { name: 'Close import' });
-    const last = screen.getByRole('button', { name: 'Review cards' });
+    const last = screen.getByRole('button', { name: 'Import 1 card' });
     last.focus();
     fireEvent.keyDown(last, { key: 'Tab' });
     expect(first).toHaveFocus();
     fireEvent.keyDown(first, { key: 'Tab', shiftKey: true });
     expect(last).toHaveFocus();
   });
-  it('requires a title only for new destinations', () => {
+  it('requires a title only for new destinations, and Tab goes to it first', () => {
     render(<CardImportDialog titleLabel="Course title" onCancel={vi.fn()} onImport={vi.fn()} />);
     paste('Q\tA');
-    expect(screen.getByRole('button', { name: 'Review cards' })).toBeDisabled();
-    fireEvent.change(screen.getByLabelText('Course title'), { target: { value: 'French' } });
-    expect(screen.getByRole('button', { name: 'Review cards' })).toBeEnabled();
+    const button = screen.getByRole('button', { name: 'Import 1 card' });
+    expect(button).toBeDisabled();
+    const text = screen.getByLabelText('Paste your cards');
+    text.focus();
+    fireEvent.keyDown(text, { key: 'Tab' });
+    const title = screen.getByLabelText('Course title');
+    expect(title).toHaveFocus();
+    fireEvent.change(title, { target: { value: 'French' } });
+    expect(button).toBeEnabled();
+    text.focus();
+    fireEvent.keyDown(text, { key: 'Tab' });
+    expect(button).toHaveFocus();
   });
-});
-
-it('supports an inline review with destination validation and preserves input on Undo', async () => {
-  const onImport = vi.fn();
-  render(
-    <CardImportDialog
-      presentation="page"
-      onCancel={vi.fn()}
-      onImport={onImport}
-      canImport={false}
-      reviewOptions={<p>Choose a destination</p>}
-    />,
-  );
-  expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
-  paste('bonjour\thello');
-  await review();
-  expect(screen.getByText('Choose a destination')).toBeInTheDocument();
-  expect(screen.getByRole('button', { name: 'Import 1 card' })).toBeDisabled();
-  fireEvent.click(screen.getByRole('button', { name: 'Back' }));
-  expect(await screen.findByLabelText('Paste your cards')).toHaveValue('bonjour\thello');
-  expect(onImport).not.toHaveBeenCalled();
 });
 
 function DestinationPanel({ onImport }: { onImport: () => Promise<void> }) {
@@ -216,7 +174,7 @@ function DestinationPanel({ onImport }: { onImport: () => Promise<void> }) {
       onCancel={vi.fn()}
       onImport={onImport}
       canImport={!!draft.destination}
-      reviewOptions={<ImportDestination draft={draft} />}
+      destination={<ImportDestination draft={draft} />}
     />
   );
 }
@@ -224,8 +182,6 @@ function DestinationPanel({ onImport }: { onImport: () => Promise<void> }) {
 async function chooseDestination(onImport = vi.fn().mockResolvedValue(undefined)) {
   render(<DestinationPanel onImport={onImport} />);
   paste('bonjour\thello');
-  await review();
-  fireEvent.click(screen.getByRole('button', { name: 'Choose destination' }));
   const title = await screen.findByLabelText('Course title');
   fireEvent.change(title, { target: { value: 'French vocabulary' } });
   title.focus();
@@ -277,7 +233,7 @@ it('does not shortcut an empty title or an invalid exam date', async () => {
   fireEvent.keyDown(title, { key: 'Enter' });
   expect(onImport).not.toHaveBeenCalled();
   fireEvent.change(title, { target: { value: 'French' } });
-  fireEvent.click(screen.getByRole('radio', { name: /Exam date/ }));
+  fireEvent.click(screen.getByRole('switch', { name: 'Exam date' }));
   fireEvent.click(await screen.findByRole('button', { name: 'Exam date and time' }));
   fireEvent.change(await screen.findByLabelText('Hour'), { target: { value: '99' } });
   expect(screen.getByRole('button', { name: 'Import 1 card' })).toBeDisabled();
@@ -287,11 +243,10 @@ it('does not shortcut an empty title or an invalid exam date', async () => {
   expect(onImport).not.toHaveBeenCalled();
 });
 
-it('leaves plain Enter in the earlier multiline entry alone', () => {
+it('leaves plain Enter in the pasted cards alone', () => {
   const onImport = vi.fn();
   render(<DestinationPanel onImport={onImport} />);
   paste('bonjour\thello');
   expect(fireEvent.keyDown(screen.getByLabelText('Paste your cards'), { key: 'Enter' })).toBe(true);
-  expect(screen.getByRole('button', { name: 'Review cards' })).toBeInTheDocument();
   expect(onImport).not.toHaveBeenCalled();
 });

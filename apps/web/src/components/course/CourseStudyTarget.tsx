@@ -1,14 +1,6 @@
 import './studyTarget.css';
 import { fieldLabelClassName, inputFrameClassName } from '../ui/Field';
-import {
-  lazy,
-  Suspense,
-  useLayoutEffect,
-  useRef,
-  type ComponentProps,
-  type ReactNode,
-  type Ref,
-} from 'react';
+import { lazy, Suspense, useLayoutEffect, useRef, type ComponentProps, type Ref } from 'react';
 import type { CourseSchedulingMode } from '@lacuna/core/db/types';
 
 import { cn } from '../ui/cn';
@@ -92,7 +84,7 @@ function ReadyDateField({
 }
 
 /** Keep a real date field in the Tab order while the calendar code loads. */
-function DeferredDateField(props: PickerProps) {
+export function DeferredDateField(props: PickerProps) {
   const focus = useRef(false);
   const open = useRef(false);
   return (
@@ -175,7 +167,6 @@ export function StudyTargetTiles({
 }
 
 export function CourseStudyTarget({
-  targetControl,
   schedulingMode,
   setSchedulingMode,
   saving,
@@ -185,7 +176,6 @@ export function CourseStudyTarget({
   setExamDateValid,
   timeZone,
 }: {
-  targetControl?: ReactNode;
   schedulingMode: CourseSchedulingMode | null;
   setSchedulingMode: (mode: CourseSchedulingMode) => void;
   saving?: boolean;
@@ -199,14 +189,12 @@ export function CourseStudyTarget({
     <>
       <fieldset disabled={saving}>
         <legend className={`mb-2 ${fieldLabelClassName}`}>Study target</legend>
-        {targetControl ?? (
-          <StudyTargetTiles
-            name="course-scheduling-mode"
-            value={schedulingMode}
-            onChange={setSchedulingMode}
-            disabled={saving}
-          />
-        )}
+        <StudyTargetTiles
+          name="course-scheduling-mode"
+          value={schedulingMode}
+          onChange={setSchedulingMode}
+          disabled={saving}
+        />
       </fieldset>
 
       {schedulingMode === 'exam' && (

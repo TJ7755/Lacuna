@@ -1,4 +1,4 @@
-import { PAGE_FRAME, PAGE_HEADER, PAGE_TITLE } from '../components/course/coursePageLayout';
+import '../components/course/coursePage.css';
 import { buttonClassName } from '../components/ui/buttonStyles';
 import { useLayoutEffect, useRef } from 'react';
 import { useIsPresent } from 'motion/react';
@@ -26,12 +26,17 @@ export function ShareLinkPage() {
   }, [location.key, present]);
 
   return (
-    <div className={`${PAGE_FRAME} pb-10`}>
+    <div className="course-column course-body">
       <ShareLinkImport
         code={code ?? ''}
-        renderHeading={(courseName) => (
-          <header className={PAGE_HEADER}>
-            <h1 className={PAGE_TITLE}>{courseName || 'Shared course'}</h1>
+        renderHeading={(courseName, joined) => (
+          <header className="course-head">
+            <h1>{courseName || 'Shared course'}</h1>
+            {!joined && (
+              <Link to="/" className={buttonClassName('ghost')}>
+                Not now
+              </Link>
+            )}
           </header>
         )}
         isCurrent={() => activeImportRoute.current === location.key}
@@ -43,11 +48,11 @@ export function ShareLinkPage() {
         }}
         alternative={(shortCode) =>
           shortCode ? (
-            <Link to="/?import=1&join=1" className={buttonClassName('ghost', 'sm')}>
+            <Link to="/?import=1&join=1" className={buttonClassName('ghost')}>
               Enter another class code
             </Link>
           ) : (
-            <Link to="/share" className={buttonClassName('ghost', 'sm')}>
+            <Link to="/share" className={buttonClassName('ghost')}>
               Back to Share
             </Link>
           )

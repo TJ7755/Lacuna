@@ -1,246 +1,82 @@
+/* Ways to bring something in: plain rows, and a file accepted anywhere on the page. */
 .import-panel {
-  --import-gutter: 24px;
-  --import-section-gap: 16px;
-}
-.import-panel {
-  padding: 12px var(--import-gutter) var(--import-gutter);
-}
-.import-step-header {
   display: flex;
-  align-items: center;
-  gap: 12px;
-  margin-bottom: var(--import-section-gap);
+  min-width: 0;
+  flex: 1;
+  flex-direction: column;
 }
-.import-back {
-  flex-shrink: 0;
-  margin-inline-start: -4px;
-  padding-inline: 4px 12px;
+/* Inside a sheet it sits on white and brings its own edges. */
+.import-panel:not([data-page]) {
+  --foot: var(--surface);
+  min-height: min(440px, 60vh);
+  padding: 0 24px;
 }
-.import-panel .shared-course-import {
-  border: 0;
-  border-radius: 0;
-  padding: 0;
-  background: transparent;
+.import-panel:not([data-page]) > .course-head {
+  padding: 4px 0 10px;
+  background: hsl(var(--surface));
 }
-@media (max-height: 700px) {
-  .import-panel .import-sources button {
-    padding-block: 8px;
-  }
-  .import-panel .import-drop {
-    padding-block: 12px;
-  }
+.import-panel:not([data-page]) > .course-head > h2 {
+  flex: 1;
+  font:
+    600 1.3125rem/1.3 'Instrument Sans',
+    sans-serif;
+  letter-spacing: -0.01em;
 }
-.import-step-height {
-  overflow: clip;
-  overflow-clip-margin: 4px;
+.import-panel > .course-head > .import-back {
+  margin-right: -16px;
 }
 .import-sources {
-  display: grid;
-  gap: 8px;
+  margin-inline: -14px;
 }
 .import-sources button {
   display: grid;
-  grid-template-columns: 24px minmax(0, 1fr);
-  gap: 2px 12px;
-  padding: 12px 14px;
-  border-radius: var(--flow-control-radius, 20px);
+  width: 100%;
+  grid-template-columns: 1fr 1.4fr;
+  align-items: center;
+  gap: 0 20px;
+  min-height: 52px;
+  padding: 8px 14px;
+  border-radius: 18px;
+  font-size: 1.0625rem;
   text-align: left;
-  background: hsl(var(--surface));
-  border: var(--card-border);
 }
 .import-sources button:hover {
-  background: hsl(var(--ink) / 0.05);
+  background: hsl(var(--ink) / 0.07);
 }
-.import-sources svg {
-  grid-row: span 2;
-  align-self: center;
+.import-sources span + span {
   color: hsl(var(--ink-soft));
 }
-.import-sources strong {
-  font-size: 15px;
-  font-weight: 600;
-}
-.import-sources span,
-.import-drop p {
-  font-size: 13px;
-  color: hsl(var(--ink-soft));
-}
-.import-drop {
-  margin-top: var(--import-section-gap);
-}
-.import-drop-zone,
-.import-panel .card-import-package {
-  min-height: 0;
-  padding: 16px;
-  display: flex;
-  flex-direction: column;
-  align-items: center;
-  gap: 8px;
-  border-radius: var(--flow-control-radius, 20px);
-  background: hsl(var(--ink) / 0.04);
-  text-align: center;
-}
-.import-drop-icon,
-.import-panel .card-import-package-icon {
-  display: grid;
-  place-items: center;
-  width: 40px;
-  height: 40px;
-  margin: 0;
-  border-radius: 14px;
-  background: hsl(var(--surface-raised));
-}
-.import-drop-zone > button,
-.import-panel .card-import-package > button {
-  margin-top: 4px;
-}
-.import-drop[data-dragging='true'] {
-  background: hsl(var(--accent-soft));
-}
-.import-drop h2 {
-  font-size: 16px;
-  font-weight: 600;
-}
-.import-destination {
-  display: flex;
-  flex-direction: column;
-  gap: var(--import-section-gap, 16px);
-}
-.import-destination > label {
-  display: flex;
-  flex-direction: column;
-  gap: 8px;
-  font-size: 14px;
-  font-weight: 600;
-}
-.import-destination fieldset > div {
-  grid-template-columns: repeat(2, minmax(0, 1fr));
-}
-/* Soften the shared study-target picker inside the destination panel. */
-.import-destination fieldset label {
-  border: 0;
-  background: hsl(var(--surface));
-  box-shadow: 0 1px 2px hsl(var(--ink) / 0.06);
-  border-radius: 16px;
-}
-.import-destination fieldset label:has(input:checked) {
-  box-shadow: inset 0 0 0 2px hsl(var(--ink));
-}
-.import-destination legend {
-  font-size: 14px;
-  font-weight: 700;
-  letter-spacing: 0;
-  text-transform: none;
-  color: hsl(var(--ink));
-}
-/* The library is where most learners should start, so it leads the list in accent colours. */
-.import-sources button[data-featured] {
+.import-panel[data-dragging] .course-foot button {
   background: hsl(var(--accent));
   color: hsl(var(--accent-fg));
-  border-color: transparent;
 }
-.import-sources button[data-featured]:hover {
-  filter: brightness(1.05);
-}
-.import-sources button[data-featured] svg,
-.import-sources button[data-featured] span {
-  color: inherit;
-}
-.import-library {
+.import-class {
   display: flex;
+  flex: 1;
   flex-direction: column;
-  gap: 12px;
 }
-.import-library .import-library-search {
-  margin-top: 0;
-  border-radius: 16px;
-}
-.import-library .import-library-search:focus-visible {
-  box-shadow: inset 0 0 0 1px hsl(var(--accent-ink));
-}
-.import-library-subjects {
-  display: grid;
-  align-content: start;
-  gap: 6px;
-  /* Reserve the browsing viewport so disclosures never resize the surrounding surface. */
-  /* Leave room for the surrounding controls in short windows, avoiding a second scroller. */
-  height: min(420px, 55vh, max(160px, calc(100dvh - 320px)));
-  overflow-y: auto;
-  overscroll-behavior: contain;
-  /* The shared edge fade indicates overflow without a scrollbar changing the row widths. */
-  scrollbar-width: none;
-}
-.import-library-subjects::-webkit-scrollbar {
-  display: none;
-}
-.import-library-subjects:empty {
-  height: 0;
-}
-.import-library-subject,
-.import-library-course {
-  display: grid;
+.import-class-code {
   width: 100%;
-  align-items: center;
-  column-gap: 12px;
-  padding: 12px 14px;
-  border-radius: 16px;
-  text-align: left;
-  background: hsl(var(--surface));
-  border: var(--card-border);
-  transition: background-color var(--import-motion-duration, 150ms);
+  padding: 6px 0;
+  background: none;
+  outline: 0;
+  font-family: var(--font-mono);
+  font-size: 1.75rem;
+  letter-spacing: 0.02em;
+  text-transform: uppercase;
 }
-.import-library-subject {
-  grid-template-columns: minmax(0, 1fr) auto 16px;
-  min-height: 56px;
+.import-class-code:focus-visible {
+  box-shadow: none;
 }
-.import-library-subject:hover,
-.import-library-course:hover {
-  background: hsl(var(--ink) / 0.05);
+.import-class-code::placeholder {
+  color: hsl(var(--ink-faint));
+  opacity: 1;
 }
-.import-library-subject:focus-visible,
-.import-library-course:focus-visible {
-  border-radius: 16px;
-  box-shadow: inset 0 0 0 2px hsl(var(--accent-ink));
-}
-.import-library strong,
-.import-library-heading {
-  font-size: 15px;
-  font-weight: 600;
-}
-.import-library-heading {
-  padding: 6px 14px;
-}
-.import-library span {
-  font-size: 13px;
-  color: hsl(var(--ink-soft));
-}
-.import-library-courses {
-  display: grid;
-  gap: 6px;
-  padding-block: 6px;
-}
-.import-library-course {
-  grid-template-columns: minmax(0, 1fr) auto;
-  border-color: transparent;
-}
-.import-library-course strong {
-  min-width: 0;
-}
-.import-library-count {
-  grid-column: 2;
-  grid-row: 1 / span 2;
-  align-self: center;
-}
-.import-library p:empty {
-  display: none;
-}
-.import-library p {
-  font-size: 14px;
-  color: hsl(var(--ink-soft));
-}
-@supports (corner-shape: superellipse(1.5)) {
-  .import-sources button,
-  .import-drop {
-    corner-shape: superellipse(1.5);
+@media (max-width: 639px) {
+  .import-sources button {
+    grid-template-columns: 1fr;
+  }
+  .import-sources span + span {
+    font-size: 0.9375rem;
   }
 }

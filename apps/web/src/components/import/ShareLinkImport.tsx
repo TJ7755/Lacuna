@@ -1,6 +1,6 @@
 import { useEffect, useState, type ReactNode } from 'react';
-import { StepSwap } from '../ui/StepSwap';
 import { Button } from '../ui/Button';
+import { CourseFoot } from '../course/CourseFoot';
 import { SharedCourseImport } from './SharedCourseImport';
 import {
   DEFAULT_RELAY_URL,
@@ -51,7 +51,7 @@ export function ShareLinkImport({
 }: {
   code: string;
   /** The route owns its main heading; embedded importers keep their own heading. */
-  renderHeading?: (courseName?: string) => ReactNode;
+  renderHeading?: (courseName?: string, joined?: boolean) => ReactNode;
   /** False once the learner has moved on, so a late import does not navigate. */
   isCurrent: () => boolean;
   /** Called after a share link import; a class import stays here to show insights. */
@@ -185,78 +185,81 @@ export function ShareLinkImport({
     };
   }, [code, attempt]);
 
-  const retry = (title: string, message: string) => (
-    <section className="rounded-3xl bg-surface card-surface p-6">
-      <h2 className="mb-1 font-display text-xl">{title}</h2>
-      <p className="mb-5 text-sm text-ink-soft">{message}</p>
-      <div className="flex flex-wrap gap-2">
-        <Button variant="secondary" onClick={() => setAttempt((count) => count + 1)}>
-          Try again
-        </Button>
-        {alternative?.(!!normaliseShortClassCode(code))}
-      </div>
-    </section>
-  );
+  if (state.status === 'ready')
+    return (
+      <SharedCourseImport
+        initialFile={state.file}
+        chosen={chosen}
+        resolvedLink={!chosen}
+        renderHeading={
+          renderHeading && ((courseName) => renderHeading(courseName, joinedCourse !== null))
+        }
+        onBusyChange={onBusyChange}
+        onOpen={onOpenCourse}
+        aside={
+          (joinedCourse || joinError) && (
+            <>
+              {joinedCourse && <CourseInsightsSection key={joinedCourse} courseId={joinedCourse} />}
+              {joinError && (
+                <p role="alert" className="text-negative">
+                  {joinError}
+                </p>
+              )}
+            </>
+          )
+        }
+        onImported={(courseId) => {
+          if (!isCurrent()) return;
+          void join(state.shareId, state.expectedLineageId, courseId, state.recipient)
+            .then(() => {
+              if (!isCurrent() || state.recipient) return;
+              onOpenCourse(courseId);
+            })
+            .catch((error) =>
+              setJoinError(error instanceof Error ? error.message : 'Could not join this class.'),
+            );
+        }}
+      />
+    );
 
-  const content = (
-    <StepSwap stepKey={state.status}>
-      {state.status === 'loading' ? (
-        <section role="status" className="rounded-3xl bg-surface card-surface p-6">
-          <h2 className="font-display text-xl">
-            <span aria-hidden="true" className="invisible">
-              {chosen ? 'Loading this course…' : 'Loading this link…'}
-            </span>
-            <span className="sr-only">
-              {chosen ? 'Loading this course…' : 'Loading this link…'}
-            </span>
-          </h2>
-        </section>
-      ) : state.status === 'unavailable' ? (
-        retry(
-          chosen ? 'This course is unavailable' : 'This link is unavailable',
-          chosen && state.message === UNAVAILABLE_MESSAGE
-            ? 'This course could not be loaded. Check your connection, then try again.'
-            : state.message,
-        )
-      ) : state.status === 'ready' ? (
-        <div className="space-y-6">
-          <SharedCourseImport
-            initialFile={state.file}
-            chosen={chosen}
-            resolvedLink={!chosen}
-            renderHeading={renderHeading}
-            onBusyChange={onBusyChange}
-            onImported={(courseId) => {
-              if (!isCurrent()) return;
-              void join(state.shareId, state.expectedLineageId, courseId, state.recipient)
-                .then(() => {
-                  if (!isCurrent() || state.recipient) return;
-                  onOpenCourse(courseId);
-                })
-                .catch((error) =>
-                  setJoinError(
-                    error instanceof Error ? error.message : 'Could not join this class.',
-                  ),
-                );
-            }}
-          />
-          {joinedCourse && <CourseInsightsSection key={joinedCourse} courseId={joinedCourse} />}
-          {joinError && (
-            <p role="alert" className="text-negative">
-              {joinError}
-            </p>
-          )}
-        </div>
-      ) : (
-        retry('This link is incomplete', state.message)
-      )}
-    </StepSwap>
-  );
+  const loading = state.status === 'loading';
   return (
-    <>
-      {state.status !== 'ready' && renderHeading?.()}
-      {content}
-    </>
+    <div className="shared-course">
+      {renderHeading?.()}
+      {loading ? (
+        <p role="status" className="sr-only">
+          {chosen ? 'Loading this course…' : 'Loading this link…'}
+        </p>
+      ) : (
+        <>
+          <h2 className="shared-course-title">
+            {state.status === 'incomplete'
+              ? 'This link is incomplete'
+              : chosen
+                ? 'This course is unavailable'
+                : 'This link is unavailable'}
+          </h2>
+          <p className="shared-course-line">
+            {chosen && state.message === UNAVAILABLE_MESSAGE
+              ? 'This course could not be loaded. Check your connection, then try again.'
+              : state.message}
+          </p>
+          <CourseFoot
+            form={
+              <Button
+                variant="primary"
+                size="lg"
+                className="w-full max-w-md"
+                onClick={() => setAttempt((count) => count + 1)}
+              >
+                Try again
+              </Button>
+            }
+            more={alternative?.(!!normaliseShortClassCode(code))}
+          />
+        </>
+      )}
+    </div>
   );
 }
 

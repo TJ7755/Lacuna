@@ -58,7 +58,7 @@ it.each(['existing lesson', 'new lesson'])(
   'invalidates a selected %s when its course becomes locked',
   (target) => {
     const view = render(<Destination />);
-    fireEvent.change(screen.getByLabelText('Destination'), { target: { value: 'french' } });
+    fireEvent.change(screen.getByLabelText('Import into'), { target: { value: 'french' } });
     if (target === 'existing lesson') {
       fireEvent.change(screen.getByLabelText('Lesson'), { target: { value: 'greetings' } });
     } else {

@@ -5,11 +5,9 @@ import type * as CardImport from '../../db/cardImport';
 import type * as CardRepository from '../../db/cardRepository';
 import { MemoryRouter } from 'react-router-dom';
 import { ImportPanel } from './ImportPanel';
-import { domAnimation, LazyMotion } from 'motion/react';
 import { libraryCourses } from '../../library/catalogue';
 
 const mocks = vi.hoisted(() => ({
-  multiplier: 0,
   navigate: vi.fn(),
   notify: vi.fn(),
   importCards: vi.fn(),
@@ -25,7 +23,7 @@ vi.mock('react-router-dom', async (original) => ({
 vi.mock('../ui/Toast', () => ({ useToast: () => ({ notify: mocks.notify }) }));
 vi.mock('../../state/motionSpeed', () => ({
   useMotionSpeed: () => ['none'],
-  speedMultiplier: () => mocks.multiplier,
+  speedMultiplier: () => 0,
 }));
 vi.mock('../../state/useCourseData', () => ({
   useCourses: () => [{ id: 'french', name: 'French' }],
@@ -78,7 +76,6 @@ vi.mock('../cards/CardContent', () => ({
 
 beforeEach(() => {
   vi.clearAllMocks();
-  mocks.multiplier = 0;
   mocks.importCards.mockResolvedValue({
     count: 1,
     courseId: 'new-course',
@@ -96,7 +93,6 @@ it('leads with the course library and imports a chosen course inside the panel',
   open();
   const library = screen.getByRole('button', { name: /Course library/ });
   expect(library).toHaveFocus();
-  expect(library).toHaveAttribute('data-featured', 'true');
   expect(screen.queryByRole('link')).not.toBeInTheDocument();
   fireEvent.click(library);
 
@@ -172,40 +168,25 @@ it('tells the learner when no library course matches', () => {
   });
   expect(screen.getByRole('status')).toHaveTextContent('No library course matches');
 });
-async function reviewText(reverse = false) {
+function pasteText() {
   fireEvent.click(screen.getByRole('button', { name: /Text or spreadsheet/ }));
   fireEvent.change(screen.getByLabelText('Paste your cards'), {
     target: { value: 'bonjour\thello' },
   });
-  fireEvent.click(screen.getByRole('button', { name: 'Review cards' }));
-  expect(await screen.findByRole('button', { name: 'Choose destination' })).toBeEnabled();
-  expect(screen.queryByLabelText('Course title')).not.toBeInTheDocument();
-  if (reverse) fireEvent.click(screen.getByRole('switch', { name: 'Also create reverse' }));
-  fireEvent.click(screen.getByRole('button', { name: 'Choose destination' }));
-  await screen.findByLabelText('Course title');
 }
 
-it('reviews before asking for a destination, retaining the draft on Undo and failure', async () => {
+it('asks where the cards go beside them, keeping the draft when importing fails', async () => {
   open();
-  await reviewText(true);
+  pasteText();
+  fireEvent.click(screen.getByRole('switch', { name: 'Ask both ways' }));
   expect(screen.getByRole('button', { name: 'Import 2 cards' })).toBeDisabled();
   fireEvent.change(screen.getByLabelText('Course title'), { target: { value: 'French basics' } });
-  expect(screen.getByRole('radio', { name: /Steady retention/ })).toBeChecked();
-  fireEvent.click(screen.getByRole('button', { name: 'Back' }));
-  expect(await screen.findByRole('button', { name: 'Choose destination' })).toBeEnabled();
-  expect(screen.queryByLabelText('Course title')).not.toBeInTheDocument();
-  expect(screen.getByRole('switch', { name: 'Also create reverse' })).toBeChecked();
-  fireEvent.click(screen.getByRole('button', { name: 'Back' }));
-  expect(await screen.findByLabelText('Paste your cards')).toHaveValue('bonjour\thello');
-  expect(mocks.importCards).not.toHaveBeenCalled();
-  fireEvent.click(screen.getByRole('button', { name: 'Review cards' }));
-  expect(await screen.findByRole('switch', { name: 'Also create reverse' })).toBeChecked();
-  fireEvent.click(screen.getByRole('button', { name: 'Choose destination' }));
-  expect(await screen.findByLabelText('Course title')).toHaveValue('French basics');
+  expect(screen.getByRole('switch', { name: 'Exam date' })).not.toBeChecked();
   mocks.importCards.mockRejectedValueOnce(new Error('Storage full'));
   fireEvent.click(screen.getByRole('button', { name: 'Import 2 cards' }));
   expect(await screen.findByRole('alert')).toHaveTextContent('Storage full');
   expect(screen.getByLabelText('Course title')).toHaveValue('French basics');
+  expect(screen.getByLabelText('Paste your cards')).toHaveValue('bonjour\thello');
   fireEvent.click(screen.getByRole('button', { name: 'Import 2 cards' }));
   await waitFor(() =>
     expect(mocks.navigate).toHaveBeenCalledWith('/course/new-course/lesson/new-lesson'),
@@ -218,10 +199,10 @@ it('reviews before asking for a destination, retaining the draft on Undo and fai
 
 it('imports into an existing lesson without asking for a new study target', async () => {
   open();
-  await reviewText();
-  fireEvent.change(screen.getByLabelText('Destination'), { target: { value: 'french' } });
+  pasteText();
+  fireEvent.change(screen.getByLabelText('Import into'), { target: { value: 'french' } });
   fireEvent.change(screen.getByLabelText('Lesson'), { target: { value: 'greetings' } });
-  expect(screen.queryByRole('radio')).not.toBeInTheDocument();
+  expect(screen.queryByRole('switch', { name: 'Exam date' })).not.toBeInTheDocument();
   fireEvent.click(screen.getByRole('button', { name: 'Import 1 card' }));
   await waitFor(() =>
     expect(mocks.importCards).toHaveBeenCalledWith(
@@ -238,7 +219,7 @@ it('detects a dropped Anki package and previews it without writing', async () =>
     skippedCards: 0,
   });
   open();
-  fireEvent.drop(screen.getByText('Drop a file here').parentElement!, {
+  fireEvent.drop(screen.getByRole('list', { name: 'Import from' }), {
     dataTransfer: { files: [new File(['anki'], 'French.apkg')] },
   });
   expect(await screen.findByText('French.apkg')).toBeInTheDocument();
@@ -263,8 +244,8 @@ it('detects a course file, previews it and opens its course only after confirmat
 
 it('creates a lesson in an existing course with the imported cards', async () => {
   open();
-  await reviewText();
-  fireEvent.change(screen.getByLabelText('Destination'), { target: { value: 'french' } });
+  pasteText();
+  fireEvent.change(screen.getByLabelText('Import into'), { target: { value: 'french' } });
   fireEvent.change(screen.getByLabelText('Lesson title'), { target: { value: 'Verbs' } });
   fireEvent.click(screen.getByRole('button', { name: 'Import 1 card' }));
   await waitFor(() =>
@@ -281,12 +262,11 @@ it('reads a text file before configuring a new course with an exam target', asyn
     target: { files: [new File(['bonjour\thello'], 'French.tsv')] },
   });
   expect(await screen.findByLabelText('Paste your cards')).toHaveValue('bonjour\thello');
-  fireEvent.click(screen.getByRole('button', { name: 'Review cards' }));
-  fireEvent.click(await screen.findByRole('button', { name: 'Choose destination' }));
-  fireEvent.change(await screen.findByLabelText('Course title'), {
+  expect(screen.getByLabelText('Course title')).toHaveValue('French');
+  fireEvent.change(screen.getByLabelText('Course title'), {
     target: { value: 'French exam' },
   });
-  fireEvent.click(screen.getByRole('radio', { name: /Exam date/ }));
+  fireEvent.click(screen.getByRole('switch', { name: 'Exam date' }));
   expect(await screen.findByRole('button', { name: 'Exam date and time' })).toBeInTheDocument();
   fireEvent.click(screen.getByRole('button', { name: 'Import 1 card' }));
   await waitFor(() =>
@@ -305,13 +285,13 @@ it('reads a text file before configuring a new course with an exam target', asyn
   );
 });
 
-it.each(['Lacuna course', 'Anki deck', 'Text or spreadsheet'])(
+it.each(['Course library', 'Lacuna course', 'Text or spreadsheet'])(
   'returns from %s to the import chooser with Back without writing',
   async (source) => {
     open();
     fireEvent.click(screen.getByRole('button', { name: new RegExp(source) }));
     fireEvent.click(await screen.findByRole('button', { name: 'Back to import sources' }));
-    expect(screen.getByText('Drop a file here')).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: 'Choose a file' })).toBeInTheDocument();
     expect(
       screen.queryByRole('button', { name: 'Back to import sources' }),
     ).not.toBeInTheDocument();
@@ -322,18 +302,18 @@ it.each(['Lacuna course', 'Anki deck', 'Text or spreadsheet'])(
   },
 );
 
-it('is keyboard-first: focuses the paste field, Tab reaches the primary action, Ctrl+Enter continues', async () => {
+it('is keyboard-first: focuses the paste field, Tab goes to the title, Ctrl+Enter imports', async () => {
   open();
   fireEvent.click(screen.getByRole('button', { name: /Text or spreadsheet/ }));
   const paste = screen.getByLabelText('Paste your cards');
   await waitFor(() => expect(paste).toHaveFocus());
   fireEvent.change(paste, { target: { value: 'bonjour\thello' } });
-  await waitFor(() => expect(screen.getByRole('button', { name: 'Review cards' })).toBeEnabled());
   fireEvent.keyDown(paste, { key: 'Tab' });
-  expect(screen.getByRole('button', { name: 'Review cards' })).toHaveFocus();
+  const title = screen.getByLabelText('Course title');
+  expect(title).toHaveFocus();
+  fireEvent.change(title, { target: { value: 'French' } });
   fireEvent.keyDown(paste, { key: 'Enter', ctrlKey: true });
-  expect(await screen.findByRole('button', { name: 'Choose destination' })).toBeEnabled();
-  expect(screen.queryByLabelText('Course title')).not.toBeInTheDocument();
+  await waitFor(() => expect(mocks.importCards).toHaveBeenCalledTimes(1));
 });
 
 it('Escape returns to the source list only while nothing has been typed', () => {
@@ -359,25 +339,6 @@ it('keeps pasted text after going back to All sources and returning', async () =
   await waitFor(() => expect(screen.queryByLabelText('Paste your cards')).not.toBeInTheDocument());
   fireEvent.click(screen.getByRole('button', { name: /Text or spreadsheet/ }));
   expect(screen.getByLabelText('Paste your cards')).toHaveValue('bonjour\thello\nmerci\tthanks');
-});
-
-it('keeps All sources in the departing form until its transition finishes', async () => {
-  mocks.multiplier = 1;
-  render(
-    <LazyMotion features={domAnimation}>
-      <MemoryRouter>
-        <ImportPanel />
-      </MemoryRouter>
-    </LazyMotion>,
-  );
-  fireEvent.click(screen.getByRole('button', { name: /Lacuna course/ }));
-  const back = screen.getByRole('button', { name: 'Back to import sources' });
-  fireEvent.click(back);
-  expect(back).toBeInTheDocument();
-  expect(back.closest('[inert]')).not.toBeNull();
-  expect(back.closest('[aria-hidden="true"]')).not.toBeNull();
-  expect(screen.getByRole('button', { name: /Lacuna course/ })).toHaveFocus();
-  await waitFor(() => expect(back).not.toBeInTheDocument());
 });
 
 it('offers class joining in the import sources and focuses the code field', () => {

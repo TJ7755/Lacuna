@@ -1,0 +1,77 @@
+/* A course from someone else, before it is yours: its lessons, then one thing to press. */
+.shared-course {
+  display: flex;
+  min-width: 0;
+  flex: 1;
+  flex-direction: column;
+}
+.shared-course-title {
+  margin-bottom: 6px;
+  font:
+    600 1.3125rem/1.3 'Instrument Sans',
+    sans-serif;
+  letter-spacing: -0.01em;
+  overflow-wrap: anywhere;
+}
+.shared-course-line {
+  max-width: 42em;
+  color: hsl(var(--ink-soft));
+  font-size: 1.0625rem;
+  line-height: 1.5;
+}
+.shared-course-line + .shared-course-line {
+  margin-top: 6px;
+}
+.shared-course > .course-rows {
+  margin-top: 14px;
+}
+/* These rows only show what is inside. */
+.shared-course .course-row:hover {
+  background: none;
+}
+.shared-course .course-row p {
+  color: hsl(var(--ink-soft));
+  font-size: 0.9375rem;
+  line-height: 1.45;
+  white-space: pre-line;
+  overflow-wrap: anywhere;
+}
+.shared-course .course-rows[data-many] .course-row p {
+  grid-column: 1 / -1;
+}
+.shared-course-date {
+  width: 100%;
+  max-width: 28rem;
+  margin-bottom: 8px;
+}
+.shared-course-date > p {
+  margin-top: 8px;
+  color: hsl(var(--ink-soft));
+  font-size: 0.9375rem;
+}
+.shared-course-code {
+  display: block;
+  width: 100%;
+  max-height: 40vh;
+  margin-top: 4px;
+  padding: 6px 0;
+  field-sizing: content;
+  resize: none;
+  outline: 0;
+  background: none;
+  font-family: var(--font-mono);
+  font-size: 1.25rem;
+  line-height: 1.5;
+  overflow-wrap: anywhere;
+}
+.shared-course-code:focus-visible {
+  box-shadow: none;
+}
+.shared-course > .course-head > h1 {
+  width: auto;
+  flex: 1;
+  overflow-wrap: anywhere;
+}
+.shared-course > .course-head > a {
+  margin-right: -16px;
+}

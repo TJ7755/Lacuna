@@ -60,17 +60,14 @@ describe('SharePage alternatives', () => {
     expect(mockBuildCourseFile).toHaveBeenCalledWith(mockCourse.id);
   });
 
-  it('opens one other way at a time, closes it on a second press, and keeps outputs', async () => {
+  it('shows one other way at a time and keeps outputs', async () => {
     given(mockCourse);
     sharePageState.mockCourseCards = [
       { conceptId: 'concept-export-card', front: 'Question', back: 'Answer' } as Card,
     ];
     render(<SharePage />);
     otherWay('Share code');
-    expect(screen.getByRole('button', { name: 'Share code' })).toHaveAttribute(
-      'aria-pressed',
-      'true',
-    );
+    expect(screen.getByRole('radio', { name: 'Share code' })).toBeChecked();
     fireEvent.click(screen.getByRole('button', { name: 'Create share code' }));
     expect(await screen.findByRole('textbox', { name: 'Generated share code' })).toHaveValue(
       'LAC2-test-code',
@@ -87,14 +84,14 @@ describe('SharePage alternatives', () => {
     expect(screen.getByRole('textbox', { name: 'Generated share code' })).toHaveValue(
       'LAC2-test-code',
     );
-    otherWay('Share code');
+    fireEvent.click(screen.getByRole('button', { name: 'Other ways' }));
     expect(screen.queryByRole('textbox', { name: 'Generated share code' })).not.toBeInTheDocument();
   });
 
   it('creates a QR code', async () => {
     given(mockCourse);
     render(<SharePage />);
-    otherWay('QR code');
+    otherWay('Offline QR code');
     fireEvent.click(screen.getByRole('button', { name: 'Create QR code' }));
     expect(await screen.findByTestId('qr-code')).toBeInTheDocument();
     expect(screen.getByRole('textbox', { name: 'QR code text' })).toHaveValue('LAC2-qr-code');
@@ -149,7 +146,7 @@ describe('SharePage alternatives', () => {
       } as Card,
     ];
     render(<SharePage />);
-    otherWay('QR code');
+    otherWay('Offline QR code');
     expect(screen.getByText(/Media in 1 card/)).toBeInTheDocument();
     expect(screen.getByText('Label 1 of 3 — Plant cell')).toBeInTheDocument();
   });

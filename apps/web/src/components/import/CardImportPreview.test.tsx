@@ -1,5 +1,5 @@
 import { StrictMode } from 'react';
-import { fireEvent, render, screen, waitFor } from '@testing-library/react';
+import { render, waitFor } from '@testing-library/react';
 import { afterEach, expect, it, vi } from 'vitest';
 import { CardImportPreview } from './CardImportPreview';
 import type { ParsedCard } from '../../db/import';
@@ -32,7 +32,7 @@ it('renders package images and sound through the real card renderer and releases
   ]);
   const { container, unmount } = render(
     <StrictMode>
-      <CardImportPreview cards={cards} reverse={false} media={media} />
+      <CardImportPreview cards={cards} media={media} />
     </StrictMode>,
   );
   await waitFor(() =>
@@ -41,7 +41,6 @@ it('renders package images and sound through the real card renderer and releases
       expect.stringContaining('blob:preview-'),
     ),
   );
-  fireEvent.click(screen.getByRole('button', { name: 'Show answer' }));
   await waitFor(() =>
     expect(container.querySelector('audio')).toHaveAttribute(
       'src',
@@ -67,12 +66,12 @@ it('releases the previous package when the preview source changes', async () => 
   const first = new Map([['diagram.png', new Uint8Array([1])]]);
   const second = new Map([['diagram.png', new Uint8Array([2])]]);
   const { container, rerender, unmount } = render(
-    <CardImportPreview cards={cards} reverse={false} media={first} />,
+    <CardImportPreview cards={cards} media={first} />,
   );
   await waitFor(() =>
     expect(container.querySelector('img')).toHaveAttribute('src', 'blob:replacement-1'),
   );
-  rerender(<CardImportPreview cards={cards} reverse={false} media={second} />);
+  rerender(<CardImportPreview cards={cards} media={second} />);
   await waitFor(() =>
     expect(container.querySelector('img')).toHaveAttribute('src', 'blob:replacement-2'),
   );

@@ -5,12 +5,12 @@ import {
   resolveCourseShareUrl,
   type LibraryCourse,
 } from '../../library/catalogue';
-import { Input } from '../ui/Field';
 import { AnimatedDisclosure } from '../ui/AnimatedDisclosure';
 import { ChevronRightIcon } from '../ui/icons';
 import { scaledSpring } from '../ui/motion';
 import { speedMultiplier, useMotionSpeed } from '../../state/motionSpeed';
 import { QualificationGuidance } from './QualificationGuidance';
+import './courseLibrary.css';
 
 const count = new Intl.NumberFormat('en-GB');
 const available = libraryCourses.filter((course) => resolveCourseShareUrl(course.shareUrl));
@@ -50,8 +50,8 @@ export function CourseLibraryPicker({
   });
 
   return (
-    <div className="import-library">
-      <Input
+    <div className="import-library" data-short={!showQualificationGuidance || undefined}>
+      <input
         id="import-library-search"
         className="import-library-search"
         autoFocus={autoFocus}
@@ -61,8 +61,7 @@ export function CourseLibraryPicker({
         value={browse.query}
         onChange={(event) => onBrowseChange({ ...browse, query: event.target.value })}
       />
-      {showQualificationGuidance && <QualificationGuidance />}
-      <ul className="import-library-subjects scroll-edge-fade" aria-label="Library subjects">
+      <ul className="import-library-subjects" aria-label="Library subjects">
         {subjects.map((subject) => {
           const courses = shown.filter((course) => course.subject === subject);
           if (courses.length === 0) return null;
@@ -81,7 +80,7 @@ export function CourseLibraryPicker({
                   whileTap={multiplier > 0 ? { scale: 0.99 } : undefined}
                   transition={spring}
                 >
-                  <strong>{subject}</strong>
+                  <span>{subject}</span>
                   <span>
                     {courses.length} {courses.length === 1 ? 'course' : 'courses'}
                   </span>
@@ -103,13 +102,11 @@ export function CourseLibraryPicker({
                         whileTap={multiplier > 0 ? { scale: 0.99 } : undefined}
                         transition={spring}
                       >
-                        <strong>{course.qualification}</strong>
+                        <span>{course.qualification}</span>
                         <span>{courseCodes(course)}</span>
-                        {course.stats && (
-                          <span className="import-library-count">
-                            {count.format(course.stats.cards)} cards
-                          </span>
-                        )}
+                        <span className="import-library-count">
+                          {course.stats && `${count.format(course.stats.cards)} cards`}
+                        </span>
                       </motion.button>
                     </li>
                   ))}
@@ -122,6 +119,7 @@ export function CourseLibraryPicker({
       <p role="status">
         {shown.length === 0 && 'No library course matches. Try a subject or exam board.'}
       </p>
+      {showQualificationGuidance && <QualificationGuidance />}
     </div>
   );
 }

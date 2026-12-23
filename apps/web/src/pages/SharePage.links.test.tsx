@@ -1,14 +1,17 @@
 import './SharePage.testSupport';
 import {
   chooseCourse,
-  expectShareLinkRevision,
+  expectLink,
+  expectNoLink,
   given,
+  linkAddress,
   linked,
   mockCourse,
   mockNotify,
   mockPublishShareLink,
   mockReadShareCredentials,
   mockUnpublishShareLink,
+  otherWay,
   render,
   sharePageState,
 } from './SharePage.testSupport';
@@ -28,18 +31,18 @@ describe('SharePage links', () => {
         <SharePage />
       </StrictMode>,
     );
-    fireEvent.click(screen.getByRole('button', { name: 'Create share link' }));
-    expect(await screen.findByRole('textbox', { name: 'Share link' })).toBeInTheDocument();
+    fireEvent.click(screen.getByRole('button', { name: 'Create link' }));
+    await expectLink('a'.repeat(32));
   });
 
-  it('moves keyboard focus to the link after creating it', async () => {
+  it('moves keyboard focus to copying after creating it', async () => {
     given(mockCourse);
     mockPublishShareLink.mockResolvedValue({ shareId: 'a'.repeat(32), revision: 1 });
     render(<SharePage />);
-    const create = screen.getByRole('button', { name: 'Create share link' });
+    const create = screen.getByRole('button', { name: 'Create link' });
     create.focus();
     fireEvent.click(create);
-    await waitFor(() => expect(screen.getByRole('textbox', { name: 'Share link' })).toHaveFocus());
+    await waitFor(() => expect(screen.getByRole('button', { name: 'Copy link' })).toHaveFocus());
   });
 
   it('opens Gaps for the selected shared course without requiring local credentials', async () => {
@@ -48,16 +51,19 @@ describe('SharePage links', () => {
     given(other, linked(shareId, 1));
     mockReadShareCredentials.mockResolvedValue(null);
     render(<SharePage />);
+    await screen.findByText(/Managed on the publishing device/);
+    otherWay('Gaps');
     const link = screen.getByRole('link', { name: 'Class insights' });
     expect(link).toHaveAttribute('data-href', `https://gaps.getlacuna.app/#course=${shareId}`);
     expect(link).toHaveAttribute('target', '_blank');
     expect(link).toHaveAttribute('rel', 'noopener noreferrer');
-    await screen.findByText(/Managed on the publishing device/);
 
     chooseCourse('Other course');
-    expect(link).toHaveAttribute('data-href', 'https://gaps.getlacuna.app');
-    chooseCourse('Test Course');
-    expect(link).toHaveAttribute('data-href', `https://gaps.getlacuna.app/#course=${shareId}`);
+    otherWay('Gaps');
+    expect(screen.getByRole('link', { name: 'Class insights' })).toHaveAttribute(
+      'data-href',
+      'https://gaps.getlacuna.app',
+    );
   });
 
   it.each([undefined, 'c'.repeat(32)])(
@@ -75,25 +81,28 @@ describe('SharePage links', () => {
           distributedCopy: { lineageId: 'publisher', revision: 7, shareId: linkedId },
         } as Course);
         render(<SharePage />);
+        otherWay('Gaps');
         expect(screen.getByRole('link', { name: 'Class insights' })).toHaveAttribute(
           'data-href',
           `https://gaps.getlacuna.app/#course=${shareId}`,
         );
-        expect(screen.getByRole('link', { name: 'Set up a class in Gaps' })).toHaveAttribute(
-          'data-href',
-          `https://gaps.getlacuna.app/#course=${shareId}`,
-        );
-        expect(screen.getByText(/^Revision 7/)).toBeVisible();
+        // Someone else's course can be passed on, not updated or stopped.
+        expect(screen.getByRole('heading', { name: linkAddress(shareId) })).toBeVisible();
+        expect(screen.getByText('Updates come from the publisher.')).toBeVisible();
+        expect(screen.getByRole('button', { name: 'Copy link' })).toBeEnabled();
+        for (const name of ['Create link', 'Update link', 'Stop sharing', 'Replace link'])
+          expect(screen.queryByRole('button', { name })).not.toBeInTheDocument();
+        expect(mockPublishShareLink).not.toHaveBeenCalled();
       } finally {
         localStorage.removeItem('lacuna.shareImports');
       }
     },
   );
 
-  it.each(['unshared', 'loading', 'empty'])('links to Gaps with %s courses', (state) => {
-    if (state === 'unshared') given(mockCourse);
-    if (state === 'empty') given();
+  it('links to Gaps for a course that is not shared yet', () => {
+    given(mockCourse);
     render(<SharePage />);
+    otherWay('Gaps');
     const link = screen.getByRole('link', { name: 'Class insights' });
     expect(link).toHaveAttribute('data-href', 'https://gaps.getlacuna.app');
     expect(link).toHaveAttribute('target', '_blank');
@@ -109,11 +118,11 @@ describe('SharePage links', () => {
     );
     given(shared, other);
     render(<SharePage />);
-    expect(screen.queryByRole('textbox', { name: 'Share link' })).not.toBeInTheDocument();
+    expectNoLink();
 
     chooseCourse('Other Course');
-    expect(screen.queryByRole('textbox', { name: 'Share link' })).not.toBeInTheDocument();
-    expect(screen.getByRole('button', { name: 'Create share link' })).toBeInTheDocument();
+    expectNoLink();
+    expect(screen.getByRole('button', { name: 'Create link' })).toBeInTheDocument();
     expect(screen.getByRole('button', { name: 'Course to share' })).toHaveFocus();
     await act(async () => resolveCredentials(null));
     expect(screen.queryByRole('button', { name: 'Replace link' })).not.toBeInTheDocument();
@@ -124,7 +133,7 @@ describe('SharePage links', () => {
     given(mockCourse);
     sharePageState.mockSearchParams = new URLSearchParams('highlight=share-link');
     render(<SharePage />);
-    expect(screen.getByRole('button', { name: 'Create share link' })).toHaveClass(
+    expect(screen.getByRole('button', { name: 'Create link' })).toHaveClass(
       'ring-2',
       'ring-accent',
     );
@@ -134,9 +143,7 @@ describe('SharePage links', () => {
   it('does not ring link creation on an ordinary visit', () => {
     given(mockCourse);
     render(<SharePage />);
-    expect(screen.getByRole('button', { name: 'Create share link' })).not.toHaveClass(
-      'ring-accent',
-    );
+    expect(screen.getByRole('button', { name: 'Create link' })).not.toHaveClass('ring-accent');
   });
 
   it.each([false, true])('creates a share link for the course (desktop: %s)', async (desktop) => {
@@ -148,26 +155,18 @@ describe('SharePage links', () => {
     given(mockCourse);
     mockPublishShareLink.mockResolvedValue({ shareId, revision: 1, byteSize: 128 });
     render(<SharePage />);
-    fireEvent.click(screen.getByRole('button', { name: 'Create share link' }));
-    await expectShareLinkRevision(1);
-    expect(await screen.findByRole('textbox', { name: 'Share link' })).toHaveValue(
-      `${desktop ? 'https://getlacuna.app' : window.location.origin}/#/s/${shareId}`,
-    );
+    fireEvent.click(screen.getByRole('button', { name: 'Create link' }));
+    await expectLink(shareId, desktop ? 'https://getlacuna.app' : undefined);
     expect(mockPublishShareLink).toHaveBeenCalledWith(mockCourse.id);
-    expect(screen.getByText(/^Revision 1/)).toBeInTheDocument();
     expect(screen.getByTestId('qr-code')).toBeInTheDocument();
-    expect(mockNotify).toHaveBeenCalledWith('Share link ready.', 'positive');
+    expect(screen.getByRole('button', { name: 'Copy link' })).toBeEnabled();
   });
 
   it('shows a live link for a course that already has one, without publishing', async () => {
     const shareId = 'c'.repeat(32);
     given(linked(shareId, 3));
     render(<SharePage />);
-    await expectShareLinkRevision(3);
-    expect(screen.getByRole('textbox', { name: 'Share link' })).toHaveValue(
-      `${window.location.origin}/#/s/${shareId}`,
-    );
-    expect(screen.getByText('Revision 3', { exact: true })).toBeInTheDocument();
+    await expectLink(shareId);
     expect(screen.getByRole('button', { name: 'Update link' })).toBeInTheDocument();
     expect(mockPublishShareLink).not.toHaveBeenCalled();
     await waitFor(() => expect(mockReadShareCredentials).toHaveBeenCalledWith(shareId));
@@ -179,33 +178,35 @@ describe('SharePage links', () => {
     mockPublishShareLink.mockResolvedValue({ shareId, revision: 2, byteSize: 128 });
     render(<SharePage />);
     fireEvent.click(await screen.findByRole('button', { name: 'Update link' }));
-    await expectShareLinkRevision(2);
-    expect(mockNotify).toHaveBeenCalledWith('Link updated to revision 2.', 'positive');
+    expect(await screen.findByRole('button', { name: 'Sent' })).toBeVisible();
+    await expectLink(shareId);
+    expect(mockPublishShareLink).toHaveBeenCalledWith(mockCourse.id);
   });
 
   it('stops sharing after inline confirmation', async () => {
     given(linked('d'.repeat(32), 2));
     mockUnpublishShareLink.mockResolvedValue(undefined);
     render(<SharePage />);
-    await expectShareLinkRevision(2);
+    await expectLink('d'.repeat(32));
     fireEvent.click(screen.getByRole('button', { name: 'Stop sharing' }));
-    fireEvent.click(await screen.findByRole('button', { name: 'Stop sharing' }));
+    expect(screen.getByRole('heading', { name: 'Stop sharing Test Course?' })).toBeVisible();
+    fireEvent.click(screen.getByRole('button', { name: 'Keep link' }));
+    await expectLink('d'.repeat(32));
+    expect(mockUnpublishShareLink).not.toHaveBeenCalled();
+    fireEvent.click(screen.getByRole('button', { name: 'Stop sharing' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Stop sharing' }));
     await waitFor(() => expect(mockUnpublishShareLink).toHaveBeenCalledWith(mockCourse.id));
-    expect(await screen.findByRole('button', { name: 'Create share link' })).toBeInTheDocument();
-    expect(screen.queryByRole('textbox', { name: 'Share link' })).not.toBeInTheDocument();
-    expect(mockNotify).toHaveBeenCalledWith(
-      'Share link removed. Students keep their copies but will not receive updates.',
-      'positive',
-    );
+    expect(await screen.findByRole('button', { name: 'Create link' })).toBeInTheDocument();
+    expectNoLink();
   });
 
   it('notifies when share link creation fails', async () => {
     given(mockCourse);
     mockPublishShareLink.mockRejectedValue(new Error('Too large.'));
     render(<SharePage />);
-    fireEvent.click(screen.getByRole('button', { name: 'Create share link' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Create link' }));
     await waitFor(() => expect(mockNotify).toHaveBeenCalledWith('Too large.', 'negative'));
-    expect(screen.queryByRole('textbox', { name: 'Share link' })).not.toBeInTheDocument();
+    expectNoLink();
   });
 
   it('allows forwarding an other-device link and keeps replacement under management', async () => {
@@ -215,20 +216,14 @@ describe('SharePage links', () => {
     mockPublishShareLink.mockResolvedValue({ shareId: replacementId, revision: 2, byteSize: 128 });
     render(<SharePage />);
     await screen.findByText(/Managed on the publishing device/);
-    expect(screen.getByRole('textbox', { name: 'Share link' })).toHaveValue(
-      `${window.location.origin}/#/s/${'e'.repeat(32)}`,
-    );
+    await expectLink('e'.repeat(32));
     expect(mockPublishShareLink).not.toHaveBeenCalled();
-    fireEvent.click(screen.getByText('Link management'));
     fireEvent.click(screen.getByRole('button', { name: 'Replace link' }));
-    fireEvent.click(await screen.findByRole('button', { name: 'Yes, replace it' }));
+    fireEvent.click(await screen.findByRole('button', { name: 'Replace link' }));
     await waitFor(() =>
       expect(mockPublishShareLink).toHaveBeenCalledWith(mockCourse.id, { replaceLink: true }),
     );
-    await expectShareLinkRevision(2);
-    expect(await screen.findByRole('textbox', { name: 'Share link' })).toHaveValue(
-      `${window.location.origin}/#/s/${replacementId}`,
-    );
+    await expectLink(replacementId);
   });
 
   it('keeps the link available for forwarding when ownership verification fails', async () => {
@@ -237,12 +232,9 @@ describe('SharePage links', () => {
       new ShareLinkNeedsReplacementError('This link was created on another device.'),
     );
     render(<SharePage />);
-    await expectShareLinkRevision(2);
-    fireEvent.click(screen.getByRole('button', { name: 'Update link' }));
+    fireEvent.click(await screen.findByRole('button', { name: 'Update link' }));
     await screen.findByText(/Managed on the publishing device/);
-    expect(screen.getByRole('textbox', { name: 'Share link' })).toHaveValue(
-      `${window.location.origin}/#/s/${'b'.repeat(32)}`,
-    );
+    await expectLink('b'.repeat(32));
     expect(screen.queryByRole('button', { name: 'Update link' })).not.toBeInTheDocument();
     expect(mockNotify).toHaveBeenCalledWith('This link was created on another device.', 'negative');
   });
@@ -254,18 +246,40 @@ describe('SharePage links', () => {
     let resolvePublish!: (value: { shareId: string; revision: number; byteSize: number }) => void;
     mockPublishShareLink.mockReturnValueOnce(new Promise((resolve) => (resolvePublish = resolve)));
     render(<SharePage />);
-    fireEvent.click(screen.getByRole('button', { name: 'Create share link' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Create link' }));
     chooseCourse('Course B');
     await act(async () => resolvePublish({ shareId: 'a'.repeat(32), revision: 1, byteSize: 128 }));
     expect(mockPublishShareLink).toHaveBeenCalledWith(courseA.id);
-    expect(screen.queryByRole('textbox', { name: 'Share link' })).not.toBeInTheDocument();
+    expectNoLink();
   });
 
   it('makes sending a newer revision the primary action when the link is behind', async () => {
     given(linked('c'.repeat(32), 5, { shareRevision: 3 }));
     render(<SharePage />);
-    await expectShareLinkRevision(3);
-    expect(screen.getByText(/^Revision 3/)).toBeInTheDocument();
-    expect(screen.getByRole('button', { name: 'Send revision 5' })).toBeInTheDocument();
+    expect(await screen.findByRole('button', { name: 'Send changes' })).toBeEnabled();
+    expect(screen.getByRole('button', { name: 'Copy link' })).toBeEnabled();
+  });
+  it('waits for credentials before saying who manages the link', async () => {
+    let finish!: (value: null) => void;
+    mockReadShareCredentials.mockReturnValueOnce(new Promise((resolve) => (finish = resolve)));
+    given(linked('b'.repeat(32), 1));
+    render(<SharePage />);
+    expect(screen.getByRole('region', { name: 'Share link' })).toHaveAttribute('aria-busy', 'true');
+    expectNoLink();
+    expect(screen.queryByRole('button', { name: 'Update link' })).not.toBeInTheDocument();
+    await act(async () => finish(null));
+    await expectLink('b'.repeat(32));
+    expect(screen.getByRole('button', { name: 'Replace link' })).toBeEnabled();
+    expect(mockPublishShareLink).not.toHaveBeenCalled();
+  });
+
+  it('offers the Gaps connection only while this device manages a live link', async () => {
+    given(linked('b'.repeat(32), 1), { ...mockCourse, id: 'other', name: 'Other course' });
+    render(<SharePage />);
+    await expectLink('b'.repeat(32));
+    otherWay('Gaps');
+    expect(await screen.findByRole('button', { name: 'Connect to Gaps' })).toBeEnabled();
+    chooseCourse('Other course');
+    expect(screen.queryByRole('button', { name: 'Connect to Gaps' })).not.toBeInTheDocument();
   });
 });

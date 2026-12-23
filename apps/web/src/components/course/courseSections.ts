@@ -70,6 +70,8 @@ export function drawsOwnColumn(pathname: string): boolean {
   return (
     pathname === '/analytics' ||
     pathname === '/settings' ||
+    pathname === '/share' ||
+    pathname.startsWith('/s/') ||
     isEditorRoute(pathname) ||
     headedCourseId(pathname) !== null
   );

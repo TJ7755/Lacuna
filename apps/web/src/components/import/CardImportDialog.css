@@ -1,5 +1,179 @@
-@import './CardImportDialog.shell.css';
-@import './CardImportDialog.input.css';
-@import './CardImportDialog.preview.css';
-@import './CardImportDialog.layout.css';
-@import './CardImportDialog.panel.css';
+/* Bringing cards in: paste or open them, and each becomes a bar and a row as you watch. */
+.card-import {
+  display: flex;
+  min-width: 0;
+  flex: 1;
+  flex-direction: column;
+}
+.card-import-dialog {
+  --foot: var(--surface);
+  max-width: 47.5rem;
+  height: min(46rem, 100%);
+}
+.card-import-dialog > .card-import {
+  min-height: 0;
+  padding: 0 24px;
+  overflow: hidden auto;
+}
+.card-import-strip {
+  display: block;
+  flex: none;
+  height: 50px;
+  margin-bottom: 14px;
+}
+.card-import-strip > .card-strip {
+  height: 100%;
+}
+.card-import-name {
+  flex: none;
+  width: 100%;
+  margin-bottom: 12px;
+  padding: 6px 0;
+  background: none;
+  outline: 0;
+  font:
+    600 1.3125rem/1.3 'Instrument Sans',
+    sans-serif;
+  letter-spacing: -0.01em;
+}
+.card-import-name::placeholder,
+.card-import-paste::placeholder {
+  color: hsl(var(--ink-faint));
+  opacity: 1;
+}
+.card-import-paste {
+  flex: none;
+  width: 100%;
+  min-height: 96px;
+  max-height: 32vh;
+  padding: 18px 20px;
+  border-radius: 26px;
+  background: hsl(var(--ink) / 0.06);
+  outline: 0;
+  field-sizing: content;
+  resize: none;
+  font-size: 1.0625rem;
+  line-height: 1.6;
+  tab-size: 6;
+}
+.card-import-paste[data-empty] {
+  min-height: min(320px, 46vh);
+  font-size: 1.1875rem;
+}
+.card-import-name:focus-visible,
+.card-import-paste:focus-visible {
+  box-shadow: none;
+}
+.card-import[data-dragging] :is(.card-import-paste, .card-import-file) {
+  background: hsl(var(--accent) / 0.22);
+}
+.card-import-file {
+  display: flex;
+  flex: none;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 2px 14px;
+  min-height: 64px;
+  padding: 8px 12px 8px 20px;
+  border-radius: 26px;
+  background: hsl(var(--ink) / 0.06);
+}
+.card-import-file > strong {
+  min-width: 0;
+  font-weight: 550;
+  overflow-wrap: anywhere;
+}
+.card-import-file > span {
+  color: hsl(var(--ink-soft));
+}
+.card-import-file > button {
+  margin-left: auto;
+}
+.card-import-options {
+  display: flex;
+  flex: none;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 2px 22px;
+  min-height: 56px;
+  padding-block: 6px;
+}
+.card-import-options > p {
+  margin-left: auto;
+  color: hsl(var(--ink-soft));
+  font-size: 0.9375rem;
+}
+.card-import-format {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+}
+.card-import-format .lacuna-select {
+  border-color: transparent;
+  background-color: transparent;
+}
+.card-import-rows > li {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+  gap: 28px;
+  padding: 9px 0;
+  font-size: 1.0625rem;
+  line-height: 1.45;
+}
+.card-import-rows > li > * {
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+.card-import-rows > li > :first-child {
+  font-weight: 550;
+}
+.card-import-rows > li > :last-child {
+  color: hsl(var(--ink-soft));
+}
+.card-import-rows img {
+  max-height: 160px;
+}
+.card-import-rest {
+  padding-block: 9px;
+  color: hsl(var(--ink-soft));
+}
+.import-destination {
+  flex: none;
+  margin-bottom: 14px;
+}
+.import-destination > .sheet-settings {
+  padding-block: 6px;
+}
+.import-destination input[data-import-destination-title] {
+  flex: 1;
+  max-width: none;
+  min-height: 44px;
+  background: none;
+  outline: 0;
+  text-align: right;
+}
+.import-destination input[data-import-destination-title]:focus-visible {
+  box-shadow: none;
+}
+.import-destination input::placeholder {
+  color: hsl(var(--ink-faint));
+  opacity: 1;
+}
+.import-destination .lacuna-select {
+  border-color: transparent;
+}
+.import-destination-date {
+  padding-bottom: 10px;
+  width: min(100%, 22rem);
+}
+@media (max-width: 639px) {
+  .card-import-dialog > .card-import {
+    padding-inline: 18px;
+  }
+  .card-import-options > p {
+    margin-left: 0;
+  }
+  .card-import-rows > li {
+    gap: 18px;
+  }
+}
