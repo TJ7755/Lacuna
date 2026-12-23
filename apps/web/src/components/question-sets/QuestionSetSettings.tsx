@@ -1,5 +1,6 @@
 import { useLiveQuery } from 'dexie-react-hooks';
 import { db } from '../../db/schema';
+import { TickRow } from '../course/TickRow';
 import type { QuestionSet } from '@lacuna/core/questions/questionSets';
 
 export function QuestionSetSettings({
@@ -30,31 +31,29 @@ export function QuestionSetSettings({
         <fieldset className="qs-field">
           <legend>Lessons</legend>
           {data?.lessons.map((l) => (
-            <label className="qs-check" key={l.id}>
-              <input
-                type="checkbox"
-                checked={content.lessonIds.includes(l.id)}
-                onChange={() => toggle('lessonIds', l.id)}
-              />
+            <TickRow
+              key={l.id}
+              checked={content.lessonIds.includes(l.id)}
+              onChange={() => toggle('lessonIds', l.id)}
+            >
               {l.name}
-            </label>
+            </TickRow>
           ))}
           {data?.lessons.length === 0 && <p className="qs-muted">No lessons in this course.</p>}
         </fieldset>
         <fieldset className="qs-field">
           <legend>Exams</legend>
           {data?.exams.map((e) => (
-            <label className="qs-check" key={e.id}>
-              <input
-                type="checkbox"
-                checked={content.assessmentIds.includes(e.id)}
-                onChange={() => toggle('assessmentIds', e.id)}
-              />
+            <TickRow
+              key={e.id}
+              checked={content.assessmentIds.includes(e.id)}
+              onChange={() => toggle('assessmentIds', e.id)}
+            >
               {e.name}
               {e.examDate
                 ? ` (${new Intl.DateTimeFormat('en-GB', { day: 'numeric', month: 'short', year: 'numeric' }).format(e.examDate)})`
                 : ''}
-            </label>
+            </TickRow>
           ))}
           {data?.exams.length === 0 && <p className="qs-muted">No exams in this course.</p>}
         </fieldset>

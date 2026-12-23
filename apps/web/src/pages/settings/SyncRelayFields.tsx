@@ -1,5 +1,4 @@
 import { AnimatedDisclosure } from '../../components/ui/AnimatedDisclosure';
-import { Button } from '../../components/ui/Button';
 import { DEFAULT_RELAY_URL } from '../../sync/pairingConfig';
 import { SyncField } from './SyncField';
 import type { SyncFeedback } from './syncFeedback';
@@ -28,16 +27,16 @@ export function SyncRelayFields({
   const isDefault = relayUrl.trim() === '' || relayUrl.trim() === DEFAULT_RELAY_URL;
   return (
     <div>
-      <Button
+      <button
         type="button"
-        variant="ghost"
-        size="sm"
+        data-press
+        className="setting-more"
         aria-expanded={open}
         aria-controls="sync-private-relay"
         onClick={onToggle}
       >
-        {open ? 'Hide advanced' : 'Advanced: use a private relay'}
-      </Button>
+        {open ? 'Hide private relay' : 'Use a private relay'}
+      </button>
       <AnimatedDisclosure open={open} innerClassName="space-y-4 pt-3">
         <div id="sync-private-relay" className="space-y-4">
           <SyncField
@@ -62,7 +61,7 @@ export function SyncRelayFields({
                 }
                 error={feedback?.field === 'sync-mint-secret' ? feedback.message : undefined}
               />
-              <p className="text-xs text-ink-faint">
+              <p className="text-sm text-ink-soft">
                 Ask your relay administrator. Lacuna does not store this secret.
               </p>
             </>

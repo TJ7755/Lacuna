@@ -78,7 +78,7 @@ export function StagedItemEditor({ candidate, onApply, onCancel }: StagedItemEdi
   }
 
   return (
-    <div className="mt-4 space-y-5 border-t border-line pt-5">
+    <div className="mt-4 space-y-5">
       <div className="grid gap-4 md:grid-cols-[minmax(0,1fr)_15rem]">
         <label className={`${fieldLabelClassName} flex flex-col gap-2`}>
           Question
@@ -152,7 +152,7 @@ export function StagedItemEditor({ candidate, onApply, onCancel }: StagedItemEdi
         </StepSwap>
       </MeasuredHeight>
 
-      <div className="flex justify-end gap-2 border-t border-line pt-4">
+      <div className="flex justify-end gap-2">
         <Button size="sm" variant="ghost" onClick={onCancel}>
           Cancel
         </Button>
@@ -204,7 +204,7 @@ function FixtureEditor({
       </div>
 
       {fixtures.length === 0 ? (
-        <p className="mt-4 rounded-xl border border-dashed border-line-strong px-4 py-6 text-center text-sm text-ink-faint">
+        <p className="mt-4 rounded-xl bg-ink/[0.035] px-4 py-6 text-center text-sm text-ink-faint">
           Add at least one sample answer and the marks it should receive.
         </p>
       ) : (

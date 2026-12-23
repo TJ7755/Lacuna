@@ -1,12 +1,9 @@
-import './studyTarget.css';
 import { fieldLabelClassName, inputFrameClassName } from '../ui/Field';
 import { lazy, Suspense, useLayoutEffect, useRef, type ComponentProps } from 'react';
-import type { CourseSchedulingMode } from '@lacuna/core/db/types';
 
-import { cn } from '../ui/cn';
 import { getComponentsInZone } from '../../utils/datetime';
 import { MONTHS, pad } from '../ui/dateTimeCalendar';
-import { CalendarIcon, CheckIcon, InfinityIcon } from '../ui/icons';
+import { CalendarIcon } from '../ui/icons';
 
 // The default steady target needs no calendar UI.
 const DateTimePicker = lazy(() =>
@@ -91,73 +88,5 @@ export function DeferredDateField(props: PickerProps) {
     <Suspense fallback={<PendingDateField {...props} focus={focus} open={open} />}>
       <ReadyDateField {...props} focus={focus} open={open} />
     </Suspense>
-  );
-}
-
-const TARGETS = [
-  { value: 'exam', label: 'Exam date', detail: 'Work towards a deadline', Icon: CalendarIcon },
-  {
-    value: 'steady',
-    label: 'Steady retention',
-    detail: 'Keep it fresh long term',
-    Icon: InfinityIcon,
-  },
-] as const;
-
-/** The two study targets as selectable tiles; for a course's final assessment. */
-export function StudyTargetTiles({
-  name,
-  value,
-  onChange,
-  disabled,
-}: {
-  name: string;
-  value: CourseSchedulingMode | null | undefined;
-  onChange: (mode: CourseSchedulingMode) => void;
-  disabled?: boolean;
-}) {
-  return (
-    <div className="study-target-tiles grid gap-2">
-      {TARGETS.map((target) => {
-        const { value: mode, label, detail, Icon } = target;
-        const selected = value === mode;
-        return (
-          <label
-            key={mode}
-            className={cn(
-              'relative flex cursor-pointer flex-col gap-2 rounded-2xl px-4 py-3.5 transition-[background-color,box-shadow] duration-150',
-              'has-[:focus-visible]:ring-2 has-[:focus-visible]:ring-accent-ink',
-              selected
-                ? 'bg-accent-soft shadow-[inset_0_0_0_2px_hsl(var(--ink))]'
-                : 'bg-ink/[0.04] hover:bg-ink/[0.07]',
-            )}
-          >
-            <input
-              type="radio"
-              name={name}
-              value={mode}
-              checked={selected}
-              onChange={() => onChange(mode)}
-              disabled={disabled}
-              className="sr-only"
-            />
-            <span className="flex items-center justify-between">
-              <Icon width={18} height={18} className={selected ? 'text-ink' : 'text-ink-soft'} />
-              <span
-                aria-hidden
-                className={cn(
-                  'grid h-5 w-5 place-items-center rounded-full bg-ink text-paper transition-transform duration-150',
-                  selected ? 'scale-100' : 'scale-0',
-                )}
-              >
-                <CheckIcon width={12} height={12} />
-              </span>
-            </span>
-            <span className="text-sm font-semibold text-ink">{label}</span>
-            <span className="-mt-1.5 text-xs text-ink-soft">{detail}</span>
-          </label>
-        );
-      })}
-    </div>
   );
 }

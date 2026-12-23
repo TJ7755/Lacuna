@@ -13,6 +13,7 @@ export type PublicPage = 'library' | 'download' | 'privacy' | 'terms';
 export function PublicFrame({
   page,
   standalone = false,
+  home = '',
   tools,
   skip,
   className,
@@ -21,6 +22,8 @@ export function PublicFrame({
 }: {
   page?: PublicPage;
   standalone?: boolean;
+  /** The app's address, for pages on the same site that are not part of it. */
+  home?: string;
   tools?: ReactNode;
   /** A link past the opening, first in the tab order. */
   skip?: ReactNode;
@@ -29,7 +32,7 @@ export function PublicFrame({
   children: ReactNode;
 }) {
   const desktop = typeof window !== 'undefined' && !!window.electronAPI?.isElectron;
-  const app = standalone ? `${HOSTED_SERVICE_ORIGIN}/` : '';
+  const app = standalone ? `${HOSTED_SERVICE_ORIGIN}/` : home;
   const site = standalone || desktop ? HOSTED_SERVICE_ORIGIN : '';
   const current = (name: PublicPage) => (page === name ? 'page' : undefined);
   const brand = (

@@ -7,6 +7,7 @@ import { createConcept } from '../../questions/repository.concepts';
 import type { QuestionAnswer } from '@lacuna/core/questions/questionSets';
 import { MarkdownView } from '../markdown/MarkdownView';
 import { Button } from '../ui/Button';
+import { TickRow } from '../course/TickRow';
 
 export function QuestionSetLinksEditor({
   courseId,
@@ -76,14 +77,9 @@ export function QuestionSetLinksEditor({
       {error && <p role="alert">{error}</p>}
       {matches.map((c) => (
         <div className="qs-concept" key={c.id}>
-          <label className="qs-check">
-            <input
-              type="checkbox"
-              checked={selected.includes(c.id)}
-              onChange={() => toggle(c.id)}
-            />
+          <TickRow checked={selected.includes(c.id)} onChange={() => toggle(c.id)}>
             {c.name}
-          </label>
+          </TickRow>
           <QuestionSetPanel title="Related cards" className="qs-card-preview">
             {data?.cards
               .filter((card) => card.conceptId === c.id)

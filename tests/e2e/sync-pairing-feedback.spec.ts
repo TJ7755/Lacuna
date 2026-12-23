@@ -30,18 +30,18 @@ for (const theme of ['light', 'dark']) {
     await expect(page.getByRole('alert')).toHaveText('The recovery passphrases do not match.');
     await confirmation.fill(SYNC_PASSPHRASE);
     await expect(page.getByRole('alert')).toHaveCount(0);
-    await page.getByRole('button', { name: 'Advanced: use a private relay' }).click();
+    await page.getByRole('button', { name: 'Use a private relay' }).click();
     await page.getByLabel('Relay URL', { exact: true }).fill(relay.relayBase);
     await page
       .getByLabel('Relay mint secret (private relays only)', { exact: true })
       .fill('test-mint-secret');
-    await page.getByRole('button', { name: 'Hide advanced' }).click();
-    await page.getByRole('button', { name: 'Advanced: use a private relay' }).click();
+    await page.getByRole('button', { name: 'Hide private relay' }).click();
+    await page.getByRole('button', { name: 'Use a private relay' }).click();
     await expect(page.getByLabel('Relay URL', { exact: true })).toHaveValue(relay.relayBase);
     await expect(
       page.getByLabel('Relay mint secret (private relays only)', { exact: true }),
     ).toHaveValue('test-mint-secret');
-    await page.getByRole('button', { name: 'Hide advanced' }).click();
+    await page.getByRole('button', { name: 'Hide private relay' }).click();
     // Keep credential-bearing advanced fields out of the visual evidence.
     await expect(page.getByLabel('Relay URL', { exact: true })).toBeHidden();
     await testInfo.attach('pairing-form', {

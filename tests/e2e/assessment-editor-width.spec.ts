@@ -9,14 +9,16 @@ test('assessment card exclusions fit the settings editor', async ({ page }) => {
   await expect(page).toHaveURL(/#\/course\/[^/]+$/);
   await page.goto(`${page.url()}/settings`);
   await page.getByRole('button', { name: 'Edit Final exam', exact: true }).click();
-  const search = page.getByPlaceholder('Search covered cards…');
+  await page.getByRole('button', { name: 'Leave cards out', exact: true }).click();
+  const search = page.getByRole('searchbox', { name: 'Search covered cards' });
   await expect(search).toBeVisible();
-  const fieldset = search.locator('..');
-  const editor = fieldset.locator('..');
+  const fieldset = page.getByRole('region', { name: 'Cards in this exam' });
+  const editor = page.locator('#course-settings-goal');
   await expect
     .poll(async () => {
       const [field, parent] = await Promise.all([fieldset.boundingBox(), editor.boundingBox()]);
-      return field!.x + field!.width <= parent!.x + parent!.width + 1;
+      // A row's hover colour reaches 12px past the words on each side.
+      return field!.x + field!.width <= parent!.x + parent!.width + 13;
     })
     .toBe(true);
   await search.scrollIntoViewIfNeeded();

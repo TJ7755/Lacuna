@@ -4,7 +4,42 @@ import { createPortal } from 'react-dom';
 import { speedMultiplier, useMotionSpeed } from '../../state/motionSpeed';
 import { expandingActionSpring } from '../ui/motion';
 import { FlowExpansionSurface } from '../ui/FlowExpansionSurface';
-import { StudyActionIcon } from './StudyActionIcon';
+import { StudyCloseIcon } from './StudyCloseIcon';
+
+/** The panel's own top row. It grows this far past the trigger on every side but its open one. */
+const HEADER = 48;
+const OUTSET = 8;
+
+/** Where the trigger draws its label and chevron, so the panel can take over from them exactly. */
+function faceOf(anchor: HTMLElement) {
+  const from = anchor.getBoundingClientRect();
+  const text = document.createTreeWalker(anchor, NodeFilter.SHOW_TEXT).nextNode();
+  const range = document.createRange();
+  range.selectNodeContents(text ?? anchor);
+  const label = range.getBoundingClientRect();
+  const chevron = anchor.querySelector('svg')?.getBoundingClientRect();
+  const drawn = Boolean(chevron?.width);
+  const style = getComputedStyle(text?.parentElement ?? anchor);
+  return {
+    text: anchor.textContent,
+    // A tab's background is the pill behind it, not its own.
+    fill: getComputedStyle(
+      anchor.parentElement?.querySelector('[data-course-tab-indicator]') ?? anchor,
+    ).backgroundColor,
+    font: {
+      fontSize: style.fontSize,
+      fontWeight: style.fontWeight,
+      letterSpacing: style.letterSpacing,
+      lineHeight: `${label.height}px`,
+    },
+    label: { left: label.left - from.left, top: label.top - from.top },
+    drawn,
+    chevron:
+      chevron && drawn
+        ? { left: chevron.left - from.left, top: chevron.top - from.top, size: chevron.width }
+        : { left: label.right - from.left + 4, top: from.height / 2 - 6, size: 12 },
+  };
+}
 
 /** The Study surface grows from its trigger without obscuring the surrounding course. */
 export function StudyExpansion({
@@ -29,8 +64,8 @@ export function StudyExpansion({
   const [edge] = useState(() =>
     origin.left < window.innerWidth - origin.right ? 'left-0' : 'right-0',
   );
-  const [label] = useState(() => anchor.textContent);
-  const [triggerFontSize] = useState(() => getComputedStyle(anchor).fontSize);
+  const [face] = useState(() => faceOf(anchor));
+  const rise = Math.max(0, (HEADER - origin.height) / 2);
   const [headerInk, setHeaderInk] = useState(originColours.color);
   const [bounds, setBounds] = useState(() => ({
     left: origin.left,
@@ -52,16 +87,22 @@ export function StudyExpansion({
       const rect = anchor.getBoundingClientRect();
       setOrigin(rect);
       const panelWidth = Math.min(448, window.innerWidth - 32);
-      const height = Math.min(element.scrollHeight + 44, window.innerHeight - 32);
+      const height = Math.min(element.scrollHeight + HEADER, window.innerHeight - 32);
       setBounds({
         left: Math.max(
           16,
           Math.min(
-            edge === 'left-0' ? rect.left : rect.right - panelWidth,
+            edge === 'left-0' ? rect.left - OUTSET : rect.right + OUTSET - panelWidth,
             window.innerWidth - panelWidth - 16,
           ),
         ),
-        top: Math.max(16, Math.min(rect.top, window.innerHeight - height - 16)),
+        top: Math.max(
+          16,
+          Math.min(
+            rect.top - Math.max(0, (HEADER - rect.height) / 2),
+            window.innerHeight - height - 16,
+          ),
+        ),
         width: panelWidth,
         height,
       });
@@ -156,10 +197,15 @@ export function StudyExpansion({
         borderRadius: origin.height / 2,
       }}
       transition={expandingActionSpring(multiplier)}
-      style={{ zIndex: present ? 50 : 20 }}
+      // The outline is painted, so a border would only push the label off its place.
+      style={{ zIndex: present ? 50 : 20, borderWidth: 0 }}
       className="flow-expansion fixed z-50 overflow-hidden bg-surface-raised text-ink card-surface"
     >
-      <FlowExpansionSurface triggerWidth={origin.width} triggerHeight={origin.height} />
+      <FlowExpansionSurface
+        triggerWidth={origin.width}
+        triggerHeight={origin.height}
+        restFill={face.fill}
+      />
       <motion.button
         type="button"
         aria-label="Close other ways to study"
@@ -169,37 +215,45 @@ export function StudyExpansion({
         }}
         data-press="none"
         data-flow-feedback
-        initial={multiplier > 0 ? originColours : false}
+        // The surface grows outwards while its label holds still on the page.
+        initial={multiplier > 0 ? { ...originColours, x: 0, y: 0 } : false}
         animate={{
+          x: edge === 'left-0' ? OUTSET : -OUTSET,
+          y: rise,
           backgroundColor: 'rgba(0, 0, 0, 0)',
           color: headerInk,
         }}
-        exit={originColours}
+        exit={{ ...originColours, x: 0, y: 0 }}
         transition={{
           ...expandingActionSpring(multiplier),
           backgroundColor: { duration: 0.18 * multiplier, ease: 'linear' },
           color: { duration: 0.18 * multiplier, ease: 'linear' },
         }}
-        className={`${edge} absolute top-0 z-10 flex select-none min-h-11 items-center justify-center gap-2 px-3 text-sm font-semibold focus-visible:outline-offset-[-3px]`}
+        className={`${edge} absolute top-0 z-10 select-none whitespace-nowrap before:absolute before:-inset-1 before:content-['']`}
         style={{
-          minWidth: origin.width,
+          width: origin.width,
           height: origin.height,
           borderRadius: origin.height / 2,
-          fontSize: triggerFontSize,
+          ...face.font,
         }}
       >
-        <span className="inline-flex items-center gap-2">
-          <span>{label}</span>
-          <StudyActionIcon open={present} multiplier={multiplier} />
+        <span className="absolute" style={face.label}>
+          {face.text}
         </span>
+        <StudyCloseIcon
+          open={present}
+          multiplier={multiplier}
+          box={face.chevron}
+          drawn={face.drawn}
+        />
       </motion.button>
       {/* Keep the final-width body still while the shell reveals it. */}
       <div
         data-flow-expansion-content
-        className={`${edge} absolute top-0 pt-11 text-ink`}
+        className={`${edge} absolute top-0 pt-12 text-ink`}
         style={{ width }}
       >
-        <div className="max-h-[calc(100dvh-76px)] overflow-y-auto">
+        <div className="max-h-[calc(100dvh-80px)] overflow-y-auto">
           <motion.div
             ref={content}
             className="p-3 pt-2"

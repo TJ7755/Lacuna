@@ -1,4 +1,5 @@
 import { resolveCourseShareUrl, type LibraryCourse } from './catalogue';
+import { reportUrl } from './reportUrl';
 
 const count = new Intl.NumberFormat('en-GB');
 const dateFormat = new Intl.DateTimeFormat('en-GB', {
@@ -7,19 +8,6 @@ const dateFormat = new Intl.DateTimeFormat('en-GB', {
   year: 'numeric',
   timeZone: 'UTC',
 });
-
-/** A GitHub report that names the course, with a line for the card, note or question. */
-function reportUrl({ id, revision }: LibraryCourse) {
-  const query = new URLSearchParams({
-    title: `Course mistake: ${id}`,
-    body: [
-      `Course: ${id}`,
-      ...(revision === undefined ? [] : [`Revision: ${revision}`]),
-      'Card, note or question: ',
-    ].join('\n'),
-  });
-  return `https://github.com/TJ7755/Lacuna/issues/new?${query}`;
-}
 
 /** What is inside an open book, beside its cover. */
 export function BookDetails({ course }: { course: LibraryCourse }) {

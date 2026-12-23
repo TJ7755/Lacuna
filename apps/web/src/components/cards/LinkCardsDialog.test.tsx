@@ -98,8 +98,8 @@ describe('LinkCardsDialog', () => {
       />,
     );
 
-    expect(screen.getByText('From Cells')).toBeInTheDocument();
-    fireEvent.change(screen.getByPlaceholderText('Search cards…'), {
+    expect(screen.getByText('Cells')).toBeInTheDocument();
+    fireEvent.change(screen.getByRole('searchbox'), {
       target: { value: 'respiration' },
     });
     expect(screen.getByText('Mitochondria')).toBeInTheDocument();
@@ -187,7 +187,7 @@ describe('LinkCardsDialog', () => {
     const opener = screen.getByRole('button', { name: 'Open picker' });
     opener.focus();
     fireEvent.click(opener);
-    await waitFor(() => expect(screen.getByPlaceholderText('Search cards…')).toHaveFocus());
+    await waitFor(() => expect(screen.getByRole('searchbox')).toHaveFocus());
     fireEvent.click(screen.getByRole('button', { name: 'Close card picker' }));
     await waitFor(() => expect(opener).toHaveFocus());
   });

@@ -5,7 +5,8 @@ import { linkCardsToLesson } from '../../db/lessonRepository';
 import { Button } from '../ui/Button';
 import { useToast } from '../ui/Toast';
 import { CheckIcon, SearchIcon } from '../ui/icons';
-import { cn } from '../ui/cn';
+import '../course/courseRows.css';
+import '../course/tickRow.css';
 import type { Card, Lesson } from '@lacuna/core/db/types';
 import { DialogHeader, DialogPanel } from '../ui/DialogPanel';
 
@@ -90,33 +91,28 @@ export function LinkCardsDialog({
     >
       <DialogHeader title="Link existing cards" onClose={onCancel} closeLabel="Close card picker" />
 
-      <div className="flex min-h-0 flex-1 flex-col px-6 py-5">
-        <label className="relative mb-4 block">
-          <span className="sr-only">Search cards</span>
-          <SearchIcon
-            width={16}
-            height={16}
-            className="pointer-events-none absolute left-3.5 top-1/2 -translate-y-1/2 text-ink-faint"
-          />
+      <div className="flex min-h-0 flex-1 flex-col px-6 py-2">
+        <label className="course-find mb-2 flex-none!">
+          <SearchIcon width={18} height={18} />
           <input
             data-link-card-search
             type="search"
+            aria-label="Search cards"
             value={query}
             onChange={(event) => setQuery(event.target.value)}
-            placeholder="Search cards…"
-            className="min-h-11 w-full rounded-full border-[1.5px] border-line bg-surface py-2.5 pl-10 pr-4 text-ink outline-none focus:border-accent"
+            placeholder="Search cards"
           />
         </label>
 
-        <div className="min-h-0 flex-1 overflow-y-auto rounded-3xl border border-line">
+        <div className="-mx-3 min-h-0 flex-1 overflow-y-auto">
           {filteredCards.length === 0 ? (
-            <p className="px-5 py-10 text-center text-sm text-ink-soft">
+            <p className="px-3 py-3 text-ink-soft">
               {cards.length === 0
                 ? 'This lesson already includes every card.'
                 : 'No matching cards'}
             </p>
           ) : (
-            <div className="divide-y divide-line">
+            <div>
               {filteredCards.map((card) => {
                 const isSelected = selected.has(card.id);
                 const source = card.primaryLessonId
@@ -125,35 +121,25 @@ export function LinkCardsDialog({
                 return (
                   <div
                     key={card.id}
-                    className={cn(
-                      'relative flex w-full items-start gap-3 px-4 py-3 text-left transition-colors',
-                      isSelected ? 'bg-accent-soft' : 'hover:bg-ink/[0.03]',
-                    )}
+                    className="link-card relative flex w-full items-start gap-3 rounded-[14px] px-3 py-2.5 transition-colors hover:bg-ink/[0.045]"
                   >
                     <button
                       type="button"
                       aria-pressed={isSelected}
                       aria-label={`${card.front} From ${source}`}
                       onClick={() => toggle(card.id)}
-                      className="absolute inset-0 z-10 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-accent-ink"
+                      className="absolute inset-0 z-10 rounded-[14px] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-accent-ink"
                     />
-                    <span
-                      className={cn(
-                        'mt-0.5 grid h-5 w-5 shrink-0 place-items-center rounded-full border',
-                        isSelected
-                          ? 'border-accent bg-accent text-accent-fg'
-                          : 'border-line-strong',
-                      )}
-                    >
-                      {isSelected && <CheckIcon width={12} height={12} />}
+                    <span className="tick" aria-hidden="true">
+                      <CheckIcon width={13} height={13} />
                     </span>
                     <div className="pointer-events-none min-w-0 flex-1" inert>
                       <CardContent
                         card={card}
                         side="front"
-                        className="card-row-clamp line-clamp-2 max-h-[3.75rem] text-sm text-ink"
+                        className="card-row-clamp line-clamp-2 max-h-[3.75rem] text-ink"
                       />
-                      <span className="mt-1 block text-xs text-ink-faint">From {source}</span>
+                      <span className="mt-0.5 block text-sm text-ink-soft">{source}</span>
                     </div>
                   </div>
                 );
@@ -163,8 +149,7 @@ export function LinkCardsDialog({
         </div>
       </div>
 
-      <footer className="flex items-center justify-between gap-3 border-t border-line px-6 py-4">
-        <span className="text-sm text-ink-faint">{selected.size} selected</span>
+      <footer className="flex items-center justify-end gap-3 px-6 pb-5 pt-3">
         <div className="flex gap-2">
           <Button variant="ghost" onClick={onCancel}>
             Cancel

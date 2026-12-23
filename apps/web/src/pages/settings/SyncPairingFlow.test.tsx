@@ -82,7 +82,7 @@ describe('SyncPairingFlow', () => {
       type('Confirm recovery passphrase', passphrase);
       fireEvent.click(screen.getByRole('button', { name: 'Set up sync' }));
       expect(await screen.findByText('The relay URL could not be reached.')).toBeInTheDocument();
-      expect(screen.getByRole('button', { name: 'Hide advanced' })).toHaveAttribute(
+      expect(screen.getByRole('button', { name: 'Hide private relay' })).toHaveAttribute(
         'aria-expanded',
         'true',
       );
@@ -106,7 +106,7 @@ describe('SyncPairingFlow', () => {
     it('joins with a trimmed channel id', async () => {
       const { onManualJoin } = openManual();
       expect(screen.getByLabelText('Channel id')).toHaveFocus();
-      expect(screen.getByText(/Use your existing passphrase/)).toBeInTheDocument();
+      expect(screen.getByText(/your existing passphrase/)).toBeInTheDocument();
       type('Channel id', ` ${channelId} `);
       type('Recovery passphrase', passphrase);
       fireEvent.click(screen.getByRole('button', { name: 'Join channel' }));

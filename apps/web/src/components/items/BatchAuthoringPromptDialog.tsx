@@ -103,7 +103,7 @@ export function BatchAuthoringPromptDialog({
     >
       <DialogHeader title="Author Question batch" onClose={requestClose} closeLabel="Close" />
 
-      <div className="relative border-b border-line px-6 py-3">
+      <div className="relative px-6 pb-2">
         <PillToggleGroup
           label="Batch authoring step"
           value={mode}
@@ -199,7 +199,7 @@ export function BatchAuthoringPromptDialog({
       </motion.div>
 
       <AnimatedDisclosure open={mode === 'prompt'}>
-        <footer className="relative flex justify-end gap-2 border-t border-line px-6 py-4">
+        <footer className="relative flex justify-end gap-2 px-6 pb-5 pt-3">
           <Button variant="ghost" onClick={requestClose}>
             Cancel
           </Button>

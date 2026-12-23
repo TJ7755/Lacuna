@@ -40,7 +40,7 @@ async function preparePeers(browser: Browser, page: Page, initialFront?: string)
   await page.goto('/#/settings#settings-sync');
   await page.locator('#settings-sync').getByRole('button', { name: 'Pair', exact: true }).click();
   await page.getByRole('dialog').getByRole('button', { name: 'Set up sync' }).click();
-  await page.getByRole('button', { name: 'Advanced: use a private relay' }).click();
+  await page.getByRole('button', { name: 'Use a private relay' }).click();
   await page.getByLabel('Relay URL', { exact: true }).fill(relay.relayBase);
   await page
     .getByLabel('Relay mint secret (private relays only)', { exact: true })
@@ -64,7 +64,7 @@ async function preparePeers(browser: Browser, page: Page, initialFront?: string)
   await peer.locator('#settings-sync').getByRole('button', { name: 'Pair', exact: true }).click();
   await peer.getByRole('dialog').getByRole('button', { name: 'Join another device' }).click();
   await peer.getByRole('radio', { name: 'Enter details' }).click();
-  await peer.getByRole('button', { name: 'Advanced: use a private relay' }).click();
+  await peer.getByRole('button', { name: 'Use a private relay' }).click();
   await peer.getByLabel('Relay URL', { exact: true }).fill(relay.relayBase);
   await peer.getByLabel('Channel id', { exact: true }).fill(SYNC_CHANNEL_ID);
   await peer.getByLabel('Recovery passphrase', { exact: true }).fill(SYNC_PASSPHRASE);

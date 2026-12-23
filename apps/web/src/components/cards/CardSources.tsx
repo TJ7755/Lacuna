@@ -1,3 +1,4 @@
+import { createPortal } from 'react-dom';
 // The ways to add cards that already exist: import from a file or pasted text, or link
 // cards from elsewhere in the course. Without a lesson, imports join the course's unassigned cards, as a new
 // card would. Each opens its own dialog over the editor and, once cards are added,
@@ -83,20 +84,23 @@ export function CardSources({
           onImport={handleImport}
         />
       )}
-      <AnimatePresence>
-        {open === 'link' && lessonId && courseCards && lessons && (
-          <LinkCardsDialog
-            lessonId={lessonId}
-            cards={linkCandidates}
-            lessons={lessons}
-            onLinked={() => {
-              setOpen(undefined);
-              onAdded();
-            }}
-            onCancel={() => setOpen(undefined)}
-          />
-        )}
-      </AnimatePresence>
+      {createPortal(
+        <AnimatePresence>
+          {open === 'link' && lessonId && courseCards && lessons && (
+            <LinkCardsDialog
+              lessonId={lessonId}
+              cards={linkCandidates}
+              lessons={lessons}
+              onLinked={() => {
+                setOpen(undefined);
+                onAdded();
+              }}
+              onCancel={() => setOpen(undefined)}
+            />
+          )}
+        </AnimatePresence>,
+        document.body,
+      )}
     </>
   );
 }

@@ -1,6 +1,6 @@
 // The landing page's bars: the same hundred all the way down, carried from section to section by the scroll.
 import { useEffect, useLayoutEffect, useRef } from 'react';
-import { clamp, mix, smooth, WAYS, type Box } from './ways';
+import { clamp, mix, smooth, WAYS, type Box, type Way } from './ways';
 
 export interface Bar {
   x: number;
@@ -22,7 +22,9 @@ export type Lay = (w: number, h: number, slot: HTMLElement) => Bar[];
 export interface Scene {
   id: string;
   lay: Lay;
-  way?: keyof typeof WAYS;
+  way?: keyof typeof WAYS | Way;
+  /** Stays put while a long stretch of reading goes by, until the next section is close. */
+  waits?: boolean;
   play?: (p: number) => Lay;
   loose?: boolean;
   tile?: boolean;
@@ -229,7 +231,10 @@ export function useFlight(scenes: Scene[], m: number) {
       all.at(-1)!.until = Infinity;
       all.forEach((a, i) => {
         const next = all[i + 1];
-        if (next) a.until = Math.max(a.from, Math.min(a.until, next.from - vh * 0.35));
+        if (next)
+          a.until = a.scene.waits
+            ? Math.max(a.from, next.from - vh * 0.6)
+            : Math.max(a.from, Math.min(a.until, next.from - vh * 0.35));
       });
       let i = all.length - 1;
       while (i > 0 && top < all[i]!.from) i--;
@@ -291,7 +296,8 @@ export function useFlight(scenes: Scene[], m: number) {
       });
       const drawn: Box[] = [],
         N = a.bars.length,
-        way = WAYS[z?.scene.way ?? 'narrow'];
+        named = z?.scene.way ?? 'narrow',
+        way: Way = typeof named === 'string' ? WAYS[named] : named;
       if (m === 0) for (const s of all) tile(s, 1);
       else {
         tile(a, 1 - smooth(clamp(t * 2.2)));
@@ -317,7 +323,7 @@ export function useFlight(scenes: Scene[], m: number) {
               { x: z!.x + to.at[0]!, y: z!.y + to.at[1]!, w: to.at[2]!, h: to.at[3]! },
               canvas.clientWidth,
             )),
-            { pale, tint } = p as ReturnType<typeof way>;
+            { pale, tint } = p as ReturnType<Way>;
           put(
             p.x,
             p.y,

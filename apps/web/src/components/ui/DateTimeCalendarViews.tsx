@@ -89,7 +89,7 @@ export function renderDaysCalendar({
               onClick={() => selectDay(cell.day, cell.currentMonth)}
               className={cn(
                 'relative mx-auto my-0.5 flex h-11 w-11 items-center justify-center rounded-full text-sm outline-none transition-colors',
-                cell.currentMonth ? 'text-ink' : 'text-ink-faint/60',
+                !isSelected && (cell.currentMonth ? 'text-ink' : 'text-ink-faint/60'),
                 isSelected && 'bg-accent font-medium text-accent-fg hover:bg-accent',
                 !isSelected && isToday && 'ring-1 ring-inset ring-accent/40',
                 !isSelected && !isToday && cell.currentMonth && 'hover:bg-ink/5 active:bg-ink/5',

@@ -93,6 +93,15 @@ Check light and dark, a short window, reduced motion and fast repeated key press
 - The landing page, where scrolling carries one set of bars from section to section:
   `apps/web/src/components/landing/flight.ts` moves them, `scenes.ts` says where each one goes and
   `ways.ts` how it gets there
+- The Quizlet comparison, on the same engine: `apps/web/src/pages/quizlet/compareScenes.ts` and
+  `compareWays.ts`; `wordBars.ts` cuts a word out of the typeface into a fixed number of bars
+- A public course's bars growing from the list into its page: the view transition in
+  `apps/web/src/pages/courses/CoursePage.css`
+- Two versions of a course joining: `apps/web/src/components/course/JoinedStrip.tsx`;
+  `apps/web/src/pages/courseMerge/mergeBars.ts` says where each card goes
+- The cards an exam covers: `apps/web/src/components/course/ExamCoverage.tsx`
+- The Study button opening and closing, and its cross: `apps/web/src/components/learn/StudyExpansion.tsx`
+  and `StudyCloseIcon.tsx`
 - Marks pouring out of the words that earned them, and one mark budding off another:
   `apps/web/src/components/question-sets/markMotion.ts`; `markMotion.css` beside it draws the dots.
   `QuestionAttemptStrip.tsx` is the row of marks they pour into when a part is finished

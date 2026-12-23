@@ -45,16 +45,19 @@ export function Field({ label, hint, error, className, children }: FieldProps) {
 
 /**
  * One rule for a label above its control, across Settings and every form: small,
- * semibold ink, matching the setting rows. Hints and controls inside reset to regular.
+ * and quieter than what is typed under it. Hints and controls inside reset to regular.
  */
-export const fieldLabelClassName = 'block text-sm font-semibold text-ink';
+export const fieldLabelClassName = 'block text-sm font-medium text-ink-soft';
 
 /** Explanatory text beneath a labelled control. */
 export const fieldHintClassName = 'mt-1 block text-xs font-normal text-ink-faint';
 
-/** A text control's frame alone, for controls laid out in a row (`cn` does not merge classes). */
+/**
+ * A text control's frame alone, for controls laid out in a row (`cn` does not merge classes).
+ * A quiet well at rest; the edge appears on focus.
+ */
 export const inputFrameClassName =
-  'rounded-xl border-[1.5px] border-ink-faint bg-surface px-3.5 py-2.5 font-normal text-ink outline-none focus:border-accent';
+  'rounded-[14px] border-[1.5px] border-transparent bg-ink/[0.06] px-3.5 py-2.5 font-normal text-ink outline-none transition-colors hover:bg-ink/[0.09] focus:border-accent-ink focus:bg-surface aria-invalid:border-negative';
 
 export const inputClassName = `mt-2 w-full ${inputFrameClassName}`;
 

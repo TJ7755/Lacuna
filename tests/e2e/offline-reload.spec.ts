@@ -118,6 +118,7 @@ test('reloads a visited card library with persisted data while offline', async (
       await expect(cardsMain.getByRole('searchbox', { name: 'Search all cards' })).toBeVisible();
       await expect(cardsMain.getByText(front, { exact: true })).toBeVisible();
 
+      await page.evaluate(() => document.fonts.load('16px "Space Grotesk"'));
       await page.evaluate(() => document.fonts.ready);
       expect(
         await page.evaluate(() =>

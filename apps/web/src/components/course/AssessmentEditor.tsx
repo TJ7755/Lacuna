@@ -1,4 +1,4 @@
-import { useMemo, useState } from 'react';
+import { useMemo } from 'react';
 import { resolveAssessmentCoverage } from '@lacuna/core/course/assessmentCoverage';
 import type {
   Card,
@@ -9,16 +9,16 @@ import type {
 } from '@lacuna/core/db/types';
 import { defaultExamDate } from '../../utils/datetime';
 import { DateTimePicker } from '../ui/DateTimePicker';
-import { StudyTargetTiles } from './CourseStudyTarget';
-import {
-  Field,
-  Input,
-  inputClassName,
-  fieldLabelClassName,
-  inputFrameClassName,
-} from '../ui/Field';
-import { choiceChipClass } from '../ui/choiceChip';
-import { plainFront } from '../cards/lessonCardRow';
+import { AnimatedDisclosure } from '../ui/AnimatedDisclosure';
+import { Input } from '../ui/Field';
+import { SegmentedPills } from '../ui/SegmentedPills';
+import { Select } from '../ui/Select';
+import { SettingField, SettingRow } from '../../pages/settings/SettingsUi';
+import { InlineSettingsDisclosure } from '../../pages/settings/InlineSettingsDisclosure';
+import { countOf } from '../../utils/plural';
+import { ExamCoverage } from './ExamCoverage';
+import { ExcludedCards } from './ExcludedCards';
+import { TickRow } from './TickRow';
 import { useAssessmentSpecification } from '../../state/useAssessmentSpecification';
 import type { AssessmentSpecificationContext } from '@lacuna/core/course/assessmentCoverage';
 import { papersForSelection, pointsForSelection } from '@lacuna/core/specifications/selection';
@@ -127,7 +127,6 @@ export function AssessmentEditor({
   timeZone,
   initialNameFocusTarget = false,
 }: AssessmentEditorProps) {
-  const [query, setQuery] = useState('');
   const specificationContext = useAssessmentSpecification(courseId);
   const { course } = specificationContext;
   const spec = course?.specificationData;
@@ -160,242 +159,192 @@ export function AssessmentEditor({
         links,
         undefined,
         specificationContext,
-      ).cards,
+      ),
     [assessment, cards, lessons, links, specificationContext],
   );
-  const coveredLessonIds = new Set(resolved.coveredLessons.map((lesson) => lesson.id));
-  const normalisedQuery = query.trim().toLocaleLowerCase();
-  const cardLessonIds = useMemo(() => {
-    const result = new Map<string, string[]>();
-    for (const card of candidates) {
-      const ids = new Set<string>();
-      if (card.primaryLessonId) ids.add(card.primaryLessonId);
-      for (const link of links) if (link.cardId === card.id) ids.add(link.lessonId);
-      result.set(card.id, [...ids]);
-    }
-    return result;
-  }, [candidates, links]);
-
-  function toggleExcludedCard(cardId: string) {
-    onChange({
-      ...draft,
-      excludedCardIds: draft.excludedCardIds.includes(cardId)
-        ? draft.excludedCardIds.filter((id) => id !== cardId)
-        : [...draft.excludedCardIds, cardId],
-    });
-  }
+  const pointIds = draft.specificationPointIds ?? [];
 
   return (
-    <div className="flex flex-col gap-4">
-      <Field label="Name">
+    <div className="flex flex-col">
+      <SettingField label="Name">
         <Input
           data-assessment-name={initialNameFocusTarget ? '' : undefined}
           value={draft.name}
           onChange={(event) => onChange({ ...draft, name: event.target.value })}
           placeholder={kind === 'final' ? 'Final exam' : 'e.g. Mock exam'}
         />
-      </Field>
+      </SettingField>
 
       {kind === 'final' && (
-        <fieldset>
-          <legend className={`mb-2 ${fieldLabelClassName}`}>Study target</legend>
-          <StudyTargetTiles
-            name="assessment-scheduling-mode"
+        <SettingRow label="Study target">
+          <SegmentedPills
+            label="Study target"
+            size="sm"
             value={draft.schedulingMode}
-            onChange={(mode) => onChange({ ...draft, schedulingMode: mode })}
+            onChange={(schedulingMode: CourseSchedulingMode) =>
+              onChange({ ...draft, schedulingMode })
+            }
+            options={[
+              { value: 'exam', label: 'Exam date' },
+              { value: 'steady', label: 'Steady retention' },
+            ]}
           />
-        </fieldset>
+        </SettingRow>
       )}
 
-      {(kind === 'checkpoint' || draft.schedulingMode === 'exam') && (
-        <DateTimePicker
-          value={draft.examDate}
-          onChange={(examDate) => onChange({ ...draft, examDate })}
-          timeZone={draft.timeZone ?? timeZone}
-          label="Date and time"
-        />
-      )}
+      <AnimatedDisclosure open={kind === 'checkpoint' || draft.schedulingMode === 'exam'}>
+        <SettingRow label="Date">
+          <DateTimePicker
+            value={draft.examDate}
+            onChange={(examDate) => onChange({ ...draft, examDate })}
+            timeZone={draft.timeZone ?? timeZone}
+            label="Date and time"
+            hideLabel
+          />
+        </SettingRow>
+      </AnimatedDisclosure>
 
-      {kind === 'checkpoint' && (
-        <p className="text-sm text-ink-soft">Checkpoints never block progress along the course.</p>
-      )}
-
-      <label className={fieldLabelClassName}>
-        Path position
-        <select
+      <SettingField label="Comes after">
+        <Select
           value={draft.afterLessonId ?? ''}
           onChange={(event) => onChange({ ...draft, afterLessonId: event.target.value || null })}
-          className={inputClassName}
+          className="max-w-full"
         >
-          <option value="">Before the first lesson</option>
+          <option value="">The start</option>
           {lessons.map((lesson) => (
             <option key={lesson.id} value={lesson.id}>
-              After {lesson.name}
+              {lesson.name}
             </option>
           ))}
-        </select>
-      </label>
+        </Select>
+      </SettingField>
 
-      <fieldset>
-        <legend className={`mb-2 ${fieldLabelClassName}`}>Coverage</legend>
-        <div className="flex flex-wrap gap-2">
-          {(
-            ['prefix', 'custom', ...(papers.length ? ['specification' as const] : [])] as const
-          ).map((mode) => (
-            <button
-              key={mode}
-              type="button"
-              aria-pressed={draft.coverageMode === mode}
-              onClick={() => onChange({ ...draft, coverageMode: mode })}
-              className={choiceChipClass(draft.coverageMode === mode)}
-            >
-              {mode === 'prefix'
-                ? 'Everything so far'
-                : mode === 'custom'
-                  ? 'Choose lessons'
-                  : 'Specification'}
-            </button>
-          ))}
-        </div>
-      </fieldset>
+      <SettingRow label="Covers">
+        <SegmentedPills
+          label="Covers"
+          size="sm"
+          value={draft.coverageMode}
+          onChange={(coverageMode: AssessmentDraft['coverageMode']) =>
+            onChange({ ...draft, coverageMode })
+          }
+          options={[
+            { value: 'prefix' as const, label: 'Everything so far' },
+            { value: 'custom' as const, label: 'Chosen lessons' },
+            ...(papers.length ? [{ value: 'specification' as const, label: 'Specification' }] : []),
+          ]}
+        />
+      </SettingRow>
 
-      {draft.coverageMode === 'specification' && spec && (
-        <fieldset className="flex flex-col gap-3">
-          <legend className={`mb-2 ${fieldLabelClassName}`}>Specification coverage</legend>
-          <label className={fieldLabelClassName}>
-            Paper
-            <select
-              className={inputClassName}
-              value={draft.specificationPaperId ?? ''}
-              onChange={(event) =>
-                onChange({
-                  ...draft,
-                  specificationPaperId: event.target.value || undefined,
-                  specificationPointIds: event.target.value ? undefined : [],
-                })
+      <div className="setting-under">
+        <ExamCoverage
+          courseId={courseId}
+          lessons={lessons}
+          cards={cards}
+          covered={resolved}
+          excluded={draft.excludedCardIds}
+        />
+
+        {resolved.validation.issues.length > 0 && (
+          <div role="alert" className="mt-2 text-sm text-negative">
+            {resolved.validation.issues.map((issue) => (
+              <p key={`${issue.code}-${issue.referenceId ?? ''}`}>{issue.message}</p>
+            ))}
+          </div>
+        )}
+        {resolved.validation.needsAuthorConfirmation && resolved.validation.issues.length === 0 && (
+          <div className="-mx-3">
+            <TickRow
+              checked={!draft.needsAuthorConfirmation}
+              onChange={() =>
+                onChange({ ...draft, needsAuthorConfirmation: !draft.needsAuthorConfirmation })
               }
             >
-              <option value="">Choose specification points</option>
-              {papers.map((paper) => (
-                <option key={paper.id} value={paper.id}>
-                  {paper.ref}: {paper.title}
-                </option>
-              ))}
-            </select>
-          </label>
-          {!draft.specificationPaperId && (
-            <div className="flex flex-wrap gap-2" aria-label="Covered specification points">
-              {points.map((point) => {
-                const id = `${spec.id}:${point.id}`;
-                const selected = draft.specificationPointIds?.includes(id) ?? false;
-                return (
-                  <button
-                    key={id}
-                    type="button"
-                    aria-pressed={selected}
-                    className={choiceChipClass(selected)}
-                    onClick={() =>
-                      onChange({
-                        ...draft,
-                        specificationPointIds: selected
-                          ? draft.specificationPointIds!.filter((value) => value !== id)
-                          : [...(draft.specificationPointIds ?? []), id],
-                      })
-                    }
-                  >
-                    {point.ref}: {point.title}
-                  </button>
-                );
-              })}
-            </div>
-          )}
-        </fieldset>
-      )}
-
-      {draft.coverageMode === 'custom' && (
-        <AssessmentLessonPicker
-          lessons={lessons}
-          lessonIds={draft.lessonIds}
-          onChange={(lessonIds) => onChange({ ...draft, lessonIds })}
-        />
-      )}
-
-      <div className="rounded-2xl bg-ink/[0.04] px-3 py-2 text-xs text-ink-soft">
-        {resolved.coveredLessons.length} lesson{resolved.coveredLessons.length === 1 ? '' : 's'},{' '}
-        {resolved.cards.length} card{resolved.cards.length === 1 ? '' : 's'}
-      </div>
-
-      {candidates.length > 0 && (
-        <fieldset className="min-w-0">
-          <legend className={`mb-2 ${fieldLabelClassName}`}>Excluded cards</legend>
-          <input
-            type="search"
-            value={query}
-            onChange={(event) => setQuery(event.target.value)}
-            placeholder="Search covered cards…"
-            className={`mb-2 w-full text-sm ${inputFrameClassName}`}
-          />
-          <div className="max-h-56 overflow-y-auto rounded-xl border-[1.5px] border-line">
-            {lessons
-              .filter((lesson) => coveredLessonIds.has(lesson.id))
-              .map((lesson) => {
-                const lessonCards = candidates.filter(
-                  (card) =>
-                    cardLessonIds.get(card.id)?.includes(lesson.id) &&
-                    (!normalisedQuery ||
-                      card.front.toLocaleLowerCase().includes(normalisedQuery) ||
-                      card.back.toLocaleLowerCase().includes(normalisedQuery)),
-                );
-                if (lessonCards.length === 0) return null;
-                return (
-                  <div key={lesson.id} className="border-b border-line last:border-0">
-                    <div className="bg-surface-raised/40 px-3 py-1.5 text-xs font-medium text-ink-soft">
-                      {lesson.name}
-                    </div>
-                    {lessonCards.map((card) => (
-                      <label
-                        key={`${lesson.id}-${card.id}`}
-                        className="flex gap-2 px-3 py-2 text-sm"
-                      >
-                        <input
-                          type="checkbox"
-                          checked={draft.excludedCardIds.includes(card.id)}
-                          onChange={() => toggleExcludedCard(card.id)}
-                        />
-                        <span className="truncate text-ink" title={plainFront(card)}>
-                          {plainFront(card)}
-                        </span>
-                      </label>
-                    ))}
-                  </div>
-                );
-              })}
+              I have checked this assessment’s placement and scope.
+            </TickRow>
           </div>
-        </fieldset>
-      )}
+        )}
 
-      {resolved.validation.issues.length > 0 && (
-        <div role="alert" className="rounded-lg border border-negative/30 bg-negative/5 px-3 py-2">
-          {resolved.validation.issues.map((issue) => (
-            <p key={`${issue.code}-${issue.referenceId ?? ''}`} className="text-xs text-negative">
-              {issue.message}
-            </p>
-          ))}
-        </div>
-      )}
+        <AnimatedDisclosure open={draft.coverageMode === 'custom'}>
+          <div className="pt-3">
+            <AssessmentLessonPicker
+              lessons={lessons}
+              lessonIds={draft.lessonIds}
+              onChange={(lessonIds) => onChange({ ...draft, lessonIds })}
+            />
+          </div>
+        </AnimatedDisclosure>
 
-      {resolved.validation.needsAuthorConfirmation && resolved.validation.issues.length === 0 && (
-        <label className="flex items-start gap-2 text-xs text-ink-soft">
-          <input
-            type="checkbox"
-            checked={!draft.needsAuthorConfirmation}
-            onChange={(event) =>
-              onChange({ ...draft, needsAuthorConfirmation: !event.target.checked })
+        {spec && (
+          <AnimatedDisclosure open={draft.coverageMode === 'specification'}>
+            <div className="pt-3">
+              <Select
+                aria-label="Paper"
+                className="max-w-full"
+                value={draft.specificationPaperId ?? ''}
+                onChange={(event) =>
+                  onChange({
+                    ...draft,
+                    specificationPaperId: event.target.value || undefined,
+                    specificationPointIds: event.target.value ? undefined : [],
+                  })
+                }
+              >
+                <option value="">Chosen points</option>
+                {papers.map((paper) => (
+                  <option key={paper.id} value={paper.id}>
+                    {paper.ref}: {paper.title}
+                  </option>
+                ))}
+              </Select>
+              <AnimatedDisclosure open={!draft.specificationPaperId}>
+                <section className="tick-list pt-2" aria-label="Covered specification points">
+                  <div className="tick-list-scroll">
+                    {points.map((point) => {
+                      const id = `${spec.id}:${point.id}`;
+                      const chosen = pointIds.includes(id);
+                      return (
+                        <TickRow
+                          key={id}
+                          checked={chosen}
+                          onChange={() =>
+                            onChange({
+                              ...draft,
+                              specificationPointIds: chosen
+                                ? pointIds.filter((value) => value !== id)
+                                : [...pointIds, id],
+                            })
+                          }
+                        >
+                          {point.ref}: {point.title}
+                        </TickRow>
+                      );
+                    })}
+                  </div>
+                </section>
+              </AnimatedDisclosure>
+            </div>
+          </AnimatedDisclosure>
+        )}
+
+        {candidates.cards.length > 0 && (
+          <InlineSettingsDisclosure
+            header={
+              draft.excludedCardIds.length
+                ? `${countOf(draft.excludedCardIds.length, 'card')} left out`
+                : 'Leave cards out'
             }
-          />
-          I have checked this assessment’s placement and scope.
-        </label>
-      )}
+            headerClassName="setting-more"
+          >
+            <ExcludedCards
+              lessons={candidates.coveredLessons}
+              cards={candidates.cards}
+              links={links}
+              excluded={draft.excludedCardIds}
+              onChange={(excludedCardIds) => onChange({ ...draft, excludedCardIds })}
+            />
+          </InlineSettingsDisclosure>
+        )}
+      </div>
     </div>
   );
 }

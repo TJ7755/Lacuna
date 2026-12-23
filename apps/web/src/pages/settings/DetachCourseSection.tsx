@@ -68,7 +68,7 @@ export function DetachCourseSection({
         )}
       </div>
       {!reviewOnly && (
-        <div className="mt-5 flex items-start justify-between gap-4 border-t border-line pt-5">
+        <div className="mt-5 flex items-start justify-between gap-4">
           <div className="min-w-0">
             <label htmlFor="auto-accept-updates" className="text-sm font-medium text-ink">
               Apply updates automatically

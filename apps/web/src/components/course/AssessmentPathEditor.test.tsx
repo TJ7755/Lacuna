@@ -79,12 +79,11 @@ it('saves a name edited in the sentence with Done', async () => {
 });
 it('toggles excluded cards in a picker and adds the except chip to the sentence', async () => {
   editor();
-  fireEvent.click(screen.getByRole('button', { name: 'Leave some cards out' }));
-  const picker = screen.getByRole('dialog', { name: 'Excluded cards' });
-  const card = within(picker).getByRole('button', { name: 'What is a proton?' });
+  fireEvent.click(screen.getByRole('button', { name: 'Leave cards out' }));
+  const picker = screen.getByRole('dialog', { name: 'Cards in this exam' });
+  const card = within(picker).getByRole('checkbox', { name: 'What is a proton?' });
   fireEvent.click(card);
-  expect(card).toHaveAttribute('aria-pressed', 'true');
-  expect(within(picker).getByText('Excluded')).toBeVisible();
+  expect(card).not.toBeChecked();
   expect(screen.getByRole('button', { name: '1 card' })).toBeVisible();
   fireEvent.keyDown(card, { key: 'Escape' });
   fireEvent.click(screen.getByRole('button', { name: 'Done' }));
@@ -188,15 +187,10 @@ it('searches and bulk-selects lessons without hiding the selection, then prunes 
   const search = screen.getByRole('searchbox', { name: 'Search lessons' });
   fireEvent.change(search, { target: { value: 'Bonding' } });
   fireEvent.click(screen.getByRole('button', { name: 'Select shown' }));
-  const selected = screen.getByRole('region', { name: 'Selected lessons' });
-  expect(within(selected).getByText('Atoms')).toBeVisible();
-  expect(within(selected).getByText('Bonding')).toBeVisible();
-  expect(screen.getByRole('status')).toHaveTextContent('2 of 2 lessons selected');
+  expect(screen.getByRole('checkbox', { name: 'Bonding' })).toBeChecked();
+  fireEvent.change(search, { target: { value: '' } });
   expect(updateCourseAssessment).not.toHaveBeenCalled();
-  const removeAtoms = screen.getByRole('button', { name: 'Remove Atoms' });
-  removeAtoms.focus();
-  fireEvent.click(removeAtoms);
-  expect(screen.getByRole('button', { name: 'Remove Bonding' })).toHaveFocus();
+  fireEvent.click(screen.getByRole('checkbox', { name: 'Atoms' }));
   fireEvent.click(screen.getByRole('button', { name: 'Done' }));
   await waitFor(() =>
     expect(updateCourseAssessment).toHaveBeenCalledWith(

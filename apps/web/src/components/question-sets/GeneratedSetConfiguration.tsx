@@ -3,6 +3,7 @@ import { useLiveQuery } from 'dexie-react-hooks';
 import { db } from '../../db/schema';
 import { createConcept } from '../../questions/repository.concepts';
 import { Input } from '../ui/Field';
+import { TickRow } from '../course/TickRow';
 import { Select } from '../ui/Select';
 import { Button } from '../ui/Button';
 import type { QuestionSet } from '@lacuna/core/questions/questionSets';
@@ -151,20 +152,21 @@ export function GeneratedSetConfiguration({
               {concepts
                 .filter((concept) => concept.id !== generated.targetConceptId)
                 .map((concept) => (
-                  <label key={concept.id} className="flex gap-2">
-                    <input
-                      type="checkbox"
-                      checked={generated.prerequisiteConceptIds.includes(concept.id)}
-                      onChange={(event) =>
-                        session.updateGenerated({
-                          prerequisiteConceptIds: event.target.checked
-                            ? [...generated.prerequisiteConceptIds, concept.id]
-                            : generated.prerequisiteConceptIds.filter((id) => id !== concept.id),
-                        })
-                      }
-                    />
+                  <TickRow
+                    key={concept.id}
+                    checked={generated.prerequisiteConceptIds.includes(concept.id)}
+                    onChange={() =>
+                      session.updateGenerated({
+                        prerequisiteConceptIds: generated.prerequisiteConceptIds.includes(
+                          concept.id,
+                        )
+                          ? generated.prerequisiteConceptIds.filter((id) => id !== concept.id)
+                          : [...generated.prerequisiteConceptIds, concept.id],
+                      })
+                    }
+                  >
                     {concept.name}
-                  </label>
+                  </TickRow>
                 ))}
             </div>
           </fieldset>

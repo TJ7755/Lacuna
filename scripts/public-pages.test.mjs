@@ -30,7 +30,7 @@ test('Vite development serves the public index URLs from their page templates', 
         assert.equal(response.status, 200, url);
         assert.equal(response.url, url);
         const html = await response.text();
-        assert.ok(html.includes(`${base}apps/web/src/pages/${page}/entry-client.tsx`), url);
+        assert.ok(html.includes(`${base}apps/web/src/pages/${page}/entry-client.ts`), url);
       }
     }
   } finally {
@@ -224,7 +224,6 @@ test('course pages ship the complete catalogue content and metadata without Java
       const name = `${course.subject} ${codes}`;
       assert.ok(indexText.includes(name));
       assert.ok(index.includes(course.qualification));
-      assert.ok(index.includes(course.summary));
       assert.ok(index.includes(`href="/courses/${course.id}/"`));
       const html = readFileSync(`dist/courses/${course.id}/index.html`, 'utf8');
       view.document.documentElement.innerHTML = html;

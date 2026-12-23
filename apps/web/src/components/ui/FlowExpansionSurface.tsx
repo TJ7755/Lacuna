@@ -6,10 +6,13 @@ export function FlowExpansionSurface({
   triggerWidth,
   triggerHeight,
   prominent = false,
+  restFill,
 }: {
   triggerWidth: number;
   triggerHeight: number;
   prominent?: boolean;
+  /** The trigger's own background, which the surface takes on as it returns to it. */
+  restFill?: string;
 }) {
   const svg = useRef<SVGSVGElement>(null);
   const path = useRef<SVGPathElement>(null);
@@ -46,9 +49,11 @@ export function FlowExpansionSurface({
         1 - Math.max((width - triggerWidth) / 32, (height - triggerHeight) / 20),
       );
       const mix = Math.min(100, closed * 100);
-      paint.style.fill = prominent
-        ? `color-mix(in srgb, hsl(var(--accent)) ${mix}%, hsl(var(--surface-raised)))`
+      const rest = prominent ? 'hsl(var(--accent))' : restFill;
+      paint.style.fill = rest
+        ? `color-mix(in srgb, ${rest} ${mix}%, hsl(var(--surface-raised)))`
         : 'hsl(var(--surface-raised))';
+      if (restFill) paint.style.strokeOpacity = String(1 - mix / 100);
       shell.style.setProperty(
         '--flow-expansion-ink',
         `color-mix(in srgb, hsl(var(--accent-fg)) ${mix}%, hsl(var(--ink)))`,
@@ -62,7 +67,7 @@ export function FlowExpansionSurface({
       content?.style.removeProperty('clip-path');
       shell.style.removeProperty('--flow-expansion-ink');
     };
-  }, [triggerWidth, triggerHeight, prominent]);
+  }, [triggerWidth, triggerHeight, prominent, restFill]);
   return (
     <svg ref={svg} aria-hidden="true" className="flow-expansion-paint">
       <path ref={path} data-flow-surface-paint stroke="hsl(var(--line))" strokeWidth={1} />

@@ -360,7 +360,7 @@
   --color-warning-fg: hsl(var(--warning-fg));
 
   --font-brand: 'Space Grotesk', 'Instrument Sans', sans-serif;
-  --font-display: 'Space Grotesk', 'Instrument Sans', sans-serif;
+  --font-display: 'Instrument Sans', sans-serif;
   --font-body: 'Instrument Sans', system-ui, sans-serif;
   --font-mono: 'JetBrains Mono', ui-monospace, monospace;
 }

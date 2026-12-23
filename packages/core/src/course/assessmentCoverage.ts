@@ -134,7 +134,7 @@ export function resolveAssessmentCoverage(
     if (assessment.lessonIds.length === 0) {
       issues.push({
         code: 'empty-custom-coverage',
-        message: 'Custom assessment coverage must contain at least one lesson.',
+        message: 'Choose at least one lesson.',
       });
     }
     const seen = new Set<string>();

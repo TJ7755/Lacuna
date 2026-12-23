@@ -1,0 +1,45 @@
+/* Bars that can leave one chart for another. */
+.joined-strip {
+  position: relative;
+  z-index: 0;
+  padding-bottom: 22px;
+}
+.joined-strip > .card-strip {
+  height: 92px;
+}
+.joined-strip .card-strip i {
+  transition: background calc(0.3s * var(--strip-motion, 1));
+}
+.joined-strip i[data-first]:not(:first-child) {
+  margin-left: 5px;
+}
+.joined-strip .joined-leaving {
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+}
+.joined-leaving i {
+  position: absolute;
+  max-width: none;
+}
+@media (max-height: 700px), (max-width: 639px) {
+  .joined-strip > .card-strip {
+    height: 60px;
+  }
+}
+/* Bars pass behind the names of the rows they leave. */
+.course-rows:has([data-card]) .course-row-name {
+  position: relative;
+  z-index: 1;
+}
+/* A course whose bars have gone to join another. */
+.course-row > .card-strip[data-away] {
+  opacity: 0;
+}
+/* Each bar keeps the colour of the course it came from. */
+.joined-strip i {
+  --strip-due: var(--strip-hue, hsl(var(--accent-ink)));
+}
+.dark .joined-strip i {
+  --strip-due: color-mix(in oklch, var(--strip-hue, hsl(var(--accent-ink))), white 34%);
+}

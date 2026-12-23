@@ -41,11 +41,12 @@ export function SyncPairingModal({
       onClose={closePair}
       wide={mode !== 'idle'}
     >
-      <h2
-        id="sync-pair-heading"
-        className="mb-4 font-display text-2xl font-semibold tracking-tight"
-      >
-        Pair this device
+      <h2 id="sync-pair-heading" className="mb-5 text-xl font-semibold tracking-tight">
+        {mode === 'setup'
+          ? 'Set up sync'
+          : mode === 'join'
+            ? 'Join another device'
+            : 'Pair this device'}
       </h2>
       {mode === 'setup' || mode === 'join' ? (
         <Suspense

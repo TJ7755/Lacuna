@@ -460,10 +460,6 @@ div.attempt-script:focus-visible {
   float: right;
   margin: 12px 0 0 8px;
 }
-.qs-practice-panel .qs-check {
-  min-height: 44px;
-  margin: 0;
-}
 .qs-practice-panel::after {
   content: '';
   display: table;

@@ -130,7 +130,7 @@ interface DialogHeaderProps {
 /** A dialog's title row with an optional description and a 44px close button. */
 export function DialogHeader({ title, description, onClose, closeLabel }: DialogHeaderProps) {
   return (
-    <header className="relative flex shrink-0 items-center justify-between gap-4 border-b border-line px-6 py-4">
+    <header className="relative flex shrink-0 items-center justify-between gap-4 px-6 pb-2 pt-4">
       <div>
         <h2 className="font-display text-xl">{title}</h2>
         {description && <p className="mt-1 text-sm text-ink-faint">{description}</p>}

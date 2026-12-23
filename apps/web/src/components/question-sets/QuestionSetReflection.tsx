@@ -1,3 +1,4 @@
+import { TickRow } from '../course/TickRow';
 import { QuestionSetPanel } from './QuestionSetPanel';
 import { useRef, useState } from 'react';
 import type {
@@ -40,22 +41,21 @@ export function QuestionSetReflection({
         <legend className="sr-only">Reflection reasons</legend>
         {(Object.entries(reasons) as [QuestionSetReflectionReason, string][]).map(
           ([reason, label]) => (
-            <label className="qs-check" key={reason}>
-              <input
-                type="checkbox"
-                checked={value.reasons.includes(reason)}
-                disabled={busy}
-                onChange={() =>
-                  onChange({
-                    ...value,
-                    reasons: value.reasons.includes(reason)
-                      ? value.reasons.filter((item) => item !== reason)
-                      : [...value.reasons, reason],
-                  })
-                }
-              />
+            <TickRow
+              key={reason}
+              checked={value.reasons.includes(reason)}
+              disabled={busy}
+              onChange={() =>
+                onChange({
+                  ...value,
+                  reasons: value.reasons.includes(reason)
+                    ? value.reasons.filter((item) => item !== reason)
+                    : [...value.reasons, reason],
+                })
+              }
+            >
               {label}
-            </label>
+            </TickRow>
           ),
         )}
       </fieldset>

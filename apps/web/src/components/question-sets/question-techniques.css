@@ -1,6 +1,6 @@
 /*
  * Technique cards and forms, shared by the composer and course settings. They follow the app's
- * primitives: a 16px popover, 12px fields, fully rounded chips and buttons, ink for state, and
+ * primitives: a 16px popover, quiet fields, fully rounded chips and buttons, ink for state, and
  * the warning colour only where a tag will not count.
  */
 .qs-technique-card:focus {
@@ -160,9 +160,9 @@
   width: auto;
   height: 32px;
   padding: 0 2rem 0 10px;
-  border: 1.5px solid hsl(var(--line));
+  border: 1.5px solid transparent;
   border-radius: 12px;
-  background-color: hsl(var(--surface));
+  background-color: hsl(var(--ink) / 0.06);
   background-position: right 9px center;
   background-size: 0.875rem;
   color: hsl(var(--ink-soft));
@@ -220,17 +220,19 @@
   width: 100%;
   margin-bottom: 4px;
   padding: 10px 14px;
-  border: 1.5px solid hsl(var(--line));
-  border-radius: 12px;
-  background: hsl(var(--surface));
+  border: 1.5px solid transparent;
+  border-radius: 14px;
+  background: hsl(var(--ink) / 0.06);
   color: hsl(var(--ink));
-  font-size: 14px;
-  resize: vertical;
+  font-size: 1rem;
+  resize: none;
+  field-sizing: content;
   outline: none;
 }
 .qs-technique-form input:focus,
 .qs-technique-form textarea:focus {
-  border-color: hsl(var(--accent));
+  border-color: hsl(var(--accent-ink));
+  background: hsl(var(--surface));
 }
 .qs-technique-error {
   color: hsl(var(--negative));

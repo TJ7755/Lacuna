@@ -11,8 +11,8 @@ import {
   useCourseTechniques,
 } from '../../questions/courseTechniques';
 import { TechniqueForm } from '../../components/question-sets/TechniqueForm';
-import { AnimatedDisclosure } from '../../components/ui/AnimatedDisclosure';
 import { Button } from '../../components/ui/Button';
+import { InlineSettingsDisclosure } from './InlineSettingsDisclosure';
 import { useToast } from '../../components/ui/Toast';
 
 export function courseTechniquesSummary(count: number | undefined): string {
@@ -27,7 +27,6 @@ export function courseTechniquesSummary(count: number | undefined): string {
 export function CourseTechniquesSection({ course }: { course: CourseRecord }) {
   const catalogue = useCourseTechniques(course.id);
   const [editing, setEditing] = useState<string | 'new' | null>(null);
-  const [showArchived, setShowArchived] = useState(false);
   const { notify } = useToast();
   const editable = canEditLessons(course) && !course.archived;
   if (!catalogue) return null;
@@ -46,9 +45,9 @@ export function CourseTechniquesSection({ course }: { course: CourseRecord }) {
   return (
     <div className="flex flex-col gap-5">
       {active.length > 0 && (
-        <ul className="flex flex-col divide-y divide-line">
+        <ul className="flex flex-col">
           {active.map((technique) => (
-            <li key={technique.id} className="py-3">
+            <li key={technique.id} data-setting-row="" className="py-2">
               {editing === technique.id ? (
                 <TechniqueForm
                   initial={technique}
@@ -60,16 +59,16 @@ export function CourseTechniquesSection({ course }: { course: CourseRecord }) {
                   }}
                 />
               ) : (
-                <div className="flex items-start gap-3">
+                <div className="flex items-center gap-3">
                   <div className="min-w-0 flex-1">
                     <p className="font-medium text-ink">
                       {technique.name}
                       {isBuiltInTechniqueId(technique.id) && (
-                        <span className="ml-2 text-xs font-normal text-ink-faint">Built-in</span>
+                        <span className="setting-aside ml-2 font-normal">Built-in</span>
                       )}
                     </p>
                     {technique.description && (
-                      <p className="mt-0.5 text-sm text-ink-soft">{technique.description}</p>
+                      <p className="setting-aside">{technique.description}</p>
                     )}
                   </div>
                   {editable && (
@@ -120,7 +119,7 @@ export function CourseTechniquesSection({ course }: { course: CourseRecord }) {
         ))}
       {editable && unusedBuiltIns.length > 0 && (
         <div>
-          <h3 className="mb-2 text-sm font-semibold text-ink">Built-in</h3>
+          <h3 className="setting-aside mb-2 font-normal tracking-normal">Built-in</h3>
           <div className="qs-technique-chips">
             {unusedBuiltIns.map((builtIn) => (
               <button
@@ -139,37 +138,30 @@ export function CourseTechniquesSection({ course }: { course: CourseRecord }) {
         </div>
       )}
       {archived.length > 0 && (
-        <div>
-          <button
-            type="button"
-            className="text-sm text-ink-soft underline underline-offset-2"
-            aria-expanded={showArchived}
-            onClick={() => setShowArchived(!showArchived)}
-          >
-            Archived ({archived.length})
-          </button>
-          <AnimatedDisclosure open={showArchived}>
-            <ul className="mt-2 flex flex-col gap-1">
-              {archived.map((technique) => (
-                <li key={technique.id} className="flex items-center gap-3 text-sm">
-                  <span className="min-w-0 flex-1 text-ink-soft">{technique.name}</span>
-                  {editable && (
-                    <Button
-                      variant="ghost"
-                      size="sm"
-                      aria-label={`Restore ${technique.name}`}
-                      onClick={() =>
-                        attempt(setCourseTechniqueArchived(course.id, technique.id, false))
-                      }
-                    >
-                      Restore
-                    </Button>
-                  )}
-                </li>
-              ))}
-            </ul>
-          </AnimatedDisclosure>
-        </div>
+        <InlineSettingsDisclosure
+          header={`Archived (${archived.length})`}
+          headerClassName="setting-more"
+        >
+          <ul className="flex flex-col">
+            {archived.map((technique) => (
+              <li key={technique.id} className="flex items-center gap-3">
+                <span className="min-w-0 flex-1 text-ink-soft">{technique.name}</span>
+                {editable && (
+                  <Button
+                    variant="ghost"
+                    size="sm"
+                    aria-label={`Restore ${technique.name}`}
+                    onClick={() =>
+                      attempt(setCourseTechniqueArchived(course.id, technique.id, false))
+                    }
+                  >
+                    Restore
+                  </Button>
+                )}
+              </li>
+            ))}
+          </ul>
+        </InlineSettingsDisclosure>
       )}
     </div>
   );

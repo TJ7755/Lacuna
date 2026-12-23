@@ -28,7 +28,7 @@ test('edits a checkpoint in place, excludes a card and persists a dragged anchor
       await expect(page.getByRole('textbox', { name: 'Name' })).toHaveValue('Mid-course check');
     }
   }
-  const exclusion = page.getByRole('button', { name: 'Leave some cards out' });
+  const exclusion = page.getByRole('button', { name: 'Leave cards out' });
   await expect(exclusion).toBeVisible();
   const alignment = await exclusion.evaluate((button) => ({
     left: button.getBoundingClientRect().left,
@@ -39,14 +39,14 @@ test('edits a checkpoint in place, excludes a card and persists a dragged anchor
   expect(alignment.padding).toBe('0px');
   await page.screenshot({ path: 'artifacts/path-editor-dismiss.png' });
   await page.getByRole('textbox', { name: 'Name' }).fill('Paper one');
-  await page.getByRole('button', { name: 'Leave some cards out' }).click();
-  const picker = page.getByRole('dialog', { name: 'Excluded cards' });
-  const card = picker.getByRole('button', {
+  await page.getByRole('button', { name: 'Leave cards out' }).click();
+  const picker = page.getByRole('dialog', { name: 'Cards in this exam' });
+  const card = picker.getByRole('checkbox', {
     name: 'What does the forgetting curve describe?',
     exact: true,
   });
   await card.click();
-  await expect(card).toHaveAttribute('aria-pressed', 'true');
+  await expect(card).not.toBeChecked();
   await expect(page.getByRole('button', { name: '1 card', exact: true })).toBeVisible();
   await card.press('Escape');
   await page.getByRole('button', { name: 'Done', exact: true }).click();

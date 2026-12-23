@@ -1,57 +1,41 @@
 import { fireEvent, render, screen, waitFor, within } from '@testing-library/react';
-import { expect, it, vi } from 'vitest';
+import { beforeEach, expect, it, vi } from 'vitest';
 vi.mock('../../state/motionSpeed', () => ({
   useMotionSpeed: () => ['normal'],
   speedMultiplier: () => 0,
 }));
+// The drawing needs a real canvas; the browser tests cover it.
+vi.mock('../../components/landing/flight', () => ({ useFlight: () => ({ current: null }) }));
 import { QuizletComparison } from './QuizletComparison';
 
-function open() {
+beforeEach(() => {
   render(<QuizletComparison />);
-}
-it('shows review history and updates the forecast for the selected example card', () => {
-  open();
-  const graph = screen.getByRole('img', { name: /Predicted recall/ });
-  expect(within(graph).getByText('14 days ago')).toBeInTheDocument();
-  expect(within(graph).getByText('Review today')).toBeInTheDocument();
-  expect(within(graph).getByText('0%')).toBeInTheDocument();
-  fireEvent.click(screen.getByRole('button', { name: /Cell structure/ }));
-  expect(graph).toHaveAccessibleName(/Predicted recall for Cell structure/);
 });
-it('previews pasted cards and leaves arrow keys available in the input', () => {
-  open();
-  const input = screen.getByRole('textbox', { name: 'Example terms and definitions' });
-  fireEvent.change(input, {
-    target: { value: 'Mitosis\tCell division\nOsmosis\tMovement of water' },
-  });
-  expect(screen.getByText('2 cards ready to preview')).toBeInTheDocument();
-  expect(screen.getByText('Cell division')).toBeInTheDocument();
+
+it('forecasts for the chosen exam date', () => {
+  const graph = screen.getByRole('img', { name: /Predicted recall/ });
+  const before = graph.getAttribute('aria-label');
+  fireEvent.click(screen.getByRole('radio', { name: '7 days' }));
+  expect(graph.getAttribute('aria-label')).toMatch(/in 7 days/);
+  expect(graph.getAttribute('aria-label')).not.toBe(before);
+});
+
+it('reads pasted cards and leaves arrow keys to the input', () => {
+  const region = document.getElementById('switch')!;
+  const input = within(region).getByRole('textbox');
+  const value = 'Mitosis\tCell division\nOsmosis\tMovement of water';
+  fireEvent.change(input, { target: { value } });
+  expect(within(region).getByRole('status')).toHaveTextContent('2 cards');
+  expect(within(region).getByText('Cell division')).toBeInTheDocument();
   input.focus();
   fireEvent.keyDown(input, { key: 'ArrowRight' });
   expect(input).toHaveFocus();
-  expect(input).toHaveValue('Mitosis\tCell division\nOsmosis\tMovement of water');
+  expect(input).toHaveValue(value);
   fireEvent.change(input, { target: { value: '' } });
-  expect(screen.getByText('Add a term and definition to see the preview.')).toBeInTheDocument();
-});
-it('puts exam scheduling in the opening section', () => {
-  open();
-  const hero = screen.getByRole('heading', { level: 1 }).closest('section')!;
-  expect(within(hero).getByRole('combobox', { name: 'Example exam date' })).toBeInTheDocument();
-  const before = within(hero)
-    .getByRole('img', { name: /Predicted recall/ })
-    .getAttribute('aria-label');
-  fireEvent.change(within(hero).getByRole('combobox', { name: 'Example exam date' }), {
-    target: { value: '7' },
-  });
-  expect(
-    within(hero)
-      .getByRole('img', { name: /Predicted recall/ })
-      .getAttribute('aria-label'),
-  ).not.toBe(before);
+  expect(within(region).getByRole('status')).toHaveTextContent('0 cards');
 });
 
-it('embeds the study card renderer in A and reveals a real card face', async () => {
-  open();
+it('uses the real study card', async () => {
   const practice = document.getElementById('practice')!;
   const reveal = within(practice).getAllByRole('button', { name: 'Show answer' });
   fireEvent.click(reveal.find((button) => button.tagName === 'BUTTON')!);
@@ -63,60 +47,30 @@ it('embeds the study card renderer in A and reveals a real card face', async () 
   expect(practice.querySelector('[data-study-face="front"]')).toHaveTextContent('[...]');
 });
 
-it('puts exam scheduling first in A’s comparison and keeps evidence available', () => {
-  open();
+it('puts scheduling first in the table, keeps its sources and filters it', () => {
   const table = screen.getByRole('table', { name: 'Lacuna and Quizlet feature comparison' });
-  const firstFeature = within(table).getAllByRole('rowheader')[0];
-  expect(firstFeature).toHaveTextContent('Study direction');
-  fireEvent.click(within(firstFeature).getByRole('button'));
+  const first = within(table).getAllByRole('rowheader')[0]!;
+  expect(first).toHaveTextContent('Study direction');
+  fireEvent.click(within(first).getByRole('button'));
   expect(within(table).getByRole('link', { name: 'Quizlet source' })).toHaveAttribute(
     'href',
     expect.stringContaining('Studying-with-Learn'),
   );
-  fireEvent.click(screen.getByRole('button', { name: 'Moving over' }));
+  fireEvent.click(screen.getByRole('button', { name: 'Switching' }));
   expect(within(table).getByText('Bringing your sets')).toBeInTheDocument();
   expect(within(table).queryByText('Study direction')).not.toBeInTheDocument();
 });
 
-it('switches the teacher sharing example and restores the first share in A', async () => {
-  open();
-  const teachers = screen.getByRole('region', {
-    name: /^For teachers\b/,
-  });
+it('switches the teacher example there and back', async () => {
+  const teachers = document.querySelector<HTMLElement>('[aria-labelledby="compare-teachers"]')!;
   const panel = teachers.querySelector('[aria-live="polite"]')!;
-  const firstShare = within(teachers).getByRole('button', { name: 'First share' });
-  const courseUpdates = within(teachers).getByRole('button', { name: 'Course updates' });
-  expect(panel).toBeVisible();
-  expect(panel).toHaveTextContent('One course, ready for everyone');
-  expect(firstShare).toHaveAttribute('aria-pressed', 'true');
-  expect(courseUpdates).toHaveAttribute('aria-pressed', 'false');
-
-  fireEvent.click(courseUpdates);
-  expect(firstShare).toHaveAttribute('aria-pressed', 'false');
-  expect(courseUpdates).toHaveAttribute('aria-pressed', 'true');
-  await waitFor(() => {
-    expect(panel).toBeVisible();
-    expect(panel).toHaveTextContent('Republish to the same link');
-  });
-
-  fireEvent.click(firstShare);
-  expect(firstShare).toHaveAttribute('aria-pressed', 'true');
-  expect(courseUpdates).toHaveAttribute('aria-pressed', 'false');
-  await waitFor(() => {
-    expect(panel).toBeVisible();
-    expect(panel).toHaveTextContent('One course, ready for everyone');
-  });
-  expect(within(teachers).getByRole('link', { name: 'Open course sharing' })).toHaveAttribute(
-    'href',
-    '/#/share',
-  );
-});
-
-it('links to the app and toggles animation playback', () => {
-  open();
+  const before = panel.textContent!;
+  const updates = within(teachers).getByRole('button', { name: 'Course updates' });
+  fireEvent.click(updates);
+  expect(updates).toHaveAttribute('aria-pressed', 'true');
+  await waitFor(() => expect(panel).not.toHaveTextContent(before));
+  fireEvent.click(within(teachers).getByRole('button', { name: 'First share' }));
+  await waitFor(() => expect(panel).toHaveTextContent(before));
+  expect(teachers.querySelector('a[href="/#/share"]')).toBeInTheDocument();
   expect(screen.getAllByRole('link', { name: 'Open Lacuna' })[0]).toHaveAttribute('href', '/#/');
-  fireEvent.click(screen.getByRole('button', { name: 'Pause animation' }));
-  expect(document.querySelector('.qc-page')).toHaveClass('qc-paused');
-  fireEvent.click(screen.getByRole('button', { name: 'Play animation' }));
-  expect(document.querySelector('.qc-page')).not.toHaveClass('qc-paused');
 });

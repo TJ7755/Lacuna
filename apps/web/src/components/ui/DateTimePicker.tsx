@@ -435,7 +435,7 @@ export function DateTimePicker({
           appearance === 'chip'
             ? 'path-editor-chip'
             : 'flex w-full items-center gap-3 rounded-xl border-[1.5px] bg-surface px-3.5 py-2.5 text-left text-sm text-ink outline-none transition-colors focus-visible:border-accent',
-          appearance === 'field' && (open ? 'border-accent' : 'border-line'),
+          appearance === 'field' && open && 'border-accent-ink!',
         )}
       >
         {appearance === 'field' && (

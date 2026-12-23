@@ -29,9 +29,11 @@ export function useAnchoredPopoverPosition(
       const trigger = triggerRef.current;
       if (!trigger) return;
       const triggerRect = trigger.getBoundingClientRect();
-      const popoverRect = popoverRef.current?.getBoundingClientRect();
-      const popoverWidth = popoverRect?.width || DEFAULT_POPOVER_WIDTH;
-      const popoverHeight = popoverRect?.height || DEFAULT_POPOVER_HEIGHT;
+      const popover = popoverRef.current;
+      const popoverRect = popover?.getBoundingClientRect();
+      // A popover still growing in measures short, so go by its full size.
+      const popoverWidth = popover?.offsetWidth || popoverRect?.width || DEFAULT_POPOVER_WIDTH;
+      const popoverHeight = popover?.offsetHeight || popoverRect?.height || DEFAULT_POPOVER_HEIGHT;
       const spaceBelow = window.innerHeight - triggerRect.bottom - VIEWPORT_PADDING;
       const spaceAbove = triggerRect.top - VIEWPORT_PADDING;
       const nextPlacement =

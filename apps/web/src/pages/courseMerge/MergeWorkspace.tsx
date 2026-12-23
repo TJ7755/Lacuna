@@ -10,6 +10,7 @@ import {
 } from 'react';
 import { m as motion } from 'motion/react';
 import { BulkBarButton, CardBulkBar } from '../../components/cards/CardBulkBar';
+import { EditorFoot } from '../../components/editor/EditorFoot';
 import { AnimatedDisclosure } from '../../components/ui/AnimatedDisclosure';
 import { Button } from '../../components/ui/Button';
 import { MergeChangeList, MERGE_REVIEW_GRID } from '../../components/import/MergeChangeList';
@@ -34,11 +35,12 @@ import {
 } from '../../db/mergeCourses';
 import { useVirtualList } from '../../hooks/useVirtualList';
 import { getMotionMultiplier, speedMultiplier, useMotionSpeed } from '../../state/motionSpeed';
+import type { Review } from './mergeBars';
 import { itemEditError, MergeItemEditor, type ReviewItem } from './MergeItemEditor';
 
 type Preview = Awaited<ReturnType<typeof previewCourseMerge>>;
 export type MergeDecisions = Record<ReviewItem['kind'], Record<string, CourseMergeDecision>>;
-type ReviewQueue = 'pending' | 'included' | 'skipped';
+type ReviewQueue = Review;
 
 const REVIEW_QUEUES = [
   { value: 'pending', label: 'To review' },
@@ -176,12 +178,15 @@ export function MergeWorkspace({
   files,
   busy,
   onEdit,
+  onReview,
   onApply,
 }: {
   preview: Preview;
   files: CourseFile[];
   busy: boolean;
   onEdit: () => void;
+  /** Told what has been decided for each card, for the chart above. */
+  onReview?: (cards: Review[]) => void;
   onApply: (decisions: MergeDecisions) => void;
 }) {
   const items = useMemo(() => reviewItems(preview), [preview]);
@@ -197,6 +202,11 @@ export function MergeWorkspace({
   const deferredQuery = useDeferredValue(query.trim().toLowerCase());
   const [decisions, setDecisions] = useState<MergeDecisions>({ notes: {}, cards: {}, images: {} });
   const [confirmed, setConfirmed] = useState<Record<string, CourseMergeDecision>>({});
+  useLayoutEffect(() => {
+    onReview?.(
+      items.filter((item) => item.kind === 'cards').map((item) => reviewed[item.id] ?? 'pending'),
+    );
+  }, [items, onReview, reviewed]);
   const queuedItems = useMemo(
     () => items.filter((item) => (reviewed[item.id] ?? 'pending') === queue),
     [items, queue, reviewed],
@@ -598,6 +608,7 @@ export function MergeWorkspace({
             }}
             size="sm"
             stack={false}
+            className="max-sm:[&_button]:px-2.5"
           />
         )}
         <div className="ml-auto flex flex-wrap items-start gap-3">
@@ -641,14 +652,6 @@ export function MergeWorkspace({
               {selectMode ? 'Done' : 'Select'}
             </Button>
           )}
-          <Button
-            variant="primary"
-            className="disabled:bg-ink/10! disabled:text-ink-soft! disabled:opacity-100!"
-            disabled={busy || !hasChanges}
-            onClick={applyReviewed}
-          >
-            Merge
-          </Button>
         </div>
       </div>
       {preview.excluded > 0 && (
@@ -758,6 +761,19 @@ export function MergeWorkspace({
             ))}
         </div>
       </div>
+      {!selectMode && (
+        <EditorFoot label="Finish merge">
+          <Button
+            variant="primary"
+            size="lg"
+            data-lead
+            disabled={busy || !hasChanges}
+            onClick={applyReviewed}
+          >
+            Merge
+          </Button>
+        </EditorFoot>
+      )}
       <CardBulkBar open={selectMode} label="Selected merge items">
         <BulkBarButton
           disabled={filteredIds.length === 0}

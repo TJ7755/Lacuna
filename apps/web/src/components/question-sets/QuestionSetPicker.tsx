@@ -120,7 +120,7 @@ export function QuestionSetPicker({
           </p>
         )}
       </div>
-      <footer className="flex flex-wrap justify-end gap-3 border-t border-line px-6 py-4">
+      <footer className="flex flex-wrap justify-end gap-3 px-6 pb-5 pt-3">
         <Button variant="ghost" onClick={onClose}>
           Cancel
         </Button>

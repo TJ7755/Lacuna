@@ -396,7 +396,7 @@ export function DeleteLessonsDialog({
       <p className="px-6 py-5 text-sm text-ink-soft" aria-live="polite">
         {consequence}
       </p>
-      <footer className="flex justify-end gap-2 border-t border-line px-6 py-4">
+      <footer className="flex justify-end gap-2 px-6 pb-5 pt-3">
         <Button variant="ghost" data-cancel onClick={onClose}>
           Cancel
         </Button>

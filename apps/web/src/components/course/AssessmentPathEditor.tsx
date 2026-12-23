@@ -9,6 +9,7 @@ import {
 import type { Card, CourseAssessment, Lesson, LessonCardLink } from '@lacuna/core/db/types';
 import { DateTimePicker } from '../ui/DateTimePicker';
 import { AnimatedDisclosure } from '../ui/AnimatedDisclosure';
+import { ExamCoverage } from './ExamCoverage';
 import { AssessmentLessonPicker } from './AssessmentLessonPicker';
 import { useToast } from '../ui/Toast';
 import {
@@ -214,7 +215,7 @@ export function AssessmentPathEditor({
       onClick={() => setExclusionOpen(!exclusionOpen)}
     >
       {quiet
-        ? 'Leave some cards out'
+        ? 'Leave cards out'
         : `${draft.excludedCardIds.length} card${draft.excludedCardIds.length === 1 ? '' : 's'}`}
     </button>
   );
@@ -238,7 +239,6 @@ export function AssessmentPathEditor({
       }
       deleteLabel={kind === 'final' ? 'Remove exam date' : undefined}
       deleteNoun={kind === 'final' ? 'exam date' : 'checkpoint'}
-      wide={!schedulingOnly && draft.coverageMode === 'custom'}
     >
       <div className="path-editor-sentence">
         {schedulingOnly ? (
@@ -335,20 +335,24 @@ export function AssessmentPathEditor({
         <AssessmentCoverageDetails assessment={assessment} cards={cards} resolved={resolved} />
       ) : (
         <>
-          <AnimatedDisclosure open={draft.coverageMode === 'custom'}>
-            <AssessmentLessonPicker
+          <div className="mt-4">
+            <ExamCoverage
+              courseId={courseId}
               lessons={orderedLessons}
-              lessonIds={draft.lessonIds}
-              onChange={(lessonIds) => changeCoverage({ ...draft, lessonIds })}
+              cards={cards}
+              covered={resolved}
+              excluded={draft.excludedCardIds}
             />
+          </div>
+          <AnimatedDisclosure open={draft.coverageMode === 'custom'}>
+            <div className="pt-2">
+              <AssessmentLessonPicker
+                lessons={orderedLessons}
+                lessonIds={draft.lessonIds}
+                onChange={(lessonIds) => changeCoverage({ ...draft, lessonIds })}
+              />
+            </div>
           </AnimatedDisclosure>
-          {draft.coverageMode !== 'custom' && (
-            <p className="mt-3 text-sm text-ink-faint">
-              {resolved.coveredLessons.length} lesson
-              {resolved.coveredLessons.length === 1 ? '' : 's'}, {resolved.cards.length} card
-              {resolved.cards.length === 1 ? '' : 's'}
-            </p>
-          )}
           {draft.excludedCardIds.length === 0 && candidates.cards.length > 0 && (
             <div>{exclusionButton(true)}</div>
           )}

@@ -346,7 +346,7 @@ export function CardEditOverlay({
         </div>
       </fieldset>
 
-      <footer className="flex items-center justify-end gap-3 border-t border-line px-6 py-4">
+      <footer className="flex items-center justify-end gap-3 px-6 pb-5 pt-3">
         <Button variant="ghost" onClick={cancel}>
           Cancel
         </Button>

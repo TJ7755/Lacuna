@@ -290,7 +290,7 @@ export function ItemStagingReview({
 
       <AnimatedDisclosure open={Boolean(parsed?.error)}>
         {parsed?.error ? (
-          <div className="rounded-xl border border-negative/30 bg-negative/5 px-4 py-3 text-sm text-negative">
+          <div className="rounded-xl bg-negative/10 px-4 py-3 text-sm text-negative">
             {parsed.error}
           </div>
         ) : null}
@@ -299,7 +299,7 @@ export function ItemStagingReview({
       <AnimatedDisclosure open={Boolean(parsed && !parsed.error)}>
         {parsed && !parsed.error ? (
           <div className="flex flex-col gap-5">
-            <div className="flex flex-wrap items-center justify-between gap-3 border-t border-line pt-5">
+            <div className="flex flex-wrap items-center justify-between gap-3 pt-2">
               <div>
                 <h3 className="font-display text-xl">Staged Questions</h3>
                 <p className="mt-1 text-sm text-ink-faint">

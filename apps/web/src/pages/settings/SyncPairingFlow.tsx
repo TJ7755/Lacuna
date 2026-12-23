@@ -8,7 +8,6 @@ import { SyncRelayFields } from './SyncRelayFields';
 import { dialogKeyDown } from '../../hooks/dialogKeys';
 import { syncFeedback, focusSyncField, type SyncFeedback } from './syncFeedback';
 import { SyncField } from './SyncField';
-import { SettingsSubsectionHeading } from './SettingsSectionHeading';
 import { DEFAULT_RELAY_URL, validateRecoveryPassphrase } from '../../sync/pairingConfig';
 import type { PairingPayload } from '../../sync/pairing';
 import { loadSyncPairing } from '../../sync/loaders';
@@ -268,13 +267,7 @@ export function SyncPairingFlow({
     >
       {mode === 'setup' ? (
         <form onSubmit={(event) => void handleSetup(event)} className="space-y-5">
-          <div>
-            <SettingsSubsectionHeading className="mb-1 font-display text-lg">
-              Set up sync
-            </SettingsSubsectionHeading>
-            <p className="text-sm text-ink-soft">Study data is encrypted before sending.</p>
-          </div>
-          <div className="grid gap-4 sm:grid-cols-2">
+          <div className="grid gap-4">
             <SyncField
               id="sync-setup-passphrase"
               error={fieldError('sync-setup-passphrase')}
@@ -294,8 +287,9 @@ export function SyncPairingFlow({
               autoComplete="new-password"
             />
           </div>
-          <p className="text-xs text-ink-faint">
-            At least 16 characters. Keep this passphrase for recovery.
+          <p className="text-sm text-ink-soft">
+            Use at least 16 characters. Keep your passphrase safe. It encrypts your data and is the
+            only way to regain access.
           </p>
           {advanced}
           {formError}
@@ -315,9 +309,6 @@ export function SyncPairingFlow({
         </form>
       ) : (
         <div>
-          <SettingsSubsectionHeading className="mb-5 font-display text-lg">
-            Join another device
-          </SettingsSubsectionHeading>
           <SegmentedPills
             label="Pairing method"
             value={joinMode}
@@ -350,11 +341,11 @@ export function SyncPairingFlow({
                   </Button>
                 )}
                 {!cameraAvailable && (
-                  <span className="text-xs text-ink-faint">Camera unavailable.</span>
+                  <span className="text-sm text-ink-soft">Camera unavailable.</span>
                 )}
               </div>
               {scanning && (
-                <div className="mb-4 rounded-xl border border-line-strong bg-black p-3">
+                <div className="mb-4 rounded-2xl bg-black p-3">
                   <div
                     id="sync-qr-scanner"
                     ref={scannerElementRef}
@@ -369,9 +360,8 @@ export function SyncPairingFlow({
               )}
               {pairingPayload && (
                 <form onSubmit={(event) => void handleQrJoin(event)} className="space-y-4">
-                  <div className="rounded-2xl bg-ink/[0.04] px-4 py-3 text-sm text-ink-soft">
-                    Relay at{' '}
-                    <span className="font-mono text-xs text-ink">{pairingPayload.relayUrl}</span>
+                  <div className="text-sm text-ink-soft">
+                    Relay at <span className="break-all text-ink">{pairingPayload.relayUrl}</span>
                   </div>
                   <SyncField
                     id="sync-qr-passphrase"
@@ -382,7 +372,7 @@ export function SyncPairingFlow({
                     type="password"
                     autoComplete="new-password"
                   />
-                  <p className="text-xs text-ink-faint">
+                  <p className="text-sm text-ink-soft">
                     At least 16 characters. You can reuse your passphrase.
                   </p>
                   {formError}
@@ -429,8 +419,8 @@ export function SyncPairingFlow({
                 type="password"
                 autoComplete="current-password"
               />
-              <p className="text-xs text-ink-faint">
-                Use your existing passphrase. Keep it and the channel ID private.
+              <p className="text-sm text-ink-soft">
+                Enter your existing passphrase. Keep it and your channel ID private.
               </p>
               {advanced}
               {formError}

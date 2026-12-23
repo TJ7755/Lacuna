@@ -14,7 +14,7 @@ export function MergeVersions({
   return (
     <div className={current ? 'grid min-w-0 gap-4 md:grid-cols-2' : undefined}>
       {current && (
-        <section className="min-w-0 p-4">
+        <section className="min-w-0 py-4 md:pr-4">
           <h2 className="mb-3 text-sm font-medium text-ink-soft">Current</h2>
           {current}
         </section>

@@ -28,9 +28,8 @@ export const sources = {
     url: 'https://help.quizlet.com/hc/en-us/articles/360034345672-Exporting-your-sets',
   },
 } as const;
-export type SourceKey = keyof typeof sources;
-export const categories = ['Everything', 'Learning', 'Access', 'Moving over'] as const;
-export type Category = (typeof categories)[number];
+type SourceKey = keyof typeof sources;
+export type Category = 'Everything' | 'Learning' | 'Access' | 'Moving over';
 export const comparisonRows: {
   feature: string;
   category: Category;
@@ -44,7 +43,7 @@ export const comparisonRows: {
     category: 'Learning',
     lacuna: 'FSRS-7 scheduled reviews',
     quizlet: 'Recall-based scheduling on the web',
-    note: 'Both schedule repeat practice. Lacuna also supports an exam-focused scheduling mode.',
+    note: 'Both schedule reviews. Lacuna can also plan around your exam.',
     source: 'repetition',
   },
   {
@@ -52,23 +51,23 @@ export const comparisonRows: {
     category: 'Learning',
     lacuna: 'Exam dates or steady retention',
     quizlet: 'Personalised paths in Learn',
-    note: 'Lacuna lets you work towards an assessment or continue without a deadline. These are different workflows, not a claim that Quizlet cannot help with exams.',
+    note: 'Lacuna lets you revise with or without an exam date.',
     source: 'learn',
   },
   {
     feature: 'Organising material',
     category: 'Learning',
     lacuna: 'Courses, lessons, notes and cards',
-    quizlet: 'Sets, classes and Study Guides',
-    note: 'In Lacuna, explanations and recall material live inside the same course structure.',
-    source: 'modes',
+    quizlet: 'Sets and Study Guides in folders',
+    note: 'Lacuna keeps notes and cards in the same course.',
+    source: 'folders',
   },
   {
     feature: 'Recall formats',
     category: 'Learning',
     lacuna: 'Basic, reversed, cloze, sequences, occlusion',
     quizlet: 'Term/definition and diagram sets',
-    note: 'Lacuna supports optional typed recall. Quizlet offers several ways to practise sets, including written answers in Learn.',
+    note: 'Both let you type answers. Quizlet includes this in Learn.',
     source: 'modes',
   },
   {
@@ -76,7 +75,7 @@ export const comparisonRows: {
     category: 'Learning',
     lacuna: 'Questions with separate progress',
     quizlet: 'Test and AI Practice Tests',
-    note: 'Lacuna has fixed questions and generated question families with worked explanations. Quizlet Practice Tests use uploaded material or sets.',
+    note: 'Lacuna has fixed questions and generated variations with worked explanations. Quizlet creates Practice Tests from uploads or sets.',
     source: 'modes',
   },
   {
@@ -84,7 +83,7 @@ export const comparisonRows: {
     category: 'Learning',
     lacuna: 'Share a course for individual study',
     quizlet: 'Live, Match and other games',
-    note: 'Choose Quizlet if a live classroom game is central to your lesson. Lacuna currently focuses on individual practice.',
+    note: 'Quizlet offers live classroom games. Lacuna focuses on individual practice.',
     source: 'modes',
   },
   {
@@ -92,7 +91,7 @@ export const comparisonRows: {
     category: 'Access',
     lacuna: 'No account needed',
     quizlet: 'Account for Learn',
-    note: 'Lacuna stores study data on your device. Backups matter, especially before clearing browser storage.',
+    note: 'Lacuna stores your work on your device. Back it up before clearing browser data.',
     source: 'learn',
   },
   {
@@ -100,7 +99,7 @@ export const comparisonRows: {
     category: 'Access',
     lacuna: 'Free, no subscription',
     quizlet: 'Free tier and paid subscriptions',
-    note: 'Jev is optional. Quizlet features and allowances vary by plan; check its current subscription details.',
+    note: 'Jev is optional. Check Quizlet’s plans for features and limits.',
     source: 'plans',
   },
   {
@@ -108,15 +107,15 @@ export const comparisonRows: {
     category: 'Access',
     lacuna: 'Browser and desktop',
     quizlet: 'iOS and Android apps',
-    note: 'Download the app assets and material first. Online videos, hosted AI, sharing and sync still need a connection.',
+    note: 'Download the app and study material first. Online videos, AI marking, sharing and sync need internet access.',
     source: 'offline',
   },
   {
     feature: 'Ready-made material',
     category: 'Access',
-    lacuna: 'Create, import or receive a course',
+    lacuna: 'Free GCSE and IGCSE courses',
     quizlet: 'Searchable public sets and solutions',
-    note: 'Lacuna does not offer an equivalent public library or catalogue of expert textbook solutions.',
+    note: 'Lacuna’s Library has free GCSE and IGCSE courses. It has no public user-made sets or textbook solutions.',
     source: 'modes',
   },
   {
@@ -124,7 +123,7 @@ export const comparisonRows: {
     category: 'Moving over',
     lacuna: 'Paste or upload text and spreadsheets',
     quizlet: 'Export your own terms and definitions',
-    note: 'Quizlet export is on the website, for sets you created. Images and copied sets are excluded. This is a text transfer, not an account sync.',
+    note: 'Export your own sets from Quizlet’s website. Only text transfers. Copied sets are excluded and accounts don’t sync.',
     source: 'export',
   },
   {
@@ -132,37 +131,34 @@ export const comparisonRows: {
     category: 'Moving over',
     lacuna: 'New schedule for imported text cards',
     quizlet: 'Text export does not carry review history',
-    note: 'Your previous Quizlet review progress is not transferred through a text export. Keep your original material while checking the imported cards.',
+    note: 'Quizlet review progress doesn’t transfer. Keep the originals until you’ve checked your cards.',
     source: 'export',
   },
 ];
 export const faqs = [
   [
     'Is Lacuna free?',
-    'Core revision is free and open source, with no subscription. You can create, import and study with or without Jev.',
+    'Core revision is free and open source. You can create, import and study without a subscription or Jev.',
   ],
   [
     'Does Quizlet have spaced repetition?',
-    'Yes. Quizlet documents recall-based spaced repetition on its website. Lacuna uses FSRS-7 and offers exam-focused scheduling as well as steady retention.',
+    'Yes. Quizlet schedules reviews based on recall. Lacuna uses FSRS-7 to plan reviews with or without an exam date.',
   ],
   [
     'Can I move my Quizlet sets?',
-    'You can export terms and definitions from sets you created on the Quizlet website, then paste the text into Lacuna. Images, copied sets and review history are not included in that transfer.',
+    'Export terms and definitions from your own sets on Quizlet’s website. Paste them into Lacuna. Images, copied sets and review history don’t transfer.',
   ],
   [
     'Will it work without Wi-Fi?',
-    'After the app assets and material have loaded, local study works offline. Embedded online content, hosted AI, course sharing and device sync require an internet connection.',
+    'You can revise offline once the app and study material load. Online content, AI marking, sharing and sync need internet access.',
   ],
+  ['Do I have to set an exam date?', 'No. Choose steady retention or set an exam date.'],
   [
-    'Do I have to set an exam date?',
-    'No. Choose steady retention for ongoing study, or set an assessment date when you have a deadline.',
-  ],
-  [
-    'Where does my study data live?',
-    'On your device, in local browser storage or the desktop app. Optional device sync uses encrypted relay payloads. Export a full backup before clearing browser data or changing devices.',
+    'Where is my work saved?',
+    'On your device, in your browser or the desktop app. Optional sync encrypts data before sending it through a relay. Export a full backup before clearing browser data or changing devices.',
   ],
   [
     'Is Lacuna finished?',
-    'Lacuna is in beta. Expect an evolving product, and keep backups of important study material. It does not have Quizlet’s public set library, classroom games or expert textbook catalogue.',
+    'Lacuna is in beta and still changing. Back up important work. It lacks Quizlet’s public sets, classroom games and expert textbook solutions.',
   ],
 ] as const;

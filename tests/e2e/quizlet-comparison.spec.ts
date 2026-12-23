@@ -33,7 +33,7 @@ test('hydrates the real flashcards, scheduling and teacher sharing without start
     if (message.type() === 'error') errors.push(message.text());
   });
   await page.goto('/compare/quizlet/');
-  await page.getByRole('combobox', { name: 'Example exam date' }).selectOption('7');
+  await page.getByRole('radio', { name: '7 days', exact: true }).click();
   await expect(page.getByRole('img', { name: /Predicted recall/ })).toHaveAttribute(
     'aria-label',
     /in 7 days/,
@@ -45,7 +45,7 @@ test('hydrates the real flashcards, scheduling and teacher sharing without start
   await practice.getByLabel('Your answer').fill('active site');
   await practice.getByRole('button', { name: 'Check answer', exact: true }).click();
   await expect(practice.getByRole('button', { name: 'Hide answer' })).toBeVisible();
-  const teachers = page.getByRole('region', { name: /^For teachers\b/ });
+  const teachers = page.locator('[aria-labelledby="compare-teachers"]');
   const panel = teachers.locator('[aria-live="polite"]');
   const firstShare = teachers.getByRole('button', { name: 'First share' });
   const courseUpdates = teachers.getByRole('button', { name: 'Course updates' });
@@ -69,9 +69,8 @@ test('hydrates the real flashcards, scheduling and teacher sharing without start
   await expect(courseUpdates).toHaveAttribute('aria-pressed', 'false');
   await expect(panel).toBeVisible();
   await expect(panel).toHaveText(initialContent, { useInnerText: true });
-  await page.getByRole('button', { name: 'Enlarge your course screenshot' }).click();
-  await expect(page.getByRole('dialog')).toBeVisible();
-  await page.keyboard.press('Escape');
+  await page.getByLabel('Example terms and definitions').fill('Osmosis\tMovement of water');
+  await expect(page.locator('#switch [data-slot]')).toHaveText('OsmosisMovement of water');
   expect(await page.evaluate(() => indexedDB.databases())).toEqual([]);
   expect(errors).toEqual([]);
 });
@@ -85,10 +84,10 @@ test('keeps the mobile comparison usable with reduced motion', async ({ page }) 
     if (message.type() === 'error') errors.push(message.text());
   });
   await page.goto('/compare/quizlet/');
-  await page.getByRole('button', { name: 'Moving over', exact: true }).click();
+  await page.getByRole('button', { name: 'Switching', exact: true }).click();
   await page.getByRole('button', { name: 'Bringing your sets', exact: false }).click();
   await expect(page.getByRole('link', { name: 'Quizlet source', exact: true })).toBeVisible();
-  const teachers = page.getByRole('region', { name: /^For teachers\b/ });
+  const teachers = page.locator('[aria-labelledby="compare-teachers"]');
   const panel = teachers.locator('[aria-live="polite"]');
   const firstShare = teachers.getByRole('button', { name: 'First share' });
   const courseUpdates = teachers.getByRole('button', { name: 'Course updates' });

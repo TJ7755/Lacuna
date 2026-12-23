@@ -1,17 +1,13 @@
-import { useLayoutEffect, useRef, useState } from 'react';
+import { useLayoutEffect, useRef, useState, type ReactNode } from 'react';
 import type { Card, Grade } from '@lacuna/core/db/types';
 import { generateCards } from '../../db/sequenceGeneration';
 import { FlipCard } from '../learn/FlipCard';
 import { StudyControls } from '../learn/StudyControls';
 import { StudyCardTransition, type StudyCardTransitionHandle } from '../learn/StudyCardTransition';
 import { speedMultiplier, useMotionSpeed } from '../../state/motionSpeed';
-import { Button } from '../../components/ui/Button';
-import { SECTION_CARD_SURFACE_CLASS } from '../../components/ui/SectionCard';
-import { Arrow } from './ComparisonUi';
-import './NativeFlashcardDemo.css';
 
-const formats = ['Recall', 'Cloze', 'Sequence', 'Type an answer'] as const;
-type Format = (typeof formats)[number];
+export const FORMATS = ['Recall', 'Cloze', 'Sequence', 'Type an answer'] as const;
+type Format = (typeof FORMATS)[number];
 function card(id: string, front: string, back: string, extra: Partial<Card> = {}): Card {
   return {
     id,
@@ -77,8 +73,19 @@ const examples: Record<Format, Card[]> = {
   ],
 };
 
-export function NativeFlashcardDemo() {
-  const [format, setFormat] = useState<Format>('Recall');
+/** The app's own cards, in each format. `chart` is drawn above the choice, one group over each name. */
+export function NativeFlashcardDemo({
+  now,
+  onChoose,
+  onRight,
+  chart,
+}: {
+  now: number;
+  onChoose: (format: number) => void;
+  onRight: () => void;
+  chart: ReactNode;
+}) {
+  const format = FORMATS[now]!;
   const [index, setIndex] = useState(0);
   const [revealed, setRevealed] = useState(false);
   const [typedAnswer, setTypedAnswer] = useState('');
@@ -92,16 +99,18 @@ export function NativeFlashcardDemo() {
   // The server cannot read the visitor's motion preference. Match its first tree,
   // then apply the preference before painting the hydrated controls.
   const m = hydrated ? speedMultiplier(speed) : 1;
-  function choose(next: Format) {
+  function choose(next: number) {
     transition.current?.cancel();
-    setFormat(next);
+    onChoose(next);
     setIndex(0);
     setRevealed(false);
     setTypedAnswer('');
   }
   function answer(value: boolean | Grade, source?: 'touch' | 'keyboard') {
+    const right = typeof value === 'boolean' ? value : value >= 3;
+    if (right) onRight();
     transition.current?.dismiss(
-      typeof value === 'boolean' ? value : value >= 3,
+      right,
       () => {
         setIndex((index + 1) % examples[format].length);
         setRevealed(false);
@@ -111,21 +120,16 @@ export function NativeFlashcardDemo() {
     );
   }
   return (
-    <div className={`${SECTION_CARD_SURFACE_CLASS} qc-native-demo`}>
-      <nav className="qc-native-formats" aria-label="Flashcard formats">
-        {formats.map((item) => (
-          <Button
-            variant={format === item ? 'inverse' : 'ghost'}
-            key={item}
-            aria-pressed={format === item}
-            onClick={() => choose(item)}
-          >
+    <div className="compare-practice">
+      {chart}
+      <nav className="compare-formats" aria-label="Flashcard formats">
+        {FORMATS.map((item, i) => (
+          <button key={item} type="button" aria-pressed={now === i} onClick={() => choose(i)}>
             {item}
-            <Arrow />
-          </Button>
+          </button>
         ))}
       </nav>
-      <div className="qc-native-stage">
+      <div className="compare-study">
         <StudyCardTransition ref={transition} cardId={current.id} phase={phase} multiplier={m}>
           <FlipCard
             card={current}

@@ -148,7 +148,7 @@ export function CourseInsightsSection({
           </Field>
         </div>
       )}
-      <div className="mt-5 flex items-start justify-between gap-4 border-t border-line pt-5">
+      <div className="mt-5 flex items-start justify-between gap-4">
         <div className="min-w-0">
           <label htmlFor={`insights-opt-in-${courseId}`} className="text-sm font-medium text-ink">
             Share insights with your teacher
@@ -196,7 +196,7 @@ export function CourseInsightsSection({
         </button>
       )}
       <InlineSettingsDisclosure
-        className="mt-5 border-t border-line pt-4"
+        className="mt-5"
         headerClassName="flex min-h-11 cursor-pointer items-center justify-between gap-4 rounded-lg outline-none focus-visible:ring-2 focus-visible:ring-accent-ink"
         header={<span className="text-sm font-medium text-ink">How sharing works</span>}
       >
@@ -237,7 +237,7 @@ export function CourseInsightsSection({
         School data notice
       </WebLink>
       {enrolment && (
-        <div className="mt-5 border-t border-line pt-5">
+        <div className="mt-5">
           <h3 className="text-sm font-medium text-ink">Disconnect from Gaps</h3>
           <p className="mt-1 mb-3 text-sm text-ink-soft">
             Stop sharing with this teacher and remove this course from Gaps on this device. Your

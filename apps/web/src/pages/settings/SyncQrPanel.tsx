@@ -33,7 +33,7 @@ export function SyncQrPanel({
       className="rounded-2xl bg-paper p-5 outline-none"
     >
       <div className="mb-3 flex items-center justify-between gap-3">
-        <SettingsSubsectionHeading className="font-display text-lg font-semibold tracking-tight">
+        <SettingsSubsectionHeading className="text-lg font-semibold tracking-tight">
           Pair another device
         </SettingsSubsectionHeading>
         <Button variant="ghost" size="sm" aria-label="Hide pairing QR" onClick={onDismiss}>
@@ -59,7 +59,7 @@ export function SyncQrPanel({
         <Button variant="secondary" size="sm" onClick={onCopy}>
           Copy pairing link
         </Button>
-        <p className="max-w-sm text-center text-xs text-ink-faint">
+        <p className="max-w-sm text-center text-sm text-ink-soft">
           Keep the pairing QR and link private.
         </p>
       </div>

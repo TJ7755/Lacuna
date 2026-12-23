@@ -112,7 +112,7 @@ function PomodoroTimerView({ controller: p }: { controller: PomodoroController }
         aria-haspopup="dialog"
         aria-expanded={open}
         // The same round, framed control as the study header's other actions.
-        className="relative flex h-11 w-11 shrink-0 items-center justify-center overflow-hidden rounded-full border border-line-strong bg-surface text-ink-soft transition-colors hover:border-ink/40 hover:text-ink"
+        className="relative flex h-11 w-11 shrink-0 items-center justify-center overflow-hidden rounded-full bg-ink/[0.06] text-ink-soft transition-colors hover:bg-ink/10 hover:text-ink"
       >
         <svg width="36" height="36" viewBox="0 0 36 36" className="absolute inset-0 h-full w-full">
           {/* track */}

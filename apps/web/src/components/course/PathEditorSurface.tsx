@@ -26,7 +26,6 @@ export function PathEditorSurface({
   onDelete,
   deleteLabel = 'Delete',
   deleteNoun,
-  wide = false,
   children,
 }: {
   label: string;
@@ -35,7 +34,6 @@ export function PathEditorSurface({
   onDelete?: () => Promise<boolean>;
   deleteLabel?: string;
   deleteNoun?: string;
-  wide?: boolean;
   children: ReactNode;
 }) {
   const [source] = useState(pathEditorSource);
@@ -84,13 +82,7 @@ export function PathEditorSurface({
       )?.getBoundingClientRect();
       const width = narrow
         ? window.innerWidth - 16
-        : wide
-          ? Math.min(
-              1040,
-              Math.max(760, window.innerWidth - (card?.left ?? 16) - 16),
-              window.innerWidth - 32,
-            )
-          : Math.min(Math.max(card?.width ?? origin.width, 520), 760, window.innerWidth - 32);
+        : Math.min(Math.max(card?.width ?? origin.width, 520), 760, window.innerWidth - 32);
       body.style.width = `${width}px`;
       const height = Math.min(body.scrollHeight, window.innerHeight - 32);
       const left = narrow
@@ -113,7 +105,7 @@ export function PathEditorSurface({
       observer.disconnect();
       window.removeEventListener('resize', measure);
     };
-  }, [origin, source, wide]);
+  }, [origin, source]);
 
   const collapsed = {
     left: origin.left,

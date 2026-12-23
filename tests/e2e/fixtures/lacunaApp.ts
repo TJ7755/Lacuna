@@ -92,7 +92,10 @@ export async function openEmptyDashboard(page: Page) {
 /** Home opens the most urgent course, or asks what to learn when there is none. */
 export async function expectHome(page: Page) {
   await expect(
-    page.getByRole('combobox', { name: 'What are you learning?' }).or(page.locator('.study-page')),
+    page
+      .getByRole('combobox', { name: 'What are you learning?' })
+      .or(page.locator('.study-page'))
+      .first(),
   ).toBeVisible();
 }
 

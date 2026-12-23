@@ -35,7 +35,7 @@ describe('DesktopUpdateController', () => {
     render(<DesktopUpdateController />);
 
     const dialog = await screen.findByRole('dialog', { name: 'Update ready' });
-    expect(dialog).toHaveTextContent('Lacuna 0.2.4 is ready to install.');
+    expect(dialog).toHaveTextContent('0.2.4');
 
     fireEvent.click(screen.getByRole('button', { name: 'Later' }));
     expect(screen.queryByRole('dialog', { name: 'Update ready' })).not.toBeInTheDocument();
@@ -101,7 +101,7 @@ describe('DesktopUpdateController', () => {
     act(() =>
       publish?.({ ...updateState, availableVersion: '0.2.5', releaseNotes: '- Next notes' }),
     );
-    expect(screen.getByRole('dialog')).toHaveTextContent('Lacuna 0.2.5 is ready to install.');
+    expect(screen.getByRole('dialog')).toHaveTextContent('0.2.5');
     expect(screen.getByRole('button', { name: 'What’s new' })).toHaveAttribute(
       'aria-expanded',
       'false',

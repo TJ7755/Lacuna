@@ -5,5 +5,4 @@
 
 /* Keep app-only utilities out of the public courses pages. */
 @source './CoursePage.tsx';
-@source '../quizlet/ComparisonUi.tsx';
-@source '../../library/CourseProvenance.tsx';
+@source '../../components/public/PublicFrame.tsx';

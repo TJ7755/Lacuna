@@ -33,7 +33,7 @@ export function SyncField({
         autoComplete={autoComplete}
         aria-invalid={error ? true : undefined}
         aria-describedby={error ? `${id}-error` : undefined}
-        className="min-h-11 text-sm placeholder:text-ink-faint"
+        className="min-h-11 placeholder:text-ink-faint"
       />
       {error && (
         <p id={`${id}-error`} role="alert" className="mt-1 text-sm text-negative">

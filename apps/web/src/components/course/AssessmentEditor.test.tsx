@@ -82,54 +82,27 @@ function Harness({
 }
 
 describe('AssessmentEditor', () => {
-  it.each(['checkpoint', 'final'] as const)(
-    'explains progress only for checkpoints (%s)',
-    (kind) => {
-      render(
-        <AssessmentEditor
-          courseId="c1"
-          kind={kind}
-          draft={emptyAssessmentDraft(lessons)}
-          onChange={() => {}}
-          lessons={lessons}
-          cards={cards}
-          links={[]}
-        />,
-      );
-      const hint = screen.queryByText('Checkpoints never block progress along the course.');
-      if (kind === 'checkpoint') expect(hint).toBeVisible();
-      else expect(hint).not.toBeInTheDocument();
-    },
-  );
-
   it('uses prefix coverage by default and resolves lesson/card counts at the anchor', () => {
     render(<Harness />);
-    expect(screen.getByRole('button', { name: 'Everything so far' })).toHaveAttribute(
-      'aria-pressed',
-      'true',
-    );
+    expect(screen.getByRole('radio', { name: 'Everything so far' })).toBeChecked();
     expect(screen.getByText(/2 lessons, 2 cards/)).toBeInTheDocument();
-    fireEvent.change(screen.getByLabelText('Path position'), { target: { value: 'l1' } });
+    fireEvent.change(screen.getByLabelText('Comes after'), { target: { value: 'l1' } });
     expect(screen.getByText(/1 lesson, 1 card/)).toBeInTheDocument();
   });
 
   it('keeps custom coverage explicit and rejects an empty lesson selection', () => {
     render(<Harness />);
-    fireEvent.click(screen.getByRole('button', { name: 'Choose lessons' }));
-    expect(
-      screen.getByText('Custom assessment coverage must contain at least one lesson.'),
-    ).toBeInTheDocument();
+    fireEvent.click(screen.getByRole('radio', { name: 'Chosen lessons' }));
+    expect(screen.getByText('Choose at least one lesson.')).toBeInTheDocument();
     fireEvent.click(screen.getByRole('checkbox', { name: 'Atoms' }));
-    expect(
-      screen.queryByText('Custom assessment coverage must contain at least one lesson.'),
-    ).not.toBeInTheDocument();
+    expect(screen.queryByText('Choose at least one lesson.')).not.toBeInTheDocument();
     expect(screen.getByText(/1 lesson, 1 card/)).toBeInTheDocument();
   });
 
   it('allows explicit coverage beyond the assessment path position', () => {
     render(<Harness />);
-    fireEvent.change(screen.getByLabelText('Path position'), { target: { value: 'l1' } });
-    fireEvent.click(screen.getByRole('button', { name: 'Choose lessons' }));
+    fireEvent.change(screen.getByLabelText('Comes after'), { target: { value: 'l1' } });
+    fireEvent.click(screen.getByRole('radio', { name: 'Chosen lessons' }));
     fireEvent.click(screen.getByRole('checkbox', { name: 'Bonding' }));
     expect(screen.getByRole('checkbox', { name: 'Bonding' })).toBeChecked();
     expect(screen.getByText(/1 lesson, 1 card/)).toBeInTheDocument();
@@ -150,7 +123,8 @@ describe('AssessmentEditor', () => {
 
   it('searches exclusions by covered card and updates the resolved count', () => {
     render(<Harness />);
-    fireEvent.change(screen.getByPlaceholderText('Search covered cards…'), {
+    fireEvent.click(screen.getByRole('button', { name: 'Leave cards out' }));
+    fireEvent.change(screen.getByRole('searchbox', { name: 'Search covered cards' }), {
       target: { value: 'proton' },
     });
     expect(screen.getByText('What is a proton?')).toBeInTheDocument();

@@ -8,7 +8,7 @@ import {
 import type { Card, Lesson, LessonCardLink, PracticeNode } from '@lacuna/core/db/types';
 import { lessonCardMembershipForLessons } from '@lacuna/core/course/lessonMembership';
 import { AnimatedDisclosure } from '../ui/AnimatedDisclosure';
-import { choiceChipClass } from '../ui/choiceChip';
+import { AssessmentLessonPicker } from './AssessmentLessonPicker';
 import { inputFrameClassName } from '../ui/Field';
 import { PathEditorSurface } from './PathEditorSurface';
 import { PathEditorPopover } from './PathEditorPopover';
@@ -192,24 +192,12 @@ export function PracticeNodeEditor({
         </p>
       )}
       <AnimatedDisclosure open={choosingLessons}>
-        <div className="mt-3 flex flex-wrap gap-2" aria-label="Covered lessons">
-          {lessons.map((lesson) => (
-            <button
-              key={lesson.id}
-              type="button"
-              aria-pressed={draft.lessonIds?.includes(lesson.id) ?? false}
-              className={choiceChipClass(draft.lessonIds?.includes(lesson.id) ?? false)}
-              onClick={() => {
-                const selected = draft.lessonIds ?? [];
-                const lessonIds = selected.includes(lesson.id)
-                  ? selected.filter((id) => id !== lesson.id)
-                  : [...selected, lesson.id];
-                setDraft({ ...draft, lessonIds: lessonIds.length ? lessonIds : undefined });
-              }}
-            >
-              {lesson.name}
-            </button>
-          ))}
+        <div className="pt-4">
+          <AssessmentLessonPicker
+            lessons={lessons}
+            lessonIds={draft.lessonIds ?? []}
+            onChange={(ids) => setDraft({ ...draft, lessonIds: ids.length ? ids : undefined })}
+          />
         </div>
       </AnimatedDisclosure>
       <p className="mt-3 text-sm text-ink-faint">

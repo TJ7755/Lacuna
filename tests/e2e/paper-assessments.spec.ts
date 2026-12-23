@@ -189,9 +189,10 @@ test(`sets paper dates and preserves scoped learner evidence at ${width}px`, asy
   });
 
   await page.getByRole('button', { name: 'Edit 1: First paper', exact: true }).click();
-  const search = page.getByPlaceholder('Search covered cards…');
-  const editor = search.locator('xpath=../..');
-  await expect(editor.getByText('1 lesson, 1 card', { exact: true })).toBeVisible();
+  const search = page.getByRole('searchbox', { name: 'Search covered cards' });
+  const editor = page.getByRole('region', { name: 'Cards in this exam' });
+  await expect(page.getByText('1 lesson, 1 card', { exact: true })).toBeVisible();
+  await page.getByRole('button', { name: 'Leave cards out', exact: true }).click();
   await expect(editor.getByText('Name the basic unit of life.', { exact: true })).toBeVisible();
   await expect(editor.getByText('What does an enzyme do?', { exact: true })).toHaveCount(0);
   await chooseDate(page, 'Date and time', 12);

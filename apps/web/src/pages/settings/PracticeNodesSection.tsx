@@ -31,11 +31,7 @@ export function PracticeNodesSection({ courseId }: PracticeNodesSectionProps) {
 
   return (
     <div className="flex flex-col gap-3">
-      {manualNodes?.length === 0 && (
-        <p className="text-sm text-ink-faint">
-          No card practice yet. Automatic practice follows Auto-practice.
-        </p>
-      )}
+      {manualNodes?.length === 0 && <p className="text-sm text-ink-faint">No card practice yet.</p>}
 
       {manualNodes?.map((node) => (
         <div key={node.id} className="py-2">

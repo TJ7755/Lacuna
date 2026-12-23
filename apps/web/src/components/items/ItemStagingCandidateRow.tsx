@@ -123,14 +123,14 @@ export function ItemStagingCandidateRow({
       layout={motionMultiplier > 0 ? 'position' : undefined}
       transition={{ duration: 0.2 * motionMultiplier, ease: [0.16, 1, 0.3, 1] }}
       className={cn(
-        'rounded-3xl border p-5 md:p-6',
+        'rounded-3xl p-5 md:p-6',
         decision === 'accepted'
-          ? 'border-positive/30 bg-positive/5'
+          ? 'bg-positive/10'
           : decision === 'rejected'
-            ? 'border-line bg-ink/[0.025] opacity-70'
+            ? 'bg-ink/[0.025] opacity-70'
             : ready
-              ? 'border-line bg-surface'
-              : 'border-negative/30 bg-negative/5',
+              ? 'bg-ink/[0.045]'
+              : 'bg-negative/10',
       )}
     >
       <div className="flex flex-wrap items-start justify-between gap-3">
@@ -232,7 +232,7 @@ export function ItemStagingCandidateRow({
       </div>
 
       <AnimatedDisclosure open={duplicate && decision === 'staged'}>
-        <p className="mt-3 rounded-lg border border-warning/25 bg-warning/5 px-3 py-2 text-sm text-warning-fg">
+        <p className="mt-3 rounded-xl bg-warning/10 px-3 py-2 text-sm text-warning-fg">
           This Question resembles one already in the target lesson. Review it before accepting.
         </p>
       </AnimatedDisclosure>

@@ -1,13 +1,14 @@
 import type { Ref } from 'react';
 import type { useVirtualList } from '../../hooks/useVirtualList';
 import { speedMultiplier, useMotionSpeed } from '../../state/motionSpeed';
-import { Input } from '../ui/Field';
-import { CheckIcon } from '../ui/icons';
+import { CheckIcon, SearchIcon } from '../ui/icons';
 import { cn } from '../ui/cn';
 import { MOTION_DURATION } from '../ui/motion';
+import '../course/courseRows.css';
 
 export const MERGE_REVIEW_GRID =
-  '@container grid items-start gap-7 lg:grid-cols-[minmax(12rem,0.85fr)_minmax(0,2.65fr)]';
+  // On a narrow screen the change being decided comes before the list of them.
+  '@container grid grid-cols-[minmax(0,1fr)] items-start gap-7 lg:grid-cols-[minmax(12rem,0.85fr)_minmax(0,2.65fr)] max-lg:[&>:last-child]:order-first';
 
 type Change = { id: string; title: string; context: string; status: string };
 
@@ -43,15 +44,17 @@ export function MergeChangeList<T>({
   const selecting = selection?.active === true;
 
   return (
-    <div className="min-w-0 space-y-4">
-      <Input
-        type="search"
-        aria-label="Find a change"
-        placeholder="Search"
-        className="mt-0! rounded-2xl! border-line! focus:border-ink-soft! focus-visible:shadow-none"
-        value={query}
-        onChange={(event) => onQuery(event.target.value)}
-      />
+    <div className="min-w-0 space-y-2">
+      <label className="course-find px-3">
+        <SearchIcon width={18} height={18} aria-hidden="true" />
+        <input
+          type="search"
+          aria-label="Find a change"
+          placeholder="Search"
+          value={query}
+          onChange={(event) => onQuery(event.target.value)}
+        />
+      </label>
       <div className="max-h-[min(34rem,52vh)] overflow-y-auto" aria-label="Merge changes">
         <div ref={list.containerRef} className="relative" style={{ height: list.totalHeight }}>
           {list.virtualItems.map(({ index, start }) => {

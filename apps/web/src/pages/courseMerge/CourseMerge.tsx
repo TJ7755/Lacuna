@@ -1,25 +1,36 @@
-import { useLayoutEffect, useRef, useState, type CSSProperties } from 'react';
+import { useCallback, useLayoutEffect, useMemo, useRef, useState, type CSSProperties } from 'react';
 import { useLiveQuery } from 'dexie-react-hooks';
 import { useNavigate, useParams } from 'react-router-dom';
 import { EditorHead } from '../../components/editor/EditorHead';
 import { EditorFoot } from '../../components/editor/EditorFoot';
 import { MissingRecord } from '../../components/course/MissingRecord';
 import { Button } from '../../components/ui/Button';
-import { CheckIcon, UploadIcon } from '../../components/ui/icons';
+import { CloseIcon, UploadIcon } from '../../components/ui/icons';
 import { PageLoading } from '../../components/ui/PageLoadingBoundary';
 import { NavigationGuard, type NavigationGuardHandle } from '../../components/ui/NavigationGuard';
 import { AnimatedDisclosure } from '../../components/ui/AnimatedDisclosure';
 import { MeasuredHeight } from '../../components/ui/MeasuredHeight';
-import { MOTION_DURATION } from '../../components/ui/motion';
 import { StepSwap } from '../../components/ui/StepSwap';
 import { useToast } from '../../components/ui/Toast';
-import { cn } from '../../components/ui/cn';
+import { JoinedStrip } from '../../components/course/JoinedStrip';
+import '../../components/course/courseRows.css';
 import { db } from '../../db/schema';
 import { decodeCourseFile, MAX_COURSE_FILE_BYTES, type CourseFile } from '../../db/courseFile';
 import { mergeCourses, previewCourseMerge, type CourseMergeInput } from '../../db/mergeCourses';
 import { useCourse } from '../../state/useCourseData';
-import { speedMultiplier, useMotionSpeed } from '../../state/motionSpeed';
+import { useCourseColours, useOptionalSidebarData } from '../../state/ShellCourseData';
+import { joinedBars, pileCards, type MergePile, type Review } from './mergeBars';
 import { MergeWorkspace, type MergeDecisions } from './MergeWorkspace';
+
+/** A row shows this many bars; the rest of a larger course joins from nothing. */
+const ROW_BARS = 80;
+
+function cardCount({ payload }: CourseFile) {
+  return payload.lessons.reduce(
+    (sum, lesson) => sum + lesson.cards.length,
+    payload.bankCards?.length ?? 0,
+  );
+}
 
 export default function CourseMerge() {
   const { courseId } = useParams<{ courseId: string }>();
@@ -38,10 +49,12 @@ export default function CourseMerge() {
 function CourseMergePage({ courseId, courseName }: { courseId: string; courseName: string }) {
   const navigate = useNavigate();
   const { notify } = useToast();
-  const [motionSpeed] = useMotionSpeed();
-  const feedbackDuration = `${MOTION_DURATION.feedback * speedMultiplier(motionSpeed)}s`;
   const [selected, setSelected] = useState<string[]>([]);
-  const [files, setFiles] = useState<File[]>([]);
+  const [files, setFiles] = useState<{ file: File; id: string; cards: number }[]>([]);
+  const [review, setReview] = useState<Review[]>();
+  const met = useOptionalSidebarData()?.bars;
+  const colours = useCourseColours();
+  const rows = useRef<HTMLDivElement>(null);
   const [draft, setDraft] = useState<{
     input: CourseMergeInput;
     preview: Awaited<ReturnType<typeof previewCourseMerge>>;
@@ -54,10 +67,48 @@ function CourseMergePage({ courseId, courseName }: { courseId: string; courseNam
   const edited = useRef(false);
   const sources = useLiveQuery(
     async () =>
-      (await db.courses.toArray())
-        .filter((course) => course.id !== courseId)
-        .sort((left, right) => left.name.localeCompare(right.name, 'en-GB')),
-    [courseId],
+      Promise.all(
+        (await db.courses.toArray())
+          .sort((left, right) => left.name.localeCompare(right.name, 'en-GB'))
+          .map(async ({ id, name }) => ({
+            id,
+            name,
+            cardIds: await db.cards.where('courseId').equals(id).primaryKeys(),
+          })),
+      ),
+    [],
+  );
+  const piles = useMemo(
+    () =>
+      new Map(
+        sources?.map(({ id, cardIds }): [string, MergePile] => [
+          id,
+          { id, cards: pileCards(cardIds, met?.[id]), hue: colours.get(id) },
+        ]),
+      ),
+    [colours, met, sources],
+  );
+  const others = sources?.filter((source) => source.id !== courseId);
+  const bars = useMemo(
+    () =>
+      joinedBars(
+        piles.get(courseId)?.cards ?? [],
+        [
+          ...selected.flatMap((id) => piles.get(id) ?? []),
+          ...files.map(({ id, cards }) => ({
+            id,
+            cards: pileCards(Array.from({ length: cards }, (_, index) => `${id}:${index}`)),
+          })),
+        ],
+        review,
+      ),
+    [courseId, files, piles, review, selected],
+  );
+  // A bar joins from the row that was pressed and goes back to it.
+  const placeOf = useCallback(
+    (id: string) =>
+      rows.current?.querySelector(`[data-card="${CSS.escape(id)}"]`)?.getBoundingClientRect(),
+    [],
   );
   const settings = `/course/${courseId}/settings`;
   const step = draft ? 'review' : 'sources';
@@ -72,7 +123,7 @@ function CourseMergePage({ courseId, courseName }: { courseId: string; courseNam
     setError('');
     try {
       const decoded: CourseFile[] = [];
-      for (const file of files) {
+      for (const { file } of files) {
         if (file.size > MAX_COURSE_FILE_BYTES)
           throw new Error('Course files must be 100 MB or smaller.');
         decoded.push(await decodeCourseFile(await file.text()));
@@ -84,6 +135,25 @@ function CourseMergePage({ courseId, courseName }: { courseId: string; courseNam
     } finally {
       setBusy(false);
     }
+  }
+
+  async function addFiles(chosen: File[]) {
+    // The chart only needs a count; a file that cannot be read says so when it is reviewed.
+    const added = await Promise.all(
+      chosen.map(async (file) => ({
+        file,
+        id: crypto.randomUUID(),
+        cards:
+          file.size > MAX_COURSE_FILE_BYTES
+            ? 0
+            : await file
+                .text()
+                .then(decodeCourseFile)
+                .then((decoded) => cardCount(decoded))
+                .catch(() => 0),
+      })),
+    );
+    setFiles((current) => [...current, ...added]);
   }
 
   async function apply(decisions: MergeDecisions) {
@@ -118,6 +188,7 @@ function CourseMergePage({ courseId, courseName }: { courseId: string; courseNam
           edited.current = false;
           setError('');
           setDraft(undefined);
+          setReview(undefined);
         }}
       />
       <EditorHead
@@ -129,6 +200,7 @@ function CourseMergePage({ courseId, courseName }: { courseId: string; courseNam
           if (!busy) navigation.current?.requestLeave();
         }}
       />
+      {bars.length > 0 && <JoinedStrip bars={bars} place={placeOf} />}
       <MeasuredHeight>
         <StepSwap stepKey={step} direction={draft ? 1 : -1}>
           {draft ? (
@@ -139,6 +211,7 @@ function CourseMergePage({ courseId, courseName }: { courseId: string; courseNam
               onEdit={() => {
                 edited.current = true;
               }}
+              onReview={setReview}
               onApply={(decisions) => void apply(decisions)}
             />
           ) : (
@@ -153,20 +226,19 @@ function CourseMergePage({ courseId, courseName }: { courseId: string; courseNam
               >
                 <fieldset className="min-w-0">
                   <legend className="sr-only">Source courses</legend>
-                  <div className="sheet overflow-hidden">
-                    {sources?.map((source) => {
+                  <div ref={rows} className="course-rows">
+                    {others?.map((source) => {
                       const included = selected.includes(source.id);
+                      const pile = piles.get(source.id);
                       return (
                         <button
                           key={source.id}
                           type="button"
                           aria-pressed={included}
-                          style={{ transitionDuration: feedbackDuration }}
+                          aria-label={source.name}
+                          data-press="none"
                           disabled={busy}
-                          className={cn(
-                            'flex min-h-14 w-full items-center gap-3 px-5 py-3 text-left text-ink transition-colors',
-                            included ? 'bg-accent-soft' : 'hover:bg-ink/[0.03]',
-                          )}
+                          className="course-row"
                           onClick={() =>
                             setSelected((values) =>
                               values.includes(source.id)
@@ -175,30 +247,53 @@ function CourseMergePage({ courseId, courseName }: { courseId: string; courseNam
                             )
                           }
                         >
-                          <span
-                            aria-hidden="true"
-                            style={{ transitionDuration: feedbackDuration }}
-                            className={cn(
-                              'grid size-5 shrink-0 place-items-center rounded-full border transition-colors',
-                              included
-                                ? 'border-accent bg-accent text-accent-fg'
-                                : 'border-line-strong',
-                            )}
-                          >
-                            <CheckIcon
-                              width={12}
-                              height={12}
-                              className={cn('transition-opacity', !included && 'opacity-0')}
-                              style={{ transitionDuration: feedbackDuration }}
-                            />
+                          <span className="course-row-name">
+                            <span>{source.name}</span>
+                            <small className="tabular-nums">{source.cardIds.length || ''}</small>
                           </span>
-                          <span className="min-w-0 break-words">{source.name}</span>
+                          {pile && pile.cards.length > 0 && (
+                            <span
+                              className="card-strip"
+                              data-away={included || undefined}
+                              aria-hidden="true"
+                              style={{ '--strip-hue': pile.hue } as CSSProperties}
+                            >
+                              {pile.cards.slice(0, ROW_BARS).map((card) => (
+                                <i
+                                  key={card.id}
+                                  data-card={card.id}
+                                  data-state="due"
+                                  style={{ transform: `scaleY(${card.height.toFixed(3)})` }}
+                                />
+                              ))}
+                            </span>
+                          )}
                         </button>
                       );
                     })}
-                    {sources?.length === 0 && (
-                      <p className="px-5 py-4 text-ink-soft">No other courses</p>
-                    )}
+                    {files.map(({ file, id, cards }) => (
+                      <div key={id} className="relative">
+                        <div className="course-row" data-action="">
+                          <span className="course-row-name">
+                            <span className="break-all">{file.name}</span>
+                            <small className="tabular-nums">{cards || ''}</small>
+                          </span>
+                        </div>
+                        <Button
+                          type="button"
+                          variant="ghost"
+                          size="sm"
+                          className="absolute right-1.5 top-1.5 w-11 px-0!"
+                          aria-label={`Remove ${file.name}`}
+                          disabled={busy}
+                          onClick={() =>
+                            setFiles((current) => current.filter((item) => item.id !== id))
+                          }
+                        >
+                          <CloseIcon width={16} height={16} />
+                        </Button>
+                      </div>
+                    ))}
                   </div>
                 </fieldset>
                 <input
@@ -209,36 +304,11 @@ function CourseMergePage({ courseId, courseName }: { courseId: string; courseNam
                   multiple
                   accept=".lacuna"
                   onChange={(event) => {
-                    setFiles(Array.from(event.currentTarget.files ?? []));
+                    void addFiles(Array.from(event.currentTarget.files ?? []));
                     event.currentTarget.value = '';
                   }}
                 />
-                <div>
-                  <MeasuredHeight>
-                    {files.length > 0 && (
-                      <ul aria-label="Selected files" className="sheet mb-3">
-                        {files.map((file, index) => (
-                          <li
-                            key={index}
-                            className="flex min-h-14 items-center justify-between gap-3 pl-5 pr-2"
-                          >
-                            <span className="min-w-0 break-all text-ink">{file.name}</span>
-                            <Button
-                              type="button"
-                              variant="ghost"
-                              aria-label={`Remove ${file.name}`}
-                              disabled={busy}
-                              onClick={() =>
-                                setFiles((current) => current.filter((_, item) => item !== index))
-                              }
-                            >
-                              Remove
-                            </Button>
-                          </li>
-                        ))}
-                      </ul>
-                    )}
-                  </MeasuredHeight>
+                <div className="-ml-3.5">
                   <Button
                     type="button"
                     variant="ghost"
@@ -246,7 +316,7 @@ function CourseMergePage({ courseId, courseName }: { courseId: string; courseNam
                     onClick={() => fileInput.current?.click()}
                   >
                     <UploadIcon width={16} height={16} />
-                    Upload course files
+                    Add a file
                   </Button>
                 </div>
               </form>
@@ -275,7 +345,7 @@ function CourseMergePage({ courseId, courseName }: { courseId: string; courseNam
             data-lead
             disabled={busy || (!selected.length && !files.length)}
           >
-            Review merge
+            Review
           </Button>
         </EditorFoot>
       )}

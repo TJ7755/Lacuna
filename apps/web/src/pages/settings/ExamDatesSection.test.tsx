@@ -206,8 +206,8 @@ describe('ExamDatesSection', () => {
     render(<ExamDatesSection courseId="course-1" />);
     expect(screen.queryByLabelText('Delete Final assessment')).not.toBeInTheDocument();
     fireEvent.click(screen.getByLabelText('Edit Final assessment'));
-    expect(screen.getByText('Path position')).toBeInTheDocument();
-    expect(screen.getByText('Coverage')).toBeInTheDocument();
+    expect(screen.getByLabelText('Comes after')).toBeInTheDocument();
+    expect(screen.getByRole('radiogroup', { name: 'Covers' })).toBeInTheDocument();
   });
 
   it('changes the final assessment to steady retention without retaining its date', async () => {
@@ -235,6 +235,6 @@ describe('ExamDatesSection', () => {
     render(<ExamDatesSection courseId="course-1" editFinalOnMount />);
 
     expect(screen.getByDisplayValue('Final exam')).toBeInTheDocument();
-    expect(screen.getByText('Path position')).toBeInTheDocument();
+    expect(screen.getByLabelText('Comes after')).toBeInTheDocument();
   });
 });

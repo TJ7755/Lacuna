@@ -33,19 +33,19 @@ describe('SyncSection', () => {
     fireEvent.click(await screen.findByRole('button', { name: 'Pair' }));
     fireEvent.click(await screen.findByRole('button', { name: 'Set up sync' }));
     await screen.findByLabelText('Recovery passphrase');
-    fireEvent.click(screen.getByRole('button', { name: 'Advanced: use a private relay' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Use a private relay' }));
     fireEvent.change(screen.getByLabelText('Relay URL'), {
       target: { value: 'https://private.example' },
     });
     fireEvent.change(screen.getByLabelText('Relay mint secret (private relays only)'), {
       target: { value: 'private-mint' },
     });
-    fireEvent.click(screen.getByRole('button', { name: 'Hide advanced' }));
-    expect(screen.getByRole('button', { name: 'Advanced: use a private relay' })).toHaveAttribute(
+    fireEvent.click(screen.getByRole('button', { name: 'Hide private relay' }));
+    expect(screen.getByRole('button', { name: 'Use a private relay' })).toHaveAttribute(
       'aria-expanded',
       'false',
     );
-    fireEvent.click(screen.getByRole('button', { name: 'Advanced: use a private relay' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Use a private relay' }));
     expect(screen.getByLabelText('Relay URL')).toHaveValue('https://private.example');
     expect(screen.getByLabelText('Relay mint secret (private relays only)')).toHaveValue(
       'private-mint',
@@ -169,7 +169,7 @@ describe('SyncSection', () => {
     fireEvent.click(await screen.findByRole('button', { name: 'Set up sync' }));
     await screen.findByLabelText('Recovery passphrase');
 
-    fireEvent.click(await screen.findByRole('button', { name: 'Advanced: use a private relay' }));
+    fireEvent.click(await screen.findByRole('button', { name: 'Use a private relay' }));
     fireEvent.change(screen.getByLabelText('Relay mint secret (private relays only)'), {
       target: { value: 'mint-secret' },
     });
