@@ -1,15 +1,13 @@
 // One card in a card list: question, answer and schedule, with swipe and hover actions and
 // an expandable analytics panel. Rendered by CardListBody, for ordinary and generated cards.
 
-import React, { lazy, useMemo } from 'react';
+import React, { lazy, Suspense, useMemo } from 'react';
 import { AnimatePresence, m as motion } from 'motion/react';
 import { RelatedQuestionSets } from '../question-sets/RelatedQuestionSets';
 import { Button } from '../ui/Button';
-import { PageLoadingBoundary } from '../ui/PageLoadingBoundary';
 import { CloseIcon, EditIcon, FlagIcon, TagIcon, TrashIcon } from '../ui/icons';
 import { SelectionMark } from '../course/CourseCardParts';
 import { cn } from '../ui/cn';
-import { scaledSpring } from '../ui/motion';
 import { speedMultiplier, useMotionSpeed } from '../../state/motionSpeed';
 import { isLeech } from '@lacuna/core/fsrs/leech';
 import { stripEmbeddedImageUrls } from '@lacuna/core/db/search';
@@ -192,11 +190,11 @@ export const CardRow = React.memo(function CardRow({
       <motion.div
         ref={cardRef}
         style={{ x: m === 0 ? dragX : springX, touchAction: 'pan-y' }}
-        initial={skipAnimation || m === 0 ? { opacity: 1, y: 0 } : { opacity: 0, y: 8 }}
-        animate={{ opacity: 1, y: 0 }}
+        initial={skipAnimation || m === 0 ? false : { opacity: 0, y: 8 }}
+        animate={skipAnimation || m === 0 ? undefined : { opacity: 1, y: 0 }}
         transition={
-          skipAnimation
-            ? { duration: 0, delay: 0 }
+          skipAnimation || m === 0
+            ? undefined
             : {
                 duration: 0.16 * m,
                 delay: Math.min(staggerIndex * STAGGER_STEP_S, STAGGER_CAP_S) * m,
@@ -239,12 +237,10 @@ export const CardRow = React.memo(function CardRow({
 
           <div className="grid min-w-0 flex-1 gap-x-6 sm:grid-cols-2">
             {/* Two lines each of question and answer, clamped by line so maths keeps its height. */}
-            <PageLoadingBoundary animateArrival={!skipAnimation}>
+            <Suspense fallback={null}>
               <div className="card-row-clamp line-clamp-2 max-h-[4.25rem] pt-px text-[17px] font-medium text-ink">
                 <CardContent card={card} side="front" />
               </div>
-            </PageLoadingBoundary>
-            <PageLoadingBoundary animateArrival={!skipAnimation}>
               <div
                 data-card-answer
                 className="card-row-clamp line-clamp-2 max-h-[4.25rem] pt-px text-[17px] text-ink-soft"
@@ -255,7 +251,7 @@ export const CardRow = React.memo(function CardRow({
                   <CardContent card={card} side="back" />
                 )}
               </div>
-            </PageLoadingBoundary>
+            </Suspense>
             {tags.length > 0 && (
               <div className="mt-2 flex flex-wrap items-center gap-1.5 sm:col-span-2">
                 <TagIcon width={13} height={13} className="text-ink-faint" />
@@ -336,45 +332,41 @@ export const CardRow = React.memo(function CardRow({
                     Resume
                   </button>
                 )}
-                <motion.button
+                <button
                   type="button"
                   onClick={handleFlagHoverClick}
                   title={flagged ? 'Remove flag' : 'Flag card'}
                   aria-pressed={flagged}
                   data-press=""
-                  whileTap={m > 0 ? { scale: 0.96 } : undefined}
-                  whileHover={m > 0 ? { scale: 1.02 } : undefined}
-                  transition={scaledSpring(m, 400, 30)}
                   className={cn(
-                    'inline-flex min-h-11 min-w-11 items-center justify-center rounded-full p-2 transition-colors hover:bg-ink/5 hover:text-accent-ink',
+                    'inline-flex min-h-11 min-w-11 items-center justify-center rounded-full p-2 transition-[color,background-color,transform] duration-150 hover:bg-ink/5 hover:text-accent-ink',
+                    m > 0 && 'hover:scale-[1.02] active:scale-[0.96]',
                     flagged ? 'text-accent-ink' : 'text-ink-faint',
                   )}
                 >
                   <FlagIcon width={16} height={16} />
-                </motion.button>
-                <motion.button
+                </button>
+                <button
                   type="button"
                   onClick={handleEditClick}
                   title="Edit card"
                   data-press=""
-                  whileTap={m > 0 ? { scale: 0.96 } : undefined}
-                  whileHover={m > 0 ? { scale: 1.02 } : undefined}
-                  transition={scaledSpring(m, 400, 30)}
-                  className="inline-flex min-h-11 min-w-11 items-center justify-center rounded-full p-2 text-ink-faint transition-colors hover:bg-ink/5 hover:text-accent-ink"
+                  className={cn(
+                    'inline-flex min-h-11 min-w-11 items-center justify-center rounded-full p-2 text-ink-faint transition-[color,background-color,transform] duration-150 hover:bg-ink/5 hover:text-accent-ink',
+                    m > 0 && 'hover:scale-[1.02] active:scale-[0.96]',
+                  )}
                 >
                   <EditIcon width={16} height={16} />
-                </motion.button>
+                </button>
                 {removable && (
-                  <motion.button
+                  <button
                     type="button"
                     onClick={linked ? handleUnlinkClick : handleDeleteClick}
                     title={linked ? 'Remove from lesson' : 'Delete card'}
                     data-press=""
-                    whileTap={m > 0 ? { scale: 0.96 } : undefined}
-                    whileHover={m > 0 ? { scale: 1.02 } : undefined}
-                    transition={scaledSpring(m, 400, 30)}
                     className={cn(
-                      'inline-flex min-h-11 min-w-11 items-center justify-center rounded-full p-2 text-ink-faint transition-colors',
+                      'inline-flex min-h-11 min-w-11 items-center justify-center rounded-full p-2 text-ink-faint transition-[color,background-color,transform] duration-150',
+                      m > 0 && 'hover:scale-[1.02] active:scale-[0.96]',
                       linked
                         ? 'hover:bg-ink/5 hover:text-ink'
                         : 'hover:bg-negative/10 hover:text-negative',
@@ -385,7 +377,7 @@ export const CardRow = React.memo(function CardRow({
                     ) : (
                       <TrashIcon width={16} height={16} />
                     )}
-                  </motion.button>
+                  </button>
                 )}
               </div>
             )}
