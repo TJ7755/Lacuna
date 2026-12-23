@@ -176,11 +176,6 @@ vi.mock('../state/motionSpeed', async (importOriginal) => {
   const actual = await importOriginal<typeof MotionSpeedState>();
   return { ...actual, useMotionSpeed: () => ['fast'] };
 });
-const mockOpenStudySheet = vi.hoisted(() => vi.fn());
-
-vi.mock('../components/learn/StudySheetContext', () => ({
-  useStudySheet: () => ({ openStudySheet: mockOpenStudySheet }),
-}));
 export const course: Course = {
   id: 'course-1',
   name: 'Mechanics',
@@ -225,7 +220,7 @@ export const practiceNode: PracticeNode = {
   createdAt: 0,
   updatedAt: 0,
 };
-export function makeCard(id: string, lessonId: string): Card {
+function makeCard(id: string, lessonId: string): Card {
   return {
     id,
     conceptId: `concept-${id}`,
@@ -332,6 +327,4 @@ export {
   mockUpdateCourseAssessment,
   mockDeleteCourseAssessment,
   mockReorderLessons,
-  live,
-  mockOpenStudySheet,
 };

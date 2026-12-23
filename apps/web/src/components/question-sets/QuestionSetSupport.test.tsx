@@ -36,7 +36,7 @@ it('does not reveal related knowledge until recording assistance succeeds', asyn
       beforeReveal={beforeReveal}
     />,
   );
-  const trigger = screen.getByRole('button', { name: 'Use related cards' });
+  const trigger = screen.getByRole('button', { name: 'Related cards' });
   fireEvent.click(trigger);
   await act(async () => {});
   expect(beforeReveal).toHaveBeenCalledOnce();
@@ -125,12 +125,12 @@ it('keeps failed assistance hidden and allows a successful retry', async () => {
       beforeReveal={beforeReveal}
     />,
   );
-  fireEvent.click(screen.getByRole('button', { name: /Use related cards/ }));
+  fireEvent.click(screen.getByRole('button', { name: /Related cards/ }));
   expect(await screen.findByRole('alert')).toHaveTextContent('Save failed');
   expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
   expect(screen.queryByText('What is osmosis?')).not.toBeInTheDocument();
   expect(screen.queryByText('Movement of water.')).not.toBeInTheDocument();
-  fireEvent.click(screen.getByRole('button', { name: /Use related cards/ }));
+  fireEvent.click(screen.getByRole('button', { name: /Related cards/ }));
   const dialog = await screen.findByRole('dialog', { name: 'Related cards' });
   expect(screen.queryByRole('alert')).not.toBeInTheDocument();
   expect(within(dialog).getByText('What is osmosis?')).toBeInTheDocument();

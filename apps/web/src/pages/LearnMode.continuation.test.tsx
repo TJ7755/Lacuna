@@ -22,6 +22,9 @@ vi.mock('motion/mini', () => ({ animate: vi.fn(() => ({ stop: vi.fn() })) }));
 let motionMultiplier = 0;
 let holdPlanner = false;
 
+vi.mock('../components/learn/StudySheetContext', () => ({
+  useStudySheet: () => ({ openStudySheet: vi.fn() }),
+}));
 vi.mock('../state/useCourseStudyFlow', async (importOriginal) => {
   const actual = await importOriginal<typeof CourseStudyFlowModule>();
   return {

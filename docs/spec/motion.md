@@ -91,6 +91,10 @@ Check light and dark, a short window, reduced motion and fast repeated key press
   `apps/web/src/components/landing/flight.ts` moves them, `scenes.ts` says where each one goes and
   `ways.ts` how it gets there
 - Marks pouring out of the words that earned them, and one mark budding off another:
-  `apps/web/src/components/question-sets/markMotion.ts`
+  `apps/web/src/components/question-sets/markMotion.ts`; `markMotion.css` beside it draws the dots.
+  `QuestionAttemptStrip.tsx` is the row of marks they pour into when a part is finished
+- The missing bar on the not-found page: `apps/web/src/pages/NotFound.css`, repeated in
+  `public/404.html`
+- Help answers: `apps/web/src/components/ui/AnimatedDisclosure.tsx`
 
 Update this file when the way Lacuna moves changes.

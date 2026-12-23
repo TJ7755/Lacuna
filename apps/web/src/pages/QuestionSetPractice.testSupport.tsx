@@ -127,7 +127,7 @@ export function open(
 
 export async function answerAndAdvance(value: string, nextHeading: string) {
   fireEvent.change(await screen.findByLabelText('Your answer'), { target: { value } });
-  const next = screen.getByRole('button', { name: 'Next' });
+  const next = screen.getByRole('button', { name: 'Next part' });
   await waitFor(() => expect(next).not.toBeDisabled());
   fireEvent.click(next);
   await screen.findByRole('heading', { name: nextHeading });

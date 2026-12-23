@@ -79,7 +79,7 @@ function writtenLines(attempt: QuestionSetAttemptRecord, only?: string) {
     const submitted = attempt.responses.find((row) => row.nodeId === node.nodeId)?.submitted;
     if (submitted?.kind !== 'written') return [];
     return node.answer.allocations.flatMap((allocation) =>
-      only !== undefined && allocation.id !== only
+      only !== undefined && allocation.id !== only && node.nodeId !== only
         ? []
         : [
             {
@@ -103,7 +103,7 @@ function writtenLines(attempt: QuestionSetAttemptRecord, only?: string) {
 
 /**
  * Safe to call repeatedly. Reloads resume undecided submitted lines; failures leave them manual.
- * With `only`, marks just that allocation: the criterion the learner has open, which is shown
+ * With `only`, marks just that part or allocation: what the learner has open, which is shown
  * being judged for at least `judgingMs` however quickly the verdict arrives.
  */
 export function markJevAttempt(
@@ -260,12 +260,12 @@ export function markJevAttempt(
 }
 
 /**
- * Marks the open criterion when the learner reaches it, never the criteria they have not opened.
- * Leaving starts nothing new; a request already sent still lands on its own criterion.
+ * Marks the open part when the learner reaches it, never the parts they have not opened.
+ * Leaving starts nothing new; a request already sent still lands on its own criteria.
  */
-export function useJevAllocationMarking(
+export function useJevPartMarking(
   attemptId: string,
-  allocationId: string | undefined,
+  nodeId: string | undefined,
   judgingMs = 0,
 ): JevAllocationMarking {
   const settings = useSyncExternalStore(jevEngine.subscribe, jevEngine.settings);
@@ -280,51 +280,67 @@ export function useJevAllocationMarking(
       listeners.delete(listener);
     };
   }, []);
-  const key = `${attemptId}:${allocationId}`;
+  const key = `${attemptId}:${nodeId}`;
   const snapshot = useCallback(() => progress.get(key) ?? idle, [key]);
   const state = useSyncExternalStore(subscribe, snapshot);
   useEffect(() => {
-    if (allocationId !== undefined)
-      void markJevAttempt(attemptId, jevEngine, allocationId, judgingMs);
+    if (nodeId !== undefined) void markJevAttempt(attemptId, jevEngine, nodeId, judgingMs);
     // The judging time applies to the next request; a change alone starts nothing.
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [attemptId, allocationId, revision, settings.enabled, status.state]);
-  if (!settings.enabled || allocationId === undefined) return idle;
+  }, [attemptId, nodeId, revision, settings.enabled, status.state]);
+  if (!settings.enabled || nodeId === undefined) return idle;
   if (status.state === 'paused' && state.state !== 'left') return { state: 'unavailable' };
   return status.state === 'ready' ? state : idle;
 }
 
-const none: JevEvidence[] = [];
+const none: Readonly<Record<string, JevEvidence[]>> = {};
 /**
- * The parts of the answer that earned a mark Jev awarded. Read back from this device's decision
- * cache rather than saved with the attempt, so another device or a cleared cache shows the mark
- * without a highlight.
+ * The parts of one answer that earned each mark Jev awarded, by allocation. Read back from this
+ * device's decision cache rather than saved with the attempt, so another device or a cleared cache
+ * shows the marks without a highlight.
  */
 export function useJevEvidence(
   attempt: QuestionSetAttemptRecord,
-  allocationId: string,
-): JevEvidence[] {
-  const decision = attempt.decisions.find((row) => row.allocationId === allocationId);
-  const earned = decision?.status === 'awarded' && decision.marks > 0 && decision.markedBy;
-  const request = useMemo(
-    () => (earned ? writtenLines(attempt, allocationId)[0]?.request : undefined),
-    [attempt, allocationId, earned],
+  nodeId: string,
+): Readonly<Record<string, JevEvidence[]>> {
+  const requests = useMemo(
+    () =>
+      writtenLines(attempt, nodeId).filter(({ allocationId }) =>
+        attempt.decisions.some(
+          (row) =>
+            row.allocationId === allocationId &&
+            row.status === 'awarded' &&
+            row.marks > 0 &&
+            row.markedBy,
+        ),
+      ),
+    [attempt, nodeId],
   );
-  const [found, setFound] = useState<{ request: unknown; evidence: JevEvidence[] }>();
+  const [found, setFound] = useState(none);
   useEffect(() => {
-    if (!request) return;
     let current = true;
-    const parsed = jevDecisionRequestSchema.safeParse(request);
-    if (parsed.success)
-      void decisionHash(parsed.data)
-        .then((hash) => jevDecisionCache.get(hash))
-        .then((result) => {
-          if (current) setFound({ request, evidence: result?.evidence ?? none });
-        })
-        .catch(() => undefined);
+    void Promise.all(
+      requests.map(async ({ allocationId, request }) => {
+        const parsed = jevDecisionRequestSchema.safeParse(request);
+        const result = parsed.success
+          ? await decisionHash(parsed.data)
+              .then((hash) => jevDecisionCache.get(hash))
+              .catch(() => undefined)
+          : undefined;
+        return [allocationId, result?.evidence ?? []] as const;
+      }),
+    ).then((rows) => {
+      if (current) setFound(rows.length ? Object.fromEntries(rows) : none);
+    });
     return () => {
       current = false;
     };
-  }, [request]);
-  return request && found?.request === request ? found.evidence : none;
+  }, [requests]);
+  // A mark the learner has since changed keeps no highlight, even before the next read lands.
+  return useMemo(() => {
+    const kept = requests.flatMap(({ allocationId }) =>
+      found[allocationId]?.length ? [[allocationId, found[allocationId]] as const] : [],
+    );
+    return kept.length ? Object.fromEntries(kept) : none;
+  }, [requests, found]);
 }

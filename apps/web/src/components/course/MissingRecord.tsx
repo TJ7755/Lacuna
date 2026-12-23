@@ -1,7 +1,8 @@
 import type { ReactNode } from 'react';
 import { AppLink } from '../ui/AppLink';
 import { buttonClassName } from '../ui/buttonStyles';
-import { COURSE_PAGE_FRAME } from './coursePageLayout';
+import './coursePage.css';
+import './courseRows.css';
 
 export function MissingRecord({
   message,
@@ -13,8 +14,8 @@ export function MissingRecord({
   children: ReactNode;
 }) {
   return (
-    <div className={`missing-record ${COURSE_PAGE_FRAME} py-6 md:py-8`}>
-      <h1 className="mb-5 font-display text-xl text-ink">{message}</h1>
+    <div className="missing-record">
+      <h1 className="course-empty">{message}</h1>
       <AppLink to={to} className={buttonClassName('secondary', 'sm')}>
         {children}
       </AppLink>

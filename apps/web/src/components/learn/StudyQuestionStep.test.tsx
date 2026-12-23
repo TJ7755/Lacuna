@@ -8,20 +8,13 @@ import { db } from '../../db/schema';
 import { createQuestionSet } from '../../questions/questionSetRepository';
 import { getQuestionSetAttempt } from '../../questions/questionSetAttemptRepository';
 import { StudyQuestionStep } from './StudyQuestionStep';
-import {
-  beginStudyTransition,
-  hasLandingArrival,
-  releaseStudyCover,
-} from '../layout/LandingTransition';
 
 vi.mock('../../state/motionSpeed', () => ({
   useMotionSpeed: () => ['normal', vi.fn()],
   speedMultiplier: () => 0,
-  getMotionMultiplier: () => 1,
 }));
 
 beforeEach(async () => {
-  releaseStudyCover();
   db.close();
   await db.delete();
   await db.open();
@@ -79,12 +72,6 @@ it.each([false, true])(
     const onComplete = vi.fn();
     const onExit = vi.fn();
     function open() {
-      beginStudyTransition(
-        new DOMRect(0, 0, 200, 48),
-        { colour: '#111', radius: '24px', paper: '#fff' },
-        vi.fn(),
-      );
-      expect(hasLandingArrival()).toBe(true);
       const router = createMemoryRouter(
         [
           {
@@ -115,7 +102,6 @@ it.each([false, true])(
 
     const first = open();
     const answer = await screen.findByLabelText('Your answer');
-    expect(hasLandingArrival()).toBe(false);
     expect(screen.getAllByRole('button', { name: /^Exit$/ })).toHaveLength(1);
     expect(screen.queryByRole('button', { name: 'Finish for now' })).not.toBeInTheDocument();
     fireEvent.change(answer, {
@@ -137,17 +123,14 @@ it.each([false, true])(
     expect(await screen.findByLabelText('Your answer')).toHaveValue(
       'Controls which substances enter and leave.',
     );
-    expect(hasLandingArrival()).toBe(false);
     expect(await db.questionSetAttempts.count()).toBe(1);
     fireEvent.click(screen.getByRole('button', { name: 'Submit question' }));
     await screen.findByText('Controls movement of substances into and out of the cell.');
-    expect(screen.getByRole('button', { name: 'Finish attempt' })).toBeDisabled();
+    expect(screen.getByRole('button', { name: 'Finish' })).toBeDisabled();
     expect(onComplete).not.toHaveBeenCalled();
-    fireEvent.click(screen.getByRole('radio', { name: '1 / 1' }));
-    await waitFor(() =>
-      expect(screen.getByRole('button', { name: 'Finish attempt' })).toBeEnabled(),
-    );
-    fireEvent.click(screen.getByRole('button', { name: 'Finish attempt' }));
+    fireEvent.click(screen.getByRole('button', { name: '1 / 1' }));
+    await waitFor(() => expect(screen.getByRole('button', { name: 'Finish' })).toBeEnabled());
+    fireEvent.click(screen.getByRole('button', { name: 'Finish' }));
     await waitFor(() => expect(onComplete).toHaveBeenCalledOnce());
 
     const complete = await getQuestionSetAttempt(saved.id);

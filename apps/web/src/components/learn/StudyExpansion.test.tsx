@@ -28,7 +28,7 @@ function StudyActions() {
       <AnimatePresence>
         {anchor && (
           <StudyExpansion anchor={anchor} onClose={() => setAnchor(null)}>
-            <h2 tabIndex={-1}>Session plan</h2>
+            <h2 tabIndex={-1}>Ways</h2>
           </StudyExpansion>
         )}
       </AnimatePresence>
@@ -42,7 +42,7 @@ describe('StudyExpansion layering', () => {
     const study = screen.getByRole('button', { name: /^Study$/ });
     const otherWays = screen.getByRole('button', { name: 'Other ways' });
     fireEvent.click(study);
-    const surface = screen.getByRole('region', { name: 'Session preview' });
+    const surface = screen.getByRole('region', { name: 'Other ways to study' });
 
     fireEvent.pointerDown(otherWays);
     fireEvent.click(otherWays);
@@ -57,7 +57,7 @@ describe('StudyExpansion layering', () => {
     fireEvent.click(study);
 
     expect(otherWays).toHaveAttribute('aria-expanded', 'false');
-    expect(screen.getByRole('region', { name: 'Session preview' })).toBe(surface);
+    expect(screen.getByRole('region', { name: 'Other ways to study' })).toBe(surface);
     expect(surface).not.toHaveAttribute('inert');
     expect(surface).toHaveStyle({ zIndex: '50' });
   });
@@ -68,7 +68,7 @@ describe('StudyExpansion dismissal focus', () => {
     render(<StudyActions />);
     const study = screen.getByRole('button', { name: /^Study$/ });
     fireEvent.click(study);
-    const close = screen.getByRole('button', { name: 'Close session preview' });
+    const close = screen.getByRole('button', { name: 'Close other ways to study' });
     fireEvent.pointerDown(close);
     fireEvent.click(close);
     expect(study).not.toHaveFocus();

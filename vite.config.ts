@@ -226,9 +226,10 @@ export default defineConfig({
               includeDependenciesRecursively: false,
             },
             {
-              // The sidebar needs these at launch and study pages share them.
+              // The sidebar needs these at launch and study pages share them. The scheduler belongs
+              // here too: left alone it joins the shared button, which the landing page loads.
               name: 'shell-data',
-              test: /[\\/]src[\\/](?:state|course|db|fsrs)[\\/](?:ShellCourseData\.tsx|(?:practiceDefaults|lessonViewMode|lessonViewModeMigration|colour|courseForecast|dashboardForecasts|courseRepository|coursePublication|courseSnapshot|assessmentValidation|dbErrors|cardReviewHistory|courseBars|replacementLifecycle)\.ts)$/,
+              test: /[\\/]node_modules[\\/](?:ts-fsrs|@open-spaced-repetition)[\\/]|[\\/]src[\\/](?:state|course|db|fsrs)[\\/](?:ShellCourseData\.tsx|(?:practiceDefaults|lessonViewMode|lessonViewModeMigration|colour|courseForecast|dashboardForecasts|courseRepository|coursePublication|courseSnapshot|assessmentValidation|dbErrors|cardReviewHistory|courseBars|replacementLifecycle|params|fsrs|forwardSim|assetCodec)\.ts)$/,
               includeDependenciesRecursively: false,
             },
             {
@@ -304,7 +305,7 @@ export default defineConfig({
             },
             {
               name: 'landing-motion',
-              test: /[\\/](?:src[\\/](?:state[\\/]motionSpeed\.ts|components[\\/]layout[\\/]LandingTransition\.tsx|components[\\/]ui[\\/](?:motion|pressFeedback|flowFeedbackSurface)\.ts)$|node_modules[\\/](?:framer-motion[\\/]dist[\\/]es[\\/](?:components[\\/](?:LazyMotion|AnimatePresence|LayoutGroup)[\\/]|value[\\/]use-transform\.mjs$|animation[\\/](?:animate[\\/]|animators[\\/]waapi[\\/]animate-style\.mjs$|hooks[\\/]use-animate-style\.mjs$))|motion-dom[\\/]dist[\\/]es[\\/]animation[\\/]animate[\\/]))/,
+              test: /[\\/](?:src[\\/](?:state[\\/]motionSpeed\.ts|components[\\/]layout[\\/]LandingTransition\.tsx|hooks[\\/]useFocusTrap\.ts|components[\\/]ui[\\/](?:(?:motion|pressFeedback|flowFeedbackSurface|buttonStyles)\.ts|(?:Button|ModalBackdrop|AnimatedDisclosure)\.tsx))$|node_modules[\\/](?:framer-motion[\\/]dist[\\/]es[\\/](?:components[\\/](?:LazyMotion|AnimatePresence|LayoutGroup)[\\/]|value[\\/]use-transform\.mjs$|animation[\\/](?:animate[\\/]|animators[\\/]waapi[\\/]animate-style\.mjs$|hooks[\\/]use-animate-style\.mjs$))|motion-dom[\\/]dist[\\/]es[\\/]animation[\\/]animate[\\/]))/,
             },
             {
               name: 'motion-animation',

@@ -1,12 +1,12 @@
 import { useNavigate, useParams } from 'react-router-dom';
 import { AppLink } from '../components/ui/AppLink';
 import { buttonClassName } from '../components/ui/buttonStyles';
-import { PAGE_FRAME, PAGE_HEADER, PAGE_TITLE } from '../components/course/coursePageLayout';
 import { MissingRecord } from '../components/course/MissingRecord';
 import { PageLoading } from '../components/ui/PageLoadingBoundary';
 import { useCourse } from '../state/useCourseData';
 import { createEnrolmentSetting } from '../insights/enrolment';
 import { CourseInsightsSection } from './settings/CourseInsightsSection';
+import '../components/course/coursePage.css';
 
 export function PupilClassPage() {
   const { courseId } = useParams();
@@ -34,17 +34,16 @@ export function PupilClassPage() {
   }
 
   return (
-    <div className={`${PAGE_FRAME} pb-10`}>
-      <header className={PAGE_HEADER}>
-        <div className="min-w-0 flex-1">
-          <h1 className={PAGE_TITLE}>Gaps</h1>
-          <p className="mt-2 break-words text-lg text-ink-soft">{course.name}</p>
-        </div>
-        <AppLink to={`/course/${course.id}`} className={buttonClassName('secondary', 'sm')}>
+    <div className="course-column course-body pb-10">
+      <header className="course-head">
+        <h1>Gaps</h1>
+        <AppLink to={`/course/${course.id}`} className={buttonClassName('ghost', 'sm')}>
           Open course
         </AppLink>
       </header>
+      <h2 className="mb-6 break-words font-display text-2xl">{course.name}</h2>
       <CourseInsightsSection
+        embedded
         key={course.id}
         courseId={course.id}
         onDisconnected={() => navigate(`/course/${course.id}`, { replace: true })}

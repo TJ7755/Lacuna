@@ -84,8 +84,8 @@ export function useQuestionSetPracticeFocus(
     const selectors = complete
       ? ['[data-attempt-complete]']
       : marking
-        ? ['.qs-paper .qs-choices input:checked']
-        : ['.qs-paper textarea', '.qs-paper input:checked', '.qs-paper input'];
+        ? ['.attempt-part']
+        : ['.attempt-part textarea', '.attempt-part input:checked', '.attempt-part input'];
     const target = selectors
       .flatMap((selector) =>
         Array.from(root.current?.querySelectorAll<HTMLElement>(selector) ?? []),

@@ -86,7 +86,7 @@ describe('HelpPage', () => {
     ).not.toBeInTheDocument();
     expect(screen.getByText(/Share → Other ways → Course file/)).toBeVisible();
     fireEvent.change(search, { target: { value: 'picture nonexistent' } });
-    expect(screen.getByText('No matching topics.')).toBeInTheDocument();
+    expect(screen.getByText('No matching answers')).toBeInTheDocument();
     fireEvent.change(search, { target: { value: '' } });
     expect(screen.getByRole('heading', { level: 2, name: 'Getting started' })).toBeInTheDocument();
   });

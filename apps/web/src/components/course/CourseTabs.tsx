@@ -8,7 +8,14 @@ import { SettingsIcon } from '../ui/icons';
 import { COURSE_SECTIONS, isCourseSectionCurrent } from './courseSections';
 import { SlidingTabs } from './SlidingTabs';
 
-export function CourseTabs({ courseId }: { courseId: string }) {
+export function CourseTabs({
+  courseId,
+  onStudyOptions,
+}: {
+  courseId: string;
+  /** On the Study page, pressing Study again offers the other ways to study. */
+  onStudyOptions?: (anchor: HTMLElement) => void;
+}) {
   const { pathname } = useLocation();
   return (
     <SlidingTabs
@@ -16,6 +23,7 @@ export function CourseTabs({ courseId }: { courseId: string }) {
       tabs={COURSE_SECTIONS.map(({ label, suffix }) => ({
         label,
         to: `/course/${courseId}${suffix}`,
+        more: suffix === '/study' ? onStudyOptions : undefined,
         icon:
           suffix === '/settings' ? (
             <SettingsIcon width={18} height={18} aria-hidden="true" />

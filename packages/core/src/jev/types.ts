@@ -78,7 +78,7 @@ export interface JevTypedFeedback {
   parts: JevAnswerPart[];
 }
 
-/** Automatic marking of the written-answer criterion the learner has open. */
+/** Automatic marking of the one written-answer criterion in the part the learner has open. */
 export type JevAllocationMarking =
   /** Nothing to do: Jev is off, the line is decided or it is not a written answer. */
   | { state: 'idle' }

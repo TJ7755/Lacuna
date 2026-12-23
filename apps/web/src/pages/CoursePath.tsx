@@ -23,7 +23,6 @@ import { QuestionSetPathEditor } from '../components/course/QuestionSetPathEdito
 import { AssessmentPathEditor } from '../components/course/AssessmentPathEditor';
 import { lockHintFor } from '../components/course/lockHint';
 import { canEditLessons } from '../course/lessonViewMode';
-import { useStudySheet } from '../components/learn/StudySheetContext';
 import { CourseOverview } from '../components/course/CourseOverview';
 import { useCoursePathData } from '../components/course/useCoursePathData';
 import { ArchivedCourseRestoreNotice } from '../components/course/ArchivedCourseState';
@@ -32,7 +31,6 @@ import { updateCourse } from '../db/courseRepository';
 import { useCoursePathReorder } from '../components/course/useCoursePathReorder';
 import { useToast } from '../components/ui/Toast';
 import type { CourseAssessment, PracticeNode } from '@lacuna/core/db/types';
-import { usePageShortcuts } from '../hooks/usePageShortcuts';
 import { loadLessonView } from '../routes/lessonRoute';
 import { loadRouteModule } from '../routes/routeModule';
 import { scheduleIdlePrefetch } from '../routes/idlePrefetch';
@@ -48,7 +46,6 @@ export const preloadCoursePath = useCoursePathRecords.preload;
 export function CoursePath() {
   const { courseId } = useParams<{ courseId: string }>();
   const navigate = useNavigate();
-  const { openStudySheet } = useStudySheet();
   const { notify } = useToast();
 
   const [practiceEditor, setPracticeEditor] = useState<{
@@ -142,10 +139,6 @@ export function CoursePath() {
     learnerCheckpointIds,
     examDateContext?.specificationContext,
   );
-
-  usePageShortcuts({
-    s: dataLoaded && course && !archived ? () => openStudySheet(courseId) : undefined,
-  });
 
   // Wait for course and lesson data before showing access-dependent actions.
   if (!dataLoaded) {

@@ -405,7 +405,7 @@ describe('SearchPage', () => {
 
   it('names content search and focuses its field on entry', () => {
     render(<SearchPage />, { wrapper: MemoryRouter });
-    expect(screen.getByRole('heading', { name: 'Search content' })).toBeInTheDocument();
+    expect(screen.getByRole('heading', { name: 'Search' })).toBeInTheDocument();
     expect(screen.getByRole('combobox', { name: 'Search content' })).toHaveFocus();
   });
 

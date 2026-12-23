@@ -14,10 +14,6 @@ import './settings.css';
 /** Card surface shared by every settings section: a flat surface with a hairline border. */
 const SETTINGS_CARD_CLASS = `${SECTION_CARD_SURFACE_CLASS} mb-5 p-6 md:p-7`;
 
-/** Section headings sit in ink with only the icon tinted, so cards read calmly. */
-export const SETTINGS_HEADING_ROW_CLASS =
-  'flex items-center gap-2.5 text-ink [&>svg]:text-accent-ink';
-
 const ArrivalContext = createContext<{ take: () => number } | null>(null);
 
 /** Opts cards into staggered arrival; page-level arrivals leave this provider out. */

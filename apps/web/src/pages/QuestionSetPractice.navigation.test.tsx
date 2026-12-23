@@ -16,27 +16,22 @@ import * as attemptRepository from '../questions/questionSetAttemptRepository';
 describe('QuestionSetPractice navigation and focus', () => {
   setupQuestionSetPracticeTests();
 
-  it('keeps practice progression inside the card without submission captions or saved chrome', async () => {
+  it('opens any part from the marks above it without submission captions or saved chrome', async () => {
     const { course, set } = await fixture();
     const attempt = await startQuestionSetAttempt(set.id, 'practice', 200);
     open(course.id, set.id, attempt.id);
-    const answer = await screen.findByRole('textbox', { name: 'Your answer' });
-    const card = answer.closest('article')!;
-    const primary = screen.getByRole('button', { name: 'Next part' });
-    expect(card).toContainElement(primary);
-    expect(card).toContainElement(screen.getByRole('navigation', { name: 'Answer parts' }));
-    const earlySubmit = screen.getByRole('button', { name: 'Submit question' });
-    expect(card).toContainElement(earlySubmit);
-    expect(screen.queryByText('Your answer')).not.toBeInTheDocument();
+    await screen.findByRole('textbox', { name: 'Your answer' });
+    expect(screen.getByRole('button', { name: 'Next part' })).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: 'Submit question' })).toBeInTheDocument();
     expect(screen.queryByText('Saving…')).not.toBeInTheDocument();
     expect(screen.queryByText('Saved')).not.toBeInTheDocument();
-    const stepper = screen.getByRole('button', { name: 'Practice, part 1 of 3' });
-    expect(stepper).toHaveAttribute('aria-expanded', 'false');
-    fireEvent.click(stepper);
-    fireEvent.click(await screen.findByRole('button', { name: 'Q1 (b)' }));
+    expect(screen.getByRole('button', { name: 'Q1 (a), 1 mark' })).toHaveAttribute(
+      'aria-current',
+      'step',
+    );
+    fireEvent.click(screen.getByRole('button', { name: 'Q1 (b), 1 mark' }));
     await screen.findByRole('heading', { name: 'Q1 (b)' });
-    const submit = screen.getByRole('button', { name: 'Submit question' });
-    expect(submit.closest('article')).not.toBeNull();
+    expect(screen.getByRole('button', { name: 'Submit question' })).toBeInTheDocument();
     expect(screen.queryByRole('button', { name: 'Next part' })).not.toBeInTheDocument();
   });
 
@@ -97,30 +92,21 @@ describe('QuestionSetPractice navigation and focus', () => {
     const answer = screen.getByLabelText('Your answer');
     fireEvent.change(answer, { target: { value: 'Answer three' } });
     fireEvent.keyDown(answer, { key: 'Enter', metaKey: true });
-    await screen.findByRole('radio', { name: 'Not marked' });
-    await waitFor(() => expect(screen.getByRole('radio', { name: 'Not marked' })).toHaveFocus());
-    const unmarked = screen.getByRole('radio', { name: 'Not marked' });
-    fireEvent.keyDown(unmarked, { key: 'Enter', ctrlKey: true });
-    expect(screen.getByRole('button', { name: /criterion 1 of 3/ })).toBeInTheDocument();
-    for (const count of [1, 2, 3]) {
-      const award = screen.getByRole('radio', { name: '1 / 1' });
-      await waitFor(() => expect(award).not.toBeDisabled());
-      fireEvent.click(award);
-      await waitFor(() => {
-        expect(award).toBeInTheDocument();
-        expect(award).toBeChecked();
+    for (const [index, heading] of ['Q1 (a)', 'Q1 (b)', 'Q2'].entries()) {
+      await screen.findByRole('heading', { name: heading });
+      const part = screen.getByRole('group', { name: heading });
+      await waitFor(() => expect(part).toHaveFocus());
+      // Nothing moves on until the part is marked.
+      fireEvent.keyDown(part, { key: 'Enter', ctrlKey: true });
+      expect(sessionProgress).toHaveAttribute('aria-valuenow', String(index));
+      fireEvent.keyDown(part, { key: '1' });
+      await waitFor(() =>
         expect(
-          screen.getByRole('button', { name: count < 3 ? /^Next$/ : /^Finish attempt/ }),
-        ).not.toBeDisabled();
-      });
-      expect(sessionProgress).toHaveAttribute('aria-valuenow', String(count));
-      fireEvent.keyDown(award, { key: 'Enter', ctrlKey: true });
-      if (count < 3) {
-        await screen.findByRole('button', { name: new RegExp(`criterion ${count + 1} of 3`) });
-        await waitFor(() =>
-          expect(screen.getByRole('radio', { name: 'Not marked' })).toHaveFocus(),
-        );
-      }
+          screen.getByRole('button', { name: index < 2 ? 'Continue' : 'Finish' }),
+        ).toBeEnabled(),
+      );
+      expect(sessionProgress).toHaveAttribute('aria-valuenow', String(index + 1));
+      fireEvent.keyDown(part, { key: 'Enter' });
     }
     await waitFor(async () =>
       expect((await getQuestionSetAttempt(attempt.id))?.status).toBe('complete'),
@@ -160,31 +146,26 @@ describe('QuestionSetPractice navigation and focus', () => {
     const attempt = await startQuestionSetAttempt(set.id, 'practice', 200);
     open(course.id, set.id, attempt.id);
     const answer = await screen.findByLabelText('Your answer');
-    expect(screen.queryByRole('button', { name: 'All parts' })).not.toBeInTheDocument();
-    expect(screen.queryByRole('navigation', { name: 'Answer parts' })).not.toBeInTheDocument();
     fireEvent.change(answer, { target: { value: 'Original answer.' } });
     fireEvent.keyDown(answer, { key: 'Enter', ctrlKey: true });
-    const award = await screen.findByRole('radio', { name: '1 / 1' });
+    const award = await screen.findByRole('button', { name: '1 / 1' });
     expect(screen.getByText(/1 criterion remaining/)).toBeInTheDocument();
-    expect(screen.queryByRole('navigation', { name: 'Marking criteria' })).not.toBeInTheDocument();
     fireEvent.click(award);
-    await waitFor(() =>
-      expect(screen.getByRole('button', { name: 'Finish attempt' })).not.toBeDisabled(),
-    );
+    await waitFor(() => expect(screen.getByRole('button', { name: 'Finish' })).not.toBeDisabled());
     const addNote = screen.getByRole('button', { name: 'Add note' });
     addNote.focus();
     fireEvent.click(addNote);
     fireEvent.change(screen.getByLabelText('Note'), { target: { value: 'Temporary note' } });
-    expect(screen.getByRole('button', { name: 'Finish attempt' })).toBeDisabled();
+    expect(screen.getByRole('button', { name: 'Finish' })).toBeDisabled();
     fireEvent.change(screen.getByLabelText('Note'), { target: { value: '   ' } });
     fireEvent.keyDown(screen.getByLabelText('Note'), { key: 'Escape' });
     expect(screen.queryByRole('dialog', { name: 'Add note' })).not.toBeInTheDocument();
-    expect(screen.getByRole('button', { name: 'Finish attempt' })).not.toBeDisabled();
+    expect(screen.getByRole('button', { name: 'Finish' })).not.toBeDisabled();
     fireEvent.click(addNote);
     const note = screen.getByLabelText('Note');
     fireEvent.change(note, { target: { value: 'Unfinished note' } });
     fireEvent.keyDown(note, { key: 'Enter', ctrlKey: true });
-    expect(screen.getByRole('button', { name: 'Finish attempt' })).toBeDisabled();
+    expect(screen.getByRole('button', { name: 'Finish' })).toBeDisabled();
     fireEvent.click(screen.getByRole('button', { name: /^Cancel$/ }));
     expect(addNote).toHaveFocus();
     fireEvent.click(screen.getByRole('button', { name: 'Correction' }));
@@ -200,7 +181,7 @@ describe('QuestionSetPractice navigation and focus', () => {
     expect((await getQuestionSetAttempt(attempt.id))?.status).not.toBe('complete');
   });
 
-  it('focuses the restored selected multiple-choice answer and still requires a manual mark', async () => {
+  it('focuses the restored multiple-choice answer and marks it from the right option', async () => {
     const { course, set } = await fixture(true, true);
     const attempt = await startQuestionSetAttempt(set.id, 'paper', 200);
     const view = open(course.id, set.id, attempt.id);
@@ -219,9 +200,13 @@ describe('QuestionSetPractice navigation and focus', () => {
     await waitFor(() => expect(restored).toHaveFocus());
     expect(restored).toBeChecked();
     fireEvent.keyDown(restored, { key: 'Enter', ctrlKey: true });
-    await screen.findByRole('radio', { name: 'Not marked' });
-    expect((await getQuestionSetAttempt(attempt.id))?.decisions).toEqual([]);
-    expect(screen.getByRole('button', { name: 'Finish attempt' })).toBeDisabled();
+    await waitFor(async () =>
+      expect((await getQuestionSetAttempt(attempt.id))?.decisions).toEqual([
+        { allocationId: 'a3', status: 'awarded', marks: 0 },
+      ]),
+    );
+    expect(await screen.findByText('Not correct')).toBeInTheDocument();
+    await waitFor(() => expect(screen.getByRole('button', { name: 'Finish' })).toBeEnabled());
   });
 
   it('flushes the answer before returning to the originating lesson', async () => {

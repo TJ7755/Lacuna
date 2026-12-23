@@ -113,7 +113,7 @@ function AppShellLayout() {
           .map((course) => `/course/${course.id}/study`)
       : [],
   );
-  // Warm search and the Study preview so a first press opens them, not a loading label.
+  // Warm search and the other ways to study so a first press opens them, not a loading label.
   useEffect(
     () =>
       scheduleIdlePrefetch(['search', 'study'], (overlay) => {
@@ -158,7 +158,7 @@ function AppShellLayout() {
   const framed = ownsPageFrame(location.pathname) || drawsOwnColumn(location.pathname);
   const studySheet = useStudySheetState();
   const mobileNavigationSwipe = useMobileNavigationSwipe({
-    enabled: !mobileOpen && !paletteOpen && !hintsOpen && !studySheet.open,
+    enabled: !mobileOpen && !paletteOpen && !hintsOpen && !studySheet.sheet,
     onOpen: () => setMobileOpen(true),
   });
 
@@ -442,17 +442,14 @@ function AppShellLayout() {
       <div ref={bottomNavRef}>
         {!framed && <CourseSectionBar />}
         <AnimatePresence>
-          {studySheet.open && studySheet.anchor && (
+          {studySheet.sheet && (
             <OverlayLoadBoundary label="Study options" onClose={studySheet.close}>
               <Suspense
-                fallback={<StudyPending anchor={studySheet.anchor} onClose={studySheet.close} />}
+                fallback={
+                  <StudyPending anchor={studySheet.sheet.anchor} onClose={studySheet.close} />
+                }
               >
-                <StudySheet
-                  anchor={studySheet.anchor}
-                  courseId={studySheet.courseId}
-                  otherWays={studySheet.otherWays}
-                  onClose={studySheet.close}
-                />
+                <StudySheet {...studySheet.sheet} onClose={studySheet.close} />
               </Suspense>
             </OverlayLoadBoundary>
           )}
@@ -513,6 +510,7 @@ function StudyPending({ anchor, onClose }: { anchor: HTMLElement; onClose: () =>
     const position = anchor.style.position;
     if (getComputedStyle(anchor).position === 'static') anchor.style.position = 'relative';
     anchor.setAttribute('aria-busy', 'true');
+    anchor.dataset.studyTrigger = '';
     const outside = (event: PointerEvent) => {
       if (!anchor.contains(event.target as Node)) onClose();
     };
@@ -526,6 +524,7 @@ function StudyPending({ anchor, onClose }: { anchor: HTMLElement; onClose: () =>
     window.addEventListener('keydown', escape);
     return () => {
       anchor.removeAttribute('aria-busy');
+      delete anchor.dataset.studyTrigger;
       anchor.style.position = position;
       document.removeEventListener('pointerdown', outside);
       window.removeEventListener('keydown', escape);

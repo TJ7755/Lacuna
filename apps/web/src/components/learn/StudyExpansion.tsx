@@ -1,37 +1,21 @@
-import {
-  createContext,
-  useContext,
-  useLayoutEffect,
-  useRef,
-  useState,
-  type ReactNode,
-} from 'react';
+import { useLayoutEffect, useRef, useState, type ReactNode } from 'react';
 import { m as motion, useIsPresent } from 'motion/react';
 import { createPortal } from 'react-dom';
 import { speedMultiplier, useMotionSpeed } from '../../state/motionSpeed';
 import { expandingActionSpring } from '../ui/motion';
-import { FlowExpansionSurface, flowSurfaceColour } from '../ui/FlowExpansionSurface';
+import { FlowExpansionSurface } from '../ui/FlowExpansionSurface';
 import { StudyActionIcon } from './StudyActionIcon';
-
-import { beginStudyTransition } from '../layout/LandingTransition';
-
-const StudyLaunchContext = createContext<(navigate: () => void) => void>((navigate) => navigate());
-export const useStudyLaunch = () => useContext(StudyLaunchContext);
 
 /** The Study surface grows from its trigger without obscuring the surrounding course. */
 export function StudyExpansion({
   anchor,
   onClose,
-  onCancelLaunch,
   children,
 }: {
   anchor: HTMLElement;
   onClose: () => void;
-  onCancelLaunch?: () => void;
   children: ReactNode;
 }) {
-  const [launching, setLaunching] = useState(false);
-  const launchingRef = useRef(false);
   // Presence updates during retained exits, so the portal can yield to Other ways' z-30 wrapper.
   const present = useIsPresent();
   const surface = useRef<HTMLDivElement>(null);
@@ -41,6 +25,11 @@ export function StudyExpansion({
     const style = getComputedStyle(anchor);
     return { backgroundColor: style.backgroundColor, color: style.color };
   });
+  // The panel opens towards the side with more room, so its label stays where it was pressed.
+  const [edge] = useState(() =>
+    origin.left < window.innerWidth - origin.right ? 'left-0' : 'right-0',
+  );
+  const [label] = useState(() => anchor.textContent);
   const [triggerFontSize] = useState(() => getComputedStyle(anchor).fontSize);
   const [headerInk, setHeaderInk] = useState(originColours.color);
   const [bounds, setBounds] = useState(() => ({
@@ -65,7 +54,13 @@ export function StudyExpansion({
       const panelWidth = Math.min(448, window.innerWidth - 32);
       const height = Math.min(element.scrollHeight + 44, window.innerHeight - 32);
       setBounds({
-        left: Math.max(16, Math.min(rect.right - panelWidth, window.innerWidth - panelWidth - 16)),
+        left: Math.max(
+          16,
+          Math.min(
+            edge === 'left-0' ? rect.left : rect.right - panelWidth,
+            window.innerWidth - panelWidth - 16,
+          ),
+        ),
         top: Math.max(16, Math.min(rect.top, window.innerHeight - height - 16)),
         width: panelWidth,
         height,
@@ -81,7 +76,7 @@ export function StudyExpansion({
       window.removeEventListener('resize', measure);
       window.removeEventListener('scroll', measure, true);
     };
-  }, [anchor]);
+  }, [anchor, edge]);
 
   useLayoutEffect(() => {
     const opacity = anchor.style.opacity;
@@ -93,7 +88,7 @@ export function StudyExpansion({
   }, [anchor, anchorVisibility]);
 
   useLayoutEffect(() => {
-    if (!present || launching) return;
+    if (!present) return;
     returnFocus.current = true;
     anchor.style.visibility = 'hidden';
     anchor.setAttribute('aria-expanded', 'true');
@@ -128,15 +123,15 @@ export function StudyExpansion({
       window.removeEventListener('keydown', escape);
       if (returnFocus.current && anchor.isConnected) anchor.focus();
     };
-  }, [anchor, anchorVisibility, onClose, present, launching]);
+  }, [anchor, anchorVisibility, onClose, present]);
 
   return createPortal(
     <motion.div
       ref={surface}
       data-expanding-action="study"
       role="region"
-      aria-label="Session preview"
-      inert={!present || launching}
+      aria-label="Other ways to study"
+      inert={!present}
       aria-hidden={!present || undefined}
       initial={
         multiplier > 0
@@ -152,7 +147,6 @@ export function StudyExpansion({
       animate={{
         ...bounds,
         borderRadius: 36,
-        opacity: launching ? 0 : 1,
       }}
       exit={{
         left: origin.left,
@@ -161,28 +155,14 @@ export function StudyExpansion({
         height: origin.height,
         borderRadius: origin.height / 2,
       }}
-      transition={{
-        ...expandingActionSpring(multiplier),
-        opacity: { duration: 0.09 * multiplier },
-      }}
-      style={
-        launching
-          ? {
-              zIndex: 101,
-              backgroundColor: 'transparent',
-              boxShadow: 'none',
-              pointerEvents: 'none',
-            }
-          : { zIndex: present ? 50 : 20 }
-      }
+      transition={expandingActionSpring(multiplier)}
+      style={{ zIndex: present ? 50 : 20 }}
       className="flow-expansion fixed z-50 overflow-hidden bg-surface-raised text-ink card-surface"
     >
-      {!launching && (
-        <FlowExpansionSurface triggerWidth={origin.width} triggerHeight={origin.height} />
-      )}
+      <FlowExpansionSurface triggerWidth={origin.width} triggerHeight={origin.height} />
       <motion.button
         type="button"
-        aria-label="Close session preview"
+        aria-label="Close other ways to study"
         onClick={onClose}
         onPointerDown={() => {
           returnFocus.current = false;
@@ -193,78 +173,42 @@ export function StudyExpansion({
         animate={{
           backgroundColor: 'rgba(0, 0, 0, 0)',
           color: headerInk,
-          opacity: launching ? 0 : 1,
         }}
         exit={originColours}
         transition={{
           ...expandingActionSpring(multiplier),
-          opacity: { duration: 0.09 * multiplier },
           backgroundColor: { duration: 0.18 * multiplier, ease: 'linear' },
           color: { duration: 0.18 * multiplier, ease: 'linear' },
         }}
-        className="absolute right-0 top-0 z-10 flex select-none min-h-11 items-center justify-center gap-2 px-3 text-sm font-semibold focus-visible:outline-offset-[-3px]"
+        className={`${edge} absolute top-0 z-10 flex select-none min-h-11 items-center justify-center gap-2 px-3 text-sm font-semibold focus-visible:outline-offset-[-3px]`}
         style={{
-          width: origin.width,
+          minWidth: origin.width,
           height: origin.height,
           borderRadius: origin.height / 2,
           fontSize: triggerFontSize,
         }}
       >
         <span className="inline-flex items-center gap-2">
-          <span>Study</span>
+          <span>{label}</span>
           <StudyActionIcon open={present} multiplier={multiplier} />
         </span>
       </motion.button>
-      {/* Keep the final-width body still while the shell reveals it towards the left. */}
+      {/* Keep the final-width body still while the shell reveals it. */}
       <div
         data-flow-expansion-content
-        className="absolute right-0 top-0 pt-11 text-ink"
+        className={`${edge} absolute top-0 pt-11 text-ink`}
         style={{ width }}
       >
         <div className="max-h-[calc(100dvh-76px)] overflow-y-auto">
           <motion.div
             ref={content}
-            className="p-6"
+            className="p-3 pt-2"
             initial={{ opacity: 0 }}
-            animate={{ opacity: present && !launching ? 1 : 0 }}
+            animate={{ opacity: present ? 1 : 0 }}
             exit={{ opacity: 0 }}
-            transition={{ duration: (launching ? 0.09 : 0.12) * multiplier }}
+            transition={{ duration: 0.12 * multiplier }}
           >
-            <StudyLaunchContext.Provider
-              value={(navigate) => {
-                const element = surface.current;
-                if (!element || multiplier === 0) {
-                  navigate();
-                  return;
-                }
-                if (launchingRef.current) return;
-                launchingRef.current = true;
-                returnFocus.current = false;
-                const style = getComputedStyle(element);
-                beginStudyTransition(
-                  element.getBoundingClientRect(),
-                  {
-                    colour: flowSurfaceColour(element),
-                    radius:
-                      style.getPropertyValue('--flow-surface-radius').trim() || style.borderRadius,
-                    paper: `hsl(${getComputedStyle(document.documentElement).getPropertyValue('--paper').trim()})`,
-                  },
-                  navigate,
-                  onCancelLaunch
-                    ? () => {
-                        launchingRef.current = false;
-                        setLaunching(false);
-                        returnFocus.current = true;
-                        onCancelLaunch();
-                        if (anchor.isConnected) anchor.focus();
-                      }
-                    : undefined,
-                );
-                setLaunching(true);
-              }}
-            >
-              {children}
-            </StudyLaunchContext.Provider>
+            {children}
           </motion.div>
         </div>
       </div>

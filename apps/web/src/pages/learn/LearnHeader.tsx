@@ -1,4 +1,3 @@
-import { CARD_PRACTICE_LABEL } from '../../course/studySessionPlan';
 import { m as motion } from 'motion/react';
 import type { Card } from '@lacuna/core/db/types';
 import { FocusIcon } from '../../components/ui/icons';
@@ -193,7 +192,7 @@ export function LearnHeader({
     : cardCompletion && cardCompletion.total > 0
       ? cardCompletion.completed / cardCompletion.total
       : sessionProgress;
-  const title = studyHeading ?? (quietCardPractice ? CARD_PRACTICE_LABEL : info.title);
+  const title = studyHeading ?? (quietCardPractice ? 'Card practice' : info.title);
   const completionText = cardCompletion
     ? `${cardCompletion.completed.toLocaleString('en-GB')} of ${countOf(cardCompletion.total, 'card')} complete`
     : undefined;

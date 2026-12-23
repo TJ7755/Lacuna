@@ -196,7 +196,7 @@ for (const reducedMotion of ['no-preference', 'reduce'] as const) {
     await page.getByRole('button', { name: 'Start', exact: true }).click();
     const answer = page.getByRole('textbox', { name: 'Your answer', exact: true });
     await answer.fill('My answer so far.');
-    const trigger = page.getByRole('button', { name: 'Use related cards', exact: true });
+    const trigger = page.getByRole('button', { name: 'Related cards', exact: true });
     await expect(trigger).toBeInViewport({ ratio: 1 });
     await expect(page.getByText('Related prompt a1')).toHaveCount(0);
     const collapsed = testInfo.outputPath('help-collapsed.png');

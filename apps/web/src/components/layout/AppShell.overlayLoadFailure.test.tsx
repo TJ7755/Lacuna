@@ -46,9 +46,7 @@ function CurrentPage() {
     <>
       <h1>Current page</h1>
       <button onClick={() => setCount(count + 1)}>Count {count}</button>
-      <button data-study-trigger="" onClick={() => openStudySheet()}>
-        Study
-      </button>
+      <button onClick={(event) => openStudySheet('course-1', event.currentTarget)}>Study</button>
     </>
   );
 }

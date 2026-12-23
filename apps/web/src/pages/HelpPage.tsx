@@ -1,29 +1,17 @@
-import { useEffect, useState } from 'react';
-import { speedMultiplier, useMotionSpeed } from '../state/motionSpeed';
+import { useEffect, useRef, useState, type KeyboardEvent } from 'react';
 import { useLocation } from 'react-router-dom';
-import { PAGE_FRAME, PAGE_HEADER, PAGE_TITLE } from '../components/course/coursePageLayout';
 import { AppLink as Link } from '../components/ui/AppLink';
-import {
-  CardsIcon,
-  ChartIcon,
-  PlayIcon,
-  SearchIcon,
-  SettingsIcon,
-  SparklesIcon,
-} from '../components/ui/icons';
+import { buttonClassName } from '../components/ui/buttonStyles';
+import { SearchIcon } from '../components/ui/icons';
+import { FeedbackSection } from '../components/feedback/FeedbackSection';
+import { usePageShortcuts } from '../hooks/usePageShortcuts';
+import { speedMultiplier, useMotionSpeed } from '../state/motionSpeed';
 import { HELP_ALIASES, HELP_GROUPS, helpTopics } from './help/helpTopics';
 import { searchHelp } from './help/searchHelp';
-import { HELP_LINK_CLASS, HelpTopicRow } from './help/HelpTopicRow';
-import {
-  SettingsArrivalProvider,
-  SettingsCard,
-  SETTINGS_HEADING_ROW_CLASS,
-} from './settings/SettingsUi';
-import { SettingsSectionHeading } from './settings/SettingsSectionHeading';
-import { FeedbackSection } from '../components/feedback/FeedbackSection';
-
-const GROUP_ICONS = [SparklesIcon, PlayIcon, CardsIcon, ChartIcon, SettingsIcon];
-const GROUP_COLUMNS = [HELP_GROUPS.slice(0, 2), HELP_GROUPS.slice(2)];
+import { HelpTopicRow } from './help/HelpTopicRow';
+import '../components/course/coursePage.css';
+import '../components/course/courseRows.css';
+import './HelpPage.css';
 
 function fragment() {
   try {
@@ -36,13 +24,18 @@ function fragment() {
 export function HelpPage() {
   const [query, setQuery] = useState('');
   const [expanded, setExpanded] = useState<ReadonlySet<string>>(() => new Set());
-  const [collapsedResults, setCollapsedResults] = useState<ReadonlySet<string>>(() => new Set());
+  /** Results the reader has opened or closed; the best match starts open. */
+  const [switched, setSwitched] = useState<ReadonlySet<string>>(() => new Set());
   const [target, setTarget] = useState<string | null>(null);
+  const search = useRef<HTMLInputElement>(null);
+  const list = useRef<HTMLDivElement>(null);
   const location = useLocation();
   const [speed] = useMotionSpeed();
   const multiplier = speedMultiplier(speed);
   const searching = query.trim() !== '';
   const topics = searchHelp(query);
+
+  usePageShortcuts({ '/': () => search.current?.focus() });
 
   useEffect(() => {
     function reveal() {
@@ -65,32 +58,43 @@ export function HelpPage() {
     if (multiplier === 0) setTarget(null);
   }, [target, multiplier, location.key]);
 
-  function row(topic: (typeof helpTopics)[number]) {
+  function find(text: string) {
+    setQuery(text);
+    setSwitched(new Set());
+  }
+
+  /** The arrow keys walk the questions, with the search field above the first. */
+  function onKeyDown(event: KeyboardEvent) {
+    if (event.nativeEvent.isComposing || event.ctrlKey || event.metaKey || event.altKey) return;
+    const inSearch = event.target === search.current;
+    if (event.key === 'Escape' && inSearch && query) find('');
+    else {
+      const rows = [...(list.current?.querySelectorAll<HTMLElement>('.help-question') ?? [])];
+      const at = rows.indexOf(event.target as HTMLElement);
+      if (!inSearch && at < 0) return;
+      if (event.key === 'ArrowDown' || (event.key === 'Enter' && inSearch)) rows[at + 1]?.focus();
+      else if (event.key === 'ArrowUp' && !inSearch) (rows[at - 1] ?? search.current)?.focus();
+      else return;
+    }
+    event.preventDefault();
+  }
+
+  function row(topic: (typeof helpTopics)[number], index: number) {
     return (
       <HelpTopicRow
         key={topic.id}
         topic={topic}
-        open={searching ? !collapsedResults.has(topic.id) : expanded.has(topic.id)}
+        open={searching ? switched.has(topic.id) !== (index === 0) : expanded.has(topic.id)}
         onRevealed={() => {
           if (target !== topic.id) return;
           document.getElementById(target)?.scrollIntoView({ block: 'start' });
           setTarget(null);
         }}
         onToggle={() => {
-          if (searching) {
-            setCollapsedResults((previous) => {
-              const next = new Set(previous);
-              if (next.has(topic.id)) next.delete(topic.id);
-              else next.add(topic.id);
-              return next;
-            });
-            return;
-          }
           setTarget(null);
-          setExpanded((previous) => {
+          (searching ? setSwitched : setExpanded)((previous) => {
             const next = new Set(previous);
-            if (next.has(topic.id)) next.delete(topic.id);
-            else next.add(topic.id);
+            if (!next.delete(topic.id)) next.add(topic.id);
             return next;
           });
         }}
@@ -99,89 +103,48 @@ export function HelpPage() {
   }
 
   return (
-    <div className={`${PAGE_FRAME} pb-12`}>
-      <header className={PAGE_HEADER}>
-        <h1 className={PAGE_TITLE}>Help</h1>
+    <div className="course-column course-body" onKeyDown={onKeyDown}>
+      <header className="course-head">
+        <h1>Help</h1>
       </header>
-      <label className="relative mb-7 block min-[1100px]:max-w-[calc((100%-1.25rem)/2)]">
-        <SearchIcon
-          width={18}
-          height={18}
-          className="pointer-events-none absolute left-4 top-1/2 -translate-y-1/2 text-ink-faint"
-        />
+      <label className="course-find">
+        <SearchIcon width={20} height={20} />
         <input
+          ref={search}
           type="search"
           aria-label="Search help"
-          placeholder="Search help"
+          placeholder="What are you stuck on?"
           value={query}
-          onChange={(event) => {
-            setQuery(event.target.value);
-            setCollapsedResults(new Set());
-          }}
-          className="h-12 w-full rounded-full bg-surface pl-11 pr-4 text-ink card-surface card-surface-control outline-none placeholder:text-ink-faint focus-visible:ring-2 focus-visible:ring-accent-ink"
+          onChange={(event) => find(event.target.value)}
         />
       </label>
-      <SettingsArrivalProvider>
-        {searching ? (
-          <SettingsCard className="mb-0! min-w-0">
-            <div className={`${SETTINGS_HEADING_ROW_CLASS} mb-2`}>
-              <SearchIcon width={18} height={18} className="shrink-0" />
-              <SettingsSectionHeading
-                level={2}
-                className="font-display text-xl font-semibold tracking-tight"
-              >
-                Results
-              </SettingsSectionHeading>
-            </div>
-            {topics.length ? (
-              topics.map(row)
-            ) : (
-              <p role="status" className="py-6 pl-[calc(18px+0.625rem)] text-sm text-ink-soft">
-                No matching topics.
-              </p>
-            )}
-          </SettingsCard>
+      <div ref={list}>
+        {!searching ? (
+          HELP_GROUPS.map((group) => (
+            <section key={group}>
+              <h2 className="course-heading">{group}</h2>
+              {topics.filter((topic) => topic.group === group).map(row)}
+            </section>
+          ))
+        ) : topics.length ? (
+          <div className="pt-4">{topics.map(row)}</div>
         ) : (
-          <div className="grid items-start gap-5 min-[1100px]:grid-cols-2">
-            {GROUP_COLUMNS.map((groups, index) => (
-              <div key={index} className="flex min-w-0 flex-col gap-5">
-                {groups.map((group) => {
-                  const Icon = GROUP_ICONS[HELP_GROUPS.indexOf(group)];
-                  return (
-                    <SettingsCard key={group} className="mb-0! min-w-0">
-                      <div className={`${SETTINGS_HEADING_ROW_CLASS} mb-2`}>
-                        <Icon width={18} height={18} className="shrink-0" />
-                        <SettingsSectionHeading
-                          level={2}
-                          className="font-display text-xl font-semibold tracking-tight"
-                        >
-                          {group}
-                        </SettingsSectionHeading>
-                      </div>
-                      {topics.filter((topic) => topic.group === group).map(row)}
-                    </SettingsCard>
-                  );
-                })}
-              </div>
-            ))}
-          </div>
+          <p role="status" className="course-empty">
+            No matching answers
+          </p>
         )}
-      </SettingsArrivalProvider>
-
-      <FeedbackSection />
-
-      <div className="mt-4 border-t border-line py-10 text-left">
-        <div className="flex flex-wrap gap-2">
-          <Link to="/settings" className={HELP_LINK_CLASS}>
-            <SettingsIcon width={16} height={16} />
+      </div>
+      <footer className="mt-10 pb-10">
+        <FeedbackSection />
+        <nav aria-label="Related pages" className="-ml-3 mt-4 flex flex-wrap gap-2">
+          <Link to="/settings" className={buttonClassName('ghost', 'sm')}>
             Settings
           </Link>
-          <Link to="/analytics" className={HELP_LINK_CLASS}>
-            <ChartIcon width={16} height={16} />
+          <Link to="/analytics" className={buttonClassName('ghost', 'sm')}>
             Progress
           </Link>
-        </div>
-      </div>
+        </nav>
+      </footer>
     </div>
   );
 }

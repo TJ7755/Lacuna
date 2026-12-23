@@ -32,7 +32,7 @@ describe('QuestionSetPractice marking', () => {
   });
 
   it.each(['paper', 'practice'] as const)(
-    'requests only the displayed first criterion when submitting %s from a later part',
+    'requests only the displayed first part when submitting %s from a later part',
     async (mode) => {
       const { course, set } = await fixture();
       let attempt = await startQuestionSetAttempt(set.id, mode, 200);
@@ -117,7 +117,7 @@ describe('QuestionSetPractice marking', () => {
       fireEvent.click(await screen.findByRole('button', { name: 'Submit question' }));
       const earned = await screen.findByText('It controls the cell', { selector: 'mark' });
       expect(earned.parentElement).toHaveTextContent('It is large. It controls the cell.');
-      fireEvent.click(screen.getByRole('radio', { name: '0 / 1' }));
+      fireEvent.click(screen.getByRole('button', { name: /^Mark 1 of 1, awarded/ }));
       await waitFor(() =>
         expect(
           screen.queryByText('It controls the cell', { selector: 'mark' }),
@@ -200,40 +200,35 @@ describe('QuestionSetPractice marking', () => {
     await waitFor(async () =>
       expect((await getQuestionSetAttempt(attempt.id))?.activeAllocationId).toBe('a1'),
     );
-    const award = await screen.findByRole('radio', { name: '0 / 1' });
-    expect(award).not.toBeChecked();
-    expect(screen.getByRole('radio', { name: 'Not marked' })).toBeChecked();
-    expect(screen.getByRole('radio', { name: '0 / 1' })).not.toBeChecked();
-    expect(screen.getByRole('radio', { name: '1 / 1' })).not.toBeChecked();
-    expect(screen.getByRole('radio', { name: 'Unsure' })).not.toBeChecked();
-    expect(screen.getByRole('button', { name: 'Finish attempt' })).toBeDisabled();
+    const zero = await screen.findByRole('button', { name: '0 / 1' });
+    expect(screen.getByRole('button', { name: 'Continue' })).toBeDisabled();
     expect(screen.getByText(/3 criteria remaining/i)).toBeInTheDocument();
-    fireEvent.click(award);
+    fireEvent.click(zero);
     await waitFor(async () =>
       expect((await getQuestionSetAttempt(attempt.id))?.decisions).toEqual(
         expect.arrayContaining([{ allocationId: 'a1', status: 'awarded', marks: 0 }]),
       ),
     );
-    fireEvent.click(screen.getByRole('button', { name: /next criterion/i }));
-    await screen.findByRole('button', { name: /criterion 2 of 3/ });
-    fireEvent.click(screen.getByRole('radio', { name: '1 / 1' }));
+    await waitFor(() => expect(screen.getByRole('button', { name: 'Continue' })).toBeEnabled());
+    fireEvent.click(screen.getByRole('button', { name: 'Continue' }));
+    await screen.findByRole('heading', { name: 'Q1 (b)' });
+    fireEvent.click(screen.getByRole('button', { name: '1 / 1' }));
     await waitFor(async () =>
       expect((await getQuestionSetAttempt(attempt.id))?.decisions).toEqual(
         expect.arrayContaining([{ allocationId: 'a2', status: 'awarded', marks: 1 }]),
       ),
     );
-    fireEvent.click(screen.getByRole('button', { name: /next criterion/i }));
-    await screen.findByRole('button', { name: /criterion 3 of 3/ });
-    fireEvent.click(screen.getByRole('radio', { name: '1 / 1' }));
+    await waitFor(() => expect(screen.getByRole('button', { name: 'Continue' })).toBeEnabled());
+    fireEvent.click(screen.getByRole('button', { name: 'Continue' }));
+    await screen.findByRole('heading', { name: 'Q2' });
+    fireEvent.click(screen.getByRole('button', { name: '1 / 1' }));
     await waitFor(async () =>
       expect((await getQuestionSetAttempt(attempt.id))?.decisions).toEqual(
         expect.arrayContaining([{ allocationId: 'a3', status: 'awarded', marks: 1 }]),
       ),
     );
-    await waitFor(() =>
-      expect(screen.getByRole('button', { name: 'Finish attempt' })).not.toBeDisabled(),
-    );
-    fireEvent.click(screen.getByRole('button', { name: 'Finish attempt' }));
+    await waitFor(() => expect(screen.getByRole('button', { name: 'Finish' })).not.toBeDisabled());
+    fireEvent.click(screen.getByRole('button', { name: 'Finish' }));
     await waitFor(async () =>
       expect((await getQuestionSetAttempt(attempt.id))?.status).toBe('complete'),
     );
@@ -287,16 +282,16 @@ describe('QuestionSetPractice marking', () => {
     vi.spyOn(attemptRepository, 'saveQuestionSetMarking').mockRejectedValueOnce(
       new Error('Offline'),
     );
-    fireEvent.click(screen.getByRole('radio', { name: '0 / 1' }));
+    fireEvent.click(screen.getByRole('button', { name: '0 / 1' }));
     expect(await screen.findByRole('alert')).toHaveTextContent('Offline');
-    expect(screen.getByRole('radio', { name: '0 / 1' })).toBeDisabled();
+    expect(screen.getByRole('button', { name: '0 / 1' })).toBeDisabled();
     fireEvent.click(screen.getByRole('button', { name: 'Retry save' }));
     await waitFor(async () =>
       expect((await getQuestionSetAttempt(attempt.id))?.decisions).toEqual(
         expect.arrayContaining([{ allocationId: 'a1', status: 'awarded', marks: 0 }]),
       ),
     );
-    expect(screen.getByRole('radio', { name: '0 / 1' })).not.toBeDisabled();
+    expect(screen.getByRole('button', { name: /^Mark 1 of 1, not awarded/ })).toBeEnabled();
   });
 
   it('Practice submits all parts of the current question, then preserves the original while correcting', async () => {

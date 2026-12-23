@@ -6,7 +6,7 @@ export function ComposerTextarea(props: ComponentProps<'textarea'>) {
     const field = ref.current;
     if (!field) return;
     const grow = () => {
-      const scrollParent = field.closest('main');
+      const scrollParent = field.closest('.attempt-part, main');
       const scrollTop = scrollParent?.scrollTop;
       field.style.height = '0px';
       field.style.height = `${Math.max(44, field.scrollHeight)}px`;

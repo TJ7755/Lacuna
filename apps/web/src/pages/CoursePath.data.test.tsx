@@ -11,9 +11,6 @@ vi.mock('../state/motionSpeed', () => ({
   useMotionSpeed: () => ['none'],
   speedMultiplier: () => 0,
 }));
-vi.mock('../components/learn/StudySheetContext', () => ({
-  useStudySheet: () => ({ openStudySheet: vi.fn() }),
-}));
 vi.mock('../components/cards/LessonCardsSection', () => ({ LessonCardsSection: () => null }));
 
 beforeEach(async () => {

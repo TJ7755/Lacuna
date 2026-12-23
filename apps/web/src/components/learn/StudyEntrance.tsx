@@ -1,9 +1,8 @@
 import { useContext, useLayoutEffect, useRef, type ReactNode } from 'react';
 import { speedMultiplier, useMotionSpeed } from '../../state/motionSpeed';
-import { releaseStudyCover } from '../layout/LandingTransition';
 import { PageArrivalReady, revealPageParts } from '../ui/PageArrival';
 
-/** Keep the launch cover until the reading surface is both ready and visible. */
+/** Brings the parts in once the reading surface is both ready and visible. */
 export function StudyEntrance({
   children,
   className,
@@ -28,7 +27,6 @@ export function StudyEntrance({
       if (!element.querySelector('main, [data-study-main]')) return false;
       arrived.current = true;
       stop = revealPageParts(element, multiplier);
-      releaseStudyCover();
       return true;
     };
     const observer = new MutationObserver(() => {

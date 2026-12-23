@@ -8,7 +8,6 @@ import {
   useMemo,
   useRef,
   useState,
-  type ComponentProps,
   type ReactNode,
 } from 'react';
 import { useNavigate, useParams, useSearchParams } from 'react-router-dom';
@@ -38,7 +37,7 @@ import { StudyFlowMessage } from '../components/learn/StudyFlowMessage';
 import { StudyFrame } from '../components/learn/StudyFrame';
 import { StudyLeaveActions } from '../components/learn/StudyLeave';
 import { StudyNote } from '../components/learn/StudyNote';
-import { useBareFrame } from '../components/learn/studyFrameContext';
+import { useStudySheet } from '../components/learn/StudySheetContext';
 import { StudyQuestionStep } from '../components/learn/StudyQuestionStep';
 import { StepSwap } from '../components/ui/StepSwap';
 import { continuesWithoutPause, mayContinueWithoutPause } from '../course/studyFlowContinuation';
@@ -90,6 +89,7 @@ function CourseStudyFlowInner({ onRest }: { onRest: () => void }) {
   const { courseId } = useParams<{ courseId: string }>();
   const [searchParams] = useSearchParams();
   const navigate = useNavigate();
+  const { openStudySheet } = useStudySheet();
   const [flowIdentity] = useState(() => (courseId ? proposeStudyFlow(courseId) : null));
   const [refreshKey, setRefreshKey] = useState(0);
   const [previousStep, setPreviousStep] = useState<StudyFlowStep | null>(null);
@@ -479,7 +479,7 @@ function CourseStudyFlowInner({ onRest }: { onRest: () => void }) {
     quietPracticeSceneRef.current = null;
     scene = `questions-${frozenScopeRef.current.serial}-${stepGeneration}`;
     body = (
-      <BareStudyQuestionStep
+      <StudyQuestionStep
         key={scene}
         courseId={courseId}
         conceptId={displayStep.conceptId}
@@ -559,7 +559,17 @@ function CourseStudyFlowInner({ onRest }: { onRest: () => void }) {
               {empty ? 'Add a lesson' : 'View lessons'}
             </Button>
           ) : (
-            <StudyOnwards courseId={courseId} onLeave={leave} />
+            <>
+              <StudyOnwards courseId={courseId} onLeave={leave} />
+              {decision?.kind !== 'blocked' && (
+                <Button
+                  variant="ghost"
+                  onClick={(event) => openStudySheet(courseId, event.currentTarget)}
+                >
+                  Other ways to study
+                </Button>
+              )}
+            </>
           )}
         </StudyNote>
       </>
@@ -571,10 +581,4 @@ function CourseStudyFlowInner({ onRest }: { onRest: () => void }) {
       {body}
     </StepSwap>,
   );
-}
-
-/** Exam questions have a layout of their own, so they take the whole page. */
-function BareStudyQuestionStep(props: ComponentProps<typeof StudyQuestionStep>) {
-  useBareFrame();
-  return <StudyQuestionStep {...props} />;
 }

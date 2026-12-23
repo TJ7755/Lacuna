@@ -36,7 +36,7 @@ export function MarkingDemo({
     before = useRef<{ marks: (Mark | undefined)[]; full: ReturnType<typeof fullness>[] }>(
       undefined,
     );
-  const beads = () => [...page.current!.querySelectorAll<HTMLElement>('.marking-bead')];
+  const beads = () => [...page.current!.querySelectorAll<HTMLElement>('.mark-bead')];
   const at = marks ? marks.findIndex((x) => !x) : -1,
     settled = !!marks && at < 0,
     total = `${points.length} ${points.length === 1 ? 'mark' : 'marks'}`;
@@ -163,7 +163,7 @@ export function MarkingDemo({
       <div className="marking-words">
         <h3>{prompt}</h3>
         <div className="marking-beads" role="img" aria-label={total} title={total}>
-          {!marks && points.map((p) => <i key={p.text} className="marking-bead" />)}
+          {!marks && points.map((p) => <i key={p.text} className="mark-bead" />)}
         </div>
         <p className="marking-script" ref={script}>
           {cuts.slice(0, -1).map((a, i) => {
@@ -191,7 +191,7 @@ export function MarkingDemo({
                 <li key={p.text} data-state={state}>
                   <button
                     type="button"
-                    className="marking-bead"
+                    className="mark-bead"
                     data-state={state}
                     disabled={!settled || leaving}
                     aria-pressed={!!x?.got}

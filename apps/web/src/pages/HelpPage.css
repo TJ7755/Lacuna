@@ -1,0 +1,45 @@
+/* A question opens into its answer where it stands. */
+.help-topic {
+  margin: 0 -14px;
+  border-radius: 18px;
+  scroll-margin-top: 84px;
+  transition: background 0.2s;
+}
+.help-topic[data-open],
+.help-question:is(:hover, :focus-visible) {
+  background: hsl(var(--ink) / 0.045);
+}
+.help-topic[data-open] .help-question {
+  background: none;
+}
+.help-topic[data-open] + .help-topic[data-open] {
+  margin-top: 6px;
+}
+.help-question {
+  width: 100%;
+  min-height: 44px;
+  padding: 9px 14px;
+  border-radius: 18px;
+  font-size: 1.125rem;
+  font-weight: 550;
+  text-align: left;
+}
+.help-answer {
+  padding: 2px 14px 16px;
+  font-size: 1.0625rem;
+  line-height: 1.5;
+  overflow-wrap: break-word;
+  user-select: text;
+}
+.help-answer > p {
+  max-width: 38em;
+  text-wrap: pretty;
+}
+.help-go {
+  margin-top: 12px;
+}
+@media (prefers-reduced-motion: reduce) {
+  .help-topic {
+    transition: none;
+  }
+}

@@ -14,7 +14,7 @@ describe('NotFound', () => {
       </MemoryRouter>,
     );
 
-    expect(screen.getByRole('heading', { name: '404 Page not found' })).toBeInTheDocument();
+    expect(screen.getByRole('heading', { name: 'Page not found' })).toBeInTheDocument();
     expectAppDestination(screen.getByRole('link', { name: 'Back to Lacuna' }), '/');
   });
 });

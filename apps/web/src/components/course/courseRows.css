@@ -169,6 +169,12 @@
   font-size: 1.125rem;
   outline: none;
 }
+.course-find input:focus-visible {
+  box-shadow: none;
+}
+.course-find input::-webkit-search-cancel-button {
+  display: none;
+}
 .course-find input::placeholder {
   color: hsl(var(--ink-faint));
   opacity: 1;

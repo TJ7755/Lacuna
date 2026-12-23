@@ -11,10 +11,12 @@ import { cn } from '../ui/cn';
 export function SimpleLearnOptions({
   courseId,
   initialLessonId = '',
+  onStart,
   className,
 }: {
   courseId: string;
   initialLessonId?: string;
+  onStart?: () => void;
   className?: string;
 }) {
   const [lessonId, setLessonId] = useState(initialLessonId);
@@ -41,11 +43,8 @@ export function SimpleLearnOptions({
       </div>
     );
   return (
-    <details
-      className={cn('border-t border-line pt-2', className)}
-      onToggle={(event) => setExpanded(event.currentTarget.open)}
-    >
-      <summary className="flex min-h-11 cursor-pointer list-none items-center justify-between gap-3 rounded-lg py-3 text-sm text-ink-soft transition-colors hover:text-ink focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent-ink [&::-webkit-details-marker]:hidden">
+    <details className={className} onToggle={(event) => setExpanded(event.currentTarget.open)}>
+      <summary className="flex min-h-11 cursor-pointer list-none items-center justify-between gap-3 rounded-full px-4 py-2.5 text-base font-semibold text-ink transition-colors hover:bg-ink/5 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent-ink [&::-webkit-details-marker]:hidden">
         Practise until all correct
         <ChevronDownIcon
           width={16}
@@ -59,6 +58,7 @@ export function SimpleLearnOptions({
           courseId={courseId}
           lessonId={lessonId}
           onLessonChange={setLessonId}
+          onStart={onStart}
           fixedLesson={false}
         />
       )}
@@ -71,16 +71,18 @@ function SimpleLearnFields({
   lessonId,
   onLessonChange,
   fixedLesson,
+  onStart,
 }: {
   courseId: string;
   lessonId: string;
+  onStart?: () => void;
   onLessonChange: (id: string) => void;
   fixedLesson: boolean;
 }) {
   const lessons = useLessonOrderData(courseId)?.lessons;
   const navigate = useNavigate();
   return (
-    <div className={cn('flex flex-col gap-3', fixedLesson ? 'p-5' : 'pb-2 pt-1')}>
+    <div className={cn('flex flex-col gap-3', fixedLesson ? 'p-5' : 'px-4 pb-3 pt-1')}>
       <p className="text-sm text-ink-faint">Answers update your review schedule.</p>
       {!fixedLesson && (
         <Select
@@ -108,13 +110,14 @@ function SimpleLearnFields({
         variant="secondary"
         size="lg"
         disabled={lessons === undefined}
-        onClick={() =>
-          navigate(
+        onClick={() => {
+          onStart?.();
+          void navigate(
             lessonId
               ? `/lesson/${encodeURIComponent(lessonId)}/learn?mode=simple`
               : `/course/${encodeURIComponent(courseId)}/learn?mode=simple`,
-          )
-        }
+          );
+        }}
       >
         Start practising
       </Button>

@@ -1,20 +1,17 @@
 import { useState } from 'react';
-import { fireEvent, render, screen, waitFor } from '@testing-library/react';
+import { fireEvent, render, screen } from '@testing-library/react';
 import { beforeEach, expect, it, vi } from 'vitest';
 import { StudyEntrance } from './StudyEntrance';
 
 const preference = vi.hoisted(() => ({ multiplier: 1 }));
-const release = vi.hoisted(() => vi.fn());
 vi.mock('../../state/motionSpeed', () => ({
   useMotionSpeed: () => ['normal'],
   speedMultiplier: () => preference.multiplier,
 }));
-vi.mock('../layout/LandingTransition', () => ({ releaseStudyCover: release }));
 
 beforeEach(() => {
   vi.restoreAllMocks();
   preference.multiplier = 1;
-  release.mockClear();
 });
 
 it('reveals immediately with no animations under reduced motion', () => {
@@ -28,7 +25,6 @@ it('reveals immediately with no animations under reduced motion', () => {
       </main>
     </StudyEntrance>,
   );
-  expect(release).toHaveBeenCalledTimes(1);
   expect(animate).not.toHaveBeenCalled();
 });
 
@@ -46,17 +42,18 @@ function LoadingStudy() {
 }
 
 it.each([0, 1])(
-  'keeps the launch cover until internally loaded content is ready at motion %s',
+  'brings the parts in only once internally loaded content is ready at motion %s',
   async (multiplier) => {
     preference.multiplier = multiplier;
+    const animate = vi.spyOn(Element.prototype, 'animate');
     render(
       <StudyEntrance>
         <LoadingStudy />
       </StudyEntrance>,
     );
-    expect(release).not.toHaveBeenCalled();
+    expect(animate).not.toHaveBeenCalled();
     fireEvent.click(screen.getByRole('button', { name: 'Resolve local plan' }));
-    await waitFor(() => expect(release).toHaveBeenCalledTimes(1));
-    expect(screen.getByRole('button', { name: 'Start revision' })).toBeEnabled();
+    expect(await screen.findByRole('button', { name: 'Start revision' })).toBeEnabled();
+    if (!multiplier) expect(animate).not.toHaveBeenCalled();
   },
 );

@@ -1,12 +1,9 @@
 import {
   mockNavigate,
   mockUpdateCourse,
-  live,
-  mockOpenStudySheet,
   course,
   lesson1,
   lesson2,
-  makeCard,
   showCompletedPractice,
   renderPage,
   resetCoursePathFixtures,
@@ -166,13 +163,6 @@ describe('CoursePath View mode', () => {
     expect(mockUpdateCourse).toHaveBeenCalledWith('course-1', { lessonViewMode: 'edit' });
   });
 
-  it.each([1, 2])('opens the course session plan from S with %i lessons', (count) => {
-    pathState.mockLessons = [lesson1, lesson2].slice(0, count);
-    renderPage();
-    fireEvent.keyDown(window, { key: 's' });
-    expect(mockOpenStudySheet).toHaveBeenCalledWith('course-1');
-  });
-
   it.each([false, true])(
     'only exposes pending updates on active multi-lesson courses (archived=%s)',
     (archived) => {
@@ -233,33 +223,6 @@ describe('CoursePath View mode', () => {
         screen.getByRole('link', { name: 'Review updates' }),
         '/course/course-1/updates',
       );
-    },
-  );
-
-  it.each([1, 2])(
-    'keeps study options available after all %i lessons are complete',
-    async (count) => {
-      pathState.mockLessons = [lesson1, lesson2].slice(0, count);
-      pathState.mockCourseCards = pathState.mockLessons.map((lesson) => ({
-        ...makeCard(`card-${lesson.id}`, lesson.id),
-        state: 2,
-        stability: 10,
-        stabilityFast: null,
-        lastReviewed: Date.now(),
-        due: Date.now() + MS_PER_DAY,
-      }));
-      live.exposures = pathState.mockCourseCards.map((card) => ({
-        lessonId: card.primaryLessonId!,
-        cardId: card.id,
-        taughtAt: 1,
-        updatedAt: 1,
-      }));
-
-      renderPage();
-
-      fireEvent.keyDown(window, { key: 's' });
-      expect(mockOpenStudySheet).toHaveBeenCalledWith('course-1');
-      expect(screen.queryByText(/next lesson available/i)).not.toBeInTheDocument();
     },
   );
 

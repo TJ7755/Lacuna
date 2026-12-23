@@ -10,9 +10,11 @@ const QuestionSetPractice = lazy(() =>
   })),
 );
 import { PageLoading } from '../ui/PageLoadingBoundary';
+import { useBareFrame } from './studyFrameContext';
 import { StudyExitHeader } from './StudyExitHeader';
 import { StudyFlowMessage } from './StudyFlowMessage';
 
+/** Exam questions have a layout of their own, so they take the whole page. */
 export function StudyQuestionStep({
   courseId,
   conceptId,
@@ -36,6 +38,7 @@ export function StudyQuestionStep({
   onComplete: (summary: QuestionStudySummary) => void;
   onExit: () => void;
 }) {
+  useBareFrame();
   const [attempt, setAttempt] = useState<QuestionSetAttemptRecord>();
   const [error, setError] = useState('');
   useEffect(() => {
@@ -80,7 +83,7 @@ export function StudyQuestionStep({
     );
   if (!attempt)
     return (
-      <div className="min-h-dvh bg-paper">
+      <div className="h-full">
         <StudyExitHeader onExit={onExit} />
         <PageLoading />
       </div>

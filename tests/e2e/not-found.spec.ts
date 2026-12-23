@@ -9,7 +9,7 @@ test('a missing nested page offers a way home without JavaScript', async ({ brow
     await route.fulfill({ response, status: 404 });
   });
   await page.goto('/missing/page');
-  await expect(page.getByRole('heading', { name: '404 Page not found' })).toBeVisible();
+  await expect(page.getByRole('heading', { name: 'Page not found' })).toBeVisible();
   await page.keyboard.press('Tab');
   await expect(page.getByRole('link', { name: 'Back to Lacuna' })).toBeFocused();
   await page.keyboard.press('Enter');
@@ -22,7 +22,7 @@ test('an unknown hash route shows the same full-screen 404 page and returns home
 }) => {
   await openEmptyDashboard(page);
   await page.goto('/#/definitely-not-a-route');
-  await expect(page.getByRole('heading', { name: '404 Page not found' })).toBeVisible();
+  await expect(page.getByRole('heading', { name: 'Page not found' })).toBeVisible();
   await expect(page.getByRole('navigation')).toHaveCount(0);
   await page.getByRole('link', { name: 'Back to Lacuna' }).click();
   await expect(page).toHaveURL(/\/#\/?$/);

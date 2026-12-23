@@ -88,8 +88,7 @@ export function QuestionSetResponseEditor({
             />
           </fieldset>
           <p className="qs-muted">
-            Select the correct option{response.selection === 'multiple' ? 's' : ''}. Learners still
-            mark their own work.
+            Select the correct option{response.selection === 'multiple' ? 's' : ''}.
           </p>
           {response.options.map((option, i) => (
             <div className="qs-option" key={option.id}>

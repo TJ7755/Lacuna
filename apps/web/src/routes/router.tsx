@@ -113,9 +113,9 @@ function workspaceRoute(Component: ComponentType) {
   );
 }
 
-function courseAccessRoute(child: ReactNode, study = false) {
+function courseAccessRoute(child: ReactNode, wholePage = false) {
   return (
-    <PageLoadingBoundary animateArrival={!study} className={study ? 'h-full' : undefined}>
+    <PageLoadingBoundary animateArrival={!wholePage} className={wholePage ? 'h-full' : undefined}>
       <ArchivedCourseAccessGuard>{child}</ArchivedCourseAccessGuard>
     </PageLoadingBoundary>
   );
@@ -191,7 +191,7 @@ export const router = createHashRouter([
           },
           {
             path: 'course/:courseId/question-sets/:setId/attempts/:attemptId',
-            element: courseAccessRoute(<QuestionSetPractice />),
+            element: courseAccessRoute(<QuestionSetPractice />, true),
           },
           {
             path: 'course/:courseId/question-sets/:setId',

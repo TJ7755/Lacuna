@@ -76,29 +76,20 @@ export class QuestionSetAttemptSession {
     const active = nodes[index];
     const questionId = active.parentIds[0] ?? active.id;
     const marking = feedbackAvailable(attempt, questionId);
-    const criteria = nodes.flatMap((node) =>
-      feedbackAvailable(attempt, node.parentIds[0] ?? node.id)
-        ? node.node.answer!.allocations.map((allocation) => ({ nodeId: node.id, allocation }))
-        : [],
-    );
-    const criterion =
-      criteria.find((row) => row.allocation.id === attempt.activeAllocationId) ??
-      criteria.find((row) => row.nodeId === active.id);
-    const criterionIndex = criteria.findIndex(
-      (row) => row.allocation.id === criterion?.allocation.id,
-    );
-    const currentMarked = attempt.decisions.some(
-      (row) => row.allocationId === criterion?.allocation.id && row.status === 'awarded',
-    );
-    const nextCriterion =
-      criteria[criterionIndex + 1] ??
-      criteria.find(
-        (row) =>
-          !attempt.decisions.some(
-            (decision) =>
-              decision.allocationId === row.allocation.id && decision.status === 'awarded',
-          ),
+    // Marking goes part by part: on to the next one, then back to any left unfinished.
+    const partMarked = (node: (typeof nodes)[number]) =>
+      node.node.answer!.allocations.every((allocation) =>
+        attempt.decisions.some(
+          (row) => row.allocationId === allocation.id && row.status === 'awarded',
+        ),
       );
+    const markingParts = nodes.filter((node) =>
+      feedbackAvailable(attempt, node.parentIds[0] ?? node.id),
+    );
+    const nextMarkingPart = marking
+      ? (markingParts[markingParts.indexOf(active) + 1] ??
+        markingParts.find((node) => node !== active && !partMarked(node)))
+      : undefined;
     const nextPart = nodes[index + 1];
     const advancePart = Boolean(
       !marking &&
@@ -106,7 +97,6 @@ export class QuestionSetAttemptSession {
       (attempt.mode === 'paper' || (nextPart.parentIds[0] ?? nextPart.id) === questionId),
     );
     const summary = summariseSelfMarking(attempt.receipt, attempt.decisions);
-    const continuing = Boolean(nextCriterion && criteria.length > 1);
     const blocked = this.unfinished || pending > 0 || acting || Boolean(error);
     const actionBlocked = this.unfinished || acting || Boolean(error);
     const jevCount = attempt.decisions.filter((decision) => decision.markedBy?.by === 'jev').length;
@@ -117,10 +107,8 @@ export class QuestionSetAttemptSession {
       active,
       questionId,
       marking,
-      criteria,
-      criterion,
-      criterionIndex,
-      nextCriterion,
+      partMarked,
+      nextMarkingPart,
       nextPart,
       advancePart,
       blocked,
@@ -138,18 +126,18 @@ export class QuestionSetAttemptSession {
       },
       markingAction: {
         complete: attempt.status === 'complete',
-        label: continuing
-          ? criterionIndex < criteria.length - 1
-            ? 'Next'
-            : 'Next unmarked'
+        label: nextMarkingPart
+          ? 'Continue'
           : attempt.status === 'answering'
             ? 'Next question'
-            : 'Finish attempt',
+            : 'Finish',
         disabled:
           blocked ||
-          !currentMarked ||
-          (!continuing && attempt.status !== 'answering' && summary.status !== 'complete'),
-        showFinish: continuing && attempt.status === 'marking',
+          !partMarked(active) ||
+          (!nextMarkingPart && attempt.status !== 'answering' && summary.status !== 'complete'),
+        showFinish: Boolean(
+          nextMarkingPart && attempt.status === 'marking' && summary.status === 'complete',
+        ),
         finishDisabled: blocked || summary.status !== 'complete',
       },
     };
@@ -294,11 +282,10 @@ export class QuestionSetAttemptSession {
       }),
     );
   advanceMarking = async () => {
-    const { markingAction, nextCriterion, nodes } = this.practice;
+    const { markingAction, nextMarkingPart, nodes } = this.practice;
     if (markingAction.disabled) return;
-    if (nextCriterion && this.practice.criteria.length > 1) {
-      await this.move(nextCriterion.nodeId, nextCriterion.allocation.id);
-    } else if (this.snapshot.record.status === 'answering') {
+    if (nextMarkingPart) await this.move(nextMarkingPart.id);
+    else if (this.snapshot.record.status === 'answering') {
       const next = nodes.find(
         (node) => !feedbackAvailable(this.snapshot.record, node.parentIds[0] ?? node.id),
       );

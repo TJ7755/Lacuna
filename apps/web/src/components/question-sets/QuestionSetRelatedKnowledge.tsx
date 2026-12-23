@@ -36,15 +36,15 @@ export function QuestionSetRelatedKnowledge({
   if (!cards.length) return null;
   const close = () => setAnchor(null);
   return (
-    <div className={submitted ? undefined : 'qs-related'}>
+    <div>
       <Button
-        variant={submitted ? 'ghost' : 'secondary'}
-        className={submitted ? 'qs-icon-button' : undefined}
-        aria-label={submitted ? 'Related cards' : undefined}
+        variant="ghost"
+        className="qs-icon-button"
+        aria-label="Related cards"
         aria-haspopup="dialog"
         aria-expanded={Boolean(anchor)}
         aria-busy={busy}
-        title={submitted ? 'Related cards' : undefined}
+        title="Related cards"
         pressScale={false}
         hoverScale={false}
         style={{ visibility: anchor ? 'hidden' : undefined }}
@@ -68,7 +68,6 @@ export function QuestionSetRelatedKnowledge({
         }}
       >
         <CardsIcon width={18} height={18} />
-        {!submitted && 'Use related cards'}
       </Button>
       {busy && (
         <p className="sr-only" role="status">

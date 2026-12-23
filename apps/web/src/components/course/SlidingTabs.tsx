@@ -4,6 +4,7 @@ import { useLocation, useNavigate } from 'react-router-dom';
 import { AppLink as Link } from '../ui/AppLink';
 import { speedMultiplier, useMotionSpeed } from '../../state/motionSpeed';
 import { cn } from '../ui/cn';
+import { ChevronDownIcon } from '../ui/icons';
 import { scaledSpring } from '../ui/motion';
 import { useCourseTabSlider } from './useCourseTabSlider';
 
@@ -12,6 +13,8 @@ export interface SlidingTab {
   to: string;
   /** Drawn in place of the label, which still names the tab. */
   icon?: ReactNode;
+  /** Opens more of the section when its tab is pressed again. */
+  more?: (anchor: HTMLElement) => void;
 }
 
 /** Links to the sections of a page, with a pill that slides or can be dragged to the current one. */
@@ -67,6 +70,12 @@ export function SlidingTabs({
             data-press=""
             aria-current={active ? 'page' : undefined}
             aria-label={tab.label}
+            aria-haspopup={active && tab.more ? 'dialog' : undefined}
+            onClick={(event) => {
+              if (!active || !tab.more || event.metaKey || event.ctrlKey || event.shiftKey) return;
+              event.preventDefault();
+              tab.more(event.currentTarget);
+            }}
             onKeyDown={(event) => {
               if (event.altKey || event.ctrlKey || event.metaKey || event.shiftKey) return;
               const next =
@@ -94,6 +103,14 @@ export function SlidingTabs({
             )}
           >
             <span className="relative z-10">{tab.icon ?? tab.label}</span>
+            {active && tab.more && (
+              <ChevronDownIcon
+                width={11}
+                height={11}
+                aria-hidden="true"
+                className="relative z-10 -mr-1 ml-1 max-sm:ml-0.5"
+              />
+            )}
           </Link>
         );
       })}

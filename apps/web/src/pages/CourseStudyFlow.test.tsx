@@ -18,8 +18,6 @@ import { defaultFsrsParameters, FSRS_VERSION } from '@lacuna/core/fsrs/params';
 import type { useCourseStudyFlow } from '../state/useCourseStudyFlow';
 import { useStudyFrame } from '../components/learn/studyFrameContext';
 import { CourseStudyFlow } from './CourseStudyFlow';
-import { LazyMotion, domAnimation } from 'motion/react';
-import { beginStudyTransition, LandingTransition } from '../components/layout/LandingTransition';
 import { readActiveStudyFlow } from '../state/activeStudyFlow';
 
 type FlowData = NonNullable<ReturnType<typeof useCourseStudyFlow>>;
@@ -44,6 +42,10 @@ vi.mock('react-router-dom', async () => {
   return { ...actual, MemoryRouter: TestMemoryRouter, useNavigate: () => mockNavigate };
 });
 
+const openStudySheet = vi.hoisted(() => vi.fn());
+vi.mock('../components/learn/StudySheetContext', () => ({
+  useStudySheet: () => ({ openStudySheet }),
+}));
 vi.mock('../state/useCourseStudyFlow', () => ({
   useCourseStudyFlow: (_courseId: string | undefined, refreshKey = 0, enabled = true) => {
     planningStates.push(enabled);
@@ -355,21 +357,7 @@ describe('CourseStudyFlow', () => {
     expect(request()).toMatchObject({ kind: 'lesson', lessonId: 'lesson-1' });
   });
 
-  it('uses the mounted flow’s own way back when a covered launch is waiting for its first plan', () => {
-    render(
-      <LazyMotion features={domAnimation}>
-        <LandingTransition />
-      </LazyMotion>,
-    );
-    const cancelBeforeMount = vi.fn();
-    act(() =>
-      beginStudyTransition(
-        new DOMRect(20, 40, 400, 300),
-        { colour: 'white', radius: '24px', paper: 'white' },
-        vi.fn(),
-        cancelBeforeMount,
-      ),
-    );
+  it('goes back from a chosen session that is still waiting for its first plan', () => {
     renderFlow('/course/course-1/study?practiceNode=manual-1');
     expect(readActiveStudyFlow()?.courseId).toBe('course-1');
     fireEvent.click(screen.getByRole('button', { name: 'Back' }));
@@ -377,7 +365,6 @@ describe('CourseStudyFlow', () => {
     expect(mockNavigate).toHaveBeenCalledWith('/course/course-1/study', {
       state: { returning: true },
     });
-    expect(cancelBeforeMount).not.toHaveBeenCalled();
   });
 
   it('replans after a completed step and continues without leaving the conductor', async () => {
@@ -774,6 +761,19 @@ describe('CourseStudyFlow', () => {
     // Not retained as a preference: what follows is the curriculum's next step rather
     // than another round of revision.
     await waitFor(() => expect(request()).toMatchObject({ kind: 'lesson', lessonId: 'lesson-2' }));
+  });
+
+  it('offers the other ways to study when nothing is due', async () => {
+    mockFlows = [
+      {
+        ...flow({ kind: 'lesson', lessonId: 'lesson-1', label: 'Atomic structure' }, 0),
+        decision: { kind: 'waiting' },
+      } as FlowData,
+    ];
+    renderFlow();
+    const other = await screen.findByRole('button', { name: 'Other ways to study' });
+    fireEvent.click(other);
+    expect(openStudySheet).toHaveBeenCalledWith('course-1', other);
   });
 
   it('clears the active flow and comes back to rest on the next step when finished', async () => {

@@ -15,6 +15,7 @@ import { CourseName } from '../course/CourseName';
 import { CourseTabs } from '../course/CourseTabs';
 import { AppLink } from '../ui/AppLink';
 import { countOf } from '../../utils/plural';
+import { useStudySheet } from './StudySheetContext';
 import {
   StudyFrameContext,
   type StudyFrameControls,
@@ -40,6 +41,7 @@ export function StudyFrame({
 }) {
   const data = useOptionalSidebarData();
   const colours = useCourseColours();
+  const { openStudySheet } = useStudySheet();
   const [speed] = useMotionSpeed();
   const [actions, setActions] = useState<HTMLElement | null>(null);
   const [view, show] = useState<StudyFrameView | null>(null);
@@ -105,7 +107,10 @@ export function StudyFrame({
           {started ? (
             <span ref={setActions} className="study-acts" />
           ) : (
-            <CourseTabs courseId={courseId} />
+            <CourseTabs
+              courseId={courseId}
+              onStudyOptions={(anchor) => openStudySheet(courseId, anchor)}
+            />
           )}
         </header>
         {bars.length > 0 &&

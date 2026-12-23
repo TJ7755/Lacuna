@@ -116,9 +116,6 @@
   background: transparent;
   color: hsl(var(--ink));
 }
-.qs-choices[data-flow] label[data-accent] input:checked + [data-choice-drop] + .qs-choice-content {
-  color: hsl(var(--accent-fg));
-}
 .qs-choices[data-flow] [data-choice-drop] {
   z-index: -1;
   position: absolute;
@@ -134,32 +131,6 @@
   background: hsl(var(--surface));
   box-shadow: 0 1px 3px hsl(var(--ink) / 0.14);
   transition: background-color 220ms;
-}
-.qs-choices[data-flow] [data-choice-drop='accent'] > span {
-  background: hsl(var(--accent));
-  box-shadow: none;
-}
-/* While a mark is pending, the drop waits as a neutral bead, as on a typed flashcard. */
-.qs-choices[data-flow] [data-choice-drop='pending'] {
-  left: calc(50% - 20px);
-  right: auto;
-  width: 40px;
-}
-.qs-choices[data-flow] [data-choice-drop='pending'] > span {
-  background: hsl(var(--ink-faint) / 0.55);
-  box-shadow: none;
-}
-.qs-choices[data-flow] input:checked + [data-choice-drop='pending'] + .qs-choice-content {
-  color: transparent;
-}
-.qs-choices[data-flow][data-pending] label:not(:has(input:checked)) > .qs-choice-content {
-  color: hsl(var(--ink-faint));
-}
-.qs-choices[data-flow] .qs-choice-jev {
-  display: inline-flex;
-  align-items: center;
-  flex: none;
-  color: inherit;
 }
 .qs-choices[data-flow] input:focus-visible + [data-choice-drop] {
   outline: none;

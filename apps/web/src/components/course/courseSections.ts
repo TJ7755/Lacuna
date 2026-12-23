@@ -41,9 +41,11 @@ export function isStudyRoute(pathname: string): boolean {
   return STUDY_ROUTE.test(pathname);
 }
 
+const ATTEMPT_ROUTE = /^\/course\/[^/]+\/question-sets\/[^/]+\/attempts\/[^/]+$/;
+
 /** Pages that centre a column of their own, using the whole height of the window. */
 export function ownsPageFrame(pathname: string): boolean {
-  return pathname === '/' || isStudyRoute(pathname);
+  return pathname === '/' || isStudyRoute(pathname) || ATTEMPT_ROUTE.test(pathname);
 }
 
 const LESSON_ROUTE = /^\/course\/([^/]+)\/lesson\/[^/]+(?:\/cards)?$/;
@@ -69,9 +71,13 @@ export function headedCourseId(pathname: string): string | null {
 export function drawsOwnColumn(pathname: string): boolean {
   return (
     pathname === '/analytics' ||
+    pathname === '/archived' ||
+    pathname === '/help' ||
+    pathname === '/search' ||
     pathname === '/settings' ||
     pathname === '/share' ||
     pathname.startsWith('/s/') ||
+    pathname.startsWith('/gaps/') ||
     isEditorRoute(pathname) ||
     headedCourseId(pathname) !== null
   );

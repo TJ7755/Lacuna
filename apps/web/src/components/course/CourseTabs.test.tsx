@@ -84,6 +84,20 @@ describe('CourseTabs', () => {
     );
   });
 
+  it('opens the other ways to study only when Study is already open', () => {
+    const onStudyOptions = vi.fn();
+    render(
+      <MemoryRouter initialEntries={['/course/course-1']}>
+        <CourseTabs courseId="course-1" onStudyOptions={onStudyOptions} />
+      </MemoryRouter>,
+    );
+    fireEvent.click(screen.getByRole('link', { name: 'Study' }));
+    expect(onStudyOptions).not.toHaveBeenCalled();
+    const study = screen.getByRole('link', { name: 'Study' });
+    fireEvent.click(study);
+    expect(onStudyOptions).toHaveBeenCalledWith(study);
+  });
+
   it('prefetches a section on pointer hover, focus and pointerdown intent', () => {
     renderAt('/course/course-1');
     const cards = screen.getByRole('link', { name: 'Cards' });

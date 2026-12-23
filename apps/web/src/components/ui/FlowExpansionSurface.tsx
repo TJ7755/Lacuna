@@ -1,12 +1,6 @@
 import { useLayoutEffect, useRef } from 'react';
 import { expansionOutline, flowPath } from './flowContour';
 
-/** The visible paint owner also supplies the opaque Study launch appearance. */
-export function flowSurfaceColour(element: HTMLElement): string {
-  const paint = element.querySelector('[data-flow-surface-paint]');
-  return paint ? getComputedStyle(paint).fill : getComputedStyle(element).backgroundColor;
-}
-
 /** One opaque continuous-corner surface follows the existing source-origin expansion. */
 export function FlowExpansionSurface({
   triggerWidth,

@@ -1,8 +1,9 @@
 export const HELP_GROUPS = [
   'Getting started',
   'Studying',
-  'Cards and content',
-  'Progress',
+  'Exams and progress',
+  'Writing',
+  'Other people',
   'Your data',
 ] as const;
 
@@ -21,7 +22,7 @@ export const helpTopics: readonly HelpTopic[] = [
     group: 'Getting started',
     question: 'How do I choose the right board and science qualification?',
     answer:
-      'Combined Science includes biology, chemistry and physics in one qualification; Biology is the separate qualification. GCSE and IGCSE are different qualifications. Match the qualification, exam board (awarding body) and syllabus code to the school’s course. Find the board and code on the exam timetable or specification. If you are unsure which route, board or code applies, ask the school or teacher before choosing.',
+      'Match the qualification, exam board and code on your exam timetable. Combined Science covers biology, chemistry and physics together; GCSE and IGCSE are different. If you’re unsure, ask your teacher.',
     keywords: [
       'exam board',
       'combined',
@@ -38,218 +39,303 @@ export const helpTopics: readonly HelpTopic[] = [
     id: 'create-course',
     group: 'Getting started',
     question: 'How do I create a course and lessons?',
-    answer:
-      'Choose New course on Today, then add lessons from the course path or course settings under Lessons. Switch to Edit and use Add on the course path to add another lesson.',
+    answer: 'Choose Add course beside your courses. Then open Lessons and choose Add.',
     keywords: ['new', 'subject', 'add', 'start'],
-  },
-  {
-    id: 'course-model',
-    group: 'Getting started',
-    question: 'What are the course path, checkpoints and Card practice?',
-    answer:
-      'The path organises your lessons; Card practice brings back due cards from lessons you have studied. Checkpoints mark assessment dates and let you start revision without blocking your progress. Every course opens on its lesson path. Select a lesson to open its workspace.',
-    keywords: ['course', 'path', 'lessons', 'exam'],
   },
   {
     id: 'add-content',
     group: 'Getting started',
     question: 'Where do I add notes and cards?',
     answer:
-      'Add and edit notes directly on a lesson page. Create cards there or in the course’s Cards tab, where you can also search, edit and manage cards together.',
+      'Open a lesson to write notes and add cards. The Cards tab holds every card in the course.',
     keywords: ['write', 'markdown', 'bulk', 'content'],
+  },
+  {
+    id: 'course-model',
+    group: 'Getting started',
+    question: 'What are checkpoints and Card practice?',
+    answer:
+      'Card practice brings back cards from lessons you’ve studied. A checkpoint marks a test on part of the course. Add either from Lessons.',
+    keywords: ['course', 'path', 'lessons', 'exam'],
+  },
+  {
+    id: 'bars',
+    group: 'Getting started',
+    question: 'What do the bars mean?',
+    answer:
+      'Each bar is a card, and its height is your chance of remembering it. Coloured bars are due and bright ones are done.',
+    keywords: ['chart', 'graph', 'colour', 'height', 'strip'],
   },
   {
     id: 'study-modes',
     group: 'Studying',
     question: 'How do I start studying?',
     answer:
-      'Choose Study on Today or a course page, then Start session. The normal session follows your course path and reviews due cards, with your exam date helping set priorities. Open Other ways in the same sheet for alternatives.',
+      'Choose a course and answer what comes up. Due cards and new lessons arrive in the best order.',
     keywords: ['begin', 'normal', 'session', 'review'],
   },
   {
-    id: 'simple-learn',
+    id: 'other-ways',
     group: 'Studying',
-    question: 'When should I use Simple learn?',
+    question: 'Can I choose what to study?',
     answer:
-      'When Learn first is on, recognise and then recall suitable new lesson cards. Some cards show their answer before recall. In Practise until all correct, use your normal answer format. Incorrect cards return later until you have answered every card correctly; your answers also start review scheduling. Turn off Learn first in course settings to go straight to spaced repetition.',
-    keywords: ['first', 'new', 'normal', 'session'],
-  },
-  {
-    id: 'assessment-revision',
-    group: 'Studying',
-    question: 'How do I revise before an exam?',
-    answer:
-      'Choose Assessment revision from a relevant Card practice stop, checkpoint or Study sheet. Set your available time to revise material you have already studied. You can leave and resume the plan later.',
-    keywords: ['assessment', 'exam', 'time', 'budget', 'checkpoint'],
-  },
-  {
-    id: 'filtered-modes',
-    group: 'Studying',
-    question: 'Can I study only due, new or flagged cards?',
-    answer:
-      'Use filtered study to choose due, new, flagged, leech or suspended cards. Filters combine: due and flagged shows only cards that match both. Suspended cards stay out of normal sessions.',
-    keywords: ['filters', 'only', 'leech', 'suspended', 'backlog'],
+      'On the Study page, press Study again for exam practice, earlier material or only due cards.',
+    keywords: ['other ways', 'catch up', 'due only', 'exam practice', 'assessment'],
   },
   {
     id: 'how-to-study',
     group: 'Studying',
     question: 'How should I grade an answer?',
     answer:
-      'Try to recall the answer before revealing it, then grade honestly: if you were not sure, mark it wrong. Silent grading maps Yes to Good, No to Again, and a correct answer with a lines-mode hint to Hard; manual grading lets you choose Again, Hard, Good or Easy. Change grading mode in Settings under Study behaviour.',
-    keywords: ['correct', 'incorrect', 'silent', 'manual', 'reveal'],
+      'Choose Again if you forgot, Hard if you struggled, Good if you remembered or Easy if it took no effort. You can use No and Yes instead.',
+    keywords: [
+      'correct',
+      'incorrect',
+      'manual',
+      'reveal',
+      'again',
+      'hard',
+      'good',
+      'easy',
+      'grade',
+    ],
     action: { label: 'Study settings', to: '/settings#settings-study' },
+  },
+  {
+    id: 'typed-answers',
+    group: 'Studying',
+    question: 'How are typed answers marked?',
+    answer:
+      'Your device checks spelling, numbers and exact matches. With AI marking on, other answers are sent away to be marked. You can change any mark.',
+    keywords: ['jev', 'ai', 'typing', 'privacy', 'type'],
+    action: { label: 'AI marking', to: '/settings#settings-jev' },
+  },
+  {
+    id: 'simple-learn',
+    group: 'Studying',
+    question: 'How do I practise until everything is right?',
+    answer:
+      'On the Study page, press Study again and choose Practise until all correct. Cards you miss come back until you get them.',
+    keywords: ['simple', 'learn', 'first', 'new', 'session'],
   },
   {
     id: 'card-actions',
     group: 'Studying',
     question: 'Can I edit, flag, bury, suspend or undo during a session?',
-    answer:
-      'Use the card menu to edit, flag for attention, bury until tomorrow or suspend from normal study. Editing pauses the timer. Undo reverses your last answer if you pressed the wrong control.',
-    keywords: ['mistake', 'session', 'remove', 'hide'],
+    answer: 'Yes. Open the menu while studying. Undo takes back your last grade.',
+    keywords: ['mistake', 'session', 'remove', 'hide', 'wrong grade'],
+  },
+  {
+    id: 'filtered-modes',
+    group: 'Studying',
+    question: 'How do I find due, new or flagged cards?',
+    answer: 'Open Cards in a course and choose a filter. Search covers every course.',
+    keywords: ['filters', 'only', 'leech', 'often missed', 'suspended', 'backlog'],
+    action: { label: 'Search', to: '/search' },
   },
   {
     id: 'keyboard-shortcuts',
     group: 'Studying',
     question: 'How do I see or customise keyboard shortcuts?',
-    answer:
-      'Your current shortcuts are listed below and in the in-session shortcuts sheet. Change study bindings in Settings under Keyboard shortcuts.',
+    answer: 'Press ? while studying to see them, or change them in Settings.',
     keywords: ['keys', 'bindings', 'keyboard', 'controls'],
-    action: { label: 'Customise shortcuts', to: '/settings#settings-shortcuts' },
+    action: { label: 'Change shortcuts', to: '/settings#settings-shortcuts' },
   },
   {
     id: 'touch-gestures',
     group: 'Studying',
     question: 'How do I study with touch gestures?',
-    answer:
-      'In touch mode, tap the card to reveal or hide the answer. With the answer showing, swipe right for Yes or left for No.',
+    answer: 'Tap to show the answer. Then swipe right for Yes or left for No.',
     keywords: ['swipe', 'tap', 'phone', 'touch', 'gestures'],
   },
   {
     id: 'pomodoro',
     group: 'Studying',
-    question: 'How do I change the Pomodoro timer?',
-    answer:
-      'Use the Pomodoro timer for focused study with short breaks. Customise work and break durations in Settings under Pomodoro timer.',
-    keywords: ['focus', 'break', 'time', 'timer'],
+    question: 'How do I change the focus timer?',
+    answer: 'Start it from the menu while studying. Set how long you work and rest in Settings.',
+    keywords: ['pomodoro', 'focus', 'break', 'time', 'timer'],
     action: { label: 'Timer settings', to: '/settings#settings-pomodoro' },
   },
   {
-    id: 'card-types',
-    group: 'Cards and content',
-    question: 'Which card type should I use?',
-    answer:
-      'Use Basic for a front-and-back question, Reversed to practise both directions, or Typing-answer to type before revealing. Cloze hides words in a sentence; Audio plays a clip for you to answer. Diagram cards cover labels on a picture.',
-    keywords: ['basic', 'reversed', 'typing', 'cloze', 'audio', 'diagram', 'flashcards'],
-  },
-  {
-    id: 'sequences',
-    group: 'Cards and content',
-    question: 'How do I learn a sequence of steps or facts?',
-    answer:
-      'Write a sequence once and Lacuna creates cards that cue each next item from the preceding items. Split long lists into named chunks to keep them manageable. Edit the sequence itself to update its cards.',
-    keywords: ['ordered', 'list', 'steps', 'sequence', 'chunks'],
-  },
-  {
-    id: 'recitation',
-    group: 'Cards and content',
-    question: 'Can I recite a poem, speech or script?',
-    answer:
-      'Simple learn teaches recitation line by line, typed or aloud, with you marking any lines you got wrong. After each chunk, recite everything from the top. Later reviews ask you to recite a due line from the start of its chunk.',
-    keywords: ['poem', 'poetry', 'script', 'speech', 'reciting'],
-  },
-  {
-    id: 'occlusions',
-    group: 'Cards and content',
-    question: 'How do I make diagram cards?',
-    answer:
-      'Upload a labelled diagram and draw boxes over its labels to create cards. Pair a feature box with its label to test a part of the drawing. Edit the diagram to update its cards; replacing the image regenerates them, so Lacuna warns you first.',
-    keywords: ['image', 'picture', 'occlusion', 'labels', 'boxes'],
-  },
-  {
-    id: 'share-diagram',
-    group: 'Cards and content',
-    question: 'How do I share a diagram with its image?',
-    answer:
-      'Use Share → Other ways → Course file to preserve the diagram and its image when moving a course. Share codes cannot carry image or audio files. A full backup also moves every course and its study history.',
-    keywords: ['sharing', 'picture', 'media', 'export', 'audio'],
-    action: { label: 'Share a course', to: '/share' },
-  },
-  {
-    id: 'questions',
-    group: 'Cards and content',
-    question: 'Where do I practise exam-style questions?',
-    answer:
-      'Open the course’s Questions tab to write or practise problems with mark schemes. A question set can also appear as Practice questions on the path. Questions stay separate from card sessions, Card practice and assessment revision.',
-    keywords: ['questions', 'problems', 'mark', 'practice', 'exam'],
-  },
-  {
-    id: 'leeches',
-    group: 'Cards and content',
-    question: 'How do I fix a card I keep failing?',
-    answer:
-      'Repeatedly failed cards are called leeches; use the leech filter to find them. Reword the prompt, add a memory aid or split the card into smaller facts. Each card should test one thing.',
-    keywords: ['leech', 'wrong', 'difficult', 'forget', 'failing'],
-  },
-  {
     id: 'exam-date',
-    group: 'Progress',
+    group: 'Exams and progress',
     question: 'How do I set an exam date?',
     answer:
-      'Set the date and time in course settings. Lacuna then prioritises the reviews predicted to help most on exam day. Without an exam date, Lacuna uses steady spaced repetition and serves cards as they come due.',
+      'Open Settings in the course and choose Exams. Without a date, Lacuna spaces reviews steadily.',
     keywords: ['exam', 'date', 'assessment', 'deadline', 'time'],
   },
   {
-    id: 'progress',
-    group: 'Progress',
-    question: 'What does the progress bar mean?',
+    id: 'assessment-revision',
+    group: 'Exams and progress',
+    question: 'How do I revise before an exam?',
     answer:
-      'It estimates exam-day readiness for your chosen objective. Secure topics shows the fraction of cards with at least a 90% predicted chance of recall; Best overall recall shows the average predicted chance across all cards.',
-    keywords: ['progress', 'readiness', 'secured', 'marks', 'percentage'],
-    action: { label: 'View progress', to: '/analytics' },
+      'On the Study page, press Study again and choose the exam. You can stop and carry on later.',
+    keywords: ['assessment', 'exam', 'time', 'budget', 'checkpoint'],
+  },
+  {
+    id: 'progress',
+    group: 'Exams and progress',
+    question: 'What does Progress show?',
+    answer:
+      'How likely you are to remember each card, on exam day if you’ve set one. Weakest practises the cards you’re most likely to forget.',
+    keywords: ['progress', 'readiness', 'secured', 'marks', 'percentage', 'weak'],
+    action: { label: 'Progress', to: '/analytics' },
   },
   {
     id: 'scheduling',
-    group: 'Progress',
-    question: 'How does review scheduling work?',
-    answer:
-      'Lacuna adapts review intervals to your answers, bringing difficult cards back sooner and easy cards less often.',
-    keywords: ['fsrs', 'algorithm', 'spaced', 'repetition', 'schedule'],
+    group: 'Exams and progress',
+    question: 'When does a card come back?',
+    answer: 'Just before you’d forget it. Hard cards return sooner and easy ones later.',
+    keywords: [
+      'fsrs',
+      'algorithm',
+      'spaced',
+      'repetition',
+      'schedule',
+      'due',
+      'review',
+      'interval',
+    ],
   },
   {
     id: 'optimisation',
-    group: 'Progress',
+    group: 'Exams and progress',
     question: 'How do I optimise scheduling for me?',
     answer:
-      'Run Scheduling optimisation in course settings to fit scheduling to your review history. You can also enable automatic optimisation in Settings under Course defaults → Advanced scheduling → Optimise scheduling.',
+      'Turn on Show more details in Settings, then Optimise schedule. It learns from your past reviews.',
     keywords: ['optimise', 'weights', 'personal', 'fsrs', 'automatic'],
     action: { label: 'Course defaults', to: '/settings#settings-course-defaults' },
+  },
+  {
+    id: 'card-types',
+    group: 'Writing',
+    question: 'Which card type should I use?',
+    answer:
+      'Front / back suits most facts and Reversed tests both directions. Cloze hides words in a sentence; Picture hides parts of an image.',
+    keywords: [
+      'basic',
+      'reversed',
+      'typing',
+      'cloze',
+      'audio',
+      'diagram',
+      'flashcards',
+      'number',
+      'working',
+      'gap',
+      'blank',
+    ],
+  },
+  {
+    id: 'occlusions',
+    group: 'Writing',
+    question: 'How do I make diagram cards?',
+    answer: 'Add a Picture card and choose an image. Draw a box over each label to hide it.',
+    keywords: ['image', 'picture', 'occlusion', 'labels', 'boxes'],
+  },
+  {
+    id: 'sequences',
+    group: 'Writing',
+    question: 'How do I learn a list or the steps of something?',
+    answer:
+      'Add a Sequence card and write each item in order. Each one becomes the cue for the next.',
+    keywords: ['ordered', 'steps', 'sequence', 'chunks', 'facts'],
+  },
+  {
+    id: 'recitation',
+    group: 'Writing',
+    question: 'How do I learn a poem, speech or script?',
+    answer:
+      'Add a Sequence card and paste the text. You learn it line by line, then recite it from the top.',
+    keywords: ['poem', 'poetry', 'script', 'speech', 'reciting', 'recite', 'by heart'],
+  },
+  {
+    id: 'questions',
+    group: 'Writing',
+    question: 'Where do I practise exam-style questions?',
+    answer: 'Open Questions in a course. Write your own with a mark scheme, or answer a set.',
+    keywords: ['questions', 'problems', 'mark', 'practice', 'exam', 'paper'],
+  },
+  {
+    id: 'leeches',
+    group: 'Writing',
+    question: 'How do I fix a card I keep failing?',
+    answer:
+      'Reword it, add a memory aid or split it into smaller facts. Each card should test one thing.',
+    keywords: ['leech', 'wrong', 'difficult', 'forget', 'failing', 'often missed'],
+  },
+  {
+    id: 'import-cards',
+    group: 'Writing',
+    question: 'How do I bring in cards from Anki, Quizlet or a spreadsheet?',
+    answer: 'Choose Import, then open a file or paste one card per line.',
+    keywords: ['import', 'csv', 'apkg', 'anki', 'quizlet', 'paste', 'text'],
+    action: { label: 'Import', to: '/import' },
+  },
+  {
+    id: 'share-course',
+    group: 'Other people',
+    question: 'How do I share a course?',
+    answer: 'Share a link. The same link carries your updates, and your progress stays private.',
+    keywords: ['send', 'publish', 'friend', 'update'],
+    action: { label: 'Share', to: '/share' },
+  },
+  {
+    id: 'share-diagram',
+    group: 'Other people',
+    question: 'How do I share a diagram with its image?',
+    answer: 'Choose Share → Other ways → Course file. Share codes can’t carry images or audio.',
+    keywords: ['sharing', 'picture', 'media', 'export', 'audio'],
+    action: { label: 'Share', to: '/share' },
+  },
+  {
+    id: 'join-class',
+    group: 'Other people',
+    question: 'How do I join my teacher’s class?',
+    answer:
+      'Enter the eight-character class code. You choose whether your teacher sees how you’re doing.',
+    keywords: ['pupil', 'student', 'code', 'gaps', 'enrol'],
+    action: { label: 'Join a class', to: '/?import=1&join=1' },
+  },
+  {
+    id: 'where-kept',
+    group: 'Your data',
+    question: 'Where is my work kept?',
+    answer:
+      'On this device, in this browser. Clearing your browser’s data deletes it, so keep a backup.',
+    keywords: ['storage', 'account', 'cloud', 'privacy', 'lost'],
   },
   {
     id: 'backups',
     group: 'Your data',
     question: 'How do I back up or restore my data?',
     answer:
-      'Your study data lives locally on your device. Export a full backup or use automatic backups in Settings to keep a safe copy of your courses and study history.',
-    keywords: ['backup', 'restore', 'recovery', 'export', 'save'],
-    action: { label: 'Backups and recovery', to: '/settings#settings-backups' },
+      'Lacuna saves restore points for you. You can also keep copies in a folder or export everything.',
+    keywords: ['backup', 'restore', 'recovery', 'export', 'save', 'deleted', 'recover'],
+    action: { label: 'Backups', to: '/settings#settings-backups' },
   },
   {
     id: 'sync',
     group: 'Your data',
     question: 'How do I sync between devices?',
-    answer:
-      'Open Your data in Settings, then Another device to set up sync and pair another device. Keep a separate backup for recovery.',
-    keywords: ['sync', 'synchronise', 'phone', 'computer', 'pair'],
-    action: { label: 'Device sync', to: '/settings#settings-sync' },
+    answer: 'Pair them in Settings under Sync devices. Your work is encrypted before it leaves.',
+    keywords: ['sync', 'synchronise', 'phone', 'computer', 'pair', 'two'],
+    action: { label: 'Sync devices', to: '/settings#settings-sync' },
   },
   {
     id: 'move-data',
     group: 'Your data',
     question: 'How do I move a course to another device?',
-    answer:
-      'Save a course through Share → Other ways → Course file, then import the file on the other device. Use a full backup from Settings to move every course and its study history.',
+    answer: 'Choose Share → Other ways → Course file, then import it on the other device.',
     keywords: ['transfer', 'import', 'export', 'move', 'device'],
-    action: { label: 'Import a course', to: '/import' },
+    action: { label: 'Import', to: '/import' },
+  },
+  {
+    id: 'offline',
+    group: 'Your data',
+    question: 'Does Lacuna work offline?',
+    answer: 'Yes, once it has opened. Sharing, classes, syncing and AI marking need a connection.',
+    keywords: ['internet', 'connection', 'wifi'],
   },
 ];
 
