@@ -1,10 +1,6 @@
 @import '../index.css';
 
 /* The library root sits outside src, so scan only the page and its shared primitives. */
-@source './LibraryPage.tsx';
-@source '../components/ui/ExpandingSheet.tsx';
-@source '../components/ui/buttonStyles.ts';
+@source './*.tsx';
+@source '../components/public/PublicFrame.tsx';
 @source '../components/ui/SegmentedPills.tsx';
-@source '../components/ui/ModalBackdrop.tsx';
-@source '../components/ui/StudyDrawing.tsx';
-@source '../components/course/coursePageLayout.ts';

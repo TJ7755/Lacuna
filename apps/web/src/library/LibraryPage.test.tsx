@@ -1,4 +1,4 @@
-import { fireEvent, render, screen, waitFor, within } from '@testing-library/react';
+import { act, fireEvent, render, screen } from '@testing-library/react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { ThemeProvider } from '../state/ThemeContext';
 import { LibraryPage } from './LibraryPage';
@@ -43,12 +43,17 @@ function renderLibrary(data: readonly LibraryCourse[] = courses) {
   );
 }
 
-const cover = (subject: string) =>
-  screen.getByRole('button', { name: new RegExp(`^.*${subject}`) });
+const search = () => screen.getByRole('searchbox', { name: 'Find a course' });
+const find = (value: string) => fireEvent.change(search(), { target: { value } });
+const book = (name: string | RegExp) => screen.getByRole('button', { name });
+/** Books that stand on a shelf; the rest are inert. */
+const standing = () => document.querySelectorAll('[data-book]:not([inert])');
 
 describe('LibraryPage', () => {
-  // Happy DOM cancels Web Animations with an unhandled rejection, so these tests run reduced.
   beforeEach(() => {
+    window.history.replaceState(null, '', '/');
+    vi.spyOn(HTMLElement.prototype, 'clientWidth', 'get').mockReturnValue(1040);
+    // Happy DOM cancels Web Animations with an unhandled rejection, so these tests run reduced.
     const matchMedia = window.matchMedia.bind(window);
     vi.spyOn(window, 'matchMedia').mockImplementation((query) => {
       const list = matchMedia(query);
@@ -59,172 +64,102 @@ describe('LibraryPage', () => {
   });
   afterEach(() => vi.restoreAllMocks());
 
-  it.each([['History', '0977', '0470']])(
-    'finds %s by either syllabus code and shows both on its cover and sheet',
-    async (subject, primary, alternative) => {
-      renderLibrary(libraryCourses);
-      const search = screen.getByRole('searchbox', { name: 'Search courses' });
-      for (const code of [primary, alternative]) {
-        fireEvent.change(search, { target: { value: code } });
-        const course = cover(subject);
-        expect(course).toHaveTextContent(primary);
-        expect(course).toHaveTextContent(alternative);
-        expect(screen.getAllByRole('button', { expanded: false })).toHaveLength(1);
-      }
-      fireEvent.click(cover(subject));
-      const sheet = await screen.findByRole('dialog', { name: subject });
-      expect(sheet).toHaveTextContent(primary);
-      expect(sheet).toHaveTextContent(alternative);
-    },
-  );
-
-  it.each(['0972', '0625'])('finds a distinct Physics download for syllabus %s', async (code) => {
+  it.each([
+    ['0977', 'History, Cambridge IGCSE 0977 / 0470'],
+    ['0470', 'History, Cambridge IGCSE 0977 / 0470'],
+    ['0972', 'Physics, Cambridge IGCSE (9–1) 0972'],
+    ['cAmBrIdGe 0625', 'Physics, Cambridge IGCSE 0625'],
+  ])('finds one course for %s', (query, name) => {
     renderLibrary(libraryCourses);
-    fireEvent.change(screen.getByRole('searchbox', { name: 'Search courses' }), {
-      target: { value: code },
-    });
-    const physics = cover('Physics');
-    expect(screen.getAllByRole('button', { expanded: false })).toHaveLength(1);
-    expect(physics).toHaveTextContent(code);
-    expect(physics).not.toHaveTextContent(code === '0972' ? '0625' : '0972');
-    fireEvent.click(physics);
-    const sheet = await screen.findByRole('dialog', { name: 'Physics' });
-    expect(sheet).toHaveTextContent(code);
-    expect(sheet).not.toHaveTextContent(code === '0972' ? '0625' : '0972');
+    find(query);
+    expect(standing()).toHaveLength(1);
+    expect(standing()[0]).toHaveAccessibleName(name);
   });
 
-  it('finds Religious Studies by code and shows its published scope, counts and link', async () => {
-    renderLibrary(libraryCourses);
-    fireEvent.change(screen.getByRole('searchbox', { name: 'Search courses' }), {
-      target: { value: '8062' },
-    });
-    expect(screen.getAllByRole('button', { expanded: false })).toHaveLength(1);
-    fireEvent.click(cover('Religious Studies'));
-    const sheet = await screen.findByRole('dialog', { name: 'Religious Studies' });
-    expect(sheet).toHaveTextContent('AQA GCSE (8062)');
-    expect(sheet).toHaveTextContent('optional Themes A–F modules');
-    expect(sheet).toHaveTextContent('1, 1, 4 and 6-mark question styles');
-    expect(sheet).toHaveTextContent('1,272 cards');
-    expect(sheet).toHaveTextContent('126 lesson notes');
-    expect(sheet).toHaveTextContent('126 practice sets, 1,656 marks');
-    expect(within(sheet).getByRole('link', { name: /Open in Lacuna/ })).toHaveAttribute(
-      'href',
-      'https://getlacuna.app/#/s/e85fc39e709074d58669c2d8bfd723bb',
-    );
-  });
-
-  it('shows every course as a cover with its counts and no link until it is opened', () => {
+  it('opens a course with its counts, scope, topics and link, and closes it again', () => {
     renderLibrary();
-    expect(cover('Biology')).toHaveAttribute('aria-expanded', 'false');
-    expect(within(cover('Biology')).getByText('1,200 cards')).toBeInTheDocument();
-    expect(within(cover('Physics')).getByText('60 lesson notes')).toBeInTheDocument();
-    expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
-    expect(screen.queryByRole('link', { name: /Open in Lacuna/ })).not.toBeInTheDocument();
-  });
-
-  it('expands a cover into its course and returns to it when closed', async () => {
-    renderLibrary();
-    const physics = cover('Physics');
-    physics.focus();
+    const physics = book(/^Physics/);
+    expect(physics).toHaveAttribute('aria-expanded', 'false');
+    expect(screen.queryByRole('link', { name: 'Open in Lacuna' })).not.toBeInTheDocument();
     fireEvent.click(physics);
-
-    const sheet = await screen.findByRole('dialog', { name: 'Physics' });
     expect(physics).toHaveAttribute('aria-expanded', 'true');
-    expect(within(sheet).getByText('OCR GCSE (J249)')).toBeInTheDocument();
-    expect(within(sheet).getByText('Explore energy, forces and matter.')).toBeInTheDocument();
-    expect(within(sheet).getByText('30 practice sets, 75 marks')).toBeInTheDocument();
-    expect(within(sheet).getByText('Forces')).toBeInTheDocument();
-    expect(within(sheet).queryByText('Ecology')).not.toBeInTheDocument();
-    expect(within(sheet).getByRole('link', { name: /Open in Lacuna/ })).toHaveAttribute(
+    expect(window.location.hash).toBe('#physics');
+    expect(screen.getByText('600')).toBeInTheDocument();
+    expect(screen.getByText('Explore energy, forces and matter.')).toBeInTheDocument();
+    expect(screen.getByText('Forces')).toBeInTheDocument();
+    expect(screen.queryByText('Ecology')).not.toBeInTheDocument();
+    expect(screen.getByRole('link', { name: 'Open in Lacuna' })).toHaveAttribute(
       'href',
       physicsUrl,
     );
-    await waitFor(() =>
-      expect(within(sheet).getByRole('heading', { name: 'Physics' })).toHaveFocus(),
-    );
-
-    fireEvent.keyDown(sheet, { key: 'Escape' });
-    await waitFor(() => expect(screen.queryByRole('dialog')).not.toBeInTheDocument());
+    fireEvent.keyDown(physics, { key: 'Escape' });
     expect(physics).toHaveAttribute('aria-expanded', 'false');
-    expect(physics).toHaveFocus();
+    expect(window.location.hash).toBe('');
   });
 
-  it('shows provenance and reports only course identity and a chosen item reference', async () => {
+  it('opens the course named in the address and follows Back', () => {
+    window.history.replaceState(null, '', '/#biology');
+    renderLibrary();
+    expect(book(/^Biology/)).toHaveAttribute('aria-expanded', 'true');
+    act(() => {
+      window.history.replaceState(null, '', '/');
+      window.dispatchEvent(new PopStateEvent('popstate'));
+    });
+    expect(book(/^Biology/)).toHaveAttribute('aria-expanded', 'false');
+  });
+
+  it('works from the keyboard', () => {
+    renderLibrary();
+    fireEvent.keyDown(document.body, { key: '/' });
+    expect(search()).toHaveFocus();
+    fireEvent.keyDown(search(), { key: 'ArrowDown' });
+    expect(book(/^Biology/)).toHaveFocus();
+    fireEvent.keyDown(book(/^Biology/), { key: 'ArrowRight' });
+    expect(book(/^Physics/)).toHaveFocus();
+    find('phys');
+    fireEvent.keyDown(search(), { key: 'Enter' });
+    expect(book(/^Physics/)).toHaveAttribute('aria-expanded', 'true');
+  });
+
+  it('arranges the shelves by subject or exam board', () => {
+    renderLibrary();
+    expect(screen.getByRole('heading', { name: 'Biology' })).toBeInTheDocument();
+    fireEvent.click(screen.getByRole('radio', { name: 'By exam board' }));
+    expect(screen.getByRole('heading', { name: 'AQA' })).toBeInTheDocument();
+    expect(screen.queryByRole('heading', { name: 'Biology' })).not.toBeInTheDocument();
+  });
+
+  it('says who made a course and reports only its id and revision', () => {
     localStorage.setItem('learner-progress', 'private study history');
     renderLibrary();
-    fireEvent.click(cover('Biology'));
-    const sheet = await screen.findByRole('dialog', { name: 'Biology' });
-    const provenance = within(sheet).getByRole('region', { name: 'Course provenance' });
-    expect(within(provenance).getByText('Test author')).toBeInTheDocument();
-    expect(within(provenance).getByText('Test publisher')).toBeInTheDocument();
-    expect(within(provenance).getByText('7')).toBeInTheDocument();
-    expect(within(provenance).getByText('1 October 2026')).toHaveAttribute(
-      'datetime',
-      '2026-10-01',
+    fireEvent.click(book(/^Biology/));
+    expect(screen.getByText('Revision 7')).toBeInTheDocument();
+    expect(screen.getByText('By Test author, Test publisher, 1 October 2026')).toBeInTheDocument();
+    const url = new URL(
+      screen.getByRole('link', { name: 'Report a mistake' }).getAttribute('href')!,
     );
-    const report = within(provenance).getByRole('link', { name: 'Report a mistake' });
-    const url = new URL(report.getAttribute('href')!);
     expect(url.origin + url.pathname).toBe('https://github.com/TJ7755/Lacuna/issues/new');
     expect([...url.searchParams]).toEqual([
       ['title', 'Course mistake: biology'],
-      ['body', 'Course: biology\nRevision: 7'],
-    ]);
-    fireEvent.change(
-      within(provenance).getByRole('textbox', { name: 'Item reference (optional)' }),
-      {
-        target: { value: 'note: cells & tissues #3' },
-      },
-    );
-    expect([...new URL(report.getAttribute('href')!).searchParams]).toEqual([
-      ['title', 'Course mistake: biology'],
-      ['body', 'Course: biology\nRevision: 7\nItem reference: note: cells & tissues #3'],
+      ['body', 'Course: biology\nRevision: 7\nCard, note or question: '],
     ]);
   });
 
-  it('filters the covers by exam board', () => {
-    renderLibrary();
-    fireEvent.click(screen.getByRole('radio', { name: 'OCR' }));
-    expect(screen.queryByRole('button', { name: /Biology/ })).not.toBeInTheDocument();
-    expect(cover('Physics')).toBeInTheDocument();
-    fireEvent.click(screen.getByRole('radio', { name: 'All' }));
-    expect(cover('Biology')).toBeInTheDocument();
+  it.each([null, 'https://example.com/course'])('gives no link for the address %s', (shareUrl) => {
+    renderLibrary([{ ...courses[0], shareUrl }]);
+    fireEvent.click(book(/^Biology/));
+    expect(screen.getByText('Available soon')).toBeInTheDocument();
+    expect(screen.queryByRole('link', { name: 'Open in Lacuna' })).not.toBeInTheDocument();
   });
 
-  it('omits unknown provenance without guessing and keeps reporting available', async () => {
-    renderLibrary([{ ...courses[1], author: undefined, publisher: undefined }]);
-    fireEvent.click(cover('Physics'));
-    const sheet = await screen.findByRole('dialog', { name: 'Physics' });
-    const provenance = within(sheet).getByRole('region', { name: 'Course provenance' });
-    expect(provenance.querySelectorAll('dt')).toHaveLength(0);
-    const report = within(provenance).getByRole('link', { name: 'Report a mistake' });
-    expect([...new URL(report.getAttribute('href')!).searchParams]).toEqual([
-      ['title', 'Course mistake: physics'],
-      ['body', 'Course: physics'],
-    ]);
+  it('leaves out counts and an edition it does not know', () => {
+    renderLibrary([{ ...courses[1], stats: undefined, author: undefined, publisher: undefined }]);
+    fireEvent.click(book(/^Physics/));
+    expect(screen.queryByText('cards')).not.toBeInTheDocument();
+    expect(screen.queryByText(/^Revision/)).not.toBeInTheDocument();
   });
 
-  it('offers no board filter when every course shares one board', () => {
-    renderLibrary([courses[0], { ...courses[1], board: 'AQA' }]);
-    expect(screen.queryByRole('radiogroup', { name: 'Exam board' })).not.toBeInTheDocument();
-  });
-
-  it('provides no course link when a course has not been published', async () => {
-    renderLibrary([{ ...courses[0], shareUrl: null }]);
-    fireEvent.click(cover('Biology'));
-    const sheet = await screen.findByRole('dialog', { name: 'Biology' });
-    expect(within(sheet).getByRole('button', { name: 'Available soon' })).toBeDisabled();
-    expect(within(sheet).queryByRole('link', { name: /Open in Lacuna/ })).not.toBeInTheDocument();
-  });
-
-  it('does not turn an invalid configured URL into a link', async () => {
-    renderLibrary([{ ...courses[0], shareUrl: 'https://example.com/course' }]);
-    fireEvent.click(cover('Biology'));
-    const sheet = await screen.findByRole('dialog', { name: 'Biology' });
-    expect(within(sheet).getByRole('button', { name: 'Available soon' })).toBeDisabled();
-    expect(within(sheet).queryByRole('link', { name: /Open in Lacuna/ })).not.toBeInTheDocument();
-  });
-
-  it('switches the theme through the shared theme provider', () => {
+  it('switches the theme', () => {
     localStorage.setItem('lacuna-theme', 'light');
     renderLibrary();
     fireEvent.click(screen.getByRole('button', { name: 'Use dark theme' }));
@@ -233,16 +168,12 @@ describe('LibraryPage', () => {
     expect(document.documentElement).not.toHaveClass('dark');
   });
 
-  it('omits unknown counts', async () => {
-    renderLibrary([{ ...courses[0], stats: undefined }]);
-    expect(screen.queryByText(/\d cards/)).not.toBeInTheDocument();
-    fireEvent.click(cover('Biology'));
-    const sheet = await screen.findByRole('dialog', { name: 'Biology' });
-    expect(within(sheet).queryByText(/practice sets/)).not.toBeInTheDocument();
-  });
-
-  it('explains an empty library', () => {
+  it('says when nothing matches and when there are no courses', () => {
+    const { unmount } = renderLibrary();
+    find('zebra');
+    expect(screen.getByText('No courses match “zebra”')).toBeInTheDocument();
+    unmount();
     renderLibrary([]);
-    expect(screen.getByRole('heading', { name: 'Courses are on their way' })).toBeInTheDocument();
+    expect(screen.getByText('Courses are on their way')).toBeInTheDocument();
   });
 });

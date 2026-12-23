@@ -44,7 +44,9 @@ describe('application routes', () => {
       await router.navigate('/download');
     });
 
-    expect(await screen.findByRole('heading', { name: 'Download Lacuna.' })).toBeInTheDocument();
+    expect(
+      await screen.findByRole('heading', { name: 'Lacuna for your computer' }),
+    ).toBeInTheDocument();
     expect(screen.queryByRole('heading', { name: 'Not found' })).not.toBeInTheDocument();
   });
 

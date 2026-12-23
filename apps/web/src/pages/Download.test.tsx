@@ -1,5 +1,4 @@
 import { fireEvent, render, screen } from '@testing-library/react';
-import { MemoryRouter } from 'react-router-dom';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { Download } from './Download';
 
@@ -17,147 +16,80 @@ vi.mock('../state/motionSpeed', () => ({
 
 afterEach(() => {
   vi.unstubAllGlobals();
+  vi.restoreAllMocks();
 });
 
-describe('desktop download selection', () => {
-  it('links checksum guidance to the release containing both platform manifests', () => {
-    render(<Download />, { wrapper: MemoryRouter });
+const AGENTS = {
+  windows: 'Mozilla/5.0 (Windows NT 10.0; Win64; x64)',
+  mac: 'Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7)',
+  linux: 'Mozilla/5.0 (X11; Linux x86_64)',
+};
+const visit = (userAgent: string, platform = '', maxTouchPoints = 0) => {
+  vi.stubGlobal('navigator', { userAgent, platform, maxTouchPoints });
+  // The windows are only drawn once the page knows how wide they can be.
+  vi.spyOn(HTMLElement.prototype, 'clientWidth', 'get').mockReturnValue(1000);
+  render(<Download />);
+};
 
-    expect(screen.getByRole('link', { name: 'View checksums and release files' })).toHaveAttribute(
+describe('the download page', () => {
+  it.each([
+    [AGENTS.windows, 'Windows', `Lacuna-Setup-${releaseVersion}.exe`, '64-bit Windows'],
+    [AGENTS.mac, 'Mac', `Lacuna-${releaseVersion}-arm64.dmg`, 'Macs with Apple silicon'],
+    [AGENTS.linux, 'Linux', `Lacuna-${releaseVersion}.AppImage`, '64-bit Linux'],
+  ])('offers the right file for %s', (agent, name, file, needs) => {
+    visit(agent);
+    expect(screen.getByRole('radio', { name })).toBeChecked();
+    expect(screen.getByRole('link', { name: `Download for ${name}` })).toHaveAttribute(
       'href',
-      `https://github.com/TJ7755/Lacuna/releases/tag/v${releaseVersion}`,
+      `${releaseBase}/${file}`,
     );
-  });
-
-  it('reveals alternative packages only when requested', () => {
-    vi.stubGlobal('navigator', { userAgent: 'Windows NT 10.0' });
-    render(<Download />, { wrapper: MemoryRouter });
-
     expect(
-      screen.queryByRole('link', { name: 'Download the Windows portable build' }),
-    ).not.toBeInTheDocument();
-    fireEvent.click(screen.getByRole('button', { name: 'Installation help' }));
-    fireEvent.click(screen.getByRole('button', { name: 'Other Windows download' }));
-    expect(
-      screen.getByRole('link', { name: 'Download the Windows portable build' }),
-    ).toHaveAttribute('href', `${releaseBase}/Lacuna-Portable-${releaseVersion}.exe`);
-    fireEvent.click(screen.getByRole('button', { name: 'Linux' }));
-    expect(
-      screen.queryByRole('link', { name: 'Download the DEB package' }),
-    ).not.toBeInTheDocument();
-    fireEvent.click(screen.getByRole('button', { name: 'Installation help' }));
-    fireEvent.click(screen.getByRole('button', { name: 'Other Linux download' }));
-    expect(screen.getByRole('link', { name: 'Download the DEB package' })).toHaveAttribute(
-      'href',
-      `${releaseBase}/lacuna_${releaseVersion}_amd64.deb`,
-    );
+      screen.getByText(`Works offline. Version ${releaseVersion} for ${needs}`),
+    ).toBeInTheDocument();
   });
 
   it.each([
-    ['Windows NT 10.0; Win64; x64', '', 0, 'Windows'],
-    ['Macintosh; Intel Mac OS X 10_15_7', 'MacIntel', 0, 'macOS'],
-    ['X11; Linux x86_64', '', 0, 'Linux'],
-    ['Linux; Android 15', '', 0, null],
-    ['iPhone; CPU iPhone OS 18_0 like Mac OS X Mobile', '', 0, null],
-    ['Macintosh; Intel Mac OS X 10_15_7', 'MacIntel', 5, null],
-  ])(
-    'offers the appropriate download for %s on %s with %i touch points',
-    (userAgent, platform, maxTouchPoints, selected) => {
-      vi.stubGlobal('navigator', { userAgent, platform, maxTouchPoints });
-      render(<Download />, { wrapper: MemoryRouter });
-      if (selected) {
-        expect(screen.getByRole('button', { name: selected })).toHaveAttribute(
-          'aria-pressed',
-          'true',
-        );
-        expect(screen.getByRole('link', { name: `Download for ${selected}` })).toBeVisible();
-      } else {
-        expect(screen.getByText('Choose your computer.')).toBeVisible();
-        expect(screen.queryByRole('link', { name: /^Download for/ })).not.toBeInTheDocument();
-      }
-    },
-  );
-
-  it('does not silently recommend a Windows executable to mobile visitors', () => {
-    vi.stubGlobal('navigator', {
-      userAgent: 'Mozilla/5.0 (Linux; Android 15)',
-    });
-
-    render(<Download />, { wrapper: MemoryRouter });
-
-    expect(screen.getByText('Choose your computer.')).toBeVisible();
-    expect(screen.queryByRole('link', { name: 'Download for Windows' })).not.toBeInTheDocument();
-    expect(screen.getByRole('button', { name: 'Windows' })).toHaveAttribute(
-      'aria-pressed',
-      'false',
-    );
-
-    fireEvent.click(screen.getByRole('button', { name: 'Windows' }));
-    expect(screen.getByText('64-bit Windows installer')).toBeVisible();
+    ['Mozilla/5.0 (Linux; Android 15)', '', 5],
+    ['iPhone; CPU iPhone OS 18_0 like Mac OS X Mobile', '', 5],
+    [AGENTS.mac, 'MacIntel', 5],
+  ])('sends %s on %s to the browser app', (agent, platform, touch) => {
+    visit(agent, platform, touch);
+    expect(screen.queryByRole('link', { name: /^Download for/ })).not.toBeInTheDocument();
+    expect(screen.getByRole('link', { name: 'Open in browser' })).toHaveAttribute('href', '#/');
   });
 
-  it('recommends the Windows installer with automatic updates and keeps portable optional', () => {
-    vi.stubGlobal('navigator', {
-      userAgent: 'Mozilla/5.0 (Windows NT 10.0; Win64; x64)',
-    });
-
-    render(<Download />, { wrapper: MemoryRouter });
-
-    expect(screen.getByText('64-bit Windows installer')).toBeVisible();
-    fireEvent.click(screen.getByRole('button', { name: 'Installation help' }));
-    expect(screen.getByText(/installer sets up Lacuna with automatic updates/i)).toBeVisible();
-    expect(screen.getByText(/browser data is not copied/i)).toBeVisible();
-    expect(screen.getByRole('link', { name: 'Download for Windows' })).toHaveAttribute(
-      'href',
-      `${releaseBase}/Lacuna-Setup-${releaseVersion}.exe`,
-    );
-    fireEvent.click(screen.getByRole('button', { name: 'Other Windows download' }));
+  it('changes the file, the other package and the steps with the computer', () => {
+    visit(AGENTS.windows);
     expect(
-      screen.getByRole('link', { name: 'Download the Windows portable build' }),
+      screen.getByRole('link', { name: 'Portable version for school computers' }),
     ).toHaveAttribute('href', `${releaseBase}/Lacuna-Portable-${releaseVersion}.exe`);
-    expect(screen.getByText(/no installer or administrator account/i)).toBeVisible();
-    expect(screen.getByText(/It uses manual updates/)).toBeVisible();
-    expect(
-      screen.getByText(
-        (_, element) =>
-          element?.tagName === 'P' &&
-          element.textContent?.includes('Run anyway only when you downloaded Lacuna') === true,
-      ),
-    ).toBeVisible();
-  });
+    expect(screen.getByText('Then choose Run anyway')).toBeInTheDocument();
 
-  it('keeps other platforms available with accurate architecture and update guidance', () => {
-    render(<Download />, { wrapper: MemoryRouter });
-
-    fireEvent.click(screen.getByRole('button', { name: 'macOS' }));
-    expect(screen.getByText('Apple Silicon only')).toBeVisible();
-    fireEvent.click(screen.getByRole('button', { name: 'Installation help' }));
-    expect(screen.getByText(/Apple Silicon Macs only and uses manual updates/)).toBeVisible();
-    expect(screen.getByRole('link', { name: 'Download for macOS' })).toHaveAttribute(
-      'href',
-      `${releaseBase}/Lacuna-${releaseVersion}-arm64.dmg`,
-    );
-    expect(screen.getByText(/Privacy & Security/)).toBeVisible();
-    expect(
-      screen.getByText(
-        (_, element) =>
-          element?.tagName === 'P' &&
-          element.textContent?.includes('Open Anyway only when you downloaded Lacuna') === true,
-      ),
-    ).toBeVisible();
-
-    fireEvent.click(screen.getByRole('button', { name: 'Linux' }));
-    expect(screen.getByText('64-bit Linux AppImage')).toBeVisible();
-    fireEvent.click(screen.getByRole('button', { name: 'Installation help' }));
-    expect(screen.getByText(/It uses automatic updates/)).toBeVisible();
-    expect(screen.getByRole('link', { name: 'Download for Linux' })).toHaveAttribute(
-      'href',
-      `${releaseBase}/Lacuna-${releaseVersion}.AppImage`,
-    );
-    fireEvent.click(screen.getByRole('button', { name: 'Other Linux download' }));
-    expect(screen.getByRole('link', { name: 'Download the DEB package' })).toHaveAttribute(
+    fireEvent.click(screen.getByRole('radio', { name: 'Linux' }));
+    expect(screen.getByRole('link', { name: 'Debian and Ubuntu package' })).toHaveAttribute(
       'href',
       `${releaseBase}/lacuna_${releaseVersion}_amd64.deb`,
+    );
+    expect(screen.getByText('Allow the file to run')).toBeInTheDocument();
+    expect(screen.queryByText('Then choose Run anyway')).not.toBeInTheDocument();
+  });
+
+  it('shows how to open it on request, and once a download starts', () => {
+    visit(AGENTS.mac);
+    const help = screen.getByRole('button', { name: 'How to open it' });
+    expect(help).toHaveAttribute('aria-expanded', 'false');
+    fireEvent.click(help);
+    fireEvent.click(screen.getByRole('button', { name: 'Back' }));
+    expect(screen.getByRole('button', { name: 'How to open it' })).toBeInTheDocument();
+    fireEvent.click(screen.getByRole('link', { name: 'Download for Mac' }));
+    expect(screen.getByRole('button', { name: 'Back' })).toHaveAttribute('aria-expanded', 'true');
+  });
+
+  it('links to the release files and checksums', () => {
+    visit(AGENTS.windows);
+    expect(screen.getByRole('link', { name: 'Release files and checksums' })).toHaveAttribute(
+      'href',
+      `https://github.com/TJ7755/Lacuna/releases/tag/v${releaseVersion}`,
     );
   });
 });

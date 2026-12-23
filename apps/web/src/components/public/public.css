@@ -1,0 +1,126 @@
+/* The public pages: one column, one pair of edges, large plain type. */
+.public-page {
+  --rest: hsl(var(--line-strong));
+  --quiet: hsl(var(--ink-soft));
+  --glide: cubic-bezier(0.16, 1, 0.3, 1);
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  min-height: 100svh;
+  overflow: clip;
+  background: hsl(var(--paper));
+  color: hsl(var(--ink));
+  font-size: 1.125rem;
+  line-height: 1.5;
+  font-variant-numeric: tabular-nums;
+  user-select: text;
+}
+.public-page > main {
+  flex: 1;
+  outline: 0;
+}
+.public-hold {
+  width: min(1040px, 100% - 64px);
+  margin-inline: auto;
+}
+.public-head,
+.public-foot,
+.public-page > header > nav,
+.public-page > footer > nav {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 4px 24px;
+}
+.public-head {
+  position: absolute;
+  z-index: 3;
+  inset: 0 0 auto;
+  padding-top: calc(24px + env(safe-area-inset-top));
+}
+.public-foot {
+  padding-block: 28px calc(40px + env(safe-area-inset-bottom));
+}
+.public-brand {
+  display: flex;
+  align-items: center;
+  min-height: 44px;
+  gap: 10px;
+  font-family: var(--font-brand);
+  font-size: 1.25rem;
+  font-weight: 600;
+}
+.public-brand svg {
+  width: 28px;
+  height: 28px;
+}
+.public-page > :is(header, footer) > nav a {
+  padding-block: 10px;
+  color: var(--quiet);
+  font-size: 1rem;
+}
+.public-page > :is(header, footer) > nav a:hover,
+.public-page > :is(header, footer) > nav a[aria-current] {
+  color: hsl(var(--ink));
+}
+.public-page > :is(header, footer) > nav a[aria-current] {
+  font-weight: 600;
+}
+
+.public-section {
+  padding-block: clamp(116px, 17vh, 170px) 12vh;
+  animation: public-arrive calc(0.3s * var(--motion, 1)) var(--glide) both;
+}
+.public-page h1 {
+  max-width: 14em;
+  font-family: 'Instrument Sans', sans-serif;
+  font-size: clamp(2.5rem, 5vw, 4.25rem);
+  font-weight: 600;
+  line-height: 1;
+  letter-spacing: -0.04em;
+  text-wrap: balance;
+}
+.public-lead {
+  max-width: 34em;
+  margin-top: 18px;
+  color: var(--quiet);
+  font-size: 1.375rem;
+  line-height: 1.4;
+  text-wrap: pretty;
+}
+.public-start {
+  display: inline-grid;
+  place-items: center;
+  min-width: 240px;
+  height: 56px;
+  padding-inline: 32px;
+  border-radius: 28px;
+  background: hsl(var(--accent));
+  color: hsl(var(--accent-fg));
+  font-size: 1.125rem;
+  font-weight: 600;
+  transition: filter 0.16s;
+}
+.public-start:hover {
+  filter: brightness(1.05);
+}
+@keyframes public-arrive {
+  from {
+    opacity: 0;
+    transform: translateY(8px);
+  }
+}
+@media (max-width: 760px) {
+  .public-hold {
+    width: calc(100% - 40px);
+  }
+  .public-page > header > nav {
+    gap: 4px 16px;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .public-section {
+    animation: none;
+  }
+}

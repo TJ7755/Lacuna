@@ -1,40 +1,35 @@
 import { useEffect, type ReactNode } from 'react';
 import { Link } from 'react-router-dom';
+import { PublicFrame } from '../components/public/PublicFrame';
 import './PublicInformation.css';
 
-function PublicInformation({ title, children }: { title: string; children: ReactNode }) {
+function PublicInformation({
+  page,
+  title,
+  children,
+}: {
+  page: 'privacy' | 'terms';
+  title: string;
+  children: ReactNode;
+}) {
   useEffect(() => {
     window.scrollTo(0, 0);
   }, [title]);
 
   return (
-    <div className="public-information">
-      <nav aria-label="Public information">
-        <Link to="/welcome">Back to Lacuna</Link>
-        <div>
-          <Link to="/privacy" aria-current={title === 'Privacy' ? 'page' : undefined}>
-            Privacy
-          </Link>
-          <Link to="/terms" aria-current={title === 'Terms' ? 'page' : undefined}>
-            Terms
-          </Link>
-        </div>
-      </nav>
-      <main>
-        <header>
-          <p className="public-information-kicker">Before you start</p>
-          <h1>{title}</h1>
-        </header>
+    <PublicFrame page={page}>
+      <article className="public-hold public-section public-information">
+        <h1>{title}</h1>
         {children}
-      </main>
-    </div>
+      </article>
+    </PublicFrame>
   );
 }
 
 export function Privacy() {
   return (
-    <PublicInformation title="Privacy">
-      <p className="public-information-intro">
+    <PublicInformation page="privacy" title="Privacy">
+      <p className="public-lead">
         Lacuna is local-first. Studying needs no account, but some website services and optional
         features send information beyond your device. Here is what that means in practice.
       </p>
@@ -144,8 +139,8 @@ export function Privacy() {
 
 export function Terms() {
   return (
-    <PublicInformation title="Terms">
-      <p className="public-information-intro">
+    <PublicInformation page="terms" title="Terms">
+      <p className="public-lead">
         Product information and the software licence. This page does not add a separate service
         contract.
       </p>

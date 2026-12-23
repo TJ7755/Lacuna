@@ -83,5 +83,8 @@ Check light and dark, a short window, reduced motion and fast repeated key press
 - Cards flowing along a shared link: `apps/web/src/components/share/cardStream.ts`
 - A shared course's bars standing up: `apps/web/src/components/course/sprout.ts`
 - Pasted cards becoming bars: `apps/web/src/components/import/CardImportStrip.tsx`
+- Library books, which open where they stand: `apps/web/src/library/Bookshelves.tsx`; `shelves.ts`
+  beside it says where each one goes
+- The app's window becoming the steps for opening it: `apps/web/src/pages/Download.tsx`
 
 Update this file when the way Lacuna moves changes.

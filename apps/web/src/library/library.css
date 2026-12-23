@@ -1,0 +1,221 @@
+/* Courses as books on shelves. A book moves on a spring; everything inside it is plain. */
+.library-theme {
+  display: grid;
+  place-items: center;
+  width: 44px;
+  height: 44px;
+  margin-inline: -10px -12px;
+  border-radius: 50%;
+  color: var(--quiet);
+}
+.library-theme:hover {
+  color: hsl(var(--ink));
+}
+.library-find {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 16px 32px;
+  margin-top: 40px;
+}
+.library-find input {
+  flex: 1;
+  min-width: 260px;
+  max-width: 460px;
+  height: 52px;
+  padding-inline: 22px;
+  border-radius: 26px;
+  outline: 0;
+  background: hsl(var(--ink) / 0.06);
+  font-size: 1.125rem;
+}
+.library-find input::placeholder {
+  color: var(--quiet);
+  opacity: 1;
+}
+.library-find input:focus {
+  box-shadow: 0 0 0 2px hsl(var(--ink) / 0.35);
+}
+.library-none {
+  min-height: 48px;
+  padding-top: 32px;
+  font-size: 1.375rem;
+}
+.library-none:has(.sr-only) {
+  padding: 0;
+}
+
+.library-shelves {
+  position: relative;
+  transition: height calc(0.34s * var(--motion, 1)) var(--glide);
+}
+.library-shelves > * {
+  position: absolute;
+  left: 0;
+  top: 0;
+}
+.library-shelves h2 {
+  font-family: 'Instrument Sans', sans-serif;
+  font-size: 1.75rem;
+  font-weight: 600;
+  line-height: 1.2;
+  letter-spacing: -0.03em;
+  white-space: nowrap;
+}
+.library-plank {
+  width: 100%;
+  height: 2px;
+  background: var(--rest);
+}
+.library-book {
+  overflow: hidden;
+  contain: layout paint;
+  border-radius: 0;
+  background: var(--cover);
+  color: #fff;
+  font-size: 1rem;
+  line-height: 1.3;
+  text-align: left;
+  outline-offset: 3px;
+}
+.library-book > span {
+  position: absolute;
+  inset: 0;
+  display: flex;
+  flex-direction: column;
+  padding: 13px 10px;
+}
+.library-book b {
+  margin-bottom: 4px;
+  font-size: 1.0625rem;
+  font-weight: 600;
+  line-height: 1.2;
+  transition: font-size calc(0.3s * var(--motion, 1)) var(--glide);
+}
+.library-code {
+  display: flex;
+  justify-content: space-between;
+  margin-top: auto;
+  font-weight: 600;
+}
+.library-code small {
+  font-size: 1rem;
+  font-weight: 400;
+}
+.library-book:not([data-open]):hover {
+  background: color-mix(in srgb, var(--cover) 90%, #fff);
+}
+.library-book[data-open] {
+  font-size: 1.125rem;
+}
+.library-book[data-open] > span {
+  padding: 24px 26px;
+}
+.library-book[data-open] b {
+  margin-bottom: 10px;
+  font-size: 2.125rem;
+  line-height: 1.1;
+  letter-spacing: -0.02em;
+}
+.library-book[data-thin] > span {
+  align-items: center;
+  padding: 0;
+}
+.library-book[data-thin] > span > :not(.library-code) {
+  display: none;
+}
+.library-book[data-thin] .library-code {
+  margin: auto 0 12px;
+  writing-mode: vertical-rl;
+  white-space: nowrap;
+}
+
+.library-inside {
+  padding-bottom: 28px;
+  animation: public-arrive calc(0.24s * var(--motion, 1)) calc(0.1s * var(--motion, 1)) var(--glide)
+    both;
+}
+.library-sums {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px 24px;
+  color: var(--quiet);
+}
+.library-sums b {
+  color: hsl(var(--ink));
+  font-weight: 600;
+}
+.library-summary {
+  margin-top: 14px;
+  text-wrap: pretty;
+}
+.library-inside h3 {
+  margin-top: 22px;
+  color: var(--quiet);
+  font-size: inherit;
+  font-weight: 400;
+}
+.library-inside ol {
+  margin: 4px 0 28px;
+  font-size: 1.1875rem;
+  line-height: 1.35;
+}
+.library-inside li {
+  padding-block: 5px;
+  text-wrap: pretty;
+}
+.library-take {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 14px 28px;
+}
+.library-take .public-start {
+  min-width: 200px;
+}
+.library-aside,
+.library-unsure button {
+  padding-block: 10px;
+  background: none;
+  color: var(--quiet);
+}
+a.library-aside:hover,
+.library-unsure button:hover {
+  color: hsl(var(--ink));
+}
+.library-unsure {
+  margin-top: 56px;
+}
+.library-unsure > div {
+  max-width: 40em;
+  animation: public-arrive calc(0.2s * var(--motion, 1)) var(--glide) both;
+}
+.library-unsure p {
+  margin-top: 8px;
+  text-wrap: pretty;
+}
+@media (max-width: 760px) {
+  .library-book {
+    font-size: 0.8125rem;
+  }
+  .library-book b {
+    font-size: 0.875rem;
+  }
+  .library-book > span {
+    padding: 10px 8px;
+  }
+  .library-shelves h2 {
+    font-size: 1.375rem;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .library-inside,
+  .library-unsure > div {
+    animation: none;
+  }
+  .library-shelves,
+  .library-book b {
+    transition: none;
+  }
+}
