@@ -28,6 +28,7 @@ const toggle = () => screen.getByRole('switch', { name: 'AI marking' });
 
 describe('JevSection', () => {
   beforeEach(() => {
+    localStorage.clear();
     state.settings = { enabled: false, acceptedConsentVersion: null };
     state.status = { state: 'off' };
     state.enable.mockClear();
@@ -41,22 +42,17 @@ describe('JevSection', () => {
     expect(screen.queryByRole('button', { name: 'Copy quota ID' })).not.toBeInTheDocument();
     fireEvent.click(toggle());
 
-    const dialog = screen.getByRole('alertdialog', {
-      name: 'Before you turn on automatic marking',
-    });
-    expect(dialog).toHaveTextContent(
-      'AI marking sends study text to TypeSafe AI in the United States',
+    const terms = screen.getByRole('group', { name: 'Turn on AI marking?' });
+    expect(terms).toHaveTextContent(
+      'Your answers and study text, to TypeSafe AI in the United States',
     );
-    expect(dialog).toHaveTextContent('Do not include personal data about yourself or anyone else');
-    expect(dialog).toHaveTextContent('chooses multiple-choice options from lesson material');
-    expect(dialog).toHaveTextContent('zero data retention enabled');
-    const turnOn = screen.getByRole('button', { name: 'Turn on' });
-    expect(turnOn).toBeDisabled();
-    fireEvent.click(turnOn);
+    expect(terms).toHaveTextContent('Should leave out personal details');
+    expect(terms).toHaveTextContent('picks multiple-choice options');
+    expect(terms).toHaveTextContent('doesn’t train on what you send');
+    // The key that opened the terms must not also accept them.
+    fireEvent.keyDown(terms, { key: 'Enter' });
     expect(state.enable).not.toHaveBeenCalled();
-
-    fireEvent.click(screen.getByRole('checkbox', { name: /read this/ }));
-    fireEvent.click(turnOn);
+    fireEvent.click(screen.getByRole('button', { name: 'Agree and turn on' }));
     expect(state.enable).toHaveBeenCalledWith(JEV_CONSENT_VERSION);
   });
 

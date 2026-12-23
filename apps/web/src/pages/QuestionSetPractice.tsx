@@ -26,6 +26,8 @@ import {
   QuestionSetLoading,
   QuestionSetUnavailable,
 } from '../components/question-sets/QuestionSetRouteState';
+import { JevPermit } from '../components/learn/JevPermit';
+import { useJevPermission } from '../jev/permission';
 import { pour } from '../components/question-sets/markMotion';
 import { AppLink } from '../components/ui/AppLink';
 import { Button, buttonClassName } from '../components/ui/Button';
@@ -215,11 +217,28 @@ function PracticeWorkspace({
     bank();
     void session.move(nodeId);
     blankConfirmation.close();
+    setAsking(null);
+  }
+  // Handing in the first written answer is when AI marking is asked about.
+  const permission = useJevPermission();
+  const [asking, setAsking] = useState<DOMRect | null>(null);
+  const handingIn = attempt.mode === 'paper' ? nodes : nodes.filter(sameQuestion);
+  function handIn() {
+    const written = handingIn.some((node) => {
+      const value = progress.value(node.id);
+      return value.kind === 'written' && value.text.trim() !== '';
+    });
+    if (written && permission.needed())
+      setAsking(root.current!.querySelector('[data-attempt-submit]')!.getBoundingClientRect());
+    else void perform(() => submit());
   }
   async function submit(confirmed = false) {
     if (!confirmed) blankConfirmation.prepare();
     if (await session.submit(confirmed)) blankConfirmation.close();
     else blankConfirmation.show();
+  }
+  function sameQuestion(node: (typeof nodes)[number]) {
+    return (node.parentIds[0] ?? node.id) === (active.parentIds[0] ?? active.id);
   }
   const labels = new Map(
     nodes.map((node) => [
@@ -388,7 +407,20 @@ function PracticeWorkspace({
         }
       />
       <footer className="attempt-footer">
-        {!marking ? (
+        {asking ? (
+          <JevPermit
+            title="Have AI mark your answers?"
+            yes="Agree and mark"
+            no="Mark them myself"
+            from={asking}
+            m={m}
+            onChoose={(agreed) => {
+              permission.choose(agreed);
+              setAsking(null);
+              void perform(() => submit());
+            }}
+          />
+        ) : !marking ? (
           blankConfirmation.open ? (
             <div ref={blankConfirmation.ref}>
               <ConfirmInline
@@ -421,7 +453,7 @@ function PracticeWorkspace({
                 data-attempt-primary={!advancePart || undefined}
                 data-attempt-submit
                 disabled={actionBlocked}
-                onClick={() => void perform(() => submit())}
+                onClick={handIn}
               >
                 {submitLabel}
               </Button>

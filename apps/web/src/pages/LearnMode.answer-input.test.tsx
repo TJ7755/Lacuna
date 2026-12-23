@@ -1,10 +1,12 @@
 import 'fake-indexeddb/auto';
 import { act, fireEvent, render, screen, waitFor } from '@testing-library/react';
 import { beforeEach, expect, it, vi } from 'vitest';
+import { JEV_CONSENT_VERSION } from '@lacuna/core/jev/types';
 import { MemoryRouter, Route, Routes } from 'react-router-dom';
 import { ToastProvider } from '../components/ui/Toast';
 import { createCourse, createLesson, createLessonCard } from '../db/repository';
 import { db } from '../db/schema';
+import { jevEngine } from '../jev/engine';
 import type * as JevModule from '../jev';
 import type { JevTypedVerdict } from '../jev';
 import { AccentProvider } from '../state/AccentContext';
@@ -27,6 +29,8 @@ vi.mock('../jev', async (original) => ({
 beforeEach(async () => {
   await Promise.all(db.tables.map((table) => table.clear()));
   localStorage.clear();
+  // These tests are about what comes after AI marking has been asked about.
+  localStorage.setItem('lacuna.jevAnswered', String(JEV_CONSENT_VERSION));
   marker.mockReset();
 });
 
@@ -161,4 +165,44 @@ it('restores typed answer feedback on Undo after the preference changes to revea
     ).toHaveTextContent('A different capital'),
   );
   expect(await db.reviewHistory.count()).toBe(0);
+});
+
+it.each([
+  // The engine remembers agreement for as long as the page is open, so refusal comes first.
+  ['Mark them myself', 0],
+  ['Agree and mark', 1],
+])('asks about AI marking before showing the first typed answer (%s)', async (choice, marked) => {
+  localStorage.clear();
+  jevEngine.disable();
+  writeAnswerInput('type');
+  marker.mockImplementation(() => new Promise<JevTypedVerdict>(() => {}));
+  const { container } = await renderSession();
+  const field = await screen.findByRole('textbox', { name: 'Your answer' });
+  fireEvent.change(field, { target: { value: 'A different capital' } });
+  fireEvent.keyDown(field, { key: 'Enter' });
+
+  const terms = await screen.findByRole('group', { name: 'Have AI mark your answers?' });
+  expect(terms).toHaveFocus();
+  // The key that handed the answer in must not also agree.
+  fireEvent.keyDown(terms, { key: 'Enter' });
+  expect(terms).toBeInTheDocument();
+  expect(marker).not.toHaveBeenCalled();
+  expect(container.querySelector('[data-study-face="back"]')).toBeNull();
+
+  fireEvent.click(screen.getByRole('button', { name: choice }));
+  await waitFor(() => expect(terms).not.toBeInTheDocument());
+  expect(jevEngine.settings().enabled).toBe(marked === 1);
+  expect(localStorage.getItem('lacuna.jevAnswered')).toBe(String(JEV_CONSENT_VERSION));
+});
+
+it('does not ask about AI marking when the typed answer matches word for word', async () => {
+  localStorage.clear();
+  writeAnswerInput('type');
+  await renderSession();
+  const field = await screen.findByRole('textbox', { name: 'Your answer' });
+  const paris = screen.queryAllByText('Capital of France?').length > 0;
+  fireEvent.change(field, { target: { value: paris ? 'Paris' : 'London' } });
+  fireEvent.keyDown(field, { key: 'Enter' });
+  await waitFor(async () => expect(await db.reviewHistory.count()).toBe(1));
+  expect(screen.queryByRole('group', { name: 'Have AI mark your answers?' })).toBeNull();
 });

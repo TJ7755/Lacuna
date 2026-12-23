@@ -28,6 +28,8 @@ import { useLearnAnswerFeedback } from './learn/useLearnAnswerFeedback';
 import { LearnSessionReport } from './learn/LearnSessionReport';
 import { LearnStudyPhase } from './learn/LearnStudyPhase';
 import { useLearnKeyboardShortcuts } from './learn/useLearnKeyboardShortcuts';
+import { useMarkingPermission } from './learn/useMarkingPermission';
+import { matchesTypedRecall } from './learn/typedRecall';
 import { useStudyFocus } from './learn/useStudyFocus';
 import {
   resolveLearnSessionIds,
@@ -357,6 +359,20 @@ function LearnSession({
       ),
   });
 
+  const permission = useMarkingPermission({
+    card: phase === 'question' && isTypingCard ? current : null,
+    answer: typedAnswer,
+    matches: (card) =>
+      matchesTypedRecall(
+        card,
+        typedAnswer,
+        answerStrictness,
+        occlusionAnswerText,
+        lessonRequiresCorrectSpelling,
+      ),
+    reveal,
+  });
+
   const typedJudgement = useMemo(() => typedAnswerJudgement(typedAutoMark), [typedAutoMark]);
   const studyFocusRef = useStudyFocus(
     current && introductionPresentation.stage
@@ -374,7 +390,7 @@ function LearnSession({
 
   useLearnKeyboardShortcuts({
     phase,
-    reveal,
+    reveal: permission.reveal,
     hide,
     cardDeparting,
     answer: answerWithUndo,
@@ -385,7 +401,7 @@ function LearnSession({
     undoLast: undoWithTransitionCancel,
     menuOpen,
     setMenuOpen,
-    editing: editing || leaveConfirmationOpen,
+    editing: editing || leaveConfirmationOpen || permission.asking !== null,
     current,
     automaticGrading: typedAutoMark.state === 'checking' || typedAutoMark.state === 'marked',
     suppressClassicGrading,
@@ -546,6 +562,7 @@ function LearnSession({
               gradingMode={gradingMode}
               answerStrictness={answerStrictness}
               lessonRequiresCorrectSpelling={lessonRequiresCorrectSpelling}
+              permission={permission}
               typedAutoMark={typedAutoMark}
               typedJudgement={typedJudgement}
               studyFocusRef={studyFocusRef}

@@ -2,6 +2,7 @@ import 'fake-indexeddb/auto';
 import { fireEvent, render, screen, waitFor } from '@testing-library/react';
 import { createMemoryRouter, RouterProvider } from 'react-router-dom';
 import { afterEach, beforeEach, expect, vi } from 'vitest';
+import { JEV_CONSENT_VERSION } from '@lacuna/core/jev/types';
 import { createCourse } from '../db/repository';
 import { db } from '../db/schema';
 import { createQuestionSet } from '../questions/questionSetRepository';
@@ -138,6 +139,8 @@ export function setupQuestionSetPracticeTests() {
   afterEach(() => vi.restoreAllMocks());
 
   beforeEach(async () => {
+    // Most of these are about what comes after AI marking has been asked about.
+    localStorage.setItem('lacuna.jevAnswered', String(JEV_CONSENT_VERSION));
     db.close();
     await db.delete();
     await db.open();

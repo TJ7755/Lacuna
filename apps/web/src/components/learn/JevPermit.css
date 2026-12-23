@@ -1,0 +1,103 @@
+/* A panel grown out of the answer field, so its surface is drawn behind it. */
+.jev-permit {
+  position: relative;
+  flex: none;
+  width: 100%;
+  text-align: left;
+}
+.jev-permit:focus,
+.jev-permit:focus-visible {
+  outline: 0;
+  box-shadow: none;
+}
+.jev-permit-plane {
+  position: absolute;
+  left: 0;
+  top: 0;
+  width: 100%;
+  height: 100%;
+  border-radius: 28px;
+  background: hsl(var(--surface-raised));
+  box-shadow: 0 0 0 1px hsl(var(--line));
+}
+.jev-permit-closing {
+  position: fixed;
+  z-index: 60;
+  pointer-events: none;
+}
+.jev-permit-body {
+  position: relative;
+  padding: 22px 24px 24px;
+}
+.jev-permit-head {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 16px;
+}
+.jev-permit h2 {
+  font:
+    600 1.375rem/1.25 'Instrument Sans',
+    sans-serif;
+  letter-spacing: -0.01em;
+}
+.jev-permit a {
+  flex: none;
+  padding: 4px 0;
+  color: hsl(var(--ink-soft));
+  font-size: 0.9375rem;
+  text-decoration: underline;
+  text-decoration-color: hsl(var(--line-strong));
+  text-underline-offset: 3px;
+}
+.jev-permit a:hover {
+  color: hsl(var(--ink));
+}
+.jev-permit dl {
+  display: grid;
+  gap: 7px;
+  margin: 14px 0 20px;
+  line-height: 1.45;
+}
+.jev-permit dl > div {
+  display: grid;
+  grid-template-columns: 4.25rem 1fr;
+}
+.jev-permit dt {
+  font-weight: 650;
+}
+.jev-permit dd {
+  margin: 0;
+  text-wrap: pretty;
+}
+.jev-permit-choose {
+  display: flex;
+  gap: 10px;
+}
+.jev-permit-choose > :first-child {
+  flex: 1.6;
+}
+.jev-permit-choose > :last-child {
+  flex: 1;
+}
+@media (max-width: 639px) {
+  .jev-permit-choose {
+    flex-direction: column;
+  }
+  .jev-permit-choose > * {
+    flex: none !important;
+  }
+}
+@media (max-width: 639px), (max-height: 700px) {
+  .jev-permit-body {
+    padding: 14px 16px 16px;
+  }
+  .jev-permit h2 {
+    font-size: 1.1875rem;
+  }
+  .jev-permit dl {
+    gap: 4px;
+    margin: 8px 0 14px;
+    font-size: 0.9375rem;
+  }
+}

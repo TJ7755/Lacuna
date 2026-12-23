@@ -157,6 +157,18 @@
   font-size: 1.375rem;
   line-height: 1.45;
 }
+.study-asked {
+  width: fit-content;
+  margin-top: 24px;
+  font-size: 1.375rem;
+  line-height: 1.45;
+  transform-origin: left top;
+  overflow-wrap: anywhere;
+}
+/* The answer was already in place while AI marking was asked about. */
+.study-answer[data-asked] {
+  animation: none;
+}
 @keyframes study-answer-in {
   from {
     opacity: 0;
@@ -182,8 +194,12 @@
   .study-line {
     font-size: 1.625rem;
   }
-  .study-answer {
+  .study-answer,
+  .study-asked {
     margin-top: 16px;
+  }
+  .study-asked {
+    font-size: 1.1875rem;
   }
   .study-answer [data-study-face] {
     font-size: 1.1875rem;

@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useLayoutEffect, useMemo, useRef } from 'react';
+import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import { m as motion } from 'motion/react';
 import type { Card, Grade, Occlusion } from '@lacuna/core/db/types';
 import { isAudioCardFront } from '../../media/audio';
@@ -43,6 +43,8 @@ export function StudyWords({
   typedAnswer,
   typedJudgement,
   isTypingCard = false,
+  asking = false,
+  askedFrom,
   isLinesModeCard,
   hintStep,
   onRevealHint,
@@ -68,6 +70,9 @@ export function StudyWords({
   typedAnswer?: string;
   typedJudgement?: TypedAnswerJudgement;
   isTypingCard?: boolean;
+  /** The typed answer waits under the question while AI marking is asked about. */
+  asking?: boolean;
+  askedFrom?: DOMRect;
   isLinesModeCard?: boolean;
   hintStep?: 0 | 1 | 2;
   onRevealHint?: () => void;
@@ -148,6 +153,14 @@ export function StudyWords({
     if (from.length && said) return settleTypedAnswer(said, from, m);
   }, [marking, m, containerRef]);
 
+  const [asked, setAsked] = useState(false);
+  if (asking && !asked) setAsked(true);
+  useLayoutEffect(() => {
+    const line = containerRef.current?.querySelector<HTMLElement>('.study-asked');
+    if (asking && askedFrom && line) liftTypedAnswer(line, askedFrom, m);
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- once, as it is asked
+  }, [asking]);
+
   const length = useMemo(() => lengthOf(card.front), [card.front]);
   const face = (side: 'front' | 'back') => (
     <StudyCardFace
@@ -181,7 +194,12 @@ export function StudyWords({
       <div className="study-question" data-study-question data-length={length}>
         {face(inPlace && revealed ? 'back' : 'front')}
       </div>
-      {!inPlace && revealed && <div className="study-answer">{face('back')}</div>}
+      {asking && <p className="study-asked">{typedAnswer?.trim()}</p>}
+      {!inPlace && revealed && (
+        <div className="study-answer" data-asked={asked || undefined}>
+          {face('back')}
+        </div>
+      )}
     </div>
   );
 }

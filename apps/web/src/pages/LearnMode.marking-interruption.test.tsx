@@ -1,6 +1,7 @@
 import 'fake-indexeddb/auto';
 import { act, fireEvent, render, renderHook, screen, waitFor } from '@testing-library/react';
 import { beforeEach, expect, it, vi } from 'vitest';
+import { JEV_CONSENT_VERSION } from '@lacuna/core/jev/types';
 import { MemoryRouter, Route, Routes } from 'react-router-dom';
 import { ToastProvider } from '../components/ui/Toast';
 import { ThemeProvider } from '../state/ThemeContext';
@@ -27,6 +28,8 @@ vi.mock('../jev', async (importOriginal) => ({
 beforeEach(async () => {
   await Promise.all(db.tables.map((table) => table.clear()));
   localStorage.clear();
+  // These tests are about what comes after AI marking has been asked about.
+  localStorage.setItem('lacuna.jevAnswered', String(JEV_CONSENT_VERSION));
   marker.mockReset();
 });
 

@@ -76,6 +76,7 @@ Check light and dark, a short window, reduced motion and fast repeated key press
 - Words becoming a bar, and Undo: `apps/web/src/pages/learn/StudyWordsTransition.tsx`
   (`wordsFlight.ts` beside it holds the path the words take)
 - Typed answers: `apps/web/src/pages/learn/typedAnswerMotion.ts`
+- The AI-marking terms growing out of the answer: `apps/web/src/components/learn/JevPermit.tsx`
 - Lines learnt by heart: `apps/web/src/pages/learn/recitation/SequenceRecitation.css`
 - Search: `apps/web/src/components/search/CommandPalette.tsx`
 - Sidebar: `apps/web/src/components/layout/TodaySidebar.tsx`

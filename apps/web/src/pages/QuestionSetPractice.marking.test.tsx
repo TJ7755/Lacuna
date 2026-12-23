@@ -31,6 +31,54 @@ describe('QuestionSetPractice marking', () => {
     expect(await screen.findByText('Controls cell activities.')).toBeInTheDocument();
   });
 
+  // The engine remembers agreement for as long as the page is open, so refusal comes first.
+  it.each([false, true])(
+    'asks about AI marking once, at the first written answer (agreed: %s)',
+    async (agreed) => {
+      localStorage.clear();
+      const fetcher = vi.fn(async (url: string, init?: RequestInit) => {
+        if (url.endsWith('/session'))
+          return Response.json({ token: 'session', expiresAt: Date.now() + 60_000 });
+        const { allocations } = JSON.parse(String(init?.body));
+        return Response.json({
+          model: 'jev-1.14.0',
+          inputTokens: 20,
+          decisions: allocations.map(() => ({ model: 'jev-1.14.0', value: 1, confidence: 0.98 })),
+        });
+      });
+      vi.stubGlobal('fetch', fetcher);
+      try {
+        const { course, set } = await fixture(true);
+        const attempt = await startQuestionSetAttempt(set.id, 'practice', 200);
+        open(course.id, set.id, attempt.id);
+        fireEvent.change(await screen.findByLabelText('Your answer'), {
+          target: { value: 'It lets some things through' },
+        });
+        fireEvent.click(screen.getByRole('button', { name: /^Submit/ }));
+
+        const terms = await screen.findByRole('group', { name: 'Have AI mark your answers?' });
+        expect(terms).toHaveFocus();
+        expect(fetcher).not.toHaveBeenCalled();
+        expect((await getQuestionSetAttempt(attempt.id))?.status).toBe('answering');
+        fireEvent.click(
+          screen.getByRole('button', { name: agreed ? 'Agree and mark' : 'Mark them myself' }),
+        );
+
+        expect(await screen.findByText('Describes selective permeability.')).toBeInTheDocument();
+        await waitFor(async () =>
+          expect((await getQuestionSetAttempt(attempt.id))?.decisions).toHaveLength(agreed ? 1 : 0),
+        );
+        expect(fetcher.mock.calls.length > 0).toBe(agreed);
+        expect(localStorage.getItem('lacuna.jevAnswered')).toBe(String(JEV_CONSENT_VERSION));
+      } finally {
+        cleanup();
+        jevEngine.disable();
+        localStorage.clear();
+        vi.unstubAllGlobals();
+      }
+    },
+  );
+
   it.each(['paper', 'practice'] as const)(
     'requests only the displayed first part when submitting %s from a later part',
     async (mode) => {

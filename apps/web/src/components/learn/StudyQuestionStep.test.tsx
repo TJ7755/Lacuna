@@ -3,6 +3,7 @@ import { StrictMode } from 'react';
 import { fireEvent, render, screen, waitFor } from '@testing-library/react';
 import { createMemoryRouter, RouterProvider } from 'react-router-dom';
 import { beforeEach, expect, it, vi } from 'vitest';
+import { JEV_CONSENT_VERSION } from '@lacuna/core/jev/types';
 import { createCourse, createCourseCard } from '../../db/repository';
 import { db } from '../../db/schema';
 import { createQuestionSet } from '../../questions/questionSetRepository';
@@ -18,6 +19,8 @@ beforeEach(async () => {
   db.close();
   await db.delete();
   await db.open();
+  // These tests are about what comes after AI marking has been asked about.
+  localStorage.setItem('lacuna.jevAnswered', String(JEV_CONSENT_VERSION));
 });
 
 it.each([false, true])(

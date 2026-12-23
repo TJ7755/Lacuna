@@ -11,7 +11,9 @@ import {
   type JevStatus,
 } from '../../jev';
 import { formatRelativeTime } from '../../utils/datetime';
-import { JevConsentDialog } from './JevConsentDialog';
+import { JevPermit } from '../../components/learn/JevPermit';
+import { useJevPermission } from '../../jev/permission';
+import { speedMultiplier, useMotionSpeed } from '../../state/motionSpeed';
 import { InlineSettingsDisclosure } from './InlineSettingsDisclosure';
 import { PillSwitch, SettingRow, SettingsGroup } from './SettingsUi';
 
@@ -47,6 +49,8 @@ export function JevSection() {
   const status = useJevStatus();
   const jev = useJevController();
   const [consentOpen, setConsentOpen] = useState(false);
+  const permission = useJevPermission();
+  const m = speedMultiplier(useMotionSpeed()[0]);
   const [quotaId, setQuotaId] = useState<string | null>(null);
   const { notify } = useToast();
   const on = settings.enabled && settings.acceptedConsentVersion === JEV_CONSENT_VERSION;
@@ -57,7 +61,10 @@ export function JevSection() {
       <SettingRow label="AI marking">
         <PillSwitch
           checked={on}
-          onChange={(checked) => (checked ? setConsentOpen(true) : jev.disable())}
+          onChange={(checked) => {
+            setConsentOpen(checked);
+            if (!checked) jev.disable();
+          }}
           ariaLabel="AI marking"
         />
         {message && (
@@ -66,6 +73,21 @@ export function JevSection() {
           </span>
         )}
       </SettingRow>
+      {consentOpen && (
+        <JevPermit
+          title="Turn on AI marking?"
+          yes="Agree and turn on"
+          no="Cancel"
+          m={m}
+          onChoose={(agreed) => {
+            if (agreed) permission.choose(true);
+            setConsentOpen(false);
+            document
+              .querySelector<HTMLElement>('#settings-jev [role="switch"]')
+              ?.focus({ preventScroll: true });
+          }}
+        />
+      )}
 
       <InlineSettingsDisclosure
         className="setting-under"
@@ -141,15 +163,6 @@ export function JevSection() {
           )}
         </SettingRow>
       )}
-
-      <JevConsentDialog
-        open={consentOpen}
-        onCancel={() => setConsentOpen(false)}
-        onAccept={() => {
-          jev.enable(JEV_CONSENT_VERSION);
-          setConsentOpen(false);
-        }}
-      />
     </SettingsGroup>
   );
 }

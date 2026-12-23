@@ -214,11 +214,15 @@ export default defineConfig({
             },
             {
               // Rolldown 1.5 splits these eager modules into extra Study requests unless grouped.
+              // Left alone, the scheduler joins the shared button and the landing page loads both.
+              // It must sit with the database: a cycle between the two stops the app from starting.
               name: 'database',
               test(id) {
                 return (
-                  /[\\/]node_modules[\\/](?:dexie|dexie-react-hooks)[\\/]/.test(id) ||
-                  /[\\/]src[\\/](?:utils[\\/](?:drafts|id)|fsrs[\\/]grading|db[\\/](?:assets|database|questionSchemaUpgrades|schema|reviewActivityProjection|reviewActivityRead|schemaFloor|assessmentMigration|backingDecks|schedulingUnitBuilder|reviewHistory|reviewHistoryRead|mutationStamp|preMigrationSnapshots))\.ts$/.test(
+                  /[\\/]node_modules[\\/](?:dexie|dexie-react-hooks|ts-fsrs|@open-spaced-repetition)[\\/]/.test(
+                    id,
+                  ) ||
+                  /[\\/]src[\\/](?:utils[\\/](?:drafts|id)|fsrs[\\/](?:grading|params|fsrs|forwardSim)|db[\\/](?:assets|assetCodec|database|questionSchemaUpgrades|schema|reviewActivityProjection|reviewActivityRead|schemaFloor|assessmentMigration|backingDecks|schedulingUnitBuilder|reviewHistory|reviewHistoryRead|mutationStamp|preMigrationSnapshots))\.ts$/.test(
                     id,
                   )
                 );
@@ -226,10 +230,9 @@ export default defineConfig({
               includeDependenciesRecursively: false,
             },
             {
-              // The sidebar needs these at launch and study pages share them. The scheduler belongs
-              // here too: left alone it joins the shared button, which the landing page loads.
+              // The sidebar needs these at launch and study pages share them.
               name: 'shell-data',
-              test: /[\\/]node_modules[\\/](?:ts-fsrs|@open-spaced-repetition)[\\/]|[\\/]src[\\/](?:state|course|db|fsrs)[\\/](?:ShellCourseData\.tsx|(?:practiceDefaults|lessonViewMode|lessonViewModeMigration|colour|courseForecast|dashboardForecasts|courseRepository|coursePublication|courseSnapshot|assessmentValidation|dbErrors|cardReviewHistory|courseBars|replacementLifecycle|params|fsrs|forwardSim|assetCodec)\.ts)$/,
+              test: /[\\/]src[\\/](?:state|course|db|fsrs)[\\/](?:ShellCourseData\.tsx|(?:practiceDefaults|lessonViewMode|lessonViewModeMigration|colour|courseForecast|dashboardForecasts|courseRepository|coursePublication|courseSnapshot|assessmentValidation|dbErrors|cardReviewHistory|courseBars|replacementLifecycle)\.ts)$/,
               includeDependenciesRecursively: false,
             },
             {

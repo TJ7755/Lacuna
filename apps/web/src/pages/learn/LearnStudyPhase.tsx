@@ -37,6 +37,8 @@ import type { LearnModeType, SessionCardOutcome } from './types';
 import type { useLearnSession } from './useLearnSession';
 import type { useLearnView } from './useLearnView';
 import type { useLearnAnswerFeedback } from './useLearnAnswerFeedback';
+import type { useMarkingPermission } from './useMarkingPermission';
+import { JevPermit } from '../../components/learn/JevPermit';
 import type { typedAnswerJudgement, useTypedAutoMark } from './useTypedAutoMark';
 import type { useStudyFocus } from './useStudyFocus';
 
@@ -58,6 +60,7 @@ export function LearnStudyPhase({
   gradingMode,
   answerStrictness,
   lessonRequiresCorrectSpelling,
+  permission,
   typedAutoMark,
   typedJudgement,
   studyFocusRef,
@@ -90,6 +93,7 @@ export function LearnStudyPhase({
   gradingMode: ReturnType<typeof useGradingMode>[0];
   lessonRequiresCorrectSpelling?: boolean;
   answerStrictness: ReturnType<typeof useAnswerStrictness>[0];
+  permission: ReturnType<typeof useMarkingPermission>;
   typedAutoMark: ReturnType<typeof useTypedAutoMark>;
   typedJudgement: ReturnType<typeof typedAnswerJudgement>;
   studyFocusRef: ReturnType<typeof useStudyFocus>;
@@ -239,7 +243,7 @@ export function LearnStudyPhase({
     menuOpen,
     editing,
     hintsOpen,
-    onReveal: reveal,
+    onReveal: permission.reveal,
     onHide: hide,
     allowGradingGestures: !choiceQuestion,
     onAnswer: answerWithUndo,
@@ -484,7 +488,13 @@ export function LearnStudyPhase({
                 ) : hasUnrenderableItemPayload ? (
                   <UnknownItemFace card={current} />
                 ) : frame ? (
-                  <StudyWords {...face} card={current} multiplier={m} />
+                  <StudyWords
+                    {...face}
+                    card={current}
+                    multiplier={m}
+                    askedFrom={permission.asking?.from}
+                    asking={permission.asking !== null}
+                  />
                 ) : (
                   <FlipCard
                     {...face}
@@ -537,30 +547,42 @@ export function LearnStudyPhase({
                 : ''}
           </div>
         )}
-        {(phase === 'question' || phase === 'answer') && !suppressClassicGrading && (
-          <StudyControls
-            // Keep the liquid mounted so its draining bead can reform the next pill.
-            phase={phase}
-            departing={cardDeparting}
-            feedback={gradeFeedback}
-            isTypingCard={isTypingCard}
-            isTouchMode={isTouchMode}
-            autoMark={
-              typedAutoMark.state === 'checking'
-                ? { pending: true }
-                : typedAutoMark.state === 'marked'
-                  ? { pending: false, correct: typedAutoMark.correct }
-                  : undefined
-            }
-            gradingMode={gradingMode}
-            typedAnswer={typedAnswer}
-            typingInputRef={typingInputRef}
-            onTypedAnswer={setTypedAnswer}
-            onReveal={reveal}
-            onAnswer={answerWithUndo}
+        {permission.asking && (
+          <JevPermit
+            title="Have AI mark your answers?"
+            yes="Agree and mark"
+            no="Mark them myself"
+            from={permission.asking.from}
             m={m}
+            onChoose={permission.choose}
           />
         )}
+        {(phase === 'question' || phase === 'answer') &&
+          !suppressClassicGrading &&
+          !permission.asking && (
+            <StudyControls
+              // Keep the liquid mounted so its draining bead can reform the next pill.
+              phase={phase}
+              departing={cardDeparting}
+              feedback={gradeFeedback}
+              isTypingCard={isTypingCard}
+              isTouchMode={isTouchMode}
+              autoMark={
+                typedAutoMark.state === 'checking'
+                  ? { pending: true }
+                  : typedAutoMark.state === 'marked'
+                    ? { pending: false, correct: typedAutoMark.correct }
+                    : undefined
+              }
+              gradingMode={gradingMode}
+              typedAnswer={typedAnswer}
+              typingInputRef={typingInputRef}
+              onTypedAnswer={setTypedAnswer}
+              onReveal={permission.reveal}
+              onAnswer={answerWithUndo}
+              m={m}
+            />
+          )}
       </Main>
     </>
   );
