@@ -1,7 +1,7 @@
 import '../course/coursePage.css';
 import '../course/courseRows.css';
 import { AnimatePresence } from 'motion/react';
-import { useCallback, useMemo, useRef, useState } from 'react';
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { courseLessonOrderPreference } from '@lacuna/core/course/lessonOrder';
 import type { ReviewHistoryEntry } from '@lacuna/core/db/reviewHistory';
@@ -19,6 +19,7 @@ import {
 } from '../../course/progressCards';
 import { usePageShortcuts } from '../../hooks/usePageShortcuts';
 import { useCourseColours } from '../../state/ShellCourseData';
+import { speedMultiplier, useMotionSpeed } from '../../state/motionSpeed';
 import { useCourseConceptPractice } from '../../state/useCourseConceptPractice';
 import { hasCloze, renderClozeFront } from '../../utils/cloze';
 import { plainText } from '../../utils/plainText';
@@ -70,6 +71,8 @@ export function ProgressPage({
 }) {
   const navigate = useNavigate();
   const colours = useCourseColours();
+  const [motionSpeed] = useMotionSpeed();
+  const m = speedMultiplier(motionSpeed);
   const [chosen, setChosen] = useState<ProgressView>('groups');
   const [looksBack, setLooksBack] = useState(false);
   const [adding, setAdding] = useState(false);
@@ -110,9 +113,21 @@ export function ProgressPage({
           ? 0
           : Math.max(0, monthsBetween(planning.dates!.today, dayOf(exam.examDate, exam.timeZone))),
       );
-    if (next === 'coming' || next === 'month') onNeedHistory?.();
-    if (next === 'month') setLooksBack(true);
+    if (next === 'month') {
+      onNeedHistory?.();
+      setLooksBack(true);
+    }
   };
+  useEffect(() => {
+    if (chosen !== 'coming' || history !== undefined || !onNeedHistory) return;
+    if (m === 0) {
+      onNeedHistory();
+      return;
+    }
+    // Wait until the bars settle so bulk reviewHistory loading never stalls the transition.
+    const timer = window.setTimeout(onNeedHistory, Math.round(700 * m));
+    return () => window.clearTimeout(timer);
+  }, [chosen, history, m, onNeedHistory]);
   const toExams = () => {
     onScope?.(undefined);
     setView('exams');
