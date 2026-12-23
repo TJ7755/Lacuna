@@ -2,9 +2,12 @@
 // useLiveQuery, undefined-while-loading convention, same dependency-array style.
 // Read-only — no write operations live here.
 
+import Dexie from 'dexie';
+import { useEffect, useRef, useState } from 'react';
 import { useLiveQuery } from 'dexie-react-hooks';
 import { useNavigationCourses } from './CourseNavigationData';
 import { db } from '../db/schema';
+import { replacementLifecycle } from '../db/replacementLifecycle';
 import { hydrateCardsWithHistory, listReviewHistoryForCourse } from '../db/reviewHistoryRead';
 import type { ReviewHistoryEntry } from '@lacuna/core/db/reviewHistory';
 import type {
@@ -214,15 +217,62 @@ export function useCourseCardProjections(courseId: string | undefined): Card[] |
   );
 }
 
-/** Review events for one course through the canonical event-store adapter. */
+function reviewHistoryChanged(changedParts: Record<string, unknown>): boolean {
+  const prefix = `idb://${db.name}/reviewHistory/`;
+  for (const key of Object.keys(changedParts)) {
+    if (key.startsWith(prefix)) return true;
+  }
+  return false;
+}
+
+/**
+ * Review events for one course through the canonical event-store adapter.
+ * Subscribes to table-level mutations instead of useLiveQuery so Dexie does not
+ * track and deep-clone tens of thousands of individual primary keys in a RangeSet.
+ */
 export function useCourseReviewHistory(
   courseId: string | undefined,
   loadedCards?: Card[],
 ): ReviewHistoryEntry[] | undefined {
-  return useLiveQuery(
-    () => (courseId ? listReviewHistoryForCourse(courseId, loadedCards) : []),
-    [courseId, loadedCards],
-  );
+  const cardsRef = useRef(loadedCards);
+  cardsRef.current = loadedCards;
+  const [state, setState] = useState<{
+    courseId: string | undefined;
+    entries: ReviewHistoryEntry[] | undefined;
+  }>(() => ({ courseId, entries: courseId ? undefined : [] }));
+
+  useEffect(() => {
+    if (!courseId) {
+      setState({ courseId: undefined, entries: [] });
+      return;
+    }
+    let active = true;
+    let version = 0;
+    const load = () => {
+      const current = ++version;
+      void listReviewHistoryForCourse(courseId, cardsRef.current).then((entries) => {
+        if (active && current === version) setState({ courseId, entries });
+      });
+    };
+    load();
+    const onMutated = (changedParts: Record<string, unknown>) => {
+      if (reviewHistoryChanged(changedParts)) load();
+    };
+    Dexie.on('storagemutated', onMutated);
+    const unregister = replacementLifecycle.register({
+      invalidate: load,
+      quiesce() {},
+      clear: load,
+    });
+    return () => {
+      active = false;
+      Dexie.on('storagemutated').unsubscribe(onMutated);
+      unregister();
+    };
+  }, [courseId]);
+
+  if (!courseId) return [];
+  return state.courseId === courseId ? state.entries : undefined;
 }
 
 /**
