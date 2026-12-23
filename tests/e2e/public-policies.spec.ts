@@ -7,8 +7,6 @@ for (const width of [1280, 800]) {
   }, testInfo) => {
     await page.setViewportSize({ width, height: 800 });
     await page.goto('/');
-    await page.getByText('Is Lacuna free?', { exact: true }).click();
-    await expect(page.getByText('free and open source, with no subscription.')).toBeVisible();
     const footer = page.getByRole('contentinfo');
     await footer.scrollIntoViewIfNeeded();
     await page.screenshot({ path: testInfo.outputPath('footer.png') });
@@ -24,7 +22,7 @@ for (const width of [1280, 800]) {
     ).toBeVisible();
     await page.screenshot({ path: testInfo.outputPath('privacy.png'), fullPage: true });
     await page
-      .getByRole('navigation', { name: 'Public information' })
+      .getByRole('navigation', { name: 'More about Lacuna' })
       .getByRole('link', { name: 'Terms', exact: true })
       .click();
     await expect(page.getByRole('heading', { name: 'Terms', exact: true })).toBeVisible();
@@ -34,7 +32,7 @@ for (const width of [1280, 800]) {
       'https://github.com/TJ7755/Lacuna/blob/master/LICENSE',
     );
     await page.screenshot({ path: testInfo.outputPath('terms.png'), fullPage: true });
-    await page.getByRole('link', { name: 'Back to Lacuna' }).click();
+    await page.getByRole('link', { name: 'Lacuna home' }).first().click();
     await expect(
       page.getByRole('contentinfo').getByRole('link', { name: 'Privacy', exact: true }),
     ).toBeAttached();

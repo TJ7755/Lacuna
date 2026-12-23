@@ -65,21 +65,24 @@ export function collectOfflineCardsDependencies(chunks: readonly StaticChunk[]):
 }
 
 /**
- * Receiving a course file must work on first use offline, and it now happens on Import,
- * which a learner may never have opened online. Precache that panel, its static imports
- * and their stylesheets, leaving out what the shell already holds.
+ * Receiving a course file must work on first use offline, and it happens on Import, which a
+ * learner may never have opened online. Precache the pages that lead there, its panel, their
+ * static imports and stylesheets, leaving out what the shell already holds.
  */
+const IMPORT_MODULES = ['pages/AddCourse', 'pages/ImportPage', 'components/import/ImportPanel'];
+
 export function collectOfflineImportRoute(
   chunks: readonly (StaticChunk & Pick<OutputChunk, 'moduleIds'>)[],
 ): string[] {
-  const route = chunks.find((chunk) =>
-    chunk.moduleIds.some((id) =>
-      id.replaceAll('\\', '/').endsWith('/src/components/import/ImportPanel.tsx'),
-    ),
-  );
-  if (!route) throw new Error('Could not find the Import panel for offline precaching.');
+  const routes = IMPORT_MODULES.map((module) => {
+    const route = chunks.find((chunk) =>
+      chunk.moduleIds.some((id) => id.replaceAll('\\', '/').endsWith(`/src/${module}.tsx`)),
+    );
+    if (!route) throw new Error(`Could not find ${module} for offline precaching.`);
+    return route;
+  });
   const eager = new Set([...collectAppShellScripts(chunks), ...collectAppShellStyles(chunks)]);
-  const scripts = collectStaticImports(chunks, route);
+  const scripts = routes.flatMap((route) => collectStaticImports(chunks, route));
   const byFileName = new Map(chunks.map((chunk) => [chunk.fileName, chunk]));
   const styles = scripts.flatMap((fileName) => [
     ...(byFileName.get(fileName)?.viteMetadata?.importedCss ?? []),

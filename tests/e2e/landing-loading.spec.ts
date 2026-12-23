@@ -1,14 +1,4 @@
-import { expect, test, type Page } from '@playwright/test';
-
-async function pauseLanding(page: Page): Promise<void> {
-  const paused = page.getByRole('button', { name: 'Play illustrations' });
-  await expect(async () => {
-    if (!(await paused.isVisible())) {
-      await page.getByRole('button', { name: 'Pause illustrations' }).click();
-    }
-    await expect(paused).toBeVisible({ timeout: 250 });
-  }).toPass({ timeout: 10_000 });
-}
+import { expect, test } from '@playwright/test';
 
 test('landing enters the app before its optional idle warm-up', async ({ page }) => {
   const errors: string[] = [];
@@ -17,7 +7,6 @@ test('landing enters the app before its optional idle warm-up', async ({ page })
     window.requestIdleCallback = () => 1;
   });
   await page.goto('/');
-  await pauseLanding(page);
   await page
     .getByRole('region', { name: 'Revision around your exam' })
     .getByRole('link', { name: 'Start revising' })
@@ -39,7 +28,6 @@ test('a landing-only installation can open Import offline without the HTTP cache
       window.requestIdleCallback = () => 1;
     });
     await page.goto('/');
-    await pauseLanding(page);
     await page.evaluate(() => navigator.serviceWorker.ready.then(() => undefined));
     await expect.poll(() => page.evaluate(() => !!navigator.serviceWorker.controller)).toBe(true);
     const session = await context.newCDPSession(page);
@@ -47,8 +35,8 @@ test('a landing-only installation can open Import offline without the HTTP cache
     await session.send('Network.clearBrowserCache');
     await context.setOffline(true);
     await page.goto('/#/import');
-    await expect(page.getByLabel('Import file', { exact: true })).toBeAttached();
-    await expect(page.getByRole('navigation', { name: 'Primary navigation' })).toBeVisible();
+    await expect(page.getByRole('list', { name: 'Import from' })).toBeVisible();
+    await expect(page.getByRole('navigation', { name: 'Courses' })).toBeVisible();
     await expect(page.locator('html')).not.toHaveAttribute('data-app-starting');
     await session.detach();
   } finally {
@@ -84,7 +72,6 @@ test('a failed landing handover download recovers through the existing stale-chu
       return route.continue();
     });
     await page.goto('/');
-    await pauseLanding(page);
     await page.evaluate(() => localStorage.setItem('handover-recovery-proof', 'retained'));
     expect(failed).toBe(false);
     await page

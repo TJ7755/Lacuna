@@ -29,7 +29,6 @@ export const workbox = {
   globIgnores: [
     'audio/**',
     'films/**',
-    'landing/films/**',
     'compare/**',
     'courses/**',
     'assets/course-*.png',
@@ -268,7 +267,19 @@ export default defineConfig({
             },
             {
               name: 'study-feedback',
-              test: /[\\/]src[\\/](?:utils[\\/]haptic|media[\\/]audio|state[\\/]audioSettings)\.ts$/,
+              test: /[\\/]src[\\/](?:media[\\/]audio|state[\\/]audioSettings)\.ts$/,
+              includeDependenciesRecursively: false,
+            },
+            {
+              // The landing page studies with these too, without the rest of the study page.
+              name: 'study-controls',
+              test: /[\\/]src[\\/](?:utils[\\/]haptic\.ts|components[\\/]ui[\\/](?:StepSwap\.tsx|cardExitTransition\.ts)|pages[\\/]learn[\\/](?:StudyControls\.tsx|StudyGradeButton\.tsx|FlowGradeControls\.tsx|TouchStudyControls\.tsx|wordsFlight\.ts))$/,
+              includeDependenciesRecursively: false,
+            },
+            {
+              // What the public pages share. Without a group each becomes a request of its own.
+              name: 'public-pages',
+              test: /[\\/]src[\\/](?:components[\\/]public[\\/]\w+\.tsx?|components[\\/]ui[\\/]SegmentedPills\.tsx)$/,
               includeDependenciesRecursively: false,
             },
             {
@@ -283,7 +294,7 @@ export default defineConfig({
                 return (
                   path === '\0vite/preload-helper.js' ||
                   path === '\0vite/modulepreload-polyfill.js' ||
-                  /\/src\/(?:webBootstrap|landingHandover|pwa\/staleChunkRecovery|onboarding\/onboardingState)\.ts$/.test(
+                  /\/src\/(?:webBootstrap|landingHandover|pwa\/staleChunkRecovery|onboarding\/onboardingState|config\/origins)\.ts$/.test(
                     path,
                   ) ||
                   /\/src\/components\/ui\/(?:icons|Field|SectionCard)\.tsx$/.test(path) ||
@@ -293,11 +304,11 @@ export default defineConfig({
             },
             {
               name: 'landing-motion',
-              test: /[\\/](?:src[\\/](?:state[\\/]motionSpeed\.ts|components[\\/]layout[\\/]LandingTransition\.tsx)$|node_modules[\\/](?:framer-motion[\\/]dist[\\/]es[\\/](?:components[\\/](?:LazyMotion|AnimatePresence|LayoutGroup)[\\/]|value[\\/]use-transform\.mjs$|animation[\\/](?:animate[\\/]|animators[\\/]waapi[\\/]animate-style\.mjs$|hooks[\\/]use-animate-style\.mjs$))|motion-dom[\\/]dist[\\/]es[\\/]animation[\\/]animate[\\/]))/,
+              test: /[\\/](?:src[\\/](?:state[\\/]motionSpeed\.ts|components[\\/]layout[\\/]LandingTransition\.tsx|components[\\/]ui[\\/](?:motion|pressFeedback|flowFeedbackSurface)\.ts)$|node_modules[\\/](?:framer-motion[\\/]dist[\\/]es[\\/](?:components[\\/](?:LazyMotion|AnimatePresence|LayoutGroup)[\\/]|value[\\/]use-transform\.mjs$|animation[\\/](?:animate[\\/]|animators[\\/]waapi[\\/]animate-style\.mjs$|hooks[\\/]use-animate-style\.mjs$))|motion-dom[\\/]dist[\\/]es[\\/]animation[\\/]animate[\\/]))/,
             },
             {
               name: 'motion-animation',
-              test: /[\\/]node_modules[\\/]framer-motion[\\/]dist[\\/]es[\\/](?:motion[\\/]features[\\/](?:animation|animations\.mjs$|gestures\.mjs$|dom-animation\.mjs$)|render[\\/]dom[\\/]features-animation\.mjs$|gestures[\\/]drag[\\/]early-press\.mjs$)/,
+              test: /[\\/]node_modules[\\/]framer-motion[\\/]dist[\\/]es[\\/](?:animation[\\/]hooks[\\/](?:use-animation|animation-controls)\.mjs$|motion[\\/]features[\\/](?:animation|animations\.mjs$|gestures\.mjs$|dom-animation\.mjs$)|render[\\/]dom[\\/]features-animation\.mjs$|gestures[\\/]drag[\\/]early-press\.mjs$)/,
             },
             {
               name: 'router',

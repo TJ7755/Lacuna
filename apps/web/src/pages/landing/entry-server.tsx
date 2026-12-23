@@ -23,7 +23,11 @@ export async function render() {
   globals.localStorage = view.localStorage;
   try {
     // Keep the outer renderer separate from the card renderer’s nested static Markdown pass.
-    const stream = await renderToReadableStream(<LandingRoot />);
+    const stream = await renderToReadableStream(<LandingRoot />, {
+      // Write the parts loaded on demand in place, however long, rather than swap them in by script.
+      progressiveChunkSize: Infinity,
+    });
+    await stream.allReady;
     return new Response(stream).text();
   } finally {
     if (previous.window === undefined) delete globals.window;

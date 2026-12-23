@@ -2,8 +2,10 @@ import { createRoot, hydrateRoot, type Root } from 'react-dom/client';
 import { LandingRoot } from './LandingRoot';
 import { markLandingHandover } from '../../landingHandover';
 import { isAppHashRoute } from '../../webBootstrap';
+import { installPressFeedback } from '../../components/ui/pressFeedback';
 
 let landingRoot: Root | null = null;
+let removePressFeedback: (() => void) | undefined;
 let upgraded = false;
 let urlWatching = false;
 let prefetched = false;
@@ -49,6 +51,8 @@ async function upgradeToApp(): Promise<void> {
   await router.navigate(window.location.hash.slice(1) || '/', { replace: true });
   landingRoot?.unmount();
   landingRoot = null;
+  // The app installs its own.
+  removePressFeedback?.();
   renderApp();
 }
 
@@ -74,6 +78,7 @@ export function hydrateLanding(): void {
     landingRoot = createRoot(container);
     landingRoot.render(<LandingRoot />);
   }
+  removePressFeedback = installPressFeedback();
   watchUrl();
   onUrlChange();
   if (typeof window.requestIdleCallback === 'function') {

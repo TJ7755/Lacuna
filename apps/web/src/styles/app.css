@@ -131,7 +131,7 @@
   :is(button:not([role]), [role='button'], .button-control):not(
       :where(.landing-page *)
     ):focus-visible {
-    /* The illustrated landing page supplies its own contrasting focus rings. */
+    /* The landing page keeps the rings: its readers have not met the app's shortcuts yet. */
     outline: none !important;
     box-shadow: none !important;
   }

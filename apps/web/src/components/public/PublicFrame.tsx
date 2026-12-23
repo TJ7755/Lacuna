@@ -1,5 +1,6 @@
-import type { ReactNode } from 'react';
+import type { CSSProperties, ReactNode } from 'react';
 import { HOSTED_SERVICE_ORIGIN, LIBRARY_ORIGIN } from '../../config/origins';
+import { cn } from '../ui/cn';
 import { LacunaIcon } from '../ui/icons';
 import './public.css';
 
@@ -13,11 +14,18 @@ export function PublicFrame({
   page,
   standalone = false,
   tools,
+  skip,
+  className,
+  style,
   children,
 }: {
   page?: PublicPage;
   standalone?: boolean;
   tools?: ReactNode;
+  /** A link past the opening, first in the tab order. */
+  skip?: ReactNode;
+  className?: string;
+  style?: CSSProperties;
   children: ReactNode;
 }) {
   const desktop = typeof window !== 'undefined' && !!window.electronAPI?.isElectron;
@@ -31,7 +39,8 @@ export function PublicFrame({
     </a>
   );
   return (
-    <div className="public-page">
+    <div className={cn('public-page', className)} style={style}>
+      {skip}
       <header className="public-hold public-head">
         {brand}
         <nav aria-label="Main navigation">

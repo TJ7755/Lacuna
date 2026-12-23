@@ -257,17 +257,13 @@
       "tests": 18,
       "durationMs": 109174
     },
-    "landing-film-fallback.spec.ts": {
-      "tests": 2,
-      "durationMs": 3819
-    },
     "landing-loading.spec.ts": {
       "tests": 3,
       "durationMs": 6235
     },
     "landing-motion.spec.ts": {
-      "tests": 1,
-      "durationMs": 1468
+      "tests": 3,
+      "durationMs": 6000
     },
     "landing-prerender-paint.spec.ts": {
       "tests": 12,
@@ -278,7 +274,7 @@
       "durationMs": 4687
     },
     "landing-rework.spec.ts": {
-      "tests": 5,
+      "tests": 4,
       "durationMs": 6842
     },
     "landing-transition.spec.ts": {

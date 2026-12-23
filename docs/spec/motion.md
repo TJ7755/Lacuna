@@ -74,6 +74,7 @@ Check light and dark, a short window, reduced motion and fast repeated key press
   beside it says where each one goes; `examPlans.ts` does the same for an exam's lessons and its
   calendar. Bars bend towards a new size if the chart resizes while they move
 - Words becoming a bar, and Undo: `apps/web/src/pages/learn/StudyWordsTransition.tsx`
+  (`wordsFlight.ts` beside it holds the path the words take)
 - Typed answers: `apps/web/src/pages/learn/typedAnswerMotion.ts`
 - Lines learnt by heart: `apps/web/src/pages/learn/recitation/SequenceRecitation.css`
 - Search: `apps/web/src/components/search/CommandPalette.tsx`
@@ -86,5 +87,10 @@ Check light and dark, a short window, reduced motion and fast repeated key press
 - Library books, which open where they stand: `apps/web/src/library/Bookshelves.tsx`; `shelves.ts`
   beside it says where each one goes
 - The app's window becoming the steps for opening it: `apps/web/src/pages/Download.tsx`
+- The landing page, where scrolling carries one set of bars from section to section:
+  `apps/web/src/components/landing/flight.ts` moves them, `scenes.ts` says where each one goes and
+  `ways.ts` how it gets there
+- Marks pouring out of the words that earned them, and one mark budding off another:
+  `apps/web/src/components/question-sets/markMotion.ts`
 
 Update this file when the way Lacuna moves changes.

@@ -9,7 +9,6 @@ import {
 } from '../../scripts/electron-performance/packaged-app';
 import { waitForSeededDashboard } from '../../scripts/electron-performance/renderer-interactions';
 import type { RunningPackagedApp } from '../../scripts/electron-performance/types';
-import { landingFilms } from '../../apps/web/src/components/landing/films';
 import { chooseScheduledStudy, completeRevealedIntroduction } from '../e2e/fixtures/lacunaApp';
 
 async function courseStored(page: Page, courseName: string): Promise<boolean> {
@@ -121,14 +120,9 @@ test('macOS packaged Electron stores a course, completes study and loads local p
     await page.evaluate(() => {
       window.location.hash = '/landing';
     });
-    for (const film of Object.values(landingFilms)) {
-      const preview = page.getByRole('img', { name: film.description });
-      await preview.scrollIntoViewIfNeeded();
-      await expect(preview).toBeVisible();
-      await expect
-        .poll(() => preview.evaluate((node) => (node as HTMLImageElement).naturalWidth))
-        .toBeGreaterThan(0);
-    }
+    await expect(
+      page.getByRole('heading', { name: 'Your revision, built around your exam.' }),
+    ).toBeVisible();
     expect(running.browser.contexts()[0].pages()).toHaveLength(1);
 
     const closing = running;

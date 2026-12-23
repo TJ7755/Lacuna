@@ -8,8 +8,8 @@ import {
 } from '../../../scripts/app-shell-precache';
 
 describe('service-worker asset caching', () => {
-  it('excludes landing films and local posters from the offline application shell', () => {
-    expect(workbox.globIgnores).toEqual(expect.arrayContaining(['films/**', 'landing/films/**']));
+  it('excludes films from the offline application shell', () => {
+    expect(workbox.globIgnores).toEqual(expect.arrayContaining(['films/**']));
   });
   it('precaches the daily backup worker before first offline use', () => {
     expect(workbox.globPatterns).toContain('assets/dailyBackup.worker-*.js');
@@ -120,11 +120,13 @@ describe('service-worker asset caching', () => {
     ]);
   });
 
-  it('precaches the offline Import panel and its dependencies when another chunk shares its name', () => {
+  it('precaches the offline Import pages, panel and dependencies when another chunk shares its name', () => {
     const shared = 'assets/shared-SHARED01.js';
     const catalogue = 'assets/ImportPanel-CATALOG1.js';
     const panel = 'assets/ImportPanel-IMPORT01.js';
     const styles = 'assets/ImportPanel-IMPORT01.css';
+    const add = 'assets/AddCourse-ADDCOUR1.js';
+    const page = 'assets/ImportPage-IMPAGE01.js';
     const chunks = [
       { fileName: 'assets/app-ENTRY001.js', isEntry: true, imports: [shared], moduleIds: [] },
       { fileName: shared, isEntry: false, imports: [], moduleIds: [] },
@@ -141,9 +143,21 @@ describe('service-worker asset caching', () => {
         moduleIds: ['/src/components/import/ImportPanel.tsx'],
         viteMetadata: { importedCss: new Set([styles]) },
       },
+      {
+        fileName: add,
+        isEntry: false,
+        imports: [shared],
+        moduleIds: ['/src/pages/AddCourse.tsx'],
+      },
+      {
+        fileName: page,
+        isEntry: false,
+        imports: [shared],
+        moduleIds: ['/src/pages/ImportPage.tsx'],
+      },
     ];
 
-    expect(collectOfflineImportRoute(chunks)).toEqual([panel, catalogue, styles]);
+    expect(collectOfflineImportRoute(chunks)).toEqual([add, page, panel, catalogue, styles]);
   });
 
   it('caches visited content-hashed lazy styles without adding them to the install shell', () => {

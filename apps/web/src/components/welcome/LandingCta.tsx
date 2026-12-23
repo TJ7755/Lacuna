@@ -3,17 +3,10 @@ import { Link, useNavigate } from 'react-router-dom';
 import { getMotionMultiplier } from '../../state/motionSpeed';
 import { beginLandingTransition, COVERED_EVENT } from '../layout/LandingTransition';
 import { onboardingPending } from '../../onboarding/onboardingState';
-import './LandingCta.css';
 
-/** Keep the label visible on hover, then expand from the link's actual bounds.
+/** The start button. It expands from the link's actual bounds.
  * Navigation happens under the cover; reduced motion retains ordinary navigation. */
-export function LandingCta({
-  children,
-  className = '',
-}: {
-  children: ReactNode;
-  className?: string;
-}) {
+export function LandingCta({ children }: { children: ReactNode }) {
   const navigate = useNavigate();
   const ref = useRef<HTMLAnchorElement>(null);
   const started = useRef(false);
@@ -30,7 +23,7 @@ export function LandingCta({
     <Link
       to={onboardingPending() ? '/start' : '/'}
       ref={ref}
-      className={`landing-cta ${className}`}
+      className="public-start"
       onClick={(event) => {
         if (event.metaKey || event.ctrlKey || event.shiftKey || event.altKey || event.button !== 0)
           return;
@@ -48,18 +41,7 @@ export function LandingCta({
         });
       }}
     >
-      <span className="landing-cta-label">{children}</span>
-      <span className="landing-cta-arrow" aria-hidden="true">
-        <svg width="22" height="16" viewBox="0 0 22 16" fill="none">
-          <path
-            d="M1 8h19M14 2l6 6-6 6"
-            stroke="currentColor"
-            strokeWidth="1.5"
-            strokeLinecap="round"
-            strokeLinejoin="round"
-          />
-        </svg>
-      </span>
+      {children}
     </Link>
   );
 }

@@ -9,10 +9,12 @@ test('the landing page is styled before JavaScript loads', async ({ page }) => {
   await page.goto('/');
   const landing = page.locator('#root .landing-page');
   await expect(landing).toBeVisible();
-  await expect(landing).toHaveCSS('background-color', 'rgb(19, 25, 16)');
-  const hero = page.getByRole('region', { name: 'Revision around your exam' });
-  await expect(hero).toHaveCSS('display', 'flex');
-  await expect(hero.getByRole('heading', { level: 1 })).toHaveCSS('font-weight', '500');
+  await expect(landing).toHaveCSS('background-color', 'rgb(241, 244, 235)');
+  const heading = page.getByRole('heading', { level: 1 });
+  await expect(heading).toHaveCSS('font-weight', '600');
+  // Parts loaded on demand are written in place, so they need no script to appear.
+  await expect(page.getByRole('group', { name: 'Try some cards' })).toBeVisible();
+  await expect(page.getByRole('group', { name: 'Try an exam question' })).toBeVisible();
 });
 
 for (const scenario of [
