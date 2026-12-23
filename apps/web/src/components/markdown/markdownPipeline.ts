@@ -88,6 +88,15 @@ export const REHYPE_PLUGINS: MarkdownProps['rehypePlugins'] = [
   rehypeLinkedImages,
 ];
 
+/** Same restricted pipeline without rehypeRaw when the source contains no raw HTML tags. */
+export const REHYPE_PLUGINS_NO_RAW: MarkdownProps['rehypePlugins'] = [
+  rehypeAudioAssets,
+  rehypeMermaidPlaceholder,
+  rehypeWikilinks,
+  [rehypeSanitize, RESTRICTED_SCHEMA],
+  rehypeLinkedImages,
+];
+
 // ── Video embed plugin ────────────────────────────────────────────────────────
 
 /** Match a bare YouTube watch URL, capturing the video ID. */
@@ -282,6 +291,17 @@ const EMBED_SCHEMA = {
 /** Rehype plugin pipeline for embed-aware rendering (lesson notes). */
 export const EMBED_REHYPE_PLUGINS: MarkdownProps['rehypePlugins'] = [
   rehypeRaw,
+  rehypeEmbedVideos,
+  rehypeAudioAssets,
+  rehypeMermaidPlaceholder,
+  rehypeWikilinks,
+  [rehypeSanitize, EMBED_SCHEMA],
+  rehypeLinkedImages,
+  rehypeStripUnsourcedIframes,
+];
+
+/** Same embed-aware pipeline without rehypeRaw when the source contains no raw HTML tags. */
+export const EMBED_REHYPE_PLUGINS_NO_RAW: MarkdownProps['rehypePlugins'] = [
   rehypeEmbedVideos,
   rehypeAudioAssets,
   rehypeMermaidPlaceholder,
