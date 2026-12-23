@@ -324,10 +324,7 @@ for (const input of pathDragInputs) {
         'data-path-lesson',
         'C',
       );
-      await page
-        .locator('[data-path-card]')
-        .getByRole('button', { name: 'Add', exact: true })
-        .click();
+      await page.getByRole('button', { name: 'Add', exact: true }).click();
       await expect(page.getByRole('menuitem')).toHaveCount(1);
       await page.getByRole('menuitem', { name: 'Checkpoint', exact: true }).click();
       const add = page.getByRole('dialog', { name: 'Add checkpoint', exact: true });
@@ -499,7 +496,7 @@ test('keeps lessons and anchored practice rows apart during a checkpoint drag pr
   await page.emulateMedia({ reducedMotion: 'reduce' });
   await importSchoolScience(page, 'open', false, true);
   const path = page.getByRole('list', { name: 'Course path' });
-  await page.locator('[data-path-card]').getByRole('button', { name: 'Add', exact: true }).click();
+  await page.getByRole('button', { name: 'Add', exact: true }).click();
   await page.getByRole('menuitem', { name: 'Checkpoint', exact: true }).click();
   const add = page.getByRole('dialog', { name: 'Add checkpoint', exact: true });
   await add.getByRole('textbox', { name: 'Name', exact: true }).fill('My test');
@@ -617,10 +614,7 @@ for (const input of pathDragInputs.flatMap((input) => [
       const path = page.getByRole('list', { name: 'Course path' });
       let row = path.locator('[data-path-lesson="A"] [data-path-row]');
       if (input.checkpoint) {
-        await page
-          .locator('[data-path-card]')
-          .getByRole('button', { name: 'Add', exact: true })
-          .click();
+        await page.getByRole('button', { name: 'Add', exact: true }).click();
         await page.getByRole('menuitem', { name: 'Checkpoint', exact: true }).click();
         const add = page.getByRole('dialog', { name: 'Add checkpoint', exact: true });
         await add.getByRole('textbox', { name: 'Name', exact: true }).fill('Edge scrolling test');
@@ -668,7 +662,7 @@ for (const input of pathDragInputs.flatMap((input) => [
       const maximum = await scroller.evaluate(
         (element) => element.scrollHeight - element.clientHeight,
       );
-      const x = Math.round(start.x + (input.checkpoint ? start.width - 20 : start.width / 2));
+      const x = Math.round(start.x + start.width / 2);
       const y = Math.round(start.y + start.height / 2);
       const bottomEdge = Math.min(height, viewport.y + viewport.height);
       const distance = input.checkpoint ? 80 : 96;

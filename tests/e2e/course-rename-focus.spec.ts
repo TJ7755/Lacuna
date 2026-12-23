@@ -4,8 +4,7 @@ import { enterWithWelcomeCourse, openCoursePage } from './fixtures/lacunaApp';
 test('opening the course rename field focuses and selects its title', async ({ page }) => {
   await enterWithWelcomeCourse(page);
   await openCoursePage(page, 'Welcome to Lacuna');
-  await expect(page.getByRole('heading', { name: 'Today', exact: true })).toHaveCount(0);
-  await page.getByRole('button', { name: 'Rename course', exact: true }).click();
+  await page.getByRole('heading', { level: 1 }).getByRole('button').click();
   const input = page.getByRole('textbox', { name: 'Course name', exact: true });
   await expect(input).toBeFocused();
   expect(

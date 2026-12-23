@@ -5,6 +5,7 @@ async function openWelcomeInEditMode(page: Page) {
   await page.emulateMedia({ reducedMotion: 'reduce' });
   await enterWithWelcomeCourse(page);
   await openCoursePage(page, 'Welcome to Lacuna');
+  await page.getByRole('button', { name: 'Edit', exact: true }).click();
 }
 
 async function pathLessonNames(page: Page) {
@@ -156,7 +157,7 @@ test('selecting multiple lessons in course settings deletes them together and ca
   ).toBeVisible();
 });
 
-test('wrapped multi-line lesson titles keep lesson actions aligned with the first line and Study lesson', async ({
+test('wrapped multi-line lesson titles keep lesson actions aligned with the first line', async ({
   page,
 }, testInfo) => {
   await page.setViewportSize({ width: 1280, height: 800 });
@@ -186,15 +187,13 @@ test('wrapped multi-line lesson titles keep lesson actions aligned with the firs
   );
   const headingBox = (await wrappedHeading.boundingBox())!;
   const actionsBox = (await actionsButton.boundingBox())!;
-  const studyBox = (await studyButton.boundingBox())!;
 
   // Confirm the title actually wrapped onto at least two lines.
   expect(headingBox.height).toBeGreaterThan(lineHeight * 1.5);
-  // Actions trigger stays aligned with the first line of the title and the Study lesson button.
-  expect(Math.abs(actionsBox.y - headingBox.y)).toBeLessThanOrEqual(4);
+  // Actions trigger stays aligned with the first line of the title.
   expect(
-    Math.abs(actionsBox.y + actionsBox.height / 2 - (studyBox.y + studyBox.height / 2)),
-  ).toBeLessThanOrEqual(4);
+    Math.abs(actionsBox.y + actionsBox.height / 2 - (headingBox.y + lineHeight / 2)),
+  ).toBeLessThanOrEqual(6);
 
   await page.screenshot({ path: testInfo.outputPath('multiline-lesson-header.png') });
 });

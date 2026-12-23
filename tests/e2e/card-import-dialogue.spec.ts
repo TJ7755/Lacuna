@@ -30,37 +30,20 @@ async function importedCards(page: Page) {
   });
 }
 
-test('imports reversed cards with non-destructive backtracking and stable bounds', async ({
-  page,
-}) => {
+test('imports reversed cards, then more into the same lesson', async ({ page }) => {
   await page.setViewportSize({ width: 1280, height: 800 });
   await openEmptyDashboard(page);
   const before = (await importedCards(page)).length;
   await openImport(page);
   await page.getByRole('button', { name: /Text or spreadsheet/ }).click();
-  const importer = page.locator('.card-import-panel');
+  const importer = page.getByRole('region', { name: 'Import cards' });
   await importer
     .getByLabel('Paste your cards')
     .fill('Import greeting\thello\n{{c1::Paris}} is in France');
-  await importer.getByRole('button', { name: 'Review cards', exact: true }).click();
-  await importer.getByRole('switch', { name: 'Also create reverse' }).click();
-  await importer.getByRole('button', { name: 'Choose destination', exact: true }).click();
+  await expect(importer.getByRole('button', { name: 'Import 2 cards' })).toBeDisabled();
+  await importer.getByRole('switch', { name: 'Ask both ways' }).click();
   await importer.getByLabel('Course title').fill('Import regression');
-  const steady = importer.getByRole('radio', { name: /Steady retention/ });
-  await steady.focus();
-  await steady.press('Space');
-  await expect(steady).toBeChecked();
-  await expect(importer.getByRole('button', { name: 'Import 3 cards' })).toBeEnabled();
-  await importer.getByRole('button', { name: 'Back', exact: true }).click();
-  await importer.getByRole('button', { name: 'Back', exact: true }).click();
-  await expect(importer.getByLabel('Paste your cards')).toHaveValue(
-    'Import greeting\thello\n{{c1::Paris}} is in France',
-  );
   expect((await importedCards(page)).length).toBe(before);
-  await importer.getByRole('button', { name: 'Review cards', exact: true }).click();
-  await expect(importer.getByRole('switch', { name: 'Also create reverse' })).toBeChecked();
-  await importer.getByRole('button', { name: 'Choose destination', exact: true }).click();
-  await expect(importer.getByLabel('Course title')).toHaveValue('Import regression');
   await importer.getByRole('button', { name: 'Import 3 cards' }).click();
   await expect(importer).toBeHidden();
   await expect(page).toHaveURL(/\/lesson\//);
@@ -73,75 +56,45 @@ test('imports reversed cards with non-destructive backtracking and stable bounds
 
   const dialog = page.getByRole('dialog', { name: 'Import cards', exact: true });
 
-  // Import into this lesson as well: backtracking must not remove the existing cards. Every way
-  // to add cards starts from New card, with importing behind its further types.
+  // Import into this lesson as well, starting from New card.
   await page.getByRole('button', { name: 'New card', exact: true }).first().click();
-  await page.getByRole('button', { name: 'More card types', exact: true }).click();
   await page.getByRole('button', { name: 'Import cards', exact: true }).click();
   await dialog.getByLabel('Paste your cards').fill('Second import\tretained');
   await expect(dialog).toHaveCSS('transform', 'none');
   const close = dialog.getByRole('button', { name: 'Close import' });
-  const review = dialog.getByRole('button', { name: 'Review cards', exact: true });
-  await review.focus();
+  const add = dialog.getByRole('button', { name: 'Import 1 card' });
+  // Tab goes straight from the cards to the button, and round again within the dialogue.
+  await dialog.getByLabel('Paste your cards').press('Tab');
+  await expect(add).toBeFocused();
   await page.keyboard.press('Tab');
   await expect(close).toBeFocused();
   await page.keyboard.press('Shift+Tab');
-  await expect(review).toBeFocused();
-  const first = await dialog.boundingBox();
-  await dialog.getByRole('button', { name: 'Review cards', exact: true }).click();
-  expect(await dialog.boundingBox()).toEqual(first);
-  await dialog.getByRole('button', { name: 'Back', exact: true }).click();
-  expect((await importedCards(page)).length).toBe(before + 3);
-  await dialog.getByRole('button', { name: 'Review cards', exact: true }).click();
-  await dialog.getByRole('button', { name: 'Import 1 card' }).click();
+  await expect(add).toBeFocused();
+  await add.click();
   await expect(dialog).toBeHidden();
   await expect.poll(async () => (await importedCards(page)).length).toBe(before + 4);
 });
 
 for (const submitFrom of ['title', 'button']) {
-  test(`completes the final import step with Enter from the ${submitFrom}`, async ({ page }) => {
+  test(`imports with Enter from the ${submitFrom}`, async ({ page }) => {
     await openEmptyDashboard(page);
     const before = (await importedCards(page)).length;
     await openImport(page);
     await page.getByRole('button', { name: /Text or spreadsheet/ }).click();
-    const importer = page.locator('.card-import-panel');
+    const importer = page.getByRole('region', { name: 'Import cards' });
     const text = importer.getByLabel('Paste your cards');
     await text.fill('bonjour\thello');
     await text.press('End');
     await text.press('Enter');
     await expect(text).toHaveValue('bonjour\thello\n');
-    await importer.getByRole('button', { name: 'Review cards', exact: true }).press('Enter');
-    await importer.getByRole('button', { name: 'Choose destination', exact: true }).press('Enter');
     const title = importer.getByLabel('Course title');
     const action = importer.getByRole('button', { name: 'Import 1 card' });
+    await text.press('Tab');
+    await expect(title).toBeFocused();
     await title.press('Enter');
     await expect(action).toBeDisabled();
     expect((await importedCards(page)).length).toBe(before);
     await title.fill('French vocabulary');
-    await title.press('Tab');
-    await expect(action).toBeFocused();
-    await action.press('Shift+Tab');
-    const back = importer.getByRole('button', { name: 'Back', exact: true });
-    await expect(back).toBeFocused();
-    await back.press('Shift+Tab');
-    const steady = importer.getByRole('radio', { name: /Steady retention/ });
-    await expect(steady).toBeFocused();
-    await steady.press('ArrowLeft');
-    const exam = importer.getByRole('radio', { name: /Exam date/ });
-    await expect(exam).toBeChecked();
-    await exam.press('Tab');
-    await expect(importer.getByRole('button', { name: 'Exam date and time' })).toBeFocused();
-    await page.keyboard.press('Shift+Tab');
-    await expect(exam).toBeFocused();
-    await exam.press('ArrowRight');
-    await expect(steady).toBeChecked();
-    await steady.press('Shift+Tab');
-    await expect(title).toBeFocused();
-    await title.press('Shift+Tab');
-    await expect(
-      importer.getByRole('combobox', { name: 'Destination', exact: true }),
-    ).toBeFocused();
-    await title.focus();
     if (submitFrom === 'button') {
       await title.press('Tab');
       await expect(action).toBeFocused();

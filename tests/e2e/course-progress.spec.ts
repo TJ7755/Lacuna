@@ -71,10 +71,6 @@ for (const viewport of [
 
     const whole = page.getByRole('region', { name: 'Whole course' });
     await expect(whole).toBeVisible();
-    await expect(whole.getByRole('img', { name: /^Cards: \d+$/ })).toBeVisible();
-    await expect(
-      page.getByRole('region', { name: 'Lessons' }).getByRole('listitem').first(),
-    ).toBeVisible();
     // The topic test and the rest of the course fall on different dates: one row per paper.
     const papers = page.getByRole('region', { name: 'Forecast by paper' });
     await expect(papers.getByRole('button', { name: 'Show Topic test' })).toBeVisible();
@@ -99,10 +95,7 @@ for (const viewport of [
     await page.reload();
     await expect(page.getByRole('region', { name: 'Topic test' })).toBeVisible();
 
-    await page
-      .getByRole('region', { name: 'Topic test' })
-      .getByRole('button', { name: 'Revise for Topic test' })
-      .click();
+    await page.getByRole('button', { name: 'Study for this exam', exact: true }).click();
     await expect(page).toHaveURL(
       new RegExp(`#/course/${courseId}/study\\?assessmentId=topic-test`),
     );

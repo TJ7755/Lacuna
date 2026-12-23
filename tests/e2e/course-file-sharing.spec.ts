@@ -6,14 +6,12 @@ test('saves and imports course media on first use while offline', async ({ page,
   await enterWithWelcomeCourse(page);
   await page.evaluate(() => navigator.serviceWorker.ready.then(() => undefined));
   await expect.poll(() => page.evaluate(() => !!navigator.serviceWorker.controller)).toBe(true);
-  await page
-    .getByRole('navigation', { name: 'More' })
-    .getByRole('link', { name: 'Share', exact: true })
-    .click();
+  await page.evaluate(() => (location.hash = '#/share'));
   const share = page.locator('main:has([data-route-content="/share"])');
   await expect(share.getByRole('heading', { name: 'Share', exact: true })).toBeVisible();
   await expect(share.getByText('Welcome to Lacuna', { exact: true })).toBeVisible();
-  await share.getByRole('button', { name: 'Course file', exact: true }).click();
+  await share.getByRole('button', { name: 'Other ways', exact: true }).click();
+  await expect(share.getByRole('radio', { name: 'Course file', exact: true })).toBeChecked();
   await expect(page.getByRole('button', { name: 'Save course file' })).toBeEnabled();
 
   await context.setOffline(true);
@@ -51,13 +49,13 @@ test('saves and imports course media on first use while offline', async ({ page,
     );
     // Receiving a course happens on Import, which hands a .lacuna file to the course importer.
     await page.evaluate(() => (location.hash = '#/import'));
-    await expect(page.getByRole('heading', { name: 'Import', level: 2 })).toBeVisible();
+    await expect(page.getByRole('heading', { name: 'Import', level: 1 })).toBeVisible();
     await page.getByLabel('Import file').setInputFiles({
       name: 'Offline course.lacuna',
       mimeType: 'application/json',
       buffer: Buffer.from(JSON.stringify(file)),
     });
-    await expect(page.getByRole('heading', { name: 'Ready to import' })).toBeVisible();
+    await expect(page.getByRole('heading', { name: 'Import a shared course' })).toBeVisible();
     await expect(page.getByText('Offline imported course', { exact: true })).toBeVisible();
     await acceptSharedCourse(page);
     await expect(

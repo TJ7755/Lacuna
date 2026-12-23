@@ -87,9 +87,9 @@ test('reconnects the original publication and keeps the settings cards still dur
 
   await page.getByRole('button', { name: 'Course library' }).click();
   await page.getByRole('searchbox', { name: 'Search the course library' }).fill('4BI1');
-  const archiveHeading = page.getByRole('heading', { name: 'Archive course' });
+  const archive = page.getByRole('button', { name: 'Archive course' });
   const archivePosition = () =>
-    archiveHeading.evaluate((heading) => heading.getBoundingClientRect().top + window.scrollY);
+    archive.evaluate((button) => button.getBoundingClientRect().top + window.scrollY);
   const baseline = await archivePosition();
   await page.getByRole('button', { name: /Biology .*\(4BI1\)/ }).click();
   try {

@@ -91,7 +91,7 @@ export function SharePage() {
               <h2>Nothing to share yet</h2>
               <p>
                 <Link to="/" className={buttonClassName('primary')}>
-                  Create a course on Today
+                  Add a course
                 </Link>
               </p>
             </div>

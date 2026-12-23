@@ -342,6 +342,10 @@ function AppShellLayout() {
                     setMobileOpen(false);
                   }
                 }}
+                // The page already open is a place to go back to as well.
+                onClick={(event) => {
+                  if ((event.target as Element).closest('a')) setMobileOpen(false);
+                }}
               >
                 <button
                   type="button"

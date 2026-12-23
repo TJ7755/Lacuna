@@ -70,10 +70,7 @@ test('borrows course-wide distractors despite a copied prompt and reviews only t
   await expect(view.choices).toHaveCount(4);
   await expect(view.choices.first()).toBeFocused();
   await expect(view.main.getByRole('radio', { name: 'pêche', exact: true })).toHaveCount(0);
-  await expect(page.getByRole('progressbar', { name: 'Session progress' })).toHaveAttribute(
-    'aria-valuetext',
-    '0 of 1 card complete',
-  );
+  await expect(page.locator('.study-page [data-state="done"]')).toHaveCount(0);
   await testInfo.attach('course-wide-choices', {
     body: await page.screenshot(),
     contentType: 'image/png',
@@ -145,9 +142,7 @@ test('offers multiple choice for lesson definitions longer than eighty character
 });
 
 for (const verdict of ['No', 'Yes'] as const) {
-  test(`grades a no-distractor fallback normally and slides ${verdict === 'No' ? 'left' : 'right'}`, async ({
-    page,
-  }, testInfo) => {
+  test(`grades a no-distractor fallback normally after ${verdict}`, async ({ page }, testInfo) => {
     const answer = 'Breaking down into smaller problems.';
     const { lessonId } = await seedLesson(page, { cards: { 'Define decomposition': answer } });
     await page.emulateMedia({ reducedMotion: 'no-preference' });
@@ -168,24 +163,7 @@ for (const verdict of ['No', 'Yes'] as const) {
       body: await page.screenshot(),
       contentType: 'image/png',
     });
-    const positions = await view.main
-      .getByRole('button', { name: verdict, exact: true })
-      .evaluate((button) => {
-        const card = document.querySelector<HTMLElement>('[data-study-card-id]:not([inert])')!;
-        const origin = card.getBoundingClientRect().left;
-        const positions: number[] = [];
-        (button as HTMLButtonElement).click();
-        return new Promise<number[]>((resolve) => {
-          const started = performance.now();
-          const sample = () => {
-            if (card.isConnected) positions.push(card.getBoundingClientRect().left - origin);
-            if (performance.now() - started < 500) requestAnimationFrame(sample);
-            else resolve(positions);
-          };
-          requestAnimationFrame(sample);
-        });
-      });
-    expect(positions.some((x) => (verdict === 'No' ? x < -20 : x > 20))).toBe(true);
+    await view.main.getByRole('button', { name: verdict, exact: true }).click();
     await expect.poll(async () => (await readReviews(page)).length).toBe(1);
     expect((await readReviews(page))[0]).toMatchObject({
       input: 'reveal',
@@ -193,9 +171,7 @@ for (const verdict of ['No', 'Yes'] as const) {
     });
     if (verdict === 'No') {
       await expect(revealButton).toBeFocused();
-      await expect(
-        page.getByRole('button', { name: 'Undo last answer', exact: true }),
-      ).toBeEnabled();
+      await expect(page.getByRole('button', { name: 'Undo', exact: true })).toBeEnabled();
       await expect(view.typing).toHaveCount(0);
       await page.reload();
       await page.addScriptTag({ content: fixture });
@@ -334,7 +310,7 @@ test('lays out long choices in pairs or a single column without overflow', async
   await page.evaluate(() => document.fonts.ready.then(() => undefined));
   await expect.poll(rowSizes).toEqual([2, 2]);
   await page.screenshot({ path: testInfo.outputPath('learn-choices-pairs.png') });
-  await page.setViewportSize({ width: 768, height: 900 });
+  await page.setViewportSize({ width: 600, height: 900 });
   await expect.poll(rowSizes).toEqual([1, 1, 1, 1]);
   expect(await choiceControls.evaluate((area) => area.scrollWidth - area.clientWidth)).toBe(0);
   for (const label of await labels.all()) await expect(label).toBeInViewport({ ratio: 1 });
@@ -351,7 +327,7 @@ test('lays out long choices in pairs or a single column without overflow', async
   await expect.poll(rowSizes).toEqual([2, 2]);
   await expect(choices.first()).toBeFocused();
 
-  await page.setViewportSize({ width: 768, height: 320 });
+  await page.setViewportSize({ width: 600, height: 320 });
   await expect.poll(rowSizes).toEqual([1, 1, 1, 1]);
   await main.evaluate((area) => {
     area.scrollTop = 0;
@@ -376,7 +352,7 @@ test('introduces choices before timed typing and keeps the old practice entry', 
   await page.addScriptTag({ content: fixture });
   const view = study(page);
   await expect(view.choices).toHaveCount(4);
-  const exitButton = page.getByRole('banner').getByRole('button', { name: 'Exit', exact: true });
+  const exitButton = page.locator('.study-acts button').last();
   await exitButton.evaluate((exit) => {
     let interrupted = false;
     const observer = new MutationObserver((records) => {
@@ -404,13 +380,11 @@ test('introduces choices before timed typing and keeps the old practice entry', 
   const tops = await view.choices
     .locator('..')
     .evaluateAll((labels) => labels.map((label) => label.getBoundingClientRect().top));
-  expect(new Set(tops).size).toBe(1);
-  const progress = page.getByRole('progressbar', { name: 'Session progress' });
-  await expect(progress).toHaveAttribute('aria-valuetext', '0 of 12 cards complete');
+  expect(new Set(tops).size, 'Two rows of two').toBe(2);
   await page.screenshot({ path: testInfo.outputPath('learn-new-cards-choice.png') });
   const hoverLabel = view.choices.nth(1).locator('..');
   await hoverLabel.hover();
-  await expect(hoverLabel.locator('.flow-feedback-layer')).toHaveCSS('border-radius', '9999px');
+  await expect(hoverLabel.locator('.flow-feedback-layer')).toHaveCSS('border-radius', '28px');
   await page.screenshot({ path: testInfo.outputPath('learn-new-cards-pill-hover.png') });
   const first = await view.prompt.innerText();
   await expect(view.choices.first()).toBeFocused();
@@ -437,9 +411,6 @@ test('introduces choices before timed typing and keeps the old practice entry', 
     path: testInfo.outputPath('study-exit-confirmation.png'),
     animations: 'disabled',
   });
-  await expect(
-    page.getByRole('banner').getByRole('dialog', { name: 'Leave this session?' }),
-  ).toBeVisible();
   await expect(leave).not.toHaveAttribute('aria-modal', 'true');
   // Assert the verdict while the prompt pauses it; dismissal resumes its timer.
   await expect(view.revealed).toHaveText(cards[first]);
@@ -533,14 +504,9 @@ test('counts completed cards across choices and typing and restores the count on
   const { lessonId, cards } = await seedLesson(page);
   await page.goto(`/#/lesson/${lessonId}/learn`);
   const view = study(page);
-  const progress = page.getByRole('progressbar', { name: 'Session progress' });
-  const banner = page.getByRole('banner');
-  const expectCompletion = async (count: number) => {
-    const label = `${count} of 12 cards complete`;
-    await expect(banner.getByText(label, { exact: true })).toBeVisible();
-    await expect(progress).toHaveAttribute('aria-valuetext', label);
-    await expect(progress).toHaveAttribute('aria-valuenow', String(Math.round((count / 12) * 100)));
-  };
+  // The strip above the card fills one bar for each finished card.
+  const expectCompletion = (count: number) =>
+    expect(page.locator('.study-page [data-state="done"]')).toHaveCount(count);
 
   for (let index = 0; index < 5; index += 1) {
     const prompt = await view.prompt.innerText();
@@ -565,7 +531,7 @@ test('counts completed cards across choices and typing and restores the count on
   await checkTyped();
   await page.screenshot({ path: testInfo.outputPath('simple-learn-typed-feedback.png') });
   await continueTyped();
-  await banner.getByRole('button', { name: 'Undo last answer' }).click();
+  await page.getByRole('button', { name: 'Undo', exact: true }).click();
   await expect(view.typing).toBeFocused();
   await expectCompletion(0);
   await checkTyped();

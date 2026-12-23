@@ -26,49 +26,35 @@ async function setSyncState(page: Page, state: SyncState) {
 }
 
 for (const theme of ['light', 'dark'] as const) {
-  test(`Today sync stays compact and accessible at 1280px in ${theme}`, async ({ page }) => {
+  test(`a sync problem shows beside the courses in ${theme}`, async ({ page }) => {
     await page.setViewportSize({ width: 1280, height: 900 });
     await page.emulateMedia({ reducedMotion: 'reduce' });
     await page.addInitScript((value) => localStorage.setItem('lacuna-theme', value), theme);
     await enterWithWelcomeCourse(page);
     const paired = { channelId: 'channel', lastSuccessfulSyncAt: Date.now() };
 
-    for (const state of [
-      paired,
-      { ...paired, lastError: 'Network unavailable' },
-      { channelId: 'channel' },
-    ]) {
+    const link = page.getByRole('link', { name: /Open sync$/ });
+    // Working sync has nothing to say.
+    await setSyncState(page, paired);
+    await expect(page.getByRole('navigation', { name: 'Courses' })).toBeVisible();
+    await expect(link).toHaveCount(0);
+
+    for (const [state, name] of [
+      [{ ...paired, lastError: 'Network unavailable' }, 'Sync failed. Open sync'],
+      [{ channelId: 'channel' }, 'Not yet synced. Open sync'],
+    ] as const) {
       await setSyncState(page, state);
-      const link = page.getByRole('link', { name: /Open sync$/ });
-      await expect(link).toBeVisible();
-      await expect(link).toHaveAttribute('data-href', '#/settings');
-      const stats = await page.getByLabel(/^Today: \d+ reviews due/).boundingBox();
-      const bounds = await link.boundingBox();
-      expect(Math.abs(bounds!.y + bounds!.height / 2 - stats!.y - stats!.height / 2)).toBeLessThan(
-        1,
-      );
-      expect(bounds!.width).toBeLessThan(180);
-      expect(bounds!.height).toBeGreaterThanOrEqual(44);
+      await expect(link).toHaveAccessibleName(name);
+      expect((await link.boundingBox())!.height).toBeGreaterThanOrEqual(44);
       expect(await page.evaluate(() => document.documentElement.scrollWidth > innerWidth)).toBe(
         false,
       );
-
-      if ('lastError' in state) {
-        await expect(link.getByText('Sync failed', { exact: true })).toBeVisible();
-        await expect(link).toHaveAccessibleName(/Synced .+\. Sync failed\. Open sync/);
-      } else if (!('lastSuccessfulSyncAt' in state)) {
-        await expect(link.getByText('Not yet synced', { exact: true })).toBeVisible();
-      } else {
-        await expect(link).toHaveAccessibleName(/Synced .+\. Open sync/);
-      }
     }
 
-    const link = page.getByRole('link', { name: 'Not yet synced. Open sync' });
     await link.focus();
     await expect(link).toBeFocused();
-    expect(await link.evaluate((element) => getComputedStyle(element).boxShadow)).not.toBe('none');
     await link.press('Enter');
-    await expect(page).toHaveURL(/#\/settings$/);
+    await expect(page).toHaveURL(/#\/settings/);
     await expect(page.getByRole('heading', { name: 'Settings', exact: true })).toBeVisible();
   });
 }

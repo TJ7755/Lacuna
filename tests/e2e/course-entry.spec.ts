@@ -6,6 +6,7 @@ import {
   enterFreshLacuna,
   openCoursePage,
   openImport,
+  openOtherWays,
 } from './fixtures/lacunaApp';
 import { readAll } from './fixtures/syncConvergence';
 
@@ -124,11 +125,9 @@ for (const width of [1440]) {
     await expect(page.getByRole('button', { name: 'Year one', exact: true })).toBeEnabled();
     await expect(page.getByRole('button', { name: 'Year two', exact: true })).toBeEnabled();
     await page.getByRole('link', { name: 'Study', exact: true }).click();
-    const preview = page.getByRole('region', { name: 'Other ways to study' });
-    const recommendation = preview.getByRole('list', { name: "Today's session" });
-    await expect(recommendation.getByRole('listitem')).toHaveCount(1);
-    await expect(recommendation).toHaveText('Year twoLearn 1 new card');
-    await preview.getByRole('button', { name: 'Other ways', exact: true }).click();
+    const recommendation = page.getByRole('region', { name: 'Study', exact: true });
+    await expect(recommendation.getByRole('heading', { name: 'Year two' })).toBeVisible();
+    const preview = await openOtherWays(page);
     await expect(
       preview.getByRole('button', { name: 'Review earlier material', exact: true }),
     ).toBeVisible();
@@ -145,8 +144,8 @@ for (const width of [1440]) {
     await page.getByRole('button', { name: 'Yes', exact: true }).click();
     await page.goto(courseUrl);
     await page.getByRole('link', { name: 'Study', exact: true }).click();
-    await expect(recommendation).toHaveText('Year twoLearn 1 new card');
-    await preview.getByRole('button', { name: 'Start session', exact: true }).click();
+    await expect(recommendation.getByRole('heading', { name: 'Year two' })).toBeVisible();
+    await recommendation.getByRole('button', { name: /^Start/ }).click();
     await expect(
       page.locator('[data-study-face="front"]').getByText('Year two recall', { exact: true }),
     ).toBeVisible();
@@ -159,11 +158,7 @@ for (const width of [1440]) {
     await nextCard.click();
     await page
       .getByRole('region', { name: 'Study', exact: true })
-      .getByRole('button', { name: 'Continue', exact: true })
-      .click();
-    await page
-      .getByRole('region', { name: 'Study', exact: true })
-      .getByRole('button', { name: 'Continue', exact: true })
+      .getByRole('button', { name: 'Next lesson: Year three', exact: true })
       .click();
     // Equal exam deadlines keep forward lessons ahead of automatic catch-up.
     await expect(

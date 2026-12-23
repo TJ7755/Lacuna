@@ -35,13 +35,3 @@ export async function settle(element: Locator) {
       }),
   );
 }
-
-export async function contentRect(element: Locator) {
-  return element.evaluate((node) => {
-    const text = [...node.childNodes].find((child) => child.textContent?.trim());
-    const range = document.createRange();
-    range.selectNodeContents(text ?? node);
-    const rect = range.getBoundingClientRect();
-    return { x: rect.x, y: rect.y, width: rect.width, height: rect.height };
-  });
-}

@@ -26,7 +26,7 @@ for (const width of [1280, 390]) {
         }),
       ),
     });
-    const preview = page.getByRole('heading', { name: 'Ready to import' });
+    const preview = page.getByRole('heading', { name: 'Biology scheduling' });
     await expect(preview).toBeVisible();
     const add = page.getByRole('button', { name: 'Add to my courses' });
     await add.scrollIntoViewIfNeeded();
@@ -35,17 +35,17 @@ for (const width of [1280, 390]) {
       path: testInfo.outputPath(`scheduling-preview-${width}.png`),
     });
     await expect(add).toBeEnabled();
+    await page.getByRole('button', { name: 'Set exam date', exact: true }).click();
     await expect(page.getByText(/Teacher suggests/)).toBeVisible();
-    await page.getByRole('radio', { name: /Exam date/ }).press('Space');
-    await expect(page.getByText('Exam date and time', { exact: true })).toBeVisible();
+    await expect(page.getByRole('button', { name: 'Exam date and time' })).toBeVisible();
     await expect(add).toBeEnabled();
     if (width === 1280) {
       await page.getByRole('button', { name: 'Exam date and time' }).click();
       await page.getByRole('button', { name: '19 March 2030', exact: true }).click();
       await page.keyboard.press('Escape');
     } else {
-      await page.getByRole('radio', { name: /Steady retention/ }).press('Space');
-      await expect(page.getByText('Exam date and time', { exact: true })).toBeHidden();
+      await page.getByRole('button', { name: 'No exam date', exact: true }).click();
+      await expect(page.getByRole('button', { name: 'Exam date and time' })).toBeHidden();
     }
     await add.scrollIntoViewIfNeeded();
     await page.screenshot({
@@ -56,7 +56,7 @@ for (const width of [1280, 390]) {
       true,
     );
     await add.click();
-    await expect(preview).toBeHidden();
+    await expect(add).toBeHidden();
     const final = await page.evaluate(
       () =>
         new Promise<{ schedulingMode?: string; examDate?: number }>((resolve, reject) => {

@@ -1,29 +1,6 @@
 import { expect, test } from '@playwright/test';
 import { createCourse, enterWithWelcomeCourse } from './fixtures/lacunaApp';
 
-for (const width of [320, 390]) {
-  test(`keeps course names usable with nothing due at ${width}px and Larger text`, async ({
-    page,
-  }, testInfo) => {
-    await page.setViewportSize({ width, height: 844 });
-    await page.emulateMedia({ reducedMotion: 'reduce' });
-    await page.addInitScript(() => {
-      localStorage.setItem('lacuna-font-scale', '1.3');
-      localStorage.setItem('lacuna-font-scale-user-set', '1');
-    });
-    await enterWithWelcomeCourse(page);
-    const title = page
-      .getByRole('region', { name: 'Today, most urgent first' })
-      .getByRole('button', { name: 'Welcome to Lacuna', exact: true });
-    await expect(title).toBeVisible();
-    expect((await title.boundingBox())!.width).toBeGreaterThan(100);
-    await title.scrollIntoViewIfNeeded();
-    await page.screenshot({ path: testInfo.outputPath('nothing-due-narrow.png') });
-    await title.click();
-    await expect(page).toHaveURL(/#\/course\//);
-  });
-}
-
 for (const exam of [false, true]) {
   test(`keeps scheduled reviews and assessment practice in one card activity (exam: ${exam})`, async ({
     page,
@@ -132,36 +109,17 @@ for (const exam of [false, true]) {
       { courseId, exam },
     );
 
-    await page.goto('/#/');
+    // The course opens on its reviews: the one that is due, then the exam's weakest card.
+    await page.goto(`/#/course/${courseId}/study`);
     await page.reload();
-    await expect(page.getByLabel('Today: 1 review due, about 1 minute')).toBeVisible();
-    await page.getByRole('button', { name: 'Study Biology' }).click();
-    const preview = page.getByRole('region', { name: 'Other ways to study' });
-    await expect(preview.getByRole('list', { name: "Today's session" })).toHaveText(
-      'Card practice',
-    );
-    await preview.getByRole('button', { name: 'Start session' }).click();
     await expect(page.locator('[data-study-card-id="review-due"]:not([inert])')).toBeVisible();
-    const title = page.getByRole('heading', { name: 'Card practice', exact: true });
-    await expect(title).toBeVisible();
-    const progress = page.getByRole('progressbar', { name: 'Session progress' });
-    const segments = progress.locator('[data-session-card-status]');
-    await expect(progress).toHaveAttribute('aria-valuetext', '0 of 1 review complete');
-    await expect(segments).toHaveCount(1);
     if (exam) {
       await page.getByRole('textbox', { name: 'Your answer' }).fill('Answer');
       await page.getByRole('button', { name: 'Check answer' }).click();
-      await expect(progress).toHaveAttribute('aria-valuetext', '1 of 1 review complete');
-      await expect(page.getByRole('button', { name: 'Undo last answer' })).toBeEnabled();
-      await expect(page.getByRole('button', { name: 'Continue', exact: true })).toHaveCount(0);
-      await expect(page.getByRole('region', { name: 'Study', exact: true })).toHaveCount(0);
-
+      await expect(page.getByRole('button', { name: 'Undo' })).toBeEnabled();
       await expect(page.locator('[data-study-card-id="review-future"]:not([inert])')).toBeVisible({
         timeout: 15_000,
       });
-      await expect(page.getByRole('button', { name: 'Continue', exact: true })).toHaveCount(0);
-      await expect(title).toBeVisible();
-      await expect(progress).toHaveAttribute('aria-valuetext', '1 of 2 reviews complete');
       // Make two more cards due while the assessment block is open.
       await page.evaluate(
         () =>
@@ -217,30 +175,15 @@ for (const exam of [false, true]) {
         )
         .toEqual(['assessment-revision']);
       await expect(page.locator('[data-study-card-id^="review-later"]:not([inert])')).toBeVisible();
-      await expect(
-        page.getByRole('heading', { name: 'Other due reviews', exact: true }),
-      ).toBeVisible();
-      await expect(progress).toHaveAttribute('aria-valuetext', '2 of 4 reviews complete');
-      await expect(segments).toHaveCount(4);
       await page.getByRole('button', { name: 'Show answer', exact: true }).last().click();
       await page.getByRole('button', { name: 'Yes', exact: true }).click();
-      await expect(progress).toHaveAttribute('aria-valuetext', '3 of 4 reviews complete');
-      await expect(segments.first()).toHaveAttribute('data-session-card-status', 'correct');
-      await expect(segments.last()).toHaveAttribute('data-session-card-status', 'current');
       await page.screenshot({ path: testInfo.outputPath('quiet-card-practice.png') });
-      await expect(page.getByRole('button', { name: 'Continue', exact: true })).toHaveCount(0);
     }
     await page.getByRole('button', { name: 'Show answer', exact: true }).last().click();
     await page.getByRole('button', { name: 'Yes', exact: true }).click();
 
-    await expect(page.getByRole('button', { name: 'Finish for now' })).toBeVisible();
-    await page.getByRole('button', { name: 'Finish for now' }).click();
-    await expect(page.getByLabel('Today: 0 reviews due')).toBeVisible();
-    await page.screenshot({ path: testInfo.outputPath('dashboard-nothing-due.png') });
-    if (!exam) {
-      await expect(page.getByRole('button', { name: 'Study Biology' })).toHaveCount(0);
-      await expect(page.getByText('Done for today')).toBeVisible();
-    }
+    await expect(page.getByRole('heading', { name: 'Done for today' })).toBeVisible();
+    await page.screenshot({ path: testInfo.outputPath('nothing-due.png') });
     expect(errors).toEqual([]);
   });
 }

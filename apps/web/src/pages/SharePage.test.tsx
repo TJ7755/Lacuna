@@ -143,7 +143,7 @@ describe('SharePage', () => {
     given();
     render(<SharePage />);
     expect(screen.getByRole('heading', { name: 'Nothing to share yet' })).toBeInTheDocument();
-    expectAppDestination(screen.getByRole('link', { name: 'Create a course on Today' }), '/');
+    expectAppDestination(screen.getByRole('link', { name: 'Add a course' }), '/');
   });
 
   it('lists each course with its size in the picker', () => {

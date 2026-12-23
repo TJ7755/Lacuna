@@ -12,12 +12,9 @@ import { currentSharePayload } from './fixtures/currentSharePayload';
 
 const RELAY_URL = 'https://relay.getlacuna.app';
 
-test('opens the confirmed shared course with heading focus and Study', async ({
-  page,
-}, testInfo) => {
+test('opens the added shared course ready to study', async ({ page }, testInfo) => {
   await page.setViewportSize({ width: 1280, height: 900 });
   await page.emulateMedia({ colorScheme: 'dark', reducedMotion: 'reduce' });
-  await page.addInitScript(() => localStorage.setItem('lacuna-theme', 'light'));
   const store = new MemoryStore();
   const handle = createHandler(store);
   const minted = await handle(new Request(`${RELAY_URL}/shares`, { method: 'POST' }));
@@ -80,17 +77,10 @@ test('opens the confirmed shared course with heading focus and Study', async ({
   await expect(page.getByRole('heading', { level: 1, name: 'Shared biology' })).toBeVisible();
   await expect(page.getByRole('textbox', { name: 'Share link or code to import' })).toHaveCount(0);
   await expect(page.getByRole('button', { name: 'Read code', exact: true })).toHaveCount(0);
-  const preview = page.getByRole('region', { name: 'Course preview' });
   await expect(
-    preview.getByRole('list', { name: 'Lessons', exact: true }).locator(':scope > li'),
+    page.getByRole('list', { name: 'Lessons', exact: true }).locator(':scope > li'),
   ).toHaveCount(5);
-  await expect(
-    preview.getByText('Explore the processes that keep living organisms working.'),
-  ).toHaveCount(0);
-  await expect(
-    preview.getByText('Cell structure and the roles of specialised cells.'),
-  ).toBeVisible();
-  await expect(preview.getByRole('button')).toHaveCount(0);
+  await expect(page.getByText('Shared with you. 5 lessons, 5 cards')).toBeVisible();
   const add = page.getByRole('button', { name: 'Add to my courses' });
   await expect(add).toBeEnabled();
   for (const width of [1920, 1280]) {
@@ -100,26 +90,11 @@ test('opens the confirmed shared course with heading focus and Study', async ({
       path: testInfo.outputPath(`share-steady-${width}.png`),
     });
   }
-  await page.getByRole('button', { name: /theme/i }).click();
-  await expect(page.locator('html')).toHaveClass(/dark/);
-  await page.screenshot({
-    animations: 'disabled',
-    path: testInfo.outputPath('share-dark-1280.png'),
-  });
-  await page.getByRole('button', { name: /theme/i }).click();
-  await page.getByRole('button', { name: /theme/i }).click();
-  await page.getByRole('radio', { name: /Exam date/ }).press('Space');
-  await expect(page.getByRole('button', { name: 'Exam date and time' })).toBeVisible();
-  await page.screenshot({
-    animations: 'disabled',
-    path: testInfo.outputPath('share-exam-1280.png'),
-  });
-  await page.getByRole('radio', { name: /Steady retention/ }).press('Space');
-  await expect(page.getByRole('button', { name: 'Exam date and time' })).toHaveCount(0);
-  await page.screenshot({
-    animations: 'disabled',
-    path: testInfo.outputPath('share-preview-1280.png'),
-  });
+  const examDate = page.getByRole('button', { name: 'Exam date and time' });
+  await page.getByRole('button', { name: 'Set exam date', exact: true }).press('Space');
+  await expect(examDate).toBeVisible();
+  await page.getByRole('button', { name: 'No exam date', exact: true }).press('Space');
+  await expect(examDate).toHaveCount(0);
   await add.press('Enter');
   await expect
     .poll(() =>
@@ -137,14 +112,11 @@ test('opens the confirmed shared course with heading focus and Study', async ({
   const heading = page.getByRole('heading', { name: 'Shared biology', exact: true });
   await expect(heading).toBeFocused();
   await expect(heading).toBeInViewport();
-  const study = page.getByRole('link', { name: 'Study', exact: true });
-  await expect(study).toBeEnabled();
-  await page.screenshot({
-    animations: 'disabled',
-    path: testInfo.outputPath('share-imported-1280.png'),
-  });
-  await study.click();
-  await expect(page.getByRole('region', { name: 'Other ways to study' })).toBeVisible();
+  await page
+    .getByRole('navigation', { name: 'Course sections' })
+    .getByRole('link', { name: 'Study', exact: true })
+    .click();
+  await expect(page.getByRole('button', { name: 'Start lesson', exact: true })).toBeVisible();
 });
 
 test('exports a published course connection without putting ownership secrets in the download', async ({
@@ -156,7 +128,9 @@ test('exports a published course connection without putting ownership secrets in
   await createCourse(page, 'Gaps biology', false);
   await openShare(page, 'Gaps biology');
   const shareId = await createShareLink(page);
-  const setup = page.getByRole('link', { name: 'Set up a class in Gaps', exact: true });
+  await page.getByRole('button', { name: 'Other ways', exact: true }).click();
+  await page.getByRole('radio', { name: /Gaps/ }).click();
+  const setup = page.getByRole('link', { name: 'Class insights', exact: true });
   await expect(setup).toHaveAttribute('data-href', `https://gaps.getlacuna.app/#course=${shareId}`);
   await expect(setup).toHaveAttribute('target', '_blank');
   await expect(setup).toHaveAttribute('rel', 'noopener noreferrer');
@@ -216,10 +190,10 @@ async function installShareRelay(
 }
 
 async function openShare(page: Page, courseName: string): Promise<void> {
-  await page
-    .getByRole('navigation', { name: 'More' })
-    .getByRole('link', { name: 'Share', exact: true })
-    .click();
+  // Home may still be on its way to the course it opens.
+  await expect(page).toHaveURL(/#\/.+/);
+  await page.goto('/#/share');
+  await expect(page.getByRole('heading', { level: 1, name: 'Share', exact: true })).toBeVisible();
   // The picker appears only once there is more than one course to choose from.
   const picker = page.getByRole('button', { name: 'Course to share' });
   const only = page
@@ -233,21 +207,21 @@ async function openShare(page: Page, courseName: string): Promise<void> {
   }
 }
 
-async function expectShareLinkRevision(page: Page, revision: number): Promise<void> {
-  const panel = page.getByRole('region', { name: 'Share link', exact: true });
-  await expect(
-    panel.getByRole('heading', { name: 'Share link', exact: true, level: 2 }),
-  ).toBeVisible();
-  await expect(panel.getByText(new RegExp(`^Revision ${revision}(?:\\.|$)`))).toBeVisible();
+function shareAddress(page: Page) {
+  return page.getByRole('region', { name: 'Share link', exact: true }).locator('.share-address');
 }
 
 async function createShareLink(page: Page): Promise<string> {
-  await page.getByRole('button', { name: 'Create share link' }).click();
-  await expectShareLinkRevision(page, 1);
-  const url = await page.getByRole('textbox', { name: 'Share link', exact: true }).inputValue();
-  const code = url.split('/').pop() ?? '';
+  await page.getByRole('button', { name: 'Create link', exact: true }).click();
+  await expect(shareAddress(page)).toBeVisible();
+  const code = (await shareAddress(page).innerText()).trim().split('/').pop() ?? '';
   expect(code).toMatch(/^[0-9a-f]{32}$/);
   return code;
+}
+
+async function sendUpdate(page: Page): Promise<void> {
+  await page.getByRole('button', { name: 'Update link', exact: true }).click();
+  await expect(page.getByText(/^Sent\. Everyone/)).toBeVisible();
 }
 
 /** The student's imported copy is the only course carrying a distributed copy. */
@@ -309,13 +283,6 @@ async function followsPublisherUpdates(browser: Browser, linkedClass: boolean) {
     code = ((await response.json()) as { shareId: string }).shareId;
   }
 
-  // Class insights opens Gaps with the published course prefilled.
-  await expect(teacher.getByRole('link', { name: 'Class insights', exact: true })).toHaveAttribute(
-    'data-href',
-    `https://gaps.getlacuna.app/#course=${sourceCode}`,
-  );
-  await expect(teacher.getByRole('textbox', { name: 'Share link', exact: true })).toBeVisible();
-
   const studentContext = await browser.newContext();
   const student = await studentContext.newPage();
   await installShareRelay(student, handle);
@@ -324,8 +291,7 @@ async function followsPublisherUpdates(browser: Browser, linkedClass: boolean) {
   await expect(
     student.getByRole('heading', { level: 1, name: 'Link biology', exact: true }),
   ).toBeVisible();
-  await expect(student.getByText('Link biology', { exact: true })).toBeVisible();
-  await student.getByRole('radio', { name: /Exam date/ }).press('Space');
+  await student.getByRole('button', { name: 'Set exam date', exact: true }).click();
   await student.getByRole('button', { name: 'Add to my courses' }).click();
   await expect
     .poll(() =>
@@ -343,30 +309,25 @@ async function followsPublisherUpdates(browser: Browser, linkedClass: boolean) {
   ).toBeVisible();
 
   await openShare(student, 'Link biology');
-  await expect(student.getByRole('textbox', { name: 'Share link', exact: true })).toHaveValue(
-    `${new URL(student.url()).origin}/#/s/${code}`,
-  );
-  await expect(student.getByRole('button', { name: 'Create share link' })).toHaveCount(0);
+  await expect(shareAddress(student)).toHaveText(`${new URL(student.url()).host}/#/s/${code}`);
+  await expect(student.getByRole('button', { name: 'Create link' })).toHaveCount(0);
   await student.goto('/#/');
 
   // The teacher adds a card and republishes; the student's next dashboard
   // visit polls the manifest and merges the new revision.
   await addLessonCard(teacher, teacherCourseId!, 'Mitosis stages');
   await openShare(teacher, 'Link biology');
-  await expectShareLinkRevision(teacher, 1);
-  await teacher.getByRole('button', { name: 'Update link' }).click();
-  await expectShareLinkRevision(teacher, 2);
+  await sendUpdate(teacher);
 
   // Remount the dashboard past the hourly poll throttle so it picks up revision 2.
   await student.evaluate(() => localStorage.removeItem('lacuna.sharePollCheckedAt'));
   await student.reload();
-  await expect(student.getByRole('heading', { name: 'Today', exact: true })).toBeVisible();
   await expect.poll(() => readStudentRevision(student)).toBe(2);
   await student
     .getByRole('navigation', { name: 'Courses' })
     .getByRole('link', { name: 'Link biology', exact: true })
     .click();
-  await expect(student).toHaveURL(/#\/course\/[^/]+$/);
+  await expect(student).toHaveURL(/#\/course\/[^/]+/);
   const studentCourseId = /#\/course\/([^/]+)/.exec(student.url())?.[1];
   expect(studentCourseId).toBeTruthy();
   await student.goto(`/#/course/${studentCourseId}/cards`);
@@ -386,16 +347,10 @@ async function followsPublisherUpdates(browser: Browser, linkedClass: boolean) {
 
   await editOnlyCard(teacher, teacherCourseId!, 'Mitosis stages revised');
   await openShare(teacher, 'Link biology');
-  await teacher.getByRole('button', { name: 'Update link' }).click();
-  await expectShareLinkRevision(teacher, 3);
+  await sendUpdate(teacher);
 
   await student.evaluate(() => localStorage.removeItem('lacuna.sharePollCheckedAt'));
   await student.goto('/#/');
-  await expect(
-    student
-      .getByRole('region', { name: 'Today, most urgent first' })
-      .getByText('Update available', { exact: true }),
-  ).toBeVisible();
   await student.goto(`/#/course/${studentCourseId}`);
   await student.getByRole('link', { name: 'Review updates' }).click();
   await student.getByRole('button', { name: 'Accept' }).first().click();
@@ -422,15 +377,12 @@ test('stopping a share removes the link for new visitors', async ({
   await openShare(teacher, 'Ephemeral biology');
   const code = await createShareLink(teacher);
   await teacher.getByRole('button', { name: 'Stop sharing' }).click();
-  await teacher
-    .getByText('Stop sharing? Students keep their copies but stop receiving updates.', {
-      exact: true,
-    })
-    .locator('..')
-    .getByRole('button', { name: 'Stop sharing', exact: true })
-    .click();
-  await expect(teacher.getByRole('textbox', { name: 'Share link', exact: true })).toBeHidden();
-  await expect(teacher.getByRole('button', { name: 'Create share link' })).toBeVisible();
+  await expect(
+    teacher.getByRole('heading', { name: 'Stop sharing Ephemeral biology?' }),
+  ).toBeVisible();
+  await teacher.getByRole('button', { name: 'Stop sharing', exact: true }).click();
+  await expect(teacher.getByRole('button', { name: 'Create link' })).toBeVisible();
+  await expect(shareAddress(teacher)).toHaveCount(0);
 
   const studentContext = await browser.newContext();
   const student = await studentContext.newPage();
@@ -483,8 +435,7 @@ test('copies an existing link without the publishing device credentials', async 
   await page.reload();
   const panel = page.getByRole('region', { name: 'Share link', exact: true });
   await expect(panel.getByText(/Managed on the publishing device/)).toBeVisible();
-  await expect(panel.getByRole('button', { name: 'Replace link', exact: true })).toBeHidden();
-  await panel.getByRole('button', { name: 'Copy', exact: true }).click();
+  await page.getByRole('button', { name: 'Copy link', exact: true }).click();
   await expect
     .poll(() => page.evaluate(() => navigator.clipboard.readText()))
     .toBe(`${new URL(page.url()).origin}/#/s/${shareId}`);
@@ -546,7 +497,6 @@ test('updates a synthetic library revision 17 through a Gaps class link at revis
   await openEmptyDashboard(page);
   await page.goto(`/#/s/${source.shareId}`);
   await expect(page.getByRole('heading', { level: 1, name: 'Controlled biology' })).toBeVisible();
-  await page.getByRole('radio', { name: /Steady retention/ }).press('Space');
   await page.getByRole('button', { name: 'Add to my courses' }).click();
   await expect.poll(() => readStudentRevision(page)).toBe(17);
   await page.evaluate(

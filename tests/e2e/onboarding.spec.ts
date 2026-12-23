@@ -1,165 +1,81 @@
-import { readFileSync } from 'node:fs';
 import { expect, test } from '@playwright/test';
+import { expectHome } from './fixtures/lacunaApp';
 
-test.use({ timezoneId: 'Europe/London' });
+for (const width of [1280, 390]) {
+  test(`a new learner answers five cards about Lacuna, then adds a course at ${width}px`, async ({
+    page,
+  }) => {
+    await page.setViewportSize({ width, height: 800 });
+    await page.emulateMedia({ reducedMotion: 'reduce' });
+    await page.goto('/');
+    await page.getByRole('link', { name: 'Start revising', exact: true }).first().click();
+    await expect(page).toHaveURL(/#\/start$/);
+    await expect(page.getByRole('heading', { name: 'How Lacuna works' })).toBeInViewport();
+    const card = page.getByRole('region', { name: 'Study card', exact: true });
+    const reveal = card.getByRole('button', { name: 'Show answer', exact: true }).last();
+    await expect(reveal).toBeInViewport({ ratio: 1 });
+    const done = page.locator('.study-chart [data-state="done"]');
+    // An honest No brings the first card back at the end.
+    for (const answer of ['No', 'Yes', 'Yes', 'Yes']) {
+      await reveal.click();
+      await card.getByRole('button', { name: answer, exact: true }).click();
+    }
+    await expect(done).toHaveCount(3);
+    const typing = card.getByRole('textbox', { name: 'Your answer' });
+    await typing.fill('flashcard');
+    await typing.press('Enter');
+    await expect(done).toHaveCount(4);
+    await reveal.click();
+    await card.getByRole('button', { name: 'Yes', exact: true }).click();
+    await page.getByRole('button', { name: 'Add a course', exact: true }).click();
+    await expect(page.getByRole('combobox', { name: 'What are you learning?' })).toBeVisible();
 
-// #816: setup saves the study target and the marking choice before opening the first course.
-test('a new learner corrects setup and opens their first course directly', async ({
-  page,
-}, testInfo) => {
-  await page.clock.setFixedTime(new Date('2026-11-18T12:00:00Z'));
-  await page.setViewportSize({ width: 1280, height: 720 });
-  await page.emulateMedia({ reducedMotion: 'reduce' });
-  await page.goto('/');
-  await page.getByRole('link', { name: 'Start revising', exact: true }).first().click();
-  await expect(page).toHaveURL(/#\/start$/);
-
-  await page.getByRole('button', { name: 'Show answer', exact: true }).last().click();
-  await page.getByRole('button', { name: 'No', exact: true }).click();
-  await expect(page.getByRole('button', { name: 'Continue setup' })).toBeInViewport();
-  await page.screenshot({
-    path: testInfo.outputPath('onboarding-honest-miss.png'),
-    animations: 'disabled',
-  });
-  await page.getByRole('button', { name: 'Continue setup' }).click();
-
-  await expect(page.getByRole('heading', { name: 'Do you have an exam coming up?' })).toBeFocused();
-  await page.getByRole('radio', { name: /^Yes/ }).press('Space');
-  const date = page.getByRole('button', { name: 'Exam date and time' });
-  await date.click();
-  await page.getByRole('button', { name: '26 November 2026', exact: true }).click();
-  await page.getByRole('textbox', { name: 'Hour' }).fill('16');
-  await page.getByRole('textbox', { name: 'Minute' }).fill('35');
-  await page.getByRole('button', { name: 'Done', exact: true }).click();
-  const selectedDate = await date.textContent();
-  await page.getByRole('button', { name: 'Continue' }).click();
-
-  const markingHeading = page.getByRole('heading', { name: 'Would you like AI marking?' });
-  const terms = page.getByRole('region', { name: 'AI marking terms' });
-  const privacyPolicy = terms.getByRole('link', { name: 'TypeSafe AI privacy policy' });
-  const consent = page.getByRole('checkbox', { name: /read this/ });
-  const next = page.getByRole('button', { name: 'Continue', exact: true });
-  await expect(markingHeading).toBeFocused();
-  await expect(page.getByRole('radio', { name: 'Yes', exact: true })).toBeChecked();
-  await expect(terms.getByText(/sends study text to TypeSafe AI/)).toBeInViewport({ ratio: 1 });
-  await expect(page.getByText(/read this/)).toBeInViewport({ ratio: 1 });
-  await expect(consent).not.toBeChecked();
-  await expect(next).toBeDisabled();
-  await page.screenshot({
-    path: testInfo.outputPath('onboarding-ai-marking-default.png'),
-    animations: 'disabled',
-  });
-  await expect(privacyPolicy).not.toBeInViewport();
-
-  await page.getByRole('button', { name: 'Back', exact: true }).focus();
-  await page.keyboard.press('Enter');
-  await expect(page.getByRole('heading', { name: 'Do you have an exam coming up?' })).toBeFocused();
-  await expect(page.getByRole('radio', { name: /^Yes/ })).toBeChecked();
-  await expect(date).toHaveText(selectedDate!);
-  await page.screenshot({
-    path: testInfo.outputPath('onboarding-exam-back.png'),
-    animations: 'disabled',
-  });
-  await next.click();
-  await expect(markingHeading).toBeFocused();
-  await terms.press('End');
-  await expect(privacyPolicy).toBeInViewport({ ratio: 1 });
-  await consent.check();
-  await expect(next).toBeEnabled();
-  await page.screenshot({
-    path: testInfo.outputPath('onboarding-ai-marking-acknowledged.png'),
-    animations: 'disabled',
-  });
-  await next.click();
-  await expect(page.getByRole('heading', { name: 'What do you want to learn?' })).toBeFocused();
-  await expect(page.getByRole('button', { name: 'Create my own', exact: true })).toBeInViewport();
-  await expect(page.getByRole('button', { name: 'Import', exact: true })).toBeInViewport();
-  await page.screenshot({
-    path: testInfo.outputPath('onboarding-material-choices.png'),
-    animations: 'disabled',
-  });
-  await page.getByRole('button', { name: 'Create my own' }).click();
-  const form = page.getByRole('form', { name: 'New course' });
-  // The exam answer from step 2 stands, so the form does not ask again.
-  await expect(form.getByRole('radio')).toHaveCount(0);
-  await form.getByRole('textbox', { name: 'Course name' }).fill('Biology');
-  await form.getByRole('button', { name: 'Create', exact: true }).click();
-
-  await expect(page).toHaveURL(/#\/course\/[^/?]+$/);
-  await expect(page.getByRole('button', { name: 'Lesson 1', exact: true })).toBeVisible();
-  expect(await page.evaluate(() => localStorage.getItem('lacuna-onboarding'))).toBe('done');
-  await page.screenshot({
-    path: testInfo.outputPath('onboarding-course-open.png'),
-    animations: 'disabled',
-  });
-  await page.goto('/#/settings#settings-study');
-  await expect(page.getByRole('switch', { name: 'Show advanced details' })).not.toBeChecked();
-  await page.goto('/#/settings#settings-jev');
-  await expect(page.getByRole('switch', { name: 'Mark my answers automatically' })).toBeChecked();
-  const assessment = await page.evaluate(
-    () =>
-      new Promise<{ schedulingMode?: string; examDate?: number }>((resolve, reject) => {
-        const request = indexedDB.open('lacuna');
-        request.onerror = () => reject(request.error);
-        request.onsuccess = () => {
-          const all = request.result
-            .transaction('courseAssessments')
-            .objectStore('courseAssessments')
-            .getAll();
-          all.onsuccess = () => {
-            request.result.close();
-            resolve(all.result[0]);
+    const counts = await page.evaluate(
+      () =>
+        new Promise<number[]>((resolve, reject) => {
+          const request = indexedDB.open('lacuna');
+          request.onerror = () => reject(request.error);
+          request.onsuccess = () => {
+            const stores = ['courses', 'cards', 'reviewHistory', 'sessionHistory'];
+            const transaction = request.result.transaction(stores);
+            const counts = stores.map((store) => transaction.objectStore(store).count());
+            transaction.oncomplete = () => {
+              request.result.close();
+              resolve(counts.map((count) => count.result));
+            };
           };
-          all.onerror = () => reject(all.error);
-        };
-      }),
-  );
-  expect(assessment).toMatchObject({
-    schedulingMode: 'exam',
-    examDate: Date.parse('2026-11-26T16:35:00Z'),
-  });
+        }),
+    );
+    expect(counts, 'The five cards are not the learner’s own').toEqual([0, 0, 0, 0]);
 
-  // Onboarding runs once: entering again goes straight to Today.
-  await page.evaluate(() => {
-    window.location.hash = '#/welcome';
+    // It runs once: coming back goes straight Home.
+    await page.goto('/');
+    await expectHome(page);
   });
-  await page.getByRole('link', { name: 'Start revising', exact: true }).first().click();
-  await expect(page.getByRole('heading', { name: 'Today', exact: true })).toBeVisible();
-});
+}
 
-test('a learner can decline AI marking and open their first imported course', async ({
-  page,
-}, testInfo) => {
-  await page.emulateMedia({ reducedMotion: 'reduce' });
-  await page.goto('/');
-  await page.getByRole('link', { name: 'Start revising', exact: true }).first().click();
-  await page.getByRole('button', { name: 'Show answer', exact: true }).last().click();
-  await page.getByRole('button', { name: 'Yes', exact: true }).click();
-  await expect(page.getByRole('radio', { name: /^Not yet/ })).toBeChecked();
-  const next = page.getByRole('button', { name: 'Continue', exact: true });
-  await expect(next).toBeEnabled();
-  await next.click();
-  await expect(page.getByRole('heading', { name: 'Would you like AI marking?' })).toBeFocused();
-  await page.getByRole('radio', { name: 'No', exact: true }).check();
-  await expect(page.getByRole('checkbox', { name: /read this/ })).toHaveCount(0);
-  await page.screenshot({
-    path: testInfo.outputPath('onboarding-ai-marking-declined.png'),
-    animations: 'disabled',
+test('Home never shows while the first cards are loading', async ({ page }) => {
+  await page.addInitScript(() => {
+    if (!location.hash) return;
+    new MutationObserver(() => {
+      if (document.querySelector('[role="combobox"], .study-page:not(:has(h1))'))
+        sessionStorage.setItem('home-shown', '1');
+    }).observe(document, { childList: true, subtree: true });
   });
-  await next.click();
-  await page.getByRole('button', { name: 'Import', exact: true }).click();
-  await page.getByLabel('Import file', { exact: true }).setInputFiles({
-    name: 'Welcome.lacuna',
-    mimeType: 'application/json',
-    buffer: readFileSync(new URL('./fixtures/welcome-course.lacuna', import.meta.url)),
+  let release = () => {};
+  const held = new Promise<void>((resolve) => {
+    release = resolve;
   });
-  await expect(page.getByRole('heading', { name: 'Ready to import' })).toBeVisible();
-  await page.getByRole('button', { name: 'Add to my courses' }).click();
-  await expect(page).toHaveURL(/#\/course\/[^/?]+$/);
-  await expect(page.getByRole('heading', { name: 'Welcome to Lacuna', exact: true })).toBeVisible();
-  expect(await page.evaluate(() => localStorage.getItem('lacuna-onboarding'))).toBe('done');
-  await page.goto('/#/settings#settings-jev');
-  await expect(
-    page.getByRole('switch', { name: 'Mark my answers automatically' }),
-  ).not.toBeChecked();
+  await page.route('**/assets/Introduction-*.js', async (route) => {
+    await held;
+    await route.continue();
+  });
+  try {
+    await page.goto('/#/start', { waitUntil: 'domcontentloaded' });
+    await page.waitForTimeout(500);
+  } finally {
+    release();
+  }
+  await expect(page.getByRole('heading', { name: 'How Lacuna works' })).toBeVisible();
+  expect(await page.evaluate(() => sessionStorage.getItem('home-shown'))).toBeNull();
 });

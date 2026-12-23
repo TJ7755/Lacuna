@@ -141,7 +141,10 @@ export function ImportPanel({
       data-dragging={dragging || undefined}
       {...keys}
       onKeyDown={(event) => {
-        keys.onKeyDown(event);
+        // Browsing the library enters nothing, so Escape always goes back a step there.
+        if (event.key === 'Escape' && source === 'library' && !busy && !event.defaultPrevented)
+          back();
+        else keys.onKeyDown(event);
         // An active editor owns Escape even when it keeps a draft instead of cancelling.
         // A surrounding sheet must not interpret that refusal as permission to close.
         if (event.key === 'Escape' && source) event.preventDefault();
@@ -190,7 +193,9 @@ export function ImportPanel({
                   ref={(button) => {
                     sourceButtons.current[id] = button;
                   }}
-                  onClick={() => {
+                  onClick={(event) => {
+                    // Choosing a source is not work that Escape could lose.
+                    event.stopPropagation();
                     if (id === 'anki') {
                       browse('.apkg');
                       return;

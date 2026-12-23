@@ -13,19 +13,33 @@ function studyNote(page: Page) {
   return page.getByRole('region', { name: 'Study', exact: true });
 }
 
-/** Today's cards wait on the Study page, so there is nothing to choose first. */
+/** Today's cards wait on the Study page; a new lesson waits for Start. */
 export async function chooseScheduledStudy(page: Page) {
   await expect(studyCard(page).or(studyNote(page)).first()).toBeVisible();
+  const start = studyNote(page).getByRole('button', { name: /^Start/ });
+  if (await start.isVisible()) await start.click();
+}
+
+/** Pressing Study on the Study page opens its other ways to study. */
+export async function openOtherWays(page: Page) {
+  const study = page
+    .getByRole('navigation', { name: 'Course sections' })
+    .filter({ visible: true })
+    .getByRole('link', { name: 'Study', exact: true });
+  if (!/\/study(?:\?|$)/.test(page.url())) {
+    await study.click();
+    await expect(page).toHaveURL(/\/study$/);
+    await expect(studyCard(page).or(studyNote(page)).first()).toBeVisible();
+  }
+  await study.click();
+  const sheet = page.getByRole('region', { name: 'Other ways to study' });
+  await expect(sheet).toBeVisible();
+  return sheet;
 }
 
 export async function chooseRecallPractice(page: Page, lessonName?: string) {
   await expect(studyCard(page).or(studyNote(page)).first()).toBeVisible();
-  // Pressing Study again opens its other ways to study.
-  await page
-    .getByRole('navigation', { name: 'Course sections' })
-    .getByRole('link', { name: 'Study', exact: true })
-    .click();
-  const sheet = page.getByRole('region', { name: 'Other ways to study' });
+  const sheet = await openOtherWays(page);
   await sheet.getByText('Practise until all correct', { exact: true }).click();
   if (lessonName) await sheet.getByLabel('What to practise').selectOption({ label: lessonName });
   await sheet.getByRole('button', { name: 'Start practising', exact: true }).click();
@@ -90,6 +104,15 @@ export async function skipOnboarding(page: Page) {
   await expectHome(page);
 }
 
+/** Opens the course library from Import. */
+export async function openLibrary(page: Page) {
+  await openImport(page);
+  await page.getByRole('button', { name: /^Course library/ }).click();
+  const search = page.getByRole('searchbox', { name: 'Search the course library' });
+  await expect(search).toBeVisible();
+  return search;
+}
+
 /** Opens Import from Add course. */
 export async function openImport(page: Page) {
   await page.evaluate(() => {
@@ -112,10 +135,13 @@ function anyCourseLink(page: Page, name: string) {
 
 /** From anywhere with the list of courses, opens a course's lessons. */
 export async function openCoursePage(page: Page, name: string) {
+  const menu = page.getByRole('button', { name: 'Open navigation' });
+  if (await menu.isVisible()) await menu.click();
   await courseLink(page, name).click();
   await expect(page).toHaveURL(/#\/course\/[^/]+\/study$/);
   await page
     .getByRole('navigation', { name: 'Course sections' })
+    .filter({ visible: true })
     .getByRole('link', { name: 'Lessons', exact: true })
     .click();
   await expect(page).toHaveURL(/#\/course\/[^/]+$/);

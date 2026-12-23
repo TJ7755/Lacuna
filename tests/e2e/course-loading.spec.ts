@@ -1,7 +1,6 @@
 import { expect, test } from '@playwright/test';
-import { enterFreshLacuna } from './fixtures/lacunaApp';
+import { enterFreshLacuna, openLibrary } from './fixtures/lacunaApp';
 import { currentSharePayload } from './fixtures/currentSharePayload';
-import { settle } from './fixtures/flowEvidence';
 
 test.use({ serviceWorkers: 'block' });
 
@@ -66,9 +65,7 @@ for (const width of [1280, 375]) {
     });
 
     await enterFreshLacuna(page);
-    await page.locator('main').getByRole('button', { name: 'New course', exact: true }).click();
-    await page.getByRole('button', { name: 'Course library', exact: true }).click();
-    const search = page.getByRole('searchbox', { name: 'Search the course library' });
+    const search = await openLibrary(page);
     await search.fill('8461');
     const choose = page.getByRole('button', { name: 'Biology AQA GCSE (8461)', exact: true });
     await choose.click();
@@ -95,69 +92,13 @@ for (const width of [1280, 375]) {
     await expect(preview).toBeVisible();
     await expect(loading).toBeHidden();
 
-    if (width === 1280) {
-      const surface = page.locator('.flow-expansion').filter({ has: preview });
-      const disclosure = surface.getByRole('button', { name: '8 lessons', exact: true });
-      const lessons = surface.getByRole('list', { name: 'Lessons', exact: true });
-      await expect(disclosure).toBeVisible();
-      await expect(lessons).toBeHidden();
-      await settle(surface);
-      await testInfo.attach('Course preview with lessons closed', {
-        body: await surface.screenshot(),
-        contentType: 'image/png',
-      });
-
-      // Capture the opening from its first frame, before Playwright waits for it to settle.
-      const sampleOpening = () =>
-        disclosure.evaluate(
-          (button: HTMLButtonElement) =>
-            new Promise<number[]>((resolve) => {
-              const box = button.parentElement!;
-              const heights = [box.offsetHeight];
-              const start = performance.now();
-              button.click();
-              const sample = () => {
-                heights.push(box.offsetHeight);
-                if (performance.now() - start < 600) requestAnimationFrame(sample);
-                else resolve(heights);
-              };
-              requestAnimationFrame(sample);
-            }),
-        );
-      const heights = await sampleOpening();
-      const closedHeight = heights[0];
-      const openHeight = heights.at(-1)!;
-      expect(openHeight).toBeGreaterThan(closedHeight);
-      expect(heights.some((height) => height > closedHeight && height < openHeight)).toBe(true);
-      await expect(disclosure).toHaveAttribute('aria-expanded', 'true');
-      await expect(lessons).toBeVisible();
-      await expect(lessons.getByText('Life processes', { exact: true })).toBeInViewport();
-      await settle(surface);
-      await testInfo.attach('Course preview with lessons open', {
-        body: await surface.screenshot(),
-        contentType: 'image/png',
-      });
-
-      await lessons.press('End');
-      await expect(
-        lessons.getByText('Active transport across membranes', { exact: true }),
-      ).toBeInViewport();
-      await disclosure.press('Space');
-      await expect(disclosure).toHaveAttribute('aria-expanded', 'false');
-      await expect(lessons).toBeHidden();
-      await settle(surface);
-
-      await page.emulateMedia({ reducedMotion: 'reduce' });
-      const reducedHeights = await sampleOpening();
-      expect(reducedHeights.at(-1)).toBe(openHeight);
-      expect(
-        reducedHeights.every((height) => height === closedHeight || height === openHeight),
-      ).toBe(true);
-      await expect(lessons).toBeVisible();
-      await disclosure.press('Enter');
-      await expect(disclosure).toHaveAttribute('aria-expanded', 'false');
-      await expect(lessons).toBeHidden();
-    }
+    // Every lesson is listed, down to the last, above the button that adds the course.
+    const lessons = page.getByRole('list', { name: 'Lessons', exact: true });
+    await expect(lessons.getByRole('listitem')).toHaveCount(lessonNames.length);
+    const last = lessons.getByText(lessonNames.at(-1)!, { exact: true });
+    await last.scrollIntoViewIfNeeded();
+    await expect(last).toBeInViewport();
+    await expect(page.getByRole('button', { name: 'Add to my courses' })).toBeInViewport();
 
     await back.click();
     await expect(search).toHaveValue('8461');
@@ -174,7 +115,6 @@ for (const width of [1280, 375]) {
     finish(200);
     await expect(loading).toBeHidden();
     await expect(preview).toBeHidden();
-    await expect(page).toHaveURL(/#\/$/);
 
     await page.goto(`/#/s/${'a'.repeat(32)}`);
     await expect.poll(() => requests).toBe(4);

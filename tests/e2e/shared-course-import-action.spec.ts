@@ -2,9 +2,7 @@ import { expect, test } from '@playwright/test';
 import { enterFreshLacuna, openImport } from './fixtures/lacunaApp';
 import { currentSharePayload } from './fixtures/currentSharePayload';
 
-test('confirms a 164-lesson import before its lesson list at 1280px', async ({
-  page,
-}, testInfo) => {
+test('keeps the button in reach beside a 164-lesson import', async ({ page }, testInfo) => {
   await page.setViewportSize({ width: 1280, height: 900 });
   await enterFreshLacuna(page);
   await openImport(page);
@@ -28,41 +26,17 @@ test('confirms a 164-lesson import before its lesson list at 1280px', async ({
     mimeType: 'application/json',
     buffer: Buffer.from(JSON.stringify(file)),
   });
-  const preview = page.getByRole('heading', { name: 'Ready to import' });
-  await expect(preview).toBeVisible();
-  // Uploading bypasses the native chooser delay. Wait for expansion before scrolling:
-  // an overflow-hidden ancestor can otherwise scroll and then reset at its final height.
-  await expect
-    .poll(() =>
-      preview.evaluate((element) => {
-        for (let ancestor = element.parentElement; ancestor; ancestor = ancestor.parentElement) {
-          const overflow = getComputedStyle(ancestor).overflowY;
-          if (
-            (overflow === 'hidden' || overflow === 'clip') &&
-            ancestor.scrollHeight > ancestor.clientHeight
-          )
-            return false;
-        }
-        return true;
-      }),
-    )
-    .toBe(true);
-  await preview.scrollIntoViewIfNeeded();
-  await page.getByText('Steady retention', { exact: true }).click();
-  await expect(page.getByRole('radio', { name: /Steady retention/ })).toBeChecked();
+  const lessons = page.getByRole('list', { name: 'Lessons', exact: true });
+  await expect(lessons.getByRole('listitem')).toHaveCount(164);
+  // The button waits below the list wherever it is scrolled to.
   const add = page.getByRole('button', { name: 'Add to my courses' });
-  // The compact input can leave the preview heading in view without scrolling its actions in.
-  await add.scrollIntoViewIfNeeded();
-  await expect(add).toBeInViewport();
-  const first = page.getByText('Biology lesson 1', { exact: true });
-  const actionBounds = (await add.boundingBox())!;
-  expect(actionBounds.y + actionBounds.height).toBeLessThanOrEqual((await first.boundingBox())!.y);
-  await page.getByRole('button', { name: 'Cancel', exact: true }).focus();
-  await page.keyboard.press('Tab');
-  await expect(add).toBeFocused();
+  await expect(add).toBeInViewport({ ratio: 1 });
+  await page.getByText('Biology lesson 164', { exact: true }).scrollIntoViewIfNeeded();
+  await expect(page.getByText('Biology lesson 164', { exact: true })).toBeInViewport();
+  await expect(add).toBeInViewport({ ratio: 1 });
   expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true);
   await page.screenshot({ path: testInfo.outputPath('import-action-1280.png') });
   await add.press('Enter');
-  await expect(preview).toBeHidden();
-  await expect(page.getByRole('heading', { name: 'Large biology', exact: true })).toBeVisible();
+  await expect(add).toBeHidden();
+  await expect(page.getByRole('heading', { level: 1, name: 'Large biology' })).toBeVisible();
 });

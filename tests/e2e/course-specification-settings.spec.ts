@@ -7,6 +7,7 @@ import {
 import {
   acceptSharedCourse,
   chooseScheduledStudy,
+  createCourse,
   openEmptyDashboard,
   openImport,
 } from './fixtures/lacunaApp';
@@ -224,7 +225,6 @@ test('offers supported defaults explicitly and keeps Custom and missing metadata
   await expect
     .poll(async () => (await readAll<CourseRecord>(page, 'courses'))[0].specificationRef)
     .toEqual(paperSpecificationReference);
-  await page.goto('/#/');
   const missing = await importCourse(page, 'missing');
   await openDetails(page, missing.id);
   await expect(page.getByText(/^No metadata for specification/)).toBeVisible();
@@ -240,14 +240,7 @@ test('offers supported defaults explicitly and keeps Custom and missing metadata
           ?.specification,
     )
     .toBe('My school syllabus');
-  await page.goto('/#/');
-  await page.locator('main').getByRole('button', { name: 'New course', exact: true }).click();
-  const form = page.getByRole('form', { name: 'New course' });
-  await form.getByRole('textbox', { name: 'Course name', exact: true }).fill('Custom study');
-  await form.getByRole('radio', { name: /Steady retention/ }).press('Space');
-  await form.getByRole('button', { name: 'Create', exact: true }).click();
-  await expect(page).toHaveURL(/#\/course\/[^/]+$/);
-  const url = page.url();
+  const url = await createCourse(page, 'Custom study', false);
   await page.goto(`${url}/settings`);
   await page.getByRole('button', { name: /^Course details/ }).click();
   await expect(page.getByText(/Custom course: no specification metadata supplied/)).toBeVisible();

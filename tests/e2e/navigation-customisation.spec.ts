@@ -1,49 +1,27 @@
 import { expect, test } from '@playwright/test';
-import { enterFreshLacuna } from './fixtures/lacunaApp';
+import { enterWithWelcomeCourse } from './fixtures/lacunaApp';
 
-test('narrow desktop navigation expands without shrinking content and returns focus', async ({
-  page,
-}, testInfo) => {
-  await page.setViewportSize({ width: 1100, height: 900 });
-  await page.emulateMedia({ reducedMotion: 'reduce' });
-  await enterFreshLacuna(page);
-  const main = await page.locator('main').boundingBox();
-  const expand = page.getByRole('button', { name: 'Expand sidebar', exact: true });
-  await expand.press('Enter');
-  const navigation = page.getByRole('dialog', { name: 'Navigation', exact: true });
-  await expect(navigation.getByRole('link', { name: 'Settings', exact: true })).toBeVisible();
-  await expect
-    .poll(() => navigation.evaluate((element) => element.getBoundingClientRect().left))
-    .toBe(0);
-  expect((await page.locator('main').boundingBox())?.width).toBe(main?.width);
-  await page.screenshot({
-    path: testInfo.outputPath('desktop-navigation-expanded.png'),
-    animations: 'disabled',
-  });
-  await page.keyboard.press('Escape');
-  await expect(expand).toBeFocused();
-  await expand.press('Enter');
-  await page.keyboard.press('Control+k');
-  await expect(page.getByRole('dialog', { name: 'Quick search' })).toBeVisible();
-  await page.keyboard.press('Escape');
-  await expect(expand).toBeFocused();
-});
-
-test('sidebar customisation matches the rendered groups and keeps Settings pinned', async ({
-  page,
-}, testInfo) => {
+test('the course list shows only what the learner asks for', async ({ page }) => {
   await page.setViewportSize({ width: 1440, height: 1000 });
   await page.emulateMedia({ reducedMotion: 'reduce' });
-  await enterFreshLacuna(page);
-  await page.goto('/#/settings#settings-sidebar');
-  await expect(page.getByRole('button', { name: 'Move Share up', exact: true })).toBeDisabled();
-  await expect(page.getByRole('switch', { name: 'Show Settings', exact: true })).toBeDisabled();
-  await page.getByRole('button', { name: 'Move Share down', exact: true }).click();
-  await expect(
-    page.getByRole('navigation', { name: 'More', exact: true }).getByRole('link').first(),
-  ).toHaveText('Settings');
-  await page.screenshot({
-    path: testInfo.outputPath('sidebar-groups.png'),
-    animations: 'disabled',
-  });
+  await enterWithWelcomeCourse(page);
+  await page.goto('/#/settings');
+  const course = page.getByRole('navigation', { name: 'Courses' }).getByRole('listitem').first();
+  const bars = page.getByRole('switch', { name: 'Show bars', exact: true });
+  await expect(bars).toBeChecked();
+  const tall = (await course.boundingBox())!.height;
+  await bars.click();
+  await expect.poll(async () => (await course.boundingBox())!.height).toBeLessThanOrEqual(tall);
+  await expect(course.locator('.card-strip')).toHaveCount(0);
+  const due = page.getByRole('switch', { name: 'Show due cards', exact: true });
+  const shown = await due.isChecked();
+  await due.click();
+  await expect(due).toBeChecked({ checked: !shown });
+  await page.getByRole('link', { name: 'Studying', exact: true }).click();
+  const hide = page.getByRole('switch', { name: 'Hide course list', exact: true });
+  await hide.click();
+  await page.reload();
+  await expect(hide).toBeChecked();
+  await page.getByRole('link', { name: 'Look', exact: true }).click();
+  await expect(due).toBeChecked({ checked: !shown });
 });

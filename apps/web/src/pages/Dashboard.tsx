@@ -54,7 +54,12 @@ export function Dashboard() {
     !params.has('add') &&
     !(state as { createCourse?: boolean } | null)?.createCourse
   )
-    return <Navigate to={`/course/${lead.id}/study`} replace />;
+    // Another page may already be on its way, and it was asked for later than this one.
+    return destination === '/' ? (
+      <Navigate to={`/course/${lead.id}/study`} replace />
+    ) : (
+      <PageLoading />
+    );
   return (
     <AddCourse
       courses={courses}

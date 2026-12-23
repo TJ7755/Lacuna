@@ -1,5 +1,5 @@
 import { expect, test } from '@playwright/test';
-import { addLessonNote, createCourse, enterFreshLacuna } from './fixtures/lacunaApp';
+import { addLessonNote, createCourse, enterFreshLacuna, openOtherWays } from './fixtures/lacunaApp';
 
 for (const width of [1280, 390]) {
   test(`keeps optional Simple Learn inside Other ways at ${width}px`, async ({
@@ -11,12 +11,7 @@ for (const width of [1280, 390]) {
     await addLessonNote(page, 'Overview');
     await page.setViewportSize({ width, height: 844 });
     await page.getByRole('link', { name: 'Lessons', exact: true }).click();
-    await page.getByRole('link', { name: 'Study', exact: true }).click();
-    const preview = page.getByRole('region', { name: 'Other ways to study' });
-    await expect(preview).toBeVisible();
-    await expect(preview.getByText('Practise until all correct')).toBeHidden();
-    await preview.getByRole('button', { name: 'Other ways', exact: true }).click();
-    const practice = preview.getByRole('region', { name: 'Other ways', exact: true });
+    const practice = await openOtherWays(page);
     await practice.getByText('Practise until all correct', { exact: true }).click();
     const scope = practice.getByLabel('What to practise');
     await expect(scope).toHaveCSS('appearance', 'base-select');

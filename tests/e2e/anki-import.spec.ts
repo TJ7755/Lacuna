@@ -69,10 +69,9 @@ test('previews an Anki package under production CSP while JavaScript evaluation 
 
   await enterFreshLacuna(page);
   await openImport(page);
-  await page.getByRole('button', { name: /Anki deck/ }).click();
-  const importer = page.locator('.card-import-panel');
+  const importer = page.getByRole('region', { name: 'Import cards' });
   const workerResponse = page.waitForResponse(/\/assets\/apkg(?:Import)?\.worker-.*\.js$/);
-  await importer.getByLabel('Upload cards').setInputFiles({
+  await page.getByLabel('Import file', { exact: true }).setInputFiles({
     name: 'biology.apkg',
     mimeType: 'application/octet-stream',
     buffer: await ankiPackage(),
@@ -80,11 +79,8 @@ test('previews an Anki package under production CSP while JavaScript evaluation 
   expect((await workerResponse).headers()['content-security-policy']).toBe(policy);
   await expect(importer.getByText('biology.apkg', { exact: true })).toBeVisible();
   await expect(importer.getByRole('alert')).toHaveCount(0);
-  await importer.getByRole('button', { name: 'Review cards', exact: true }).click();
   await expect(importer.getByText('What is a cell?', { exact: true })).toBeVisible();
-  await expect(
-    importer.getByRole('button', { name: 'Choose destination', exact: true }),
-  ).toBeEnabled();
+  await expect(importer.getByRole('button', { name: 'Import 1 card' })).toBeEnabled();
 
   // Run as a page script: DevTools evaluation itself bypasses CSP restrictions.
   await page.addScriptTag({

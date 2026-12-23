@@ -79,10 +79,15 @@ function focusImportedCourseHeading(pathname: string) {
       stop();
       return;
     }
-    const heading = document.querySelector<HTMLElement>(
-      `[data-route-content="${CSS.escape(pathname)}"]:not([inert]) h1`,
+    if (page?.getAttribute('data-route-content') !== pathname) return;
+    // A course's name heads its pages from outside them, blank until the course loads.
+    const heading = [...document.querySelectorAll<HTMLElement>('h1')].find(
+      (title) =>
+        !title.closest('[inert]') &&
+        [page, null].includes(title.closest('[data-route-content]')) &&
+        title.textContent?.trim(),
     );
-    if (!heading || heading.closest('[inert]')) return;
+    if (!heading) return;
     const active = document.activeElement;
     if (
       active &&

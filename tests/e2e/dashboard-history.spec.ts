@@ -8,6 +8,11 @@ import {
 
 test.use({ serviceWorkers: 'block', viewport: { width: 1440, height: 1000 } });
 
+async function openProgress(page: Page) {
+  await page.getByRole('link', { name: 'All courses’ progress' }).click();
+  await expect(page.getByRole('heading', { level: 1, name: 'All courses' })).toBeVisible();
+}
+
 async function observeForecastWork(page: Page) {
   const observe = () => {
     const observed = { historyReads: 0, workers: 0, terminated: 0 };
@@ -36,15 +41,15 @@ async function observeForecastWork(page: Page) {
 }
 
 for (const failWorker of [false, true]) {
-  test(`Today draws its real forecast ${failWorker ? 'when the worker chunk is unavailable' : 'without loading review rows on the renderer'}`, async ({
+  test(`Progress draws its real forecast ${failWorker ? 'when the worker chunk is unavailable' : 'without loading review rows on the renderer'}`, async ({
     page,
   }) => {
     await enterWithWelcomeCourse(page);
+    await openProgress(page);
     await observeForecastWork(page);
     if (failWorker)
       await page.route('**/assets/forecastHistory.worker-*.js', (route) => route.abort());
     await page.reload();
-    await expect(page.getByRole('button', { name: 'Study Welcome to Lacuna' })).toBeEnabled();
     await expect(page.getByRole('img', { name: 'Exam-day forecast', exact: true })).toBeVisible();
     const work = await page.evaluate(
       () =>
@@ -56,15 +61,17 @@ for (const failWorker of [false, true]) {
     );
     expect(work.workers).toBeGreaterThan(0);
     expect(work.terminated).toBe(work.workers);
-    expect(work.historyReads).toBe(failWorker ? 1 : 0);
+    // The rest of Progress reads the reviews once for itself.
+    expect(work.historyReads).toBe(failWorker ? 2 : 1);
   });
 }
 
 for (const destination of ['course', 'search'] as const) {
-  test(`opening ${destination} cancels a held forecast worker while Study stays usable`, async ({
+  test(`opening ${destination} cancels a held forecast worker without reading history here`, async ({
     page,
   }) => {
     await enterWithWelcomeCourse(page);
+    await openProgress(page);
     await observeForecastWork(page);
     let release!: () => void;
     const held = new Promise<void>((resolve) => {
@@ -79,7 +86,6 @@ for (const destination of ['course', 'search'] as const) {
     try {
       await page.reload();
       await expect.poll(() => requested).toBe(true);
-      await expect(page.getByRole('button', { name: 'Study Welcome to Lacuna' })).toBeEnabled();
       if (destination === 'search') {
         await page.keyboard.press('ControlOrMeta+k');
         await expect(page.getByRole('combobox')).toBeVisible();
@@ -99,7 +105,7 @@ for (const destination of ['course', 'search'] as const) {
         )
         .toBe(true);
       release();
-      expect(await page.evaluate(() => Reflect.get(window, 'forecastWork').historyReads)).toBe(0);
+      expect(await page.evaluate(() => Reflect.get(window, 'forecastWork').historyReads)).toBe(1);
       if (destination === 'search') {
         await page.keyboard.press('Escape');
         await expect(
@@ -112,7 +118,7 @@ for (const destination of ['course', 'search'] as const) {
   });
 }
 
-test('cached Today keeps its forecast when first opening the optional calculation offline', async ({
+test('cached Progress keeps its forecast when first opening the optional calculation offline', async ({
   playwright,
 }, testInfo) => {
   // This case also starts and closes a dedicated browser; interaction budgets are separate.
@@ -134,6 +140,7 @@ test('cached Today keeps its forecast when first opening the optional calculatio
       .toBe(true);
     await enterFreshLacuna(page);
     await importWelcomeCourse(page, { restart: true });
+    await openProgress(page);
     await expect(page.getByRole('img', { name: 'Exam-day forecast', exact: true })).toBeVisible();
     await observeForecastWork(page);
     await openCoursePage(page, 'Welcome to Lacuna');
@@ -149,10 +156,9 @@ test('cached Today keeps its forecast when first opening the optional calculatio
     cdp = await context.newCDPSession(page);
     await cdp.send('Network.clearBrowserCache');
     await context.setOffline(true);
-    await page.getByRole('link', { name: 'Today', exact: true }).first().click();
-    await expect(page.getByRole('button', { name: 'Study Welcome to Lacuna' })).toBeEnabled();
+    await openProgress(page);
     await expect(page.getByRole('img', { name: 'Exam-day forecast', exact: true })).toBeVisible();
-    expect(await page.evaluate(() => Reflect.get(window, 'forecastWork').historyReads)).toBe(1);
+    expect(await page.evaluate(() => Reflect.get(window, 'forecastWork').historyReads)).toBe(2);
   } finally {
     try {
       await context.setOffline(false);
