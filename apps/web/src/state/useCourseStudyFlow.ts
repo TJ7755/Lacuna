@@ -26,6 +26,7 @@ import type {
   PracticeNode,
 } from '@lacuna/core/db/types';
 import type { Concept } from '@lacuna/core/questions/types';
+import type { ReviewActivity } from '@lacuna/core/fsrs/heatmap';
 
 export interface PreloadedCourseSource {
   course: Course;
@@ -37,6 +38,7 @@ export interface PreloadedCourseSource {
     courseLinks: LessonCardLink[];
     courseExposures: LessonCardExposure[];
     concepts: Concept[];
+    reviewActivity?: ReviewActivity;
   };
 }
 
@@ -121,6 +123,7 @@ export function useCourseStudyFlow(
       ),
       meanReviewSeconds,
       practiceMilestones: records.milestones,
+      activity: records.reviewActivity,
       reviewsToday: records.reviewsToday,
       now,
     });
@@ -206,6 +209,7 @@ export function useCourseStudyFlow(
           courseLinks: records.links,
           courseExposures: records.exposures,
           concepts: records.concepts ?? [],
+          reviewActivity: records.reviewActivity,
         },
       },
     };

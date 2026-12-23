@@ -180,6 +180,38 @@ it.each(['dailyReviewGoal', 'maxReviewsPerDay'] as const)(
   },
 );
 
+it("stops putting catch-up first once today's new cards are used up", async () => {
+  const course = await createCourse('Catch-up allowance', { autoPractice: false });
+  const earlier = await createLesson(course.id, 'Earlier');
+  const current = await createLesson(course.id, 'Current');
+  const cards = await Promise.all(
+    Array.from({ length: 21 }, (_, index) =>
+      createLessonCard(course.id, earlier.id, 'front_back', `Card ${index}`, 'Answer'),
+    ),
+  );
+  await db.courses.update(course.id, { studyStartLessonId: current.id });
+  const now = Date.now();
+  for (const card of cards.slice(1)) {
+    await db.cards.update(card.id, {
+      state: 2,
+      reps: 1,
+      stability: 100,
+      stabilityFast: 100,
+      difficulty: 5,
+      lastReviewed: now,
+      due: now + 30 * 86_400_000,
+    });
+    await db.reviewActivity.put({ cardId: card.id, timestamps: [now] });
+  }
+  const { result, unmount } = renderHook(() => useCourseStudyFlow(course.id));
+  try {
+    await waitFor(() => expect(result.current?.snapshot.catchUpEligibleCount).toBe(1));
+    expect(result.current?.snapshot.catchUpPriorityCount).toBe(0);
+  } finally {
+    unmount();
+  }
+});
+
 it.each([
   { learnFirst: true, reordered: false },
   { learnFirst: true, reordered: true },

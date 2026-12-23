@@ -1,15 +1,9 @@
 import { useLiveQuery } from 'dexie-react-hooks';
 import { finalAssessmentForCourse, hydrateCourse } from '../db/assessmentMigration';
-import { hydrateCardsWithHistory } from '../db/reviewHistoryRead';
+import { readReviewActivity } from '../db/reviewActivityRead';
 import { db } from '../db/schema';
-import type {
-  Card,
-  Course,
-  CourseAssessment,
-  Lesson,
-  LessonCardExposure,
-  LessonCardLink,
-} from '@lacuna/core/db/types';
+import type { Card, Course, CourseAssessment, Lesson, LessonCardLink } from '@lacuna/core/db/types';
+import type { ReviewActivity } from '@lacuna/core/fsrs/heatmap';
 import type { Concept } from '@lacuna/core/questions/types';
 
 /** The records behind the Progress report, without the Path's practice and question data. */
@@ -19,8 +13,8 @@ export interface CourseProgressRecords {
   cards: Card[];
   assessments: CourseAssessment[];
   links: LessonCardLink[];
-  exposures: LessonCardExposure[];
   concepts: Concept[];
+  activity?: ReviewActivity;
 }
 
 const missing: CourseProgressRecords = {
@@ -29,7 +23,6 @@ const missing: CourseProgressRecords = {
   cards: [],
   assessments: [],
   links: [],
-  exposures: [],
   concepts: [],
 };
 
@@ -47,16 +40,15 @@ async function readCourseProgressRecords(
       ]),
   );
   if (!courseRecord) return missing;
-  const [lessons, rawCards, concepts] = await Promise.all([
+  const [lessons, cards, concepts] = await Promise.all([
     db.lessons.where('courseId').equals(courseId).sortBy('orderIndex'),
     db.cards.where('courseId').equals(courseId).toArray(),
     db.concepts.where('courseId').equals(courseId).toArray(),
   ]);
   const lessonIds = lessons.map((lesson) => lesson.id);
-  const [cards, links, exposures] = await Promise.all([
-    hydrateCardsWithHistory(rawCards),
+  const [activity, links] = await Promise.all([
+    readReviewActivity(cards),
     lessonIds.length > 0 ? db.lessonCards.where('lessonId').anyOf(lessonIds).toArray() : [],
-    lessonIds.length > 0 ? db.lessonCardExposures.where('lessonId').anyOf(lessonIds).toArray() : [],
   ]);
   return {
     course: hydrateCourse(courseRecord, finalAssessmentForCourse(courseId, assessments)),
@@ -64,8 +56,8 @@ async function readCourseProgressRecords(
     cards,
     assessments,
     links,
-    exposures,
     concepts,
+    activity,
   };
 }
 

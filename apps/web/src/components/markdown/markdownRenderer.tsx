@@ -3,7 +3,13 @@ import { renderToStaticMarkup } from 'react-dom/server';
 import ReactMarkdown, { defaultUrlTransform } from 'react-markdown';
 import { cachedAssetImageSize } from '../../db/assetCache';
 import { answerMathPlugin, type OptionalMarkdownPlugins } from './optionalMarkdown';
-import { REMARK_PLUGINS, REHYPE_PLUGINS, EMBED_REHYPE_PLUGINS } from './markdownPipeline';
+import {
+  REMARK_PLUGINS,
+  REHYPE_PLUGINS,
+  REHYPE_PLUGINS_NO_RAW,
+  EMBED_REHYPE_PLUGINS,
+  EMBED_REHYPE_PLUGINS_NO_RAW,
+} from './markdownPipeline';
 
 type MarkdownProps = ComponentProps<typeof ReactMarkdown>;
 
@@ -106,16 +112,9 @@ function evictStaleEntries(now: number): void {
   }
 }
 
-/** Evict the single least-recently-used entry (oldest accessedAt). */
+/** Evict the single least-recently-used entry in O(1) using Map insertion order. */
 function evictLru(): void {
-  let oldestKey: string | undefined;
-  let oldestTime = Infinity;
-  for (const [key, entry] of HTML_CACHE) {
-    if (entry.accessedAt < oldestTime) {
-      oldestTime = entry.accessedAt;
-      oldestKey = key;
-    }
-  }
+  const oldestKey = HTML_CACHE.keys().next().value;
   if (oldestKey !== undefined) HTML_CACHE.delete(oldestKey);
 }
 
@@ -137,13 +136,23 @@ export function renderMarkdownToHtml(
   const now = Date.now();
   const cached = HTML_CACHE.get(cacheKey);
   if (cached !== undefined) {
-    // Update access time on hit so LRU eviction preserves frequently-used entries.
+    // Refresh Map insertion order in O(1) so LRU eviction stays constant-time.
     cached.accessedAt = now;
+    HTML_CACHE.delete(cacheKey);
+    HTML_CACHE.set(cacheKey, cached);
     return cached.html;
   }
 
+  const hasRawHtml = prepared.includes('<');
+  const baseRehype = allowEmbeds
+    ? hasRawHtml
+      ? EMBED_REHYPE_PLUGINS!
+      : EMBED_REHYPE_PLUGINS_NO_RAW!
+    : hasRawHtml
+      ? REHYPE_PLUGINS!
+      : REHYPE_PLUGINS_NO_RAW!;
   const rehypePlugins: MarkdownProps['rehypePlugins'] = [
-    ...(allowEmbeds ? EMBED_REHYPE_PLUGINS! : REHYPE_PLUGINS!),
+    ...baseRehype,
     ...(optional.math ? [optional.math] : [answerMathPlugin]),
   ];
 

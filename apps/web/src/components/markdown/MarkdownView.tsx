@@ -126,6 +126,7 @@ export const MarkdownView = memo(function MarkdownView({
   ]);
 
   useEffect(() => {
+    if (!html.includes('<audio')) return;
     const players = containerRef.current?.querySelectorAll('audio') ?? [];
     if (players.length === 0) return;
     const settings = readAudioSettings();
@@ -136,6 +137,7 @@ export const MarkdownView = memo(function MarkdownView({
   }, [html, audioAutoplay]);
 
   useEffect(() => {
+    if (!html.includes('lacuna-mermaid')) return;
     const container = containerRef.current;
     if (!container) return;
     if (!container.querySelector('pre.lacuna-mermaid')) return;

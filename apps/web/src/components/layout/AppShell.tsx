@@ -78,27 +78,38 @@ const DESKTOP_QUERY = '(min-width: 1024px)';
 
 export function AppShell() {
   const { pathname } = useLocation();
-  return (
-    <CourseNavigationDataProvider>
-      <ShellCourseDataProvider includeDashboard={pathname === '/analytics'}>
-        <AppShellLayout />
-      </ShellCourseDataProvider>
-    </CourseNavigationDataProvider>
-  );
-}
-
-function AppShellLayout() {
-  useVisibleViewport();
-  const [floatingWindowControls] = useState(
-    () => !!window.electronAPI?.isElectron && window.electronAPI.platform !== 'darwin',
-  );
-  const navigationCourses = useNavigationCourses();
+  const [motionSpeed] = useMotionSpeed();
+  const m = speedMultiplier(motionSpeed);
   const [immersiveRequests, setImmersiveRequests] = useState(0);
   const immersive = immersiveRequests > 0;
   const askImmersive = useCallback(() => {
     setImmersiveRequests((count) => count + 1);
     return () => setImmersiveRequests((count) => count - 1);
   }, []);
+  return (
+    <CourseNavigationDataProvider>
+      <ShellCourseDataProvider
+        includeDashboard={pathname === '/analytics'}
+        deferMs={immersive && m > 0 ? Math.round(380 * m) : 0}
+      >
+        <AppShellLayout immersive={immersive} askImmersive={askImmersive} />
+      </ShellCourseDataProvider>
+    </CourseNavigationDataProvider>
+  );
+}
+
+function AppShellLayout({
+  immersive,
+  askImmersive,
+}: {
+  immersive: boolean;
+  askImmersive: () => () => void;
+}) {
+  useVisibleViewport();
+  const [floatingWindowControls] = useState(
+    () => !!window.electronAPI?.isElectron && window.electronAPI.platform !== 'darwin',
+  );
+  const navigationCourses = useNavigationCourses();
   const [mobileOpen, setMobileOpen] = useState(false);
   const [paletteOpen, setPaletteOpen] = useState(false);
   const [hintsOpen, setHintsOpen] = useState(false);

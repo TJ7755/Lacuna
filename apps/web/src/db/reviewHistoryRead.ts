@@ -135,7 +135,7 @@ export async function listReviewHistoryForCards(
           const found = countsByCard.get(card.id) ?? 0;
           if (
             (card.reps > 0 && found < card.reps) ||
-            (card.lapses > 0 && found < card.reps + card.lapses) ||
+            (card.lapses > 0 && found < card.lapses) ||
             (card.lastReviewed !== null && found === 0)
           ) {
             missingCardIds.push(card.id);

@@ -18,6 +18,7 @@ import {
 } from '@lacuna/core/fsrs/examDate';
 import { DEFAULT_REVIEW_SECONDS } from '@lacuna/core/fsrs/stats';
 import { isAvailable, studyPool } from '@lacuna/core/fsrs/eligibility';
+import type { ReviewActivity } from '@lacuna/core/fsrs/heatmap';
 import { isObjectiveComplete, makeObjectiveContext } from '@lacuna/core/fsrs/objective';
 import type { ConceptPracticeNeeds } from '../questions/techniqueEvidence';
 import type { PathNode, PracticePathNode } from './path';
@@ -105,6 +106,7 @@ interface BuildCoursePracticeStatesInput {
 }
 
 export interface BuildCourseStudyFlowSnapshotInput extends BuildCoursePracticeStatesInput {
+  activity?: ReviewActivity;
   reviewsToday?: number;
 }
 
@@ -334,6 +336,7 @@ export function buildCourseStudyFlowSnapshot(
     links,
     exposures,
     examDateContext,
+    activity,
     reviewsToday = 0,
     now = Date.now(),
   } = input;
@@ -362,7 +365,7 @@ export function buildCourseStudyFlowSnapshot(
     const exposed = exposedByLesson.get(node.id);
     if (members.length > 0) {
       if (objective) {
-        const pool = studyPool(members, course, now, undefined, cards, examDateContext);
+        const pool = studyPool(members, course, now, activity, cards, examDateContext);
         const notesOnly =
           pool.length === 0 &&
           course.unlockMode === 'semi-linear' &&
@@ -443,6 +446,7 @@ export function buildCourseStudyFlowSnapshot(
       now,
       earlier,
       true,
+      activity,
     ).length,
     catchUpPriorityCount: catchUpPracticePool(
       cards,
@@ -453,6 +457,8 @@ export function buildCourseStudyFlowSnapshot(
       reachedLessonIds,
       now,
       earlier,
+      false,
+      activity,
     ).length,
     readiness: buildStudyReadiness({ course, cards, examDateContext, now }),
     archived: course.archived === true,
@@ -464,7 +470,7 @@ export function buildCourseStudyFlowSnapshot(
     recurringPracticeEligibleCount: dueReviewCardIds.size,
     examPracticeEligibleCount:
       course.learnFirst === false
-        ? studyPool(examPractice, course, now, undefined, cards, examDateContext).length
+        ? studyPool(examPractice, course, now, activity, cards, examDateContext).length
         : examPractice.length,
     examPriority,
     cardCount: cards.length,

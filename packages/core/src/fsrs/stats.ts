@@ -94,15 +94,34 @@ export function studyReviewStats(
   activity?: ReviewActivity,
 ): Pick<StudyStats, 'streak' | 'reviewedToday'> {
   const today = startOfDay(now);
+  const tomorrow = addDays(today, 1);
 
   // Day streak and reviews-today come from each card's append-only review history.
+  // Cache resolved [dayStart, dayEnd) windows per 15-minute slice so repeated
+  // timestamps across thousands of cards avoid constructing Date objects.
   const studiedDays = new Set<number>();
+  const sliceCache = new Map<number, [number, number]>();
   let reviewedToday = 0;
   for (const card of cards) {
-    for (const timestamp of cardReviewTimestamps(card, activity)) {
-      const day = startOfDay(timestamp);
+    const timestamps = cardReviewTimestamps(card, activity);
+    for (let i = 0; i < timestamps.length; i += 1) {
+      const timestamp = timestamps[i];
+      if (timestamp >= today && timestamp < tomorrow) {
+        studiedDays.add(today);
+        reviewedToday += 1;
+        continue;
+      }
+      const slice = Math.floor(timestamp / 900_000);
+      let window = sliceCache.get(slice);
+      let day: number;
+      if (window && timestamp >= window[0] && timestamp < window[1]) {
+        day = window[0];
+      } else {
+        day = startOfDay(timestamp);
+        window = [day, addDays(day, 1)];
+        sliceCache.set(slice, window);
+      }
       studiedDays.add(day);
-      if (day === today) reviewedToday += 1;
     }
   }
   return { streak: streakFrom(studiedDays, today), reviewedToday };

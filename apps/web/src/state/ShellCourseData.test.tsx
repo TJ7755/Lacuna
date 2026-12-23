@@ -426,3 +426,43 @@ it('retains the last Today and sidebar snapshot across AppShell unmount and reva
     outsideToday.unmount();
   }
 });
+
+it('keeps following changes after a refresh was held back for a card animation', async () => {
+  const course = await createCourse('Session');
+  const card = await createCourseCard(course.id, 'front_back', 'Front', 'Back');
+  const { result, unmount } = renderHook(() => useSidebarData(), {
+    wrapper: ({ children }: { children: ReactNode }) => (
+      <ShellCourseDataProvider deferMs={20}>{children}</ShellCourseDataProvider>
+    ),
+  });
+  try {
+    await waitFor(() => expect(result.current?.bars[course.id]).toHaveLength(0));
+    for (let round = 0; round < 3; round += 1) {
+      await db.cards.update(card.id, {
+        state: 2,
+        stability: 10,
+        stabilityFast: 2,
+        difficulty: 5,
+        lastReviewed: Date.now(),
+        due: Date.now() - 1000,
+        updatedAt: Date.now() + round,
+      });
+      await waitFor(() => expect(result.current?.bars[course.id]).toHaveLength(1));
+      await db.cards.update(card.id, { suspended: true });
+      await waitFor(() => expect(result.current?.bars[course.id]).toHaveLength(0));
+      await db.cards.update(card.id, { suspended: false });
+      await waitFor(() => expect(result.current?.bars[course.id]).toHaveLength(1));
+      await db.cards.update(card.id, { state: 0, due: null });
+      await waitFor(() => expect(result.current?.bars[course.id]).toHaveLength(0));
+      // Tables read after the first awaits must stay followed too.
+      await db.courses.update(course.id, { name: `Session ${round}` });
+      await waitFor(() => expect(result.current?.courses[0].name).toBe(`Session ${round}`));
+      await db.reviewActivity.put({ cardId: card.id, timestamps: [Date.now()] } as never);
+      await waitFor(() => expect(result.current?.stats.reviewedToday).toBe(1));
+      await db.reviewActivity.clear();
+      await waitFor(() => expect(result.current?.stats.reviewedToday).toBe(0));
+    }
+  } finally {
+    unmount();
+  }
+});

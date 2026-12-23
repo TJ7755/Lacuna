@@ -1,7 +1,7 @@
 import '../course/coursePage.css';
 import '../course/courseRows.css';
 import { AnimatePresence } from 'motion/react';
-import { useCallback, useMemo, useRef, useState } from 'react';
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { courseLessonOrderPreference } from '@lacuna/core/course/lessonOrder';
 import type { ReviewHistoryEntry } from '@lacuna/core/db/reviewHistory';
@@ -19,6 +19,7 @@ import {
 } from '../../course/progressCards';
 import { usePageShortcuts } from '../../hooks/usePageShortcuts';
 import { useCourseColours } from '../../state/ShellCourseData';
+import { speedMultiplier, useMotionSpeed } from '../../state/motionSpeed';
 import { useCourseConceptPractice } from '../../state/useCourseConceptPractice';
 import { hasCloze, renderClozeFront } from '../../utils/cloze';
 import { plainText } from '../../utils/plainText';
@@ -54,9 +55,10 @@ export function ProgressPage({
   single,
   assessmentId,
   onScope,
+  onNeedHistory,
 }: {
   sources: ProgressSource[];
-  history: readonly ReviewHistoryEntry[];
+  history?: readonly ReviewHistoryEntry[];
   now: number;
   /** One course fills the chart; otherwise each is a row of it. */
   single: boolean;
@@ -64,9 +66,13 @@ export function ProgressPage({
   assessmentId?: string;
   /** Changes that exam, or leaves it for the whole course. */
   onScope?: (assessmentId: string | undefined) => void;
+  /** Requested when a view needs full per-review history (Coming up or Past month). */
+  onNeedHistory?: () => void;
 }) {
   const navigate = useNavigate();
   const colours = useCourseColours();
+  const [motionSpeed] = useMotionSpeed();
+  const m = speedMultiplier(motionSpeed);
   const [chosen, setChosen] = useState<ProgressView>('groups');
   const [looksBack, setLooksBack] = useState(false);
   const [adding, setAdding] = useState(false);
@@ -107,8 +113,21 @@ export function ProgressPage({
           ? 0
           : Math.max(0, monthsBetween(planning.dates!.today, dayOf(exam.examDate, exam.timeZone))),
       );
-    if (next === 'month') setLooksBack(true);
+    if (next === 'month') {
+      onNeedHistory?.();
+      setLooksBack(true);
+    }
   };
+  useEffect(() => {
+    if (chosen !== 'coming' || history !== undefined || !onNeedHistory) return;
+    if (m === 0) {
+      onNeedHistory();
+      return;
+    }
+    // Wait until the bars settle so bulk reviewHistory loading never stalls the transition.
+    const timer = window.setTimeout(onNeedHistory, Math.round(700 * m));
+    return () => window.clearTimeout(timer);
+  }, [chosen, history, m, onNeedHistory]);
   const toExams = () => {
     onScope?.(undefined);
     setView('exams');
@@ -142,7 +161,7 @@ export function ProgressPage({
   // Replaying four weeks of reviews takes a moment, so it waits until it is asked for, then stays.
   const past = useMemo(
     () =>
-      looksBack
+      looksBack && history !== undefined
         ? progressPast(
             sources.map((source, index) => ({ source, learnt: courses[index].cards })),
             history,
@@ -153,7 +172,7 @@ export function ProgressPage({
   );
   const secondsPerCard = useMemo(
     () =>
-      history.length
+      history?.length
         ? history.reduce((sum, entry) => sum + clampResponseTimeSec(entry.responseTimeSec), 0) /
           history.length
         : DEFAULT_REVIEW_SECONDS,

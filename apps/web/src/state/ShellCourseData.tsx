@@ -8,7 +8,7 @@ import { readReviewActivity } from '../db/reviewActivityRead';
 import type { ReviewActivity } from '@lacuna/core/fsrs/heatmap';
 import { db } from '../db/schema';
 import { replacementLifecycle } from '../db/replacementLifecycle';
-import type { Card, Course, Lesson } from '@lacuna/core/db/types';
+import type { Card, Course, CourseAssessment, Lesson } from '@lacuna/core/db/types';
 import {
   buildDeckSecondsMap,
   studyReviewStats,
@@ -51,10 +51,57 @@ interface ShellCourseData {
 const ShellCourseDataContext = createContext<ShellCourseData | undefined | null>(null);
 
 const RETAINED_SHELL_TTL_MS = 5 * 60_000;
+const BAR_CACHE_BUCKET_MS = 60_000;
 let retainedShellData: { value: ShellCourseData; cachedAt: number } | undefined;
+const courseBarsCache = new Map<string, { key: string; bars: CourseBar[] }>();
 
 function clearRetainedShellData(): void {
   retainedShellData = undefined;
+  courseBarsCache.clear();
+}
+
+/** Everything the bars are drawn from, so a change to any of it draws them again. */
+function courseBarsCacheKey(
+  course: Course,
+  courseCards: readonly Card[],
+  courseLessons: readonly Lesson[],
+  courseAssessments: readonly CourseAssessment[],
+  activity: ReviewActivity,
+  now: number,
+): string {
+  let hash = 0;
+  const mix = (value: number | null | undefined) => {
+    // Timestamps outgrow 32 bits, so both halves count.
+    const number = value ?? -1;
+    hash = Math.imul(hash ^ (number | 0), 0x01000193);
+    hash = Math.imul(hash ^ Math.floor(number / 0x100000000), 0x01000193);
+  };
+  for (const card of courseCards) {
+    mix(card.updatedAt);
+    mix(card.lastReviewed);
+    mix(card.due);
+    mix(card.buriedUntil);
+    mix(card.state * 2 + (card.suspended ? 1 : 0));
+    mix(card.due !== null && card.due <= now ? 1 : 0);
+    const lessonId = card.primaryLessonId ?? '';
+    for (let i = 0; i < lessonId.length; i += 1) mix(lessonId.charCodeAt(i));
+    const timestamps = activity.get(card.id);
+    mix(timestamps?.length);
+    mix(timestamps?.at(-1));
+  }
+  return JSON.stringify([
+    Math.floor(now / BAR_CACHE_BUCKET_MS),
+    hash,
+    courseCards.length,
+    course,
+    courseLessons.map(({ id, examDate, updatedAt, orderIndex }) => [
+      id,
+      examDate,
+      updatedAt,
+      orderIndex,
+    ]),
+    courseAssessments,
+  ]);
 }
 
 db.on('close', clearRetainedShellData);
@@ -104,12 +151,23 @@ function groupByCourse<T extends { courseId?: string | null }>(rows: T[]): Map<s
 
 export function ShellCourseDataProvider({
   includeDashboard = false,
+  deferMs = 0,
   children,
 }: {
   includeDashboard?: boolean;
+  /** Coalesce background refreshes while a study card animation is running. */
+  deferMs?: number;
   children: ReactNode;
 }) {
   const [clock, setClockBoundaries] = useCourseDataClock();
+  const deferMsRef = useRef(deferMs);
+  deferMsRef.current = deferMs;
+  const hasLoadedRef = useRef(false);
+  const flushDeferRef = useRef<(() => void) | null>(null);
+  useEffect(() => {
+    if (deferMs <= 0) flushDeferRef.current?.();
+  }, [deferMs]);
+  useEffect(() => () => flushDeferRef.current?.(), []);
   const retainedRef = useRef<ShellCourseData | undefined>(undefined);
   if (retainedRef.current === undefined) {
     retainedRef.current = readRetainedShellData();
@@ -117,6 +175,20 @@ export function ShellCourseDataProvider({
   // Route changes only toggle the dashboard supplement. Keep the shared library
   // snapshot alive so Today navigation never reloads every Card and its text.
   const data = useLiveQuery(async () => {
+    const waitMs = hasLoadedRef.current ? deferMsRef.current : 0;
+    if (waitMs > 0) {
+      await new Promise<void>((resolve) => {
+        const timer = window.setTimeout(() => {
+          flushDeferRef.current = null;
+          resolve();
+        }, waitMs);
+        flushDeferRef.current = () => {
+          window.clearTimeout(timer);
+          flushDeferRef.current = null;
+          resolve();
+        };
+      });
+    }
     const [records, lessons, cards, assessments, practiceNodes, concepts, lessonLinks] =
       await db.transaction(
         'r',
@@ -195,6 +267,8 @@ export function ShellCourseDataProvider({
     const forecastCourses = courses.filter((course) => !paperCourseIds.has(course.id));
     const cardsByCourse = groupByCourse(cards);
     const lessonsByCourse = groupByCourse(lessons);
+    const assessmentsByCourse = groupByCourse(assessments);
+    hasLoadedRef.current = true;
     const sidebarAt = (
       now: number,
       reviewStats = studyReviewStats(cards, now, activity),
@@ -227,21 +301,40 @@ export function ShellCourseDataProvider({
       bars: Object.fromEntries(
         courses
           .filter((course) => !course.archived)
-          .map((course) => [
-            course.id,
-            courseBars(
+          .map((course) => {
+            const courseCards = cardsByCourse.get(course.id) ?? [];
+            const courseLessons = lessonsByCourse.get(course.id) ?? [];
+            const courseAssessments = assessmentsByCourse.get(course.id) ?? [];
+            const canCache = !paperCourseIds.has(course.id);
+            const key = canCache
+              ? courseBarsCacheKey(
+                  course,
+                  courseCards,
+                  courseLessons,
+                  courseAssessments,
+                  activity,
+                  now,
+                )
+              : undefined;
+            const cached = key ? courseBarsCache.get(course.id) : undefined;
+            if (cached && cached.key === key) {
+              return [course.id, cached.bars];
+            }
+            const nextBars = courseBars(
               course,
-              cardsByCourse.get(course.id) ?? [],
+              courseCards,
               {
-                lessons: lessonsByCourse.get(course.id) ?? [],
-                assessments: assessments.filter((row) => row.courseId === course.id),
+                lessons: courseLessons,
+                assessments: courseAssessments,
                 links: lessonLinks,
                 concepts,
                 activity,
               },
               now,
-            ),
-          ]),
+            );
+            if (key) courseBarsCache.set(course.id, { key, bars: nextBars });
+            return [course.id, nextBars];
+          }),
       ),
     });
 

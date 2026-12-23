@@ -1,5 +1,5 @@
 // Route: /course/:courseId/analytics
-import { useMemo } from 'react';
+import { useCallback, useMemo, useState } from 'react';
 import { useParams, useSearchParams } from 'react-router-dom';
 import { MissingRecord } from '../components/course/MissingRecord';
 import { ProgressPage } from '../components/progress/ProgressPage';
@@ -11,8 +11,10 @@ import { useCourseProgressRecords } from '../state/useCourseProgressRecords';
 export function CourseAnalytics() {
   const { courseId } = useParams<{ courseId: string }>();
   const [searchParams, setSearchParams] = useSearchParams();
+  const [needsHistory, setNeedsHistory] = useState(false);
+  const requestHistory = useCallback(() => setNeedsHistory(true), []);
   const records = useCourseProgressRecords(courseId);
-  const history = useCourseReviewHistory(courseId);
+  const history = useCourseReviewHistory(needsHistory ? courseId : undefined, records?.cards);
   const chart = useMemo(
     () => records?.course && { sources: [{ ...records, course: records.course }], now: Date.now() },
     [records],
@@ -25,7 +27,7 @@ export function CourseAnalytics() {
       </MissingRecord>
     );
 
-  if (!records || !chart || !history)
+  if (!records || !chart)
     return (
       <div role="status" aria-busy="true" aria-label="Loading course progress">
         <PageLoading />
@@ -46,11 +48,12 @@ export function CourseAnalytics() {
       <h2 className="sr-only">Progress</h2>
       <ProgressPage
         sources={chart.sources}
-        history={history}
+        history={needsHistory ? history : undefined}
         now={chart.now}
         single
         assessmentId={exam?.id}
         onScope={selectScope}
+        onNeedHistory={requestHistory}
       />
     </div>
   );

@@ -389,4 +389,65 @@ describe('review-history read adapter', () => {
       whereSpy.mockRestore();
     }
   });
+
+  it('does not fall back to per-card queries for lapsed cards whose reps include lapses', async () => {
+    const course = await createCourse('Lapsed course');
+    const cards = Array.from({ length: 80 }, (_, index) => ({
+      id: `lapsed-card-${index}`,
+      conceptId: `lapsed-concept-${index}`,
+      deckId: course.id,
+      schedulingUnitId: course.id,
+      courseId: course.id,
+      type: 'front_back' as const,
+      front: `Q${index}`,
+      back: 'A',
+      stability: 5,
+      stabilityFast: 4,
+      difficulty: 5,
+      lastReviewed: 300 + index,
+      reps: 3,
+      lapses: 1,
+      state: 2 as const,
+      due: 400 + index,
+      scheduledDays: 1,
+      learningSteps: 0,
+      history: [],
+      createdAt: 1,
+      updatedAt: 1,
+      suspended: false,
+      buriedUntil: null,
+    }));
+    await db.reviewHistory.bulkAdd(
+      cards.flatMap((card, index) => [
+        {
+          ...review(100 + index, `ev-${index}-0`),
+          id: `rev-${index}-0`,
+          cardId: card.id,
+          courseId: course.id,
+        },
+        {
+          ...review(200 + index, `ev-${index}-1`),
+          id: `rev-${index}-1`,
+          cardId: card.id,
+          courseId: course.id,
+          grade: 1 as const,
+        },
+        {
+          ...review(300 + index, `ev-${index}-2`),
+          id: `rev-${index}-2`,
+          cardId: card.id,
+          courseId: course.id,
+        },
+      ]),
+    );
+    const whereSpy = vi.spyOn(db.reviewHistory, 'where');
+    try {
+      const entries = await listReviewHistoryForCards(cards);
+      expect(entries).toHaveLength(240);
+      expect(whereSpy).toHaveBeenCalledTimes(1);
+      expect(whereSpy).toHaveBeenCalledWith('courseId');
+    } finally {
+      whereSpy.mockRestore();
+    }
+  });
 });

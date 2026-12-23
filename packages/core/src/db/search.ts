@@ -154,7 +154,15 @@ function matchesFilter(
 
 /** Lower-case and strip accents so "résumé" matches "resume". */
 function normalise(text: string): string {
-  return text.normalize('NFD').replace(/[̀-ͯ]/g, '').toLowerCase();
+  for (let i = 0; i < text.length; i += 1) {
+    if (text.charCodeAt(i) >= 128) {
+      return text
+        .normalize('NFD')
+        .replace(/[\u0300-\u036f]/g, '')
+        .toLowerCase();
+    }
+  }
+  return text.toLowerCase();
 }
 
 /**
@@ -401,12 +409,12 @@ function* rankCardsInScope(
         const generated = card.occlusionRegionId
           ? occlusionTextByRegion.get(card.occlusionRegionId)
           : undefined;
-        const idx = indexOutsideContent(q, content.normalisedText, [
-          normaliseLabel(course.name),
-          normaliseLabel(lesson?.name ?? ''),
-          ...(card.tags ?? []).map(normaliseLabel),
-          ...(generated?.courseId === course.id ? [generated.text] : []),
-        ]);
+        const fields = [normaliseLabel(course.name), normaliseLabel(lesson?.name ?? '')];
+        if (card.tags?.length) {
+          for (let i = 0; i < card.tags.length; i += 1) fields.push(normaliseLabel(card.tags[i]));
+        }
+        if (generated?.courseId === course.id) fields.push(generated.text);
+        const idx = indexOutsideContent(q, content.normalisedText, fields);
         if (idx === -1) continue;
         score = Number.MAX_SAFE_INTEGER / 2 + idx;
       }

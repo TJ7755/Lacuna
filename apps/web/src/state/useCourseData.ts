@@ -5,6 +5,7 @@
 import { useLiveQuery } from 'dexie-react-hooks';
 import { useNavigationCourses } from './CourseNavigationData';
 import { db } from '../db/schema';
+import { useReviewHistoryRead } from './useReviewHistoryRead';
 import { hydrateCardsWithHistory, listReviewHistoryForCourse } from '../db/reviewHistoryRead';
 import type { ReviewHistoryEntry } from '@lacuna/core/db/reviewHistory';
 import type {
@@ -217,8 +218,9 @@ export function useCourseCardProjections(courseId: string | undefined): Card[] |
 /** Review events for one course through the canonical event-store adapter. */
 export function useCourseReviewHistory(
   courseId: string | undefined,
+  loadedCards?: Card[],
 ): ReviewHistoryEntry[] | undefined {
-  return useLiveQuery(() => (courseId ? listReviewHistoryForCourse(courseId) : []), [courseId]);
+  return useReviewHistoryRead(courseId, () => listReviewHistoryForCourse(courseId!, loadedCards));
 }
 
 /**
