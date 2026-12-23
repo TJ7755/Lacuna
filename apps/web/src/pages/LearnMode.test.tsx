@@ -8,8 +8,10 @@ import {
   resetLearnModeFixtures,
 } from './LearnMode.testFixtures';
 import { LearnMode } from './LearnMode';
+import { InStudyFrame } from '../components/learn/StudyFrame.testFixtures';
+import { LessonPractice } from './LessonPractice';
 import { describe, expect, it, beforeEach, vi } from 'vitest';
-import { act, render, screen, fireEvent, waitFor, within } from '@testing-library/react';
+import { act, render, screen, fireEvent, waitFor } from '@testing-library/react';
 import { MemoryRouter, Route, Routes } from 'react-router-dom';
 import { db } from '../db/schema';
 import {
@@ -37,7 +39,7 @@ describe('LearnMode scope', () => {
           <ToastProvider>
             <MemoryRouter initialEntries={[`/lesson/${lesson.id}/learn?mode=simple`]}>
               <Routes>
-                <Route path="/lesson/:lessonId/learn" element={<LearnMode />} />
+                <Route path="/lesson/:lessonId/learn" element={<LessonPractice />} />
               </Routes>
             </MemoryRouter>
           </ToastProvider>
@@ -84,11 +86,13 @@ describe('LearnMode scope', () => {
         render(
           <MemoryRouter>
             <ToastProvider>
-              <LearnMode
-                request={{ kind: 'practice', courseId: course.id, mode }}
-                onStepFinished={finished}
-                showConfirmedReport={false}
-              />
+              <InStudyFrame>
+                <LearnMode
+                  request={{ kind: 'practice', courseId: course.id, mode }}
+                  onStepFinished={finished}
+                  showConfirmedReport={false}
+                />
+              </InStudyFrame>
             </ToastProvider>
           </MemoryRouter>,
         );
@@ -120,7 +124,7 @@ describe('LearnMode scope', () => {
           <ToastProvider>
             <MemoryRouter initialEntries={[`/lesson/${lesson.id}/learn`]}>
               <Routes>
-                <Route path="/lesson/:lessonId/learn" element={<LearnMode />} />
+                <Route path="/lesson/:lessonId/learn" element={<LessonPractice />} />
               </Routes>
             </MemoryRouter>
           </ToastProvider>
@@ -131,11 +135,8 @@ describe('LearnMode scope', () => {
     // Header shows the lesson's own name (not the course name).
     expect(await screen.findByRole('heading', { name: 'Atomic structure' })).toBeInTheDocument();
     await continueFromNotes();
-    const flipCard = (await screen.findAllByRole('button', { name: /show answer/i })).find(
-      (element) => element.tagName === 'DIV',
-    )!;
-    expect(flipCard).toHaveAttribute('tabindex', '0');
-    fireEvent.keyDown(flipCard, { key: 'Enter' });
+    await findStudyFaceText('Q1');
+    fireEvent.keyDown(window, { key: ' ', code: 'Space' });
     expect(screen.getByRole('button', { name: 'Yes' })).toBeInTheDocument();
     expect(await db.reviewHistory.where('cardId').equals(card.id).count()).toBe(0);
     expect(await db.lessonCardExposures.where('lessonId').equals(lesson.id).count()).toBe(0);
@@ -172,7 +173,7 @@ describe('LearnMode scope', () => {
           <ToastProvider>
             <MemoryRouter initialEntries={[`/lesson/${lesson1.id}/learn`]}>
               <Routes>
-                <Route path="/lesson/:lessonId/learn" element={<LearnMode />} />
+                <Route path="/lesson/:lessonId/learn" element={<LessonPractice />} />
                 <Route path="/course/:courseId/lesson/:lessonId" element={<p>Lesson overview</p>} />
               </Routes>
             </MemoryRouter>
@@ -184,9 +185,9 @@ describe('LearnMode scope', () => {
     await screen.findByRole('heading', { name: 'Cells' });
     await continueFromNotes();
     await answerYes();
-    const report = await screen.findByRole('main', { name: 'Session report' });
+    await screen.findByRole('heading', { name: 'Practice complete' });
     expect((await db.lessons.get(lesson2.id))?.unlockedAt).toBeUndefined();
-    fireEvent.click(within(report).getByRole('button', { name: 'Done' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Done' }));
 
     await waitFor(async () => {
       expect((await db.lessons.get(lesson2.id))?.unlockedAt).toBeDefined();
@@ -215,7 +216,7 @@ describe('LearnMode scope', () => {
           <ToastProvider>
             <MemoryRouter initialEntries={[`/lesson/${lesson1.id}/learn`]}>
               <Routes>
-                <Route path="/lesson/:lessonId/learn" element={<LearnMode />} />
+                <Route path="/lesson/:lessonId/learn" element={<LessonPractice />} />
                 <Route path="/course/:courseId/lesson/:lessonId" element={<p>Lesson overview</p>} />
               </Routes>
             </MemoryRouter>
@@ -227,8 +228,8 @@ describe('LearnMode scope', () => {
     await screen.findByRole('heading', { name: 'Kinematics' });
     await continueFromNotes();
     await answerYes();
-    const report = await screen.findByRole('main', { name: 'Session report' });
-    fireEvent.click(within(report).getByRole('button', { name: 'Done' }));
+    await screen.findByRole('heading', { name: 'Practice complete' });
+    fireEvent.click(screen.getByRole('button', { name: 'Done' }));
     await screen.findByText('Lesson overview');
     expect((await db.lessons.get(lesson2.id))?.unlockedAt).toBeUndefined();
   });
@@ -252,7 +253,7 @@ describe('LearnMode scope', () => {
           <ToastProvider>
             <MemoryRouter initialEntries={[`/lesson/${lessonB.id}/learn`]}>
               <Routes>
-                <Route path="/lesson/:lessonId/learn" element={<LearnMode />} />
+                <Route path="/lesson/:lessonId/learn" element={<LessonPractice />} />
               </Routes>
             </MemoryRouter>
           </ToastProvider>
@@ -287,7 +288,7 @@ describe('LearnMode scope', () => {
           <ToastProvider>
             <MemoryRouter initialEntries={[`/lesson/${lesson.id}/learn`]}>
               <Routes>
-                <Route path="/lesson/:lessonId/learn" element={<LearnMode />} />
+                <Route path="/lesson/:lessonId/learn" element={<LessonPractice />} />
               </Routes>
             </MemoryRouter>
           </ToastProvider>
@@ -321,7 +322,7 @@ describe('LearnMode scope', () => {
           <ToastProvider>
             <MemoryRouter initialEntries={[`/lesson/${lesson.id}/learn`]}>
               <Routes>
-                <Route path="/lesson/:lessonId/learn" element={<LearnMode />} />
+                <Route path="/lesson/:lessonId/learn" element={<LessonPractice />} />
               </Routes>
             </MemoryRouter>
           </ToastProvider>
@@ -363,7 +364,7 @@ describe('LearnMode scope', () => {
           <ToastProvider>
             <MemoryRouter initialEntries={[`/lesson/${lesson.id}/learn`]}>
               <Routes>
-                <Route path="/lesson/:lessonId/learn" element={<LearnMode />} />
+                <Route path="/lesson/:lessonId/learn" element={<LessonPractice />} />
               </Routes>
             </MemoryRouter>
           </ToastProvider>
@@ -409,7 +410,7 @@ describe('LearnMode scope', () => {
           <ToastProvider>
             <MemoryRouter initialEntries={[`/course/${course.id}/learn`]}>
               <Routes>
-                <Route path="/course/:courseId/learn" element={<LearnMode />} />
+                <Route path="/course/:courseId/learn" element={<LessonPractice />} />
               </Routes>
             </MemoryRouter>
           </ToastProvider>
@@ -444,7 +445,7 @@ describe('LearnMode scope', () => {
             <ToastProvider>
               <MemoryRouter initialEntries={[`/lesson/${lesson1.id}/learn`]}>
                 <Routes>
-                  <Route path="/lesson/:lessonId/learn" element={<LearnMode />} />
+                  <Route path="/lesson/:lessonId/learn" element={<LessonPractice />} />
                   <Route
                     path="/course/:courseId/lesson/:lessonId"
                     element={<p>Lesson overview</p>}
@@ -459,8 +460,8 @@ describe('LearnMode scope', () => {
       await screen.findByRole('heading', { name: 'First' });
       await continueFromNotes();
       await answerYes();
-      const report = await screen.findByRole('main', { name: 'Session report' });
-      fireEvent.click(within(report).getByRole('button', { name: 'Done' }));
+      await screen.findByRole('heading', { name: 'Practice complete' });
+      fireEvent.click(screen.getByRole('button', { name: 'Done' }));
       await screen.findByText('Lesson overview');
       await act(async () => unmount());
       expect((await db.lessons.get(lesson2.id))?.unlockedAt).toBeUndefined();
@@ -479,16 +480,13 @@ describe('LearnMode scope', () => {
           <ToastProvider>
             <MemoryRouter initialEntries={[`/course/${course.id}/learn`]}>
               <Routes>
-                <Route path="/course/:courseId/learn" element={<LearnMode />} />
+                <Route path="/course/:courseId/learn" element={<LessonPractice />} />
               </Routes>
             </MemoryRouter>
           </ToastProvider>
         </AccentProvider>
       </ThemeProvider>,
     );
-
-    // Header shows the course's own name.
-    expect(await screen.findByText(/History/)).toBeInTheDocument();
 
     await answerYes();
 

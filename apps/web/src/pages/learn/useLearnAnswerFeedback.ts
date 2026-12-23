@@ -19,11 +19,6 @@ import type { useLearnSession } from './useLearnSession';
 
 type Session = ReturnType<typeof useLearnSession>;
 
-interface CompletionUndoToast {
-  dismissed: boolean;
-  show: () => void;
-}
-
 /** How long the last answer waits for an Undo before the session closes. */
 const FINAL_UNDO_MS = 6000;
 
@@ -39,8 +34,6 @@ export function useLearnAnswerFeedback({
   current,
   typedAnswer,
   verifyTypedRecall,
-  quietCardPractice,
-  framed = false,
 }: {
   answer: Session['answer'];
   undoLast: Session['undoLast'];
@@ -53,9 +46,6 @@ export function useLearnAnswerFeedback({
   current: Card | null;
   typedAnswer: string;
   verifyTypedRecall: boolean;
-  quietCardPractice?: boolean;
-  /** The page shows the answer landing and keeps Undo in view, so neither needs a notice. */
-  framed?: boolean;
 }) {
   const [gradeFeedback, setGradeFeedback] = useState<StudyGradeFeedback>();
   const cardTransitionRef = useRef<StudyCardTransitionHandle>(null);
@@ -71,11 +61,9 @@ export function useLearnAnswerFeedback({
   const clearStreakMoment = useCallback(() => setStreakMoment(null), []);
   const undoInFlightRef = useRef(false);
   const completionInFlightRef = useRef(false);
-  const completionUndoToastRef = useRef<CompletionUndoToast | null>(null);
   const finalUndoTimer = useRef<number | undefined>(undefined);
   useEffect(
     () => () => {
-      completionUndoToastRef.current = null;
       window.clearTimeout(finalUndoTimer.current);
     },
     [],
@@ -89,7 +77,6 @@ export function useLearnAnswerFeedback({
     if (undoInFlightRef.current || completionInFlightRef.current) return;
     undoInFlightRef.current = true;
     window.clearTimeout(finalUndoTimer.current);
-    const completionUndoToast = completionUndoToastRef.current;
     setMenuOpen(false);
     try {
       cardTransitionRef.current?.cancel({ undo: true });
@@ -99,16 +86,12 @@ export function useLearnAnswerFeedback({
       if (typed) setManualRestoredCardId(typed.verified ? null : typed.cardId);
       // Restore verified recall to the input so only an intentional resubmission is marked.
       const restored = await undoLast({ reveal: typed !== null && !typed.verified });
-      if (restored) completionUndoToastRef.current = null;
       if (restored && typed?.cardId === restored.id) {
         setTypedAnswer(typed.answer);
         lastTypedAnswerRef.current = null;
       }
     } finally {
       undoInFlightRef.current = false;
-      // Keep Undo available for a retry if its save failed as the toast dismissed.
-      if (completionUndoToast?.dismissed && completionUndoToastRef.current === completionUndoToast)
-        completionUndoToast.show();
     }
   }, [undoLast, setMenuOpen, setTypedAnswer]);
 
@@ -157,42 +140,11 @@ export function useLearnAnswerFeedback({
                 ? { cardId: current.id, answer: typedAnswer, verified: verifyTypedRecall }
                 : null;
             if (result.undoAvailable) {
-              const message = result.feedbackMessage ?? 'Answer recorded';
-              if (framed) {
-                // The card's bar shows the result, and Undo waits in the page header.
-                if (result.completionPending) {
-                  finalUndoTimer.current = window.setTimeout(() => {
-                    if (!leavingSessionRef.current) void confirmReport(() => {});
-                  }, FINAL_UNDO_MS);
-                }
-              } else if (quietCardPractice && result.completionPending) {
-                // Undo can restore the card without interrupting its accepted departure.
-                const showUndo = () => {
-                  const toast = { dismissed: false, show: showUndo };
-                  completionUndoToastRef.current = toast;
-                  notify(message, 'neutral', {
-                    actionLabel: 'Undo',
-                    onAction: () => {
-                      if (completionUndoToastRef.current === toast) void undoWithTransitionCancel();
-                    },
-                    onDismiss: () => {
-                      toast.dismissed = true;
-                      if (completionUndoToastRef.current !== toast || undoInFlightRef.current)
-                        return;
-                      completionUndoToastRef.current = null;
-                      if (!leavingSessionRef.current) void confirmReport(() => {});
-                    },
-                    replaceKey: 'learn-answer',
-                    keepVisible: true,
-                  });
-                };
-                showUndo();
-              } else {
-                notify(message, 'neutral', {
-                  actionLabel: 'Undo',
-                  onAction: () => void undoWithTransitionCancel(),
-                  replaceKey: 'learn-answer',
-                });
+              // The card's bar shows the result, and Undo waits in the page header.
+              if (result.completionPending) {
+                finalUndoTimer.current = window.setTimeout(() => {
+                  if (!leavingSessionRef.current) void confirmReport(() => {});
+                }, FINAL_UNDO_MS);
               }
             }
             setAnswerSaveStatus(undefined);
@@ -225,15 +177,12 @@ export function useLearnAnswerFeedback({
     [
       answer,
       notify,
-      undoWithTransitionCancel,
       presentedAnswerInput,
       current,
       typedAnswer,
       verifyTypedRecall,
-      quietCardPractice,
       leavingSessionRef,
       confirmReport,
-      framed,
     ],
   );
 

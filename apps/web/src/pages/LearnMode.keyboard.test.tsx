@@ -6,7 +6,7 @@ import { createCard, createCourse, createLesson } from '../db/repository';
 import { db } from '../db/schema';
 import { ThemeProvider } from '../state/ThemeContext';
 import { ToastProvider } from '../components/ui/Toast';
-import { LearnMode } from './LearnMode';
+import { LessonPractice } from './LessonPractice';
 
 vi.mock('motion/mini', () => ({ animate: vi.fn(() => ({ stop: vi.fn() })) }));
 
@@ -26,7 +26,7 @@ describe('study actions during the retained grading pause', () => {
         <ToastProvider>
           <MemoryRouter initialEntries={[`/course/${course.id}/learn`]}>
             <Routes>
-              <Route path="/course/:courseId/learn" element={<LearnMode />} />
+              <Route path="/course/:courseId/learn" element={<LessonPractice />} />
             </Routes>
           </MemoryRouter>
         </ToastProvider>
@@ -42,6 +42,6 @@ describe('study actions during the retained grading pause', () => {
     await act(async () => new Promise((resolve) => setTimeout(resolve, 650)));
     expect(await db.reviewHistory.count()).toBe(0);
     fireEvent.click(screen.getByRole('button', { name: 'Cancel' }));
-    await waitFor(() => expect(screen.getByRole('main', { name: 'Study card' })).toHaveFocus());
+    await waitFor(() => expect(screen.getByRole('region', { name: 'Study card' })).toHaveFocus());
   });
 });

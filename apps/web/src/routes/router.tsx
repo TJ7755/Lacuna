@@ -25,7 +25,7 @@ import {
   loadHelpPage,
   loadLessonView,
   loadLessonCardsPage,
-  loadLearnMode,
+  loadLessonPractice,
   loadMergeReviewPanel,
   loadOcclusionEditor,
   loadQuestionEditor,
@@ -58,7 +58,7 @@ const PupilClassPage = lazy(loadPupilClassPage);
 const Analytics = lazy(loadAnalytics);
 const ArchivedCourses = lazy(loadArchivedCourses);
 const HelpPage = lazy(loadHelpPage);
-const LearnMode = lazy(loadLearnMode);
+const LessonPractice = lazy(loadLessonPractice);
 const CourseStudyFlow = lazy(loadCourseStudyFlow);
 const CardEditor = lazy(loadCardEditor);
 const SequenceEditor = lazy(loadSequenceEditor);
@@ -168,6 +168,9 @@ export const router = createHashRouter([
             path: 'course/:courseId/study',
             element: courseAccessRoute(<CourseStudyFlow />, true),
           },
+          // Practice of a whole course or one lesson, until every card is right.
+          { path: 'course/:courseId/learn', element: courseAccessRoute(<LessonPractice />, true) },
+          { path: 'lesson/:lessonId/learn', element: courseAccessRoute(<LessonPractice />, true) },
           {
             path: 'course/:courseId/lesson/:lessonId',
             element: workspaceRoute(LessonView),
@@ -306,16 +309,6 @@ export const router = createHashRouter([
           isolatedRoute('the Question session', <QuestionLearnMode />),
           true,
         ),
-      },
-      {
-        // A course Practice session selected by the curricular objective engine.
-        path: '/course/:courseId/learn',
-        element: courseAccessRoute(isolatedRoute('the Learn session', <LearnMode />), true),
-      },
-      {
-        // A Simple lesson session for cards not yet exposed in that lesson.
-        path: '/lesson/:lessonId/learn',
-        element: courseAccessRoute(isolatedRoute('the Learn session', <LearnMode />), true),
       },
       {
         // Unknown hash routes present the same full-screen 404 screen outside the shell.

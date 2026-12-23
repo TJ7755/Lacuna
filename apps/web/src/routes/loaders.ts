@@ -22,8 +22,8 @@ export const loadArchivedCourses = () =>
 export const loadHelpPage = () =>
   import('../pages/HelpPage').then((module) => ({ default: module.HelpPage }));
 
-export const loadLearnMode = () =>
-  import('../pages/LearnMode').then((module) => ({ default: module.LearnMode }));
+export const loadLessonPractice = () =>
+  import('../pages/LessonPractice').then((module) => ({ default: module.LessonPractice }));
 
 export const loadCourseStudyFlow = () =>
   import('../pages/CourseStudyFlow').then((module) => ({ default: module.CourseStudyFlow }));

@@ -14,6 +14,7 @@ import { ThemeProvider } from '../state/ThemeContext';
 import { AccentProvider } from '../state/AccentContext';
 import { ToastProvider } from '../components/ui/Toast';
 import { LearnMode } from './LearnMode';
+import { InStudyFrame } from '../components/learn/StudyFrame.testFixtures';
 
 beforeEach(resetLearnModeFixtures);
 
@@ -42,16 +43,18 @@ it('hands off ten scoped sequence reviews despite the Simple preference, without
       <AccentProvider>
         <ToastProvider>
           <MemoryRouter>
-            <LearnMode
-              request={{
-                kind: 'practice',
-                courseId: course.id,
-                mode: 'curricular',
-                specificationPointId: 'example-science:cells',
-                reviewLimit: 10,
-              }}
-              onStepFinished={onStepFinished}
-            />
+            <InStudyFrame>
+              <LearnMode
+                request={{
+                  kind: 'practice',
+                  courseId: course.id,
+                  mode: 'curricular',
+                  specificationPointId: 'example-science:cells',
+                  reviewLimit: 10,
+                }}
+                onStepFinished={onStepFinished}
+              />
+            </InStudyFrame>
           </MemoryRouter>
         </ToastProvider>
       </AccentProvider>

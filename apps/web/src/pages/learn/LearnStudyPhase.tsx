@@ -1,4 +1,4 @@
-import { useCallback, useId, useState, type RefObject } from 'react';
+import { useCallback, useId, type RefObject } from 'react';
 import { AnimatePresence, m as motion } from 'motion/react';
 import type { Card, ItemPayload } from '@lacuna/core/db/types';
 import { LessonChoiceControls } from './LessonChoiceControls';
@@ -11,17 +11,13 @@ import { UnknownItemFace } from '../../components/items/UnknownItemFace';
 import type { NavigationGuardHandle } from '../../components/ui/NavigationGuard';
 import type { useGradingMode } from '../../state/gradingMode';
 import type { useAnswerStrictness } from '../../state/answerStrictness';
-import type { useMotionSpeed } from '../../state/motionSpeed';
 import type { CardFilter } from '@lacuna/core/db/search';
-import { LearnHeader } from './LearnHeader';
 import { forecastText } from './forecastText';
-import { FlipCard } from './FlipCard';
-import { StudyCardTransition } from './StudyCardTransition';
 import { StudyControls } from './StudyControls';
 import { StudyWords } from './StudyWords';
 import { StudyWordsTransition } from './StudyWordsTransition';
 import { CardActionsMenu } from './CardActionsMenu';
-import { useStudyFrame } from '../../components/learn/studyFrameContext';
+import { useOwnStudyFrame } from '../../components/learn/studyFrameContext';
 import {
   FrameActions,
   RunningFocusTimer,
@@ -30,10 +26,9 @@ import {
 import { StudyNote } from '../../components/learn/StudyNote';
 import { Button } from '../../components/ui/Button';
 import { FocusIcon } from '../../components/ui/icons';
-import { cn } from '../../components/ui/cn';
 import { StreakCelebration } from './StreakCelebration';
 import { SequenceRecitation } from './recitation/SequenceRecitation';
-import type { LearnModeType, SessionCardOutcome } from './types';
+import type { LearnModeType } from './types';
 import type { useLearnSession } from './useLearnSession';
 import type { useLearnView } from './useLearnView';
 import type { useLearnAnswerFeedback } from './useLearnAnswerFeedback';
@@ -44,12 +39,9 @@ import type { useStudyFocus } from './useStudyFocus';
 
 export function LearnStudyPhase({
   session,
-  quietCardPractice,
-  studyHeading,
   view,
   feedback,
   mode,
-  motionSpeed,
   isSimpleMode,
   isTouchMode,
   suppressClassicGrading,
@@ -68,8 +60,6 @@ export function LearnStudyPhase({
   lessonId,
   courseId,
   plannedRevision,
-  filterParams,
-  tagFilter,
   cardDeparting,
   leaveConfirmationOpen,
   setCardDeparting,
@@ -77,12 +67,9 @@ export function LearnStudyPhase({
   m,
 }: {
   session: ReturnType<typeof useLearnSession>;
-  quietCardPractice?: boolean;
-  studyHeading?: string;
   view: ReturnType<typeof useLearnView>;
   feedback: ReturnType<typeof useLearnAnswerFeedback>;
   mode: LearnModeType;
-  motionSpeed: ReturnType<typeof useMotionSpeed>[0];
   isSimpleMode: boolean;
   isTouchMode: boolean;
   suppressClassicGrading: boolean;
@@ -113,7 +100,6 @@ export function LearnStudyPhase({
     editing,
     current,
     introductionPresentation,
-    cardCompletion,
     checkIntroduction,
     continueIntroduction,
     editTagSuggestions,
@@ -121,20 +107,8 @@ export function LearnStudyPhase({
     cancelEdit,
     phase,
     canUndo,
-    revisionSecondsRemaining,
-    revisionWindowBudgetSeconds,
-    revisionNextWindowDay,
     singleDeck,
-    unitDisplayName,
-    simpleProgress,
-    schedulerProgress,
     predictedRecall,
-    sessionCardIds,
-    sessionCardOutcomes,
-    reviewBlockSize,
-    reviewEvents,
-    previousReviewOutcomes,
-    currentCardIds,
     canEditCurrent,
     openEdit,
     toggleFlagCurrent,
@@ -183,7 +157,7 @@ export function LearnStudyPhase({
     gradeFeedback,
     confirmReport,
   } = feedback;
-  const frame = useStudyFrame();
+  const frame = useOwnStudyFrame();
   const serial = introductionPresentation.serial;
   const promptId = `${useId()}-${serial}`;
   const checkChoice = useCallback(
@@ -205,23 +179,7 @@ export function LearnStudyPhase({
     },
     [cardTransitionRef, continueIntroduction, serial],
   );
-  const [initialReviewCount] = useState(reviewBlockSize);
-  const reviewBlock =
-    quietCardPractice && !isSimpleMode
-      ? {
-          outcomes: [
-            ...previousReviewOutcomes,
-            ...reviewEvents.map<SessionCardOutcome>((review) =>
-              review.correct ? 'correct' : 'wrong',
-            ),
-          ],
-          initialCount: initialReviewCount,
-          total: previousReviewOutcomes.length + reviewBlockSize,
-          active: phase !== 'finished' && reviewEvents.length < reviewBlockSize,
-        }
-      : undefined;
-  const awaitingUndo =
-    (quietCardPractice === true || frame !== null) && phase === 'finished' && canUndo;
+  const awaitingUndo = phase === 'finished' && canUndo;
 
   const toggleFocus = () => {
     setFocusMode((value) => !value);
@@ -259,72 +217,67 @@ export function LearnStudyPhase({
     occlusion,
     occlusionAnswerText,
   };
-  const Main = frame ? motion.section : motion.main;
-  const Transition = frame ? StudyWordsTransition : StudyCardTransition;
 
   return (
     <>
-      {frame && (
-        <FrameActions>
-          {phase === 'answer' && editable && (
-            <Button variant="ghost" size="sm" className="h-11 px-4" onClick={openEdit}>
-              Edit
-            </Button>
-          )}
-          {canUndo && (
-            <Button
-              variant="ghost"
-              size="sm"
-              className="h-11 px-4"
-              disabled={confirmingCompletion}
-              onClick={() => void undoWithTransitionCancel()}
-            >
-              Undo
-            </Button>
-          )}
-          <StudyLeaveButton
-            label={frame.leaveLabel}
-            onLeave={(anchor) =>
-              awaitingUndo
-                ? void confirmReport(onLeave, true)
-                : exitGuardRef.current?.requestLeave(anchor)
-            }
+      <FrameActions>
+        {phase === 'answer' && editable && (
+          <Button variant="ghost" size="sm" className="h-11 px-4" onClick={openEdit}>
+            Edit
+          </Button>
+        )}
+        {canUndo && (
+          <Button
+            variant="ghost"
+            size="sm"
+            className="h-11 px-4"
+            disabled={confirmingCompletion}
+            onClick={() => void undoWithTransitionCancel()}
+          >
+            Undo
+          </Button>
+        )}
+        <StudyLeaveButton
+          label={frame.leaveLabel}
+          onLeave={(anchor) =>
+            awaitingUndo
+              ? void confirmReport(onLeave, true)
+              : exitGuardRef.current?.requestLeave(anchor)
+          }
+        />
+        <RunningFocusTimer />
+        {focusMode && (
+          <button
+            type="button"
+            onClick={toggleFocus}
+            aria-label="Leave focus mode"
+            title="Leave focus mode (F)"
+            className="flex h-11 w-11 shrink-0 items-center justify-center rounded-full text-accent-ink transition-colors hover:bg-ink/5 active:bg-ink/10"
+          >
+            <FocusIcon width={19} height={19} />
+          </button>
+        )}
+        {phase !== 'finished' && (
+          <CardActionsMenu
+            open={menuOpen}
+            setOpen={setMenuOpen}
+            current={current}
+            forecast={forecastText(mode, plannedRevision, predictedRecall, singleDeck)}
+            isTouchMode={isTouchMode}
+            canEditCurrent={canEditCurrent}
+            onEdit={closingMenu(openEdit)}
+            onToggleFlag={closingMenu(toggleFlagCurrent)}
+            onBury={closingMenu(buryCurrent)}
+            onSuspend={closingMenu(suspendCurrent)}
+            onShowShortcuts={showShortcuts}
+            focusMode={focusMode}
+            onToggleFocus={toggleFocus}
+            isFullscreen={isFullscreen}
+            onToggleFullscreen={() => void toggleFullscreen()}
+            m={m}
           />
-          <RunningFocusTimer />
-          {focusMode && (
-            <button
-              type="button"
-              onClick={toggleFocus}
-              aria-label="Leave focus mode"
-              title="Leave focus mode (F)"
-              className="flex h-11 w-11 shrink-0 items-center justify-center rounded-full text-accent-ink transition-colors hover:bg-ink/5 active:bg-ink/10"
-            >
-              <FocusIcon width={19} height={19} />
-            </button>
-          )}
-          {phase !== 'finished' && (
-            <CardActionsMenu
-              plain
-              open={menuOpen}
-              setOpen={setMenuOpen}
-              current={current}
-              forecast={forecastText(mode, plannedRevision, predictedRecall, singleDeck)}
-              isTouchMode={isTouchMode}
-              canEditCurrent={canEditCurrent}
-              onEdit={closingMenu(openEdit)}
-              onToggleFlag={closingMenu(toggleFlagCurrent)}
-              onBury={closingMenu(buryCurrent)}
-              onSuspend={closingMenu(suspendCurrent)}
-              onShowShortcuts={showShortcuts}
-              focusMode={focusMode}
-              onToggleFocus={toggleFocus}
-              isFullscreen={isFullscreen}
-              onToggleFullscreen={() => void toggleFullscreen()}
-              m={m}
-            />
-          )}
-        </FrameActions>
-      )}
+        )}
+      </FrameActions>
       {/* In-session card editor: fixes a card without leaving the session (timer paused). */}
       <AnimatePresence>
         {editing && current && (
@@ -350,75 +303,15 @@ export function LearnStudyPhase({
           Show study controls
         </button>
       )}
-      {/* Shared top bar: hidden in Focus Mode until the top edge is reached. */}
-      <AnimatePresence>
-        {!frame &&
-          (!focusMode ||
-            focusChromeVisible ||
-            menuOpen ||
-            awaitingUndo ||
-            leaveConfirmationOpen) && (
-            <LearnHeader
-              quietCardPractice={quietCardPractice}
-              studyHeading={studyHeading}
-              reviewBlock={reviewBlock}
-              canUndo={canUndo && !confirmingCompletion}
-              cardActions={!quietCardPractice || phase !== 'finished'}
-              onUndo={() => void undoWithTransitionCancel()}
-              key="learn-header"
-              mode={mode}
-              plannedRevision={plannedRevision}
-              revisionSecondsRemaining={revisionSecondsRemaining}
-              revisionWindowBudgetSeconds={revisionWindowBudgetSeconds}
-              revisionNextWindowDay={revisionNextWindowDay}
-              singleDeck={singleDeck}
-              unitDisplayName={unitDisplayName}
-              sessionProgress={isSimpleMode ? simpleProgress : schedulerProgress}
-              cardCompletion={cardCompletion}
-              predictedRecall={predictedRecall}
-              sessionCardIds={sessionCardIds}
-              sessionCardOutcomes={sessionCardOutcomes}
-              filterParams={filterParams}
-              tagFilter={tagFilter}
-              onExit={(anchor) => exitGuardRef.current?.requestLeave(anchor)}
-              focusMode={focusMode}
-              onToggleFocus={toggleFocus}
-              onToggleFullscreen={() => void toggleFullscreen()}
-              isFullscreen={isFullscreen}
-              onPointerLeave={() => {
-                if (focusMode && !menuOpen && !leaveConfirmationOpen) setFocusChromeVisible(false);
-              }}
-              menuOpen={menuOpen}
-              setMenuOpen={setMenuOpen}
-              current={phase === 'finished' ? null : current}
-              isTouchMode={isTouchMode}
-              canEditCurrent={canEditCurrent}
-              onEdit={closingMenu(openEdit)}
-              onToggleFlag={closingMenu(toggleFlagCurrent)}
-              onBury={closingMenu(buryCurrent)}
-              onSuspend={closingMenu(suspendCurrent)}
-              onShowShortcuts={showShortcuts}
-              m={m}
-              currentCardIds={currentCardIds}
-            />
-          )}
-      </AnimatePresence>
       {/* Reserve the controls first; only the card body may scroll. */}
-      <Main
+      <motion.section
         ref={studyFocusRef}
-        data-study-main={frame ? '' : undefined}
+        data-study-main
         inert={leaveConfirmationOpen}
         layoutScroll={Boolean(choiceQuestion)}
         tabIndex={-1}
         aria-label="Study card"
-        className={
-          frame
-            ? 'flex min-h-0 w-full flex-1 flex-col outline-none focus-visible:shadow-none'
-            : 'mx-auto flex min-h-0 w-full flex-1 flex-col outline-none focus-visible:shadow-none ' +
-              (choiceQuestion ? 'max-w-7xl overflow-y-auto ' : 'max-w-4xl ') +
-              'pl-[max(1.5rem,env(safe-area-inset-left))] pr-[max(1.5rem,env(safe-area-inset-right))] ' +
-              'pt-4 pb-[max(1rem,env(safe-area-inset-bottom))] md:pt-6 md:pb-[max(1.5rem,env(safe-area-inset-bottom))]'
-        }
+        className="flex min-h-0 w-full flex-1 flex-col outline-none focus-visible:shadow-none"
       >
         <StreakCelebration moment={streakMoment} multiplier={m} onDone={clearStreakMoment} />
         {current && recitationSequence ? (
@@ -444,24 +337,14 @@ export function LearnStudyPhase({
           />
         ) : (
           current && (
-            <div
-              hidden={frame !== null && awaitingUndo}
-              className={
-                frame
-                  ? 'study-words scroll-edge-fade'
-                  : cn(
-                      'study-card-slot w-full max-w-[53rem] flex-1 self-center',
-                      choiceQuestion ? 'min-h-40' : 'min-h-0',
-                    )
-              }
-            >
-              <Transition
+            <div hidden={awaitingUndo} className="study-words scroll-edge-fade">
+              <StudyWordsTransition
                 ref={cardTransitionRef}
                 cardId={current.id}
                 phase={phase}
                 multiplier={m}
                 onDepartureChange={setCardDeparting}
-                onPredict={frame?.predict}
+                onPredict={frame.predict}
               >
                 {isMachineMarkedCard && current.payload?.kind === 'numeric' ? (
                   <NumericStudyFace
@@ -487,7 +370,7 @@ export function LearnStudyPhase({
                   />
                 ) : hasUnrenderableItemPayload ? (
                   <UnknownItemFace card={current} />
-                ) : frame ? (
+                ) : (
                   <StudyWords
                     {...face}
                     card={current}
@@ -495,21 +378,13 @@ export function LearnStudyPhase({
                     askedFrom={permission.asking?.from}
                     asking={permission.asking !== null}
                   />
-                ) : (
-                  <FlipCard
-                    {...face}
-                    card={current}
-                    motionSpeed={motionSpeed}
-                    isTouchMode={isTouchMode}
-                    mode={mode}
-                  />
                 )}
-              </Transition>
+              </StudyWordsTransition>
             </div>
           )
         )}
 
-        {frame && awaitingUndo && (
+        {awaitingUndo && (
           <StudyNote title="Last card done">
             <Button
               variant="primary"
@@ -583,7 +458,7 @@ export function LearnStudyPhase({
               m={m}
             />
           )}
-      </Main>
+      </motion.section>
     </>
   );
 }

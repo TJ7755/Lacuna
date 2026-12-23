@@ -14,7 +14,7 @@ import { writeAnswerInput } from '../state/answerInput';
 import { writeAnswerStrictness } from '../state/answerStrictness';
 import type * as MotionSpeedModule from '../state/motionSpeed';
 import { ThemeProvider } from '../state/ThemeContext';
-import { LearnMode } from './LearnMode';
+import { LessonPractice } from './LessonPractice';
 
 vi.mock('../state/motionSpeed', async (original) => ({
   ...(await original<typeof MotionSpeedModule>()),
@@ -54,7 +54,7 @@ async function renderSession() {
         <ToastProvider>
           <MemoryRouter initialEntries={[`/lesson/${lesson.id}/learn?mode=simple`]}>
             <Routes>
-              <Route path="/lesson/:lessonId/learn" element={<LearnMode />} />
+              <Route path="/lesson/:lessonId/learn" element={<LessonPractice />} />
             </Routes>
           </MemoryRouter>
         </ToastProvider>

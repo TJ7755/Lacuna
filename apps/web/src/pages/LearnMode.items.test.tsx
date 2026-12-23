@@ -1,6 +1,6 @@
 import 'fake-indexeddb/auto';
 import { storedReviewsForCard, resetLearnModeFixtures } from './LearnMode.testFixtures';
-import { LearnMode } from './LearnMode';
+import { LessonPractice } from './LessonPractice';
 import { describe, expect, it, beforeEach, vi } from 'vitest';
 import { act, render, screen, fireEvent, waitFor } from '@testing-library/react';
 import { MemoryRouter, Route, Routes } from 'react-router-dom';
@@ -26,7 +26,7 @@ describe('LearnMode items', () => {
             <ToastProvider>
               <MemoryRouter initialEntries={[`/course/${deck.id}/learn`]}>
                 <Routes>
-                  <Route path="/course/:courseId/learn" element={<LearnMode />} />
+                  <Route path="/course/:courseId/learn" element={<LessonPractice />} />
                 </Routes>
               </MemoryRouter>
             </ToastProvider>
@@ -80,7 +80,7 @@ describe('LearnMode items', () => {
           <ToastProvider>
             <MemoryRouter initialEntries={[`/course/${deck.id}/learn`]}>
               <Routes>
-                <Route path="/course/:courseId/learn" element={<LearnMode />} />
+                <Route path="/course/:courseId/learn" element={<LessonPractice />} />
               </Routes>
             </MemoryRouter>
           </ToastProvider>
@@ -132,7 +132,7 @@ describe('LearnMode items', () => {
             <ToastProvider>
               <MemoryRouter initialEntries={[`/course/${deck.id}/learn`]}>
                 <Routes>
-                  <Route path="/course/:courseId/learn" element={<LearnMode />} />
+                  <Route path="/course/:courseId/learn" element={<LessonPractice />} />
                 </Routes>
               </MemoryRouter>
             </ToastProvider>
@@ -196,7 +196,7 @@ describe('LearnMode items', () => {
           <ToastProvider>
             <MemoryRouter initialEntries={[`/course/${deck.id}/learn`]}>
               <Routes>
-                <Route path="/course/:courseId/learn" element={<LearnMode />} />
+                <Route path="/course/:courseId/learn" element={<LessonPractice />} />
               </Routes>
             </MemoryRouter>
           </ToastProvider>
@@ -246,7 +246,7 @@ describe('LearnMode items', () => {
           <ToastProvider>
             <MemoryRouter initialEntries={[`/course/${deck.id}/learn`]}>
               <Routes>
-                <Route path="/course/:courseId/learn" element={<LearnMode />} />
+                <Route path="/course/:courseId/learn" element={<LessonPractice />} />
               </Routes>
             </MemoryRouter>
           </ToastProvider>
@@ -283,7 +283,7 @@ describe('LearnMode items', () => {
           <ToastProvider>
             <MemoryRouter initialEntries={[`/course/${deck.id}/learn`]}>
               <Routes>
-                <Route path="/course/:courseId/learn" element={<LearnMode />} />
+                <Route path="/course/:courseId/learn" element={<LessonPractice />} />
               </Routes>
             </MemoryRouter>
           </ToastProvider>
@@ -314,7 +314,7 @@ describe('LearnMode items', () => {
           <ToastProvider>
             <MemoryRouter initialEntries={[`/course/${deck.id}/learn`]}>
               <Routes>
-                <Route path="/course/:courseId/learn" element={<LearnMode />} />
+                <Route path="/course/:courseId/learn" element={<LessonPractice />} />
               </Routes>
             </MemoryRouter>
           </ToastProvider>
@@ -328,12 +328,14 @@ describe('LearnMode items', () => {
     await act(async () => {
       fireEvent.click(bury);
       for (let attempt = 0; attempt < 50; attempt += 1) {
-        if (screen.queryByText('Session complete')) break;
+        if (screen.queryByText('No cards to practise')) break;
         await new Promise((resolve) => setTimeout(resolve, 10));
       }
     });
 
-    expect(await screen.findByRole('heading', { name: 'Nice work' })).toBeInTheDocument();
+    expect(
+      await screen.findByRole('heading', { name: 'No cards to practise' }),
+    ).toBeInTheDocument();
     expect(await storedReviewsForCard(card.id)).toHaveLength(0);
     await act(async () => unmount());
   });

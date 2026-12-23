@@ -1,4 +1,3 @@
-import { StudyExitHeader } from '../components/learn/StudyExitHeader';
 import { recordUsageAction } from '../usage/actions';
 import { StudyEntrance } from '../components/learn/StudyEntrance';
 import './learn/studyLayout.css';
@@ -39,7 +38,8 @@ import {
 import type { PreloadedCourseSource } from '../state/useCourseStudyFlow';
 import { SessionExitGuard } from '../components/learn/SessionExitGuard';
 import type { NavigationGuardHandle } from '../components/ui/NavigationGuard';
-import { useBareFrame, useStudyFrame } from '../components/learn/studyFrameContext';
+import { StudyLeaveActions } from '../components/learn/StudyLeave';
+import { useOwnStudyFrame } from '../components/learn/studyFrameContext';
 import type { CourseBar } from '../state/courseBars';
 
 export type { LearnSessionRequest } from '../course/learnSessionRequest';
@@ -54,7 +54,6 @@ interface LearnModeProps {
   /** Already-loaded course records from CourseStudyFlow to avoid redundant IndexedDB scans. */
   preloadedCourseSource?: PreloadedCourseSource;
   pauseAtReviewCheckpoint?: boolean;
-  studyHeading?: string;
   /** Emits only after progression writes have completed, so the caller can safely re-plan. */
   onStepFinished?: (summary: SessionSummary) => void;
   /** Emits when Undo restores the previous chained quiet Card practice step. */
@@ -69,10 +68,7 @@ interface LearnModeProps {
 
 export function LearnMode(props: LearnModeProps = {}) {
   return (
-    <PageLoadingBoundary
-      animateArrival={false}
-      className={useStudyFrame() ? 'h-full min-h-0' : undefined}
-    >
+    <PageLoadingBoundary animateArrival={false} className="h-full min-h-0">
       <LearnSession {...props} />
     </PageLoadingBoundary>
   );
@@ -84,7 +80,6 @@ function LearnSession({
   stepSerial,
   preloadedCourseSource,
   pauseAtReviewCheckpoint,
-  studyHeading,
   onStepFinished,
   onCarriedUndo,
   onFlowExit,
@@ -95,8 +90,8 @@ function LearnSession({
     { open: leaveConfirmationOpen, anchored: leaveConfirmationAnchored },
     setLeaveConfirmation,
   ] = useState({ open: false, anchored: false });
-  const frame = useStudyFrame();
-  const idle = frame !== null && !frame.started;
+  const frame = useOwnStudyFrame();
+  const idle = !frame.started;
   const exitGuardRef = useRef<NavigationGuardHandle>(null);
   const leavingSessionRef = useRef(false);
   const exitDecisionPendingRef = useRef(false);
@@ -261,9 +256,8 @@ function LearnSession({
     choiceTarget && canOfferChoices(choiceTarget, choiceCandidates) ? choiceTarget : undefined;
 
   const isTypingCard = phase === 'answer' ? presentedAnswerInput === 'typed' : isTypingQuestion;
-  // The page holds the last card for an Undo; elsewhere the report offers it.
-  const holdsLastAnswer = quietCardPractice === true || frame !== null;
-  const holdingFinalAnswer = holdsLastAnswer && phase === 'finished' && canUndo;
+  // The page holds the last card for an Undo.
+  const holdingFinalAnswer = phase === 'finished' && canUndo;
 
   useEffect(() => {
     if (!idle && current && !studyStarted.current && (phase === 'question' || phase === 'answer')) {
@@ -273,29 +267,30 @@ function LearnSession({
   }, [idle, phase, current]);
 
   // Showing the first answer is what begins a session on the Study page.
-  const startFrame = frame?.start;
+  const startFrame = frame.start;
   useLayoutEffect(() => {
-    if (idle && phase === 'answer') startFrame?.();
+    if (idle && phase === 'answer') startFrame();
   }, [idle, phase, startFrame]);
 
-  // A lesson being learned shows its own cards, filling in as they are recalled.
-  const showInFrame = frame?.show;
-  const lessonTitle = isSimpleMode
-    ? (session.unitDisplayName ?? session.singleDeck?.name)
-    : undefined;
+  // A lesson shows its name, and one being learned shows its own cards, filling in as they are recalled.
+  const showInFrame = frame.show;
+  const lessonTitle =
+    isSimpleMode || lessonId ? (session.unitDisplayName ?? session.singleDeck?.name) : undefined;
   useLayoutEffect(() => {
-    if (!showInFrame || lessonTitle === undefined) return;
+    if (lessonTitle === undefined) return;
     showInFrame({
       title: lessonTitle,
-      bars: sessionCardIds.map<CourseBar>((cardId) => {
-        const outcome = sessionCardOutcomes.get(cardId);
-        return outcome === 'correct'
-          ? { cardId, recall: 1, state: 'done' }
-          : { cardId, recall: outcome ? 0.35 : 0.2, state: 'due' };
-      }),
+      bars: isSimpleMode
+        ? sessionCardIds.map<CourseBar>((cardId) => {
+            const outcome = sessionCardOutcomes.get(cardId);
+            return outcome === 'correct'
+              ? { cardId, recall: 1, state: 'done' }
+              : { cardId, recall: outcome ? 0.35 : 0.2, state: 'due' };
+          })
+        : undefined,
     });
-  }, [showInFrame, lessonTitle, sessionCardIds, sessionCardOutcomes]);
-  useLayoutEffect(() => () => showInFrame?.(null), [showInFrame]);
+  }, [showInFrame, lessonTitle, isSimpleMode, sessionCardIds, sessionCardOutcomes]);
+  useLayoutEffect(() => () => showInFrame(null), [showInFrame]);
 
   useEffect(() => {
     if (phase === 'question' && !isTypingCard) setTypedAnswer('');
@@ -322,8 +317,6 @@ function LearnSession({
     current,
     typedAnswer,
     verifyTypedRecall,
-    quietCardPractice,
-    framed: frame !== null,
   });
   const {
     cardTransitionRef,
@@ -380,7 +373,6 @@ function LearnSession({
       : current?.id,
     phase,
     editing || menuOpen || hintsOpen,
-    frame !== null,
   );
 
   useEffect(() => {
@@ -425,32 +417,23 @@ function LearnSession({
   }, [phase, summary]);
 
   const showsReport =
-    !leaveConfirmationAnchored &&
-    phase === 'finished' &&
-    summary !== null &&
-    (showConfirmedReport || (canUndo && !holdsLastAnswer));
-  useBareFrame(showsReport);
+    !leaveConfirmationAnchored && phase === 'finished' && summary !== null && showConfirmedReport;
   // Every scheduled answer is already saved, so leaving loses nothing worth asking about.
   const leavesFreely =
-    idle ||
-    (frame !== null &&
-      quietCardPractice === true &&
-      answerSaveStatus === undefined &&
-      phase !== 'finished');
+    idle || (quietCardPractice === true && answerSaveStatus === undefined && phase !== 'finished');
 
   if (!sessionReady || phase === 'loading') {
-    if (frame) return <PageLoading />;
     return (
-      <div className="min-h-dvh bg-paper">
-        <StudyExitHeader onExit={backOut} />
+      <>
+        <StudyLeaveActions onLeave={backOut} />
         <PageLoading />
-      </div>
+      </>
     );
   }
 
   if (phase === 'notes' && lessonNotesScreen) {
     return (
-      <StudyEntrance className={frame ? 'h-full min-h-0' : undefined}>
+      <StudyEntrance className="h-full min-h-0">
         <LessonNotesIntro
           lessonName={lessonNotesScreen.lessonName}
           notes={lessonNotesScreen.notes}
@@ -463,7 +446,7 @@ function LearnSession({
   }
 
   return (
-    <StudyEntrance className={frame ? 'h-full min-h-0' : 'min-h-dvh overflow-x-clip bg-paper'}>
+    <StudyEntrance className="h-full min-h-0">
       <SessionExitGuard
         ref={exitGuardRef}
         onOpenChange={handleLeaveOpenChange}
@@ -512,7 +495,7 @@ function LearnSession({
             animate={{ opacity: 1 }}
             exit={{ opacity: 0 }}
             transition={{ duration: 0.24 * m, ease: [0.16, 1, 0.3, 1] }}
-            className="min-h-screen"
+            className="h-full min-h-0"
           >
             <LearnSessionReport
               session={session}
@@ -533,25 +516,16 @@ function LearnSession({
             exit={{ opacity: 0 }}
             transition={{ duration: 0.24 * m, ease: [0.16, 1, 0.3, 1] }}
             data-focus={
-              (frame && focusMode && !focusChromeVisible && !menuOpen && !leaveConfirmationOpen) ||
-              undefined
+              (focusMode && !focusChromeVisible && !menuOpen && !leaveConfirmationOpen) || undefined
             }
             onSubmitCapture={idle ? frame.start : undefined}
-            className={
-              frame
-                ? 'study-session flex h-full min-h-0 flex-col'
-                : 'study-session flex h-dvh flex-col overflow-hidden' +
-                  (focusMode ? ' pt-[calc(84px+env(safe-area-inset-top))]' : '')
-            }
+            className="study-session flex h-full min-h-0 flex-col"
           >
             <LearnStudyPhase
               session={session}
-              quietCardPractice={quietCardPractice}
-              studyHeading={studyHeading}
               view={view}
               feedback={feedback}
               mode={mode}
-              motionSpeed={motionSpeed}
               isSimpleMode={isSimpleMode}
               isTouchMode={isTouchMode}
               suppressClassicGrading={suppressClassicGrading}

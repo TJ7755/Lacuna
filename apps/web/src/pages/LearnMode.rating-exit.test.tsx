@@ -8,6 +8,7 @@ import { AccentProvider } from '../state/AccentContext';
 import { createCourse, createLesson, createLessonCard } from '../db/repository';
 import { db } from '../db/schema';
 import { LearnMode } from './LearnMode';
+import { InStudyFrame } from '../components/learn/StudyFrame.testFixtures';
 import * as persistence from './learn/sessionAnswerPersistence';
 import { loadSimpleSession } from './learn/simpleSessionPersistence';
 import * as completion from './learn/sessionCompletionPersistence';
@@ -66,11 +67,13 @@ async function startSession({
               <Route
                 path="/lesson/:lessonId/learn"
                 element={
-                  <LearnMode
-                    request={onStepFinished ? { kind: 'lesson', lessonId: lesson.id } : undefined}
-                    onStepFinished={onStepFinished}
-                    onFlowExit={onFlowExit}
-                  />
+                  <InStudyFrame>
+                    <LearnMode
+                      request={onStepFinished ? { kind: 'lesson', lessonId: lesson.id } : undefined}
+                      onStepFinished={onStepFinished}
+                      onFlowExit={onFlowExit}
+                    />
+                  </InStudyFrame>
                 }
               />
               <Route path="/course/:courseId/lesson/:lessonId" element={<p>Left session</p>} />
@@ -89,7 +92,7 @@ async function startSession({
 
 function rateAndExit() {
   fireEvent.click(screen.getByRole('button', { name: 'Yes' }));
-  fireEvent.click(screen.getByRole('button', { name: 'Exit' }));
+  fireEvent.click(screen.getByRole('button', { name: 'Back' }));
 }
 
 it('saves an accepted rating when Exit interrupts its departure', async () => {
@@ -191,7 +194,7 @@ it.each(['success', 'failure'] as const)(
       expect(screen.queryByText('Left session')).not.toBeInTheDocument();
       expect((await db.lessons.get(nextLesson.id))?.unlockedAt).toBeUndefined();
       await waitFor(() => expect(screen.queryByRole('dialog')).not.toBeInTheDocument());
-      fireEvent.click(screen.getByRole('button', { name: 'Exit' }));
+      fireEvent.click(screen.getByRole('button', { name: 'Back' }));
       fireEvent.click(
         within(await screen.findByRole('dialog')).getByRole('button', { name: 'Leave' }),
       );
@@ -253,7 +256,7 @@ it('makes an unsuccessful save explicit and lets Stay retry the same answer', as
   await waitFor(() => expect(screen.queryByRole('dialog')).not.toBeInTheDocument());
   fireEvent.click(await screen.findByRole('button', { name: 'Yes' }));
   await waitFor(async () => expect(await db.reviewHistory.count()).toBe(1));
-  fireEvent.click(screen.getByRole('button', { name: 'Exit' }));
+  fireEvent.click(screen.getByRole('button', { name: 'Back' }));
   expect(await screen.findByRole('dialog')).toHaveTextContent('1 of 2 cards answered.');
   expect(await db.reviewHistory.count()).toBe(1);
 });

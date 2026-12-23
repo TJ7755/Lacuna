@@ -6,7 +6,7 @@ import {
 } from '../../db/reviewRepository';
 import type { UserPerformance } from '@lacuna/core/db/types';
 import { updatePerformance } from '@lacuna/core/fsrs/grading';
-export { answerCorrect, answerFeedback, answerGrade, sessionStopAfterAnswer } from './answerPolicy';
+export { answerCorrect, answerGrade, sessionStopAfterAnswer } from './answerPolicy';
 export type { AnswerInput, AnswerResult } from './answerPolicy';
 /**
  * Record a review, then return the unit's performance calibrated on it. A correct

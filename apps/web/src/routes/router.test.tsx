@@ -52,6 +52,6 @@ it('preserves every typed character and focus while updating the current page qu
 it('retires cross-course study while preserving course and lesson routes', () => {
   const pattern = (url: string) => matchRoutes(router.routes, url)?.at(-1)?.route.path;
   expect(pattern('/learn?filter=due')).toBe('*');
-  expect(pattern('/course/one/learn')).toBe('/course/:courseId/learn');
-  expect(pattern('/lesson/two/learn')).toBe('/lesson/:lessonId/learn');
+  expect(pattern('/course/one/learn')).toBe('course/:courseId/learn');
+  expect(pattern('/lesson/two/learn')).toBe('lesson/:lessonId/learn');
 });

@@ -5,7 +5,7 @@ import {
   storedReviewsForCard,
   resetLearnModeFixtures,
 } from './LearnMode.testFixtures';
-import { LearnMode } from './LearnMode';
+import { LessonPractice } from './LessonPractice';
 import { describe, expect, it, beforeEach, vi } from 'vitest';
 import { act, render, screen, fireEvent, waitFor } from '@testing-library/react';
 import { createMemoryRouter, MemoryRouter, Route, RouterProvider, Routes } from 'react-router-dom';
@@ -60,7 +60,7 @@ describe('LearnMode recitation', () => {
             <ToastProvider>
               <MemoryRouter initialEntries={[`/lesson/${lesson.id}/learn`]}>
                 <Routes>
-                  <Route path="/lesson/:lessonId/learn" element={<LearnMode />} />
+                  <Route path="/lesson/:lessonId/learn" element={<LessonPractice />} />
                 </Routes>
               </MemoryRouter>
             </ToastProvider>
@@ -100,7 +100,7 @@ describe('LearnMode recitation', () => {
           <ToastProvider>
             <MemoryRouter initialEntries={[`/lesson/${lesson.id}/learn`]}>
               <Routes>
-                <Route path="/lesson/:lessonId/learn" element={<LearnMode />} />
+                <Route path="/lesson/:lessonId/learn" element={<LessonPractice />} />
               </Routes>
             </MemoryRouter>
           </ToastProvider>
@@ -135,17 +135,12 @@ describe('LearnMode recitation', () => {
 
     // Line 2 is presented only once line 1 has passed, and the bar follows it.
     expect(await screen.findByText('I am here.')).toBeInTheDocument();
-    const pips = () =>
-      [...document.querySelectorAll('[data-session-card-status]')].map((pip) =>
-        pip.getAttribute('data-session-card-status'),
-      );
-    await waitFor(() => expect(pips()).toEqual(['correct', 'current']));
+    const states = () =>
+      [...document.querySelectorAll('.study-chart [data-state]')]
+        .map((bar) => bar.getAttribute('data-state'))
+        .toSorted();
+    await waitFor(() => expect(states()).toEqual(['done', 'due']));
     fireEvent.click(screen.getByRole('button', { name: /^hide it$/i }));
-    await waitFor(() => expect(pips()).toEqual(['correct', 'current']));
-    expect(screen.getByRole('progressbar', { name: 'Session progress' })).toHaveAttribute(
-      'aria-valuenow',
-      '50',
-    );
     fireEvent.change(screen.getByRole('textbox', { name: 'line 1' }), {
       target: { value: 'Where are you?' },
     });
@@ -156,7 +151,7 @@ describe('LearnMode recitation', () => {
 
     fireEvent.click(screen.getByRole('button', { name: /^all correct$/i }));
     await screen.findByRole('heading', {
-      name: /Nice work|Goal reached|Time.s up|hit your daily limit/i,
+      name: 'Practice complete',
     });
     const cards = await cardsForSequence(sequence);
     expect(cards).toHaveLength(2);
@@ -208,7 +203,7 @@ describe('LearnMode recitation', () => {
           <ToastProvider>
             <MemoryRouter initialEntries={[`/course/${course.id}/learn`]}>
               <Routes>
-                <Route path="/course/:courseId/learn" element={<LearnMode />} />
+                <Route path="/course/:courseId/learn" element={<LessonPractice />} />
               </Routes>
             </MemoryRouter>
           </ToastProvider>
@@ -258,7 +253,7 @@ describe('LearnMode recitation', () => {
     const study = () => {
       const router = createMemoryRouter(
         [
-          { path: '/lesson/:lessonId/learn', element: <LearnMode /> },
+          { path: '/lesson/:lessonId/learn', element: <LessonPractice /> },
           { path: '/course/:courseId/lesson/:lessonId', element: <p>Lesson destination</p> },
         ],
         { initialEntries: [`/lesson/${lesson.id}/learn`] },
@@ -283,7 +278,7 @@ describe('LearnMode recitation', () => {
     fireEvent.click(screen.getByRole('button', { name: /^check$/i }));
     fireEvent.click(screen.getByRole('button', { name: /^all correct$/i }));
     expect(await screen.findByText('He kindly stopped for me')).toBeInTheDocument();
-    fireEvent.click(screen.getByRole('button', { name: 'Exit' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Back' }));
     fireEvent.click(await screen.findByRole('button', { name: 'Leave' }));
     expect(await screen.findByText('Lesson destination')).toBeInTheDocument();
     first.unmount();

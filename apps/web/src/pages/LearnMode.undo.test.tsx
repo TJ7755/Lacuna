@@ -8,7 +8,7 @@ import * as reviews from '../db/reviewRepository';
 import { db } from '../db/schema';
 import { ThemeProvider } from '../state/ThemeContext';
 import type * as MotionSpeedModule from '../state/motionSpeed';
-import { LearnMode } from './LearnMode';
+import { LessonPractice } from './LessonPractice';
 
 vi.mock('../state/motionSpeed', async (importOriginal) => ({
   ...(await importOriginal<typeof MotionSpeedModule>()),
@@ -44,7 +44,7 @@ describe('LearnMode pending Undo', () => {
           <ToastProvider>
             <MemoryRouter initialEntries={[`/course/${course.id}/learn`]}>
               <Routes>
-                <Route path="/course/:courseId/learn" element={<LearnMode />} />
+                <Route path="/course/:courseId/learn" element={<LessonPractice />} />
               </Routes>
             </MemoryRouter>
           </ToastProvider>

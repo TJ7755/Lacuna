@@ -15,6 +15,7 @@ import * as sessionLoadingModule from './learn/sessionLoading';
 import * as sessionPoolModule from './learn/sessionPool';
 import * as reviewHistoryReadModule from '../db/reviewHistoryRead';
 import { LearnMode } from './LearnMode';
+import { InStudyFrame } from '../components/learn/StudyFrame.testFixtures';
 import { CourseStudyFlow } from './CourseStudyFlow';
 
 vi.mock('motion/mini', () => ({ animate: vi.fn(() => ({ stop: vi.fn() })) }));
@@ -125,10 +126,7 @@ describe('embedded report continuation', () => {
       for (const mutation of mutations) {
         for (const node of mutation.addedNodes) {
           if (!(node instanceof Element)) continue;
-          const report = node.matches('main[aria-label="Session report"]')
-            ? node
-            : node.querySelector('main[aria-label="Session report"]');
-          if (report) reports.push(report.querySelector('h1')?.textContent ?? 'Session report');
+          if (node.textContent?.includes('Practice complete')) reports.push(node.textContent);
         }
       }
     });
@@ -159,7 +157,6 @@ describe('embedded report continuation', () => {
     holdPlanner = false;
     view.rerender(flow());
     await screen.findByRole('heading', { name: 'Done for today' });
-    expect(screen.queryByRole('main', { name: 'Session report' })).not.toBeInTheDocument();
     await waitFor(() => expect(document.querySelector('[data-study-card-id]')).toBeNull());
     observer.disconnect();
     expect(reports).toEqual([]);
@@ -174,10 +171,12 @@ describe('embedded report continuation', () => {
         <AccentProvider>
           <ToastProvider>
             <MemoryRouter>
-              <LearnMode
-                request={{ kind: 'practice', courseId: course.id, mode: 'recurring' }}
-                onStepFinished={onStepFinished}
-              />
+              <InStudyFrame>
+                <LearnMode
+                  request={{ kind: 'practice', courseId: course.id, mode: 'recurring' }}
+                  onStepFinished={onStepFinished}
+                />
+              </InStudyFrame>
             </MemoryRouter>
           </ToastProvider>
         </AccentProvider>
@@ -185,7 +184,7 @@ describe('embedded report continuation', () => {
     );
     await answerManually();
     await waitFor(() => expect(onStepFinished).toHaveBeenCalledOnce());
-    await screen.findByRole('heading', { name: 'Goal reached.' });
+    await screen.findByRole('heading', { name: 'Practice complete' });
     expect(screen.queryByRole('button', { name: 'Undo' })).not.toBeInTheDocument();
     const before = await Promise.all([
       db.cards.toArray(),

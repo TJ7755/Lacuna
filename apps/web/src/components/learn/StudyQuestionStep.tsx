@@ -11,7 +11,7 @@ const QuestionSetPractice = lazy(() =>
 );
 import { PageLoading } from '../ui/PageLoadingBoundary';
 import { useBareFrame } from './studyFrameContext';
-import { StudyExitHeader } from './StudyExitHeader';
+import { StudyLeaveActions } from './StudyLeave';
 import { StudyFlowMessage } from './StudyFlowMessage';
 
 /** Exam questions have a layout of their own, so they take the whole page. */
@@ -83,10 +83,10 @@ export function StudyQuestionStep({
     );
   if (!attempt)
     return (
-      <div className="h-full">
-        <StudyExitHeader onExit={onExit} />
+      <>
+        <StudyLeaveActions onLeave={onExit} />
         <PageLoading />
-      </div>
+      </>
     );
   return (
     <Suspense fallback={<PageLoading />}>

@@ -24,7 +24,6 @@ export function CardActionsMenu({
   open,
   setOpen,
   disabled = false,
-  plain = false,
   current,
   forecast,
   isTouchMode,
@@ -43,8 +42,6 @@ export function CardActionsMenu({
   open: boolean;
   setOpen: (open: boolean) => void;
   disabled?: boolean;
-  /** Without a frame, beside the other quiet actions of the Study page. */
-  plain?: boolean;
   current: Card | null;
   forecast?: string;
   isTouchMode: boolean;
@@ -62,7 +59,7 @@ export function CardActionsMenu({
 }) {
   const pomodoro = useOptionalPomodoroContext();
   const startTimer =
-    plain && pomodoro?.phase === 'idle'
+    pomodoro?.phase === 'idle'
       ? () => {
           pomodoro.startFocus();
           setOpen(false);
@@ -88,12 +85,7 @@ export function CardActionsMenu({
         aria-label="Card actions"
         aria-expanded={open}
         title="Card actions"
-        className={cn(
-          'flex h-11 w-11 items-center justify-center rounded-full transition-colors',
-          plain
-            ? 'text-ink-soft hover:bg-ink/5 hover:text-ink active:bg-ink/10'
-            : 'border border-line-strong bg-surface text-ink hover:border-ink/40',
-        )}
+        className="flex h-11 w-11 items-center justify-center rounded-full text-ink-soft transition-colors hover:bg-ink/5 hover:text-ink active:bg-ink/10"
       >
         <motion.span
           className="inline-flex"

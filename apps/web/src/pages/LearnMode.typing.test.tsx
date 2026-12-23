@@ -8,7 +8,7 @@ import { AccentProvider } from '../state/AccentContext';
 import { writeAnswerInput } from '../state/answerInput';
 import { ThemeProvider } from '../state/ThemeContext';
 import { ToastProvider } from '../components/ui/Toast';
-import { LearnMode } from './LearnMode';
+import { LessonPractice } from './LessonPractice';
 import type * as MotionSpeedModule from '../state/motionSpeed';
 
 vi.mock('../state/motionSpeed', async (original) => ({
@@ -31,7 +31,7 @@ describe('typed study accessibility', () => {
         <ToastProvider>
           <MemoryRouter initialEntries={[`/lesson/${lesson.id}/learn?mode=simple`]}>
             <Routes>
-              <Route path="/lesson/:lessonId/learn" element={<LearnMode />} />
+              <Route path="/lesson/:lessonId/learn" element={<LessonPractice />} />
             </Routes>
           </MemoryRouter>
         </ToastProvider>
@@ -58,7 +58,7 @@ it('clears an unsubmitted answer when switching away from typing', async () => {
         <ToastProvider>
           <MemoryRouter initialEntries={[`/lesson/${lesson.id}/learn?mode=simple`]}>
             <Routes>
-              <Route path="/lesson/:lessonId/learn" element={<LearnMode />} />
+              <Route path="/lesson/:lessonId/learn" element={<LessonPractice />} />
             </Routes>
           </MemoryRouter>
         </ToastProvider>

@@ -141,13 +141,12 @@ export async function loadSessionData(request: SessionDataRequest) {
         events: [],
         masteryBefore: reportProgress,
         masteryAfter: reportProgress,
-        objectiveLabel: isFiltered
-          ? cards.length > 0
-            ? `No eligible cards matching ${filterLabel} to study`
-            : `No cards matching ${filterLabel} to study`
+        objectiveLabel: progressHeading(units[0]),
+        emptyReason: isFiltered
+          ? `Showing only ${filterLabel}`
           : cards.length > 0
-            ? 'No cards are currently eligible to study'
-            : progressHeading(units[0]),
+            ? 'None are ready yet'
+            : undefined,
         focusFraction: 1,
         reachedGoal: practiceAlreadySecured,
         limitReached: false,

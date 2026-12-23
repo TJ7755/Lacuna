@@ -11,7 +11,7 @@ import { makeId } from '../../db/schema';
 import { emptyPerformance } from '@lacuna/core/fsrs/grading';
 import type { SessionContext } from '@lacuna/core/fsrs/session';
 import { startOfDay } from '@lacuna/core/utils/datetime';
-import { answerFeedback, type AnswerResult } from './answerSteps';
+import type { AnswerResult } from './answerSteps';
 import {
   persistSessionAnswer,
   undoSessionAnswer,
@@ -263,19 +263,9 @@ export class SessionAnswers {
           },
     });
     if (simple) this.beginCard();
-    const sessionDeck = ctx?.decks.values().next().value;
-    const feedback = simple
-      ? { undoAvailable: true }
-      : answerFeedback({
-          recorded: result.recorded,
-          grade: event.grade,
-          card: result.card,
-          deck: sessionDeck?.deck ?? deck,
-          examDateContext: sessionDeck?.oc.examDateContext,
-        });
     await this.executeEffects(effects);
     if (!this.active(generation)) return { undoAvailable: false };
-    return this.lastAnswer ? feedback : { undoAvailable: false };
+    return { undoAvailable: this.lastAnswer !== null && (simple || result.recorded) };
   };
 
   private executeEffects = async (effects: SessionEffect[]) => {

@@ -7,7 +7,7 @@ import {
   findStudyFaceText,
   resetLearnModeFixtures,
 } from './LearnMode.testFixtures';
-import { LearnMode } from './LearnMode';
+import { LessonPractice } from './LessonPractice';
 import { describe, expect, it, beforeEach } from 'vitest';
 import { act, render, renderHook, screen, fireEvent, waitFor } from '@testing-library/react';
 import { MemoryRouter, Route, Routes } from 'react-router-dom';
@@ -33,7 +33,7 @@ describe('LearnMode presentation', () => {
           <ToastProvider>
             <MemoryRouter initialEntries={[`/lesson/${lesson.id}/learn`]}>
               <Routes>
-                <Route path="/lesson/:lessonId/learn" element={<LearnMode />} />
+                <Route path="/lesson/:lessonId/learn" element={<LessonPractice />} />
               </Routes>
             </MemoryRouter>
           </ToastProvider>
@@ -43,7 +43,7 @@ describe('LearnMode presentation', () => {
 
     await continueFromNotes();
     expect(await screen.findByRole('button', { name: 'Show study controls' })).toBeInTheDocument();
-    expect(screen.queryByRole('button', { name: 'Leave focus mode' })).not.toBeInTheDocument();
+    expect(document.querySelector('.study-session')).toHaveAttribute('data-focus');
 
     fireEvent.keyDown(window, { key: 'Escape' });
 
@@ -79,7 +79,7 @@ describe('LearnMode presentation', () => {
           <ToastProvider>
             <MemoryRouter initialEntries={[`/course/${deck.id}/learn`]}>
               <Routes>
-                <Route path="/course/:courseId/learn" element={<LearnMode />} />
+                <Route path="/course/:courseId/learn" element={<LessonPractice />} />
               </Routes>
             </MemoryRouter>
           </ToastProvider>
@@ -87,10 +87,9 @@ describe('LearnMode presentation', () => {
       </ThemeProvider>,
     );
 
-    const progress = await screen.findByRole('progressbar', { name: 'Session progress' });
-    const header = progress.closest('header');
+    await waitFor(() => expect(document.querySelector('[data-study-card-id]')).not.toBeNull());
+    const leave = screen.getByRole('button', { name: 'Back' });
     const firstSurface = document.querySelector<HTMLElement>('[data-study-card-id]');
-    expect(header).not.toBeNull();
     expect(firstSurface).not.toBeNull();
     // The grades flow back into the next card's reveal, so the controls must persist.
     const reveal = () => screen.getByText(/^show answer$/i, { selector: 'button' });
@@ -100,8 +99,7 @@ describe('LearnMode presentation', () => {
     await waitFor(() => {
       const next = document.querySelector<HTMLElement>('[data-study-card-id]');
       expect(next?.dataset.studyCardId).not.toBe(firstSurface?.dataset.studyCardId);
-      expect(screen.getByRole('progressbar', { name: 'Session progress' })).toBe(progress);
-      expect(progress.closest('header')).toBe(header);
+      expect(screen.getByRole('button', { name: 'Back' })).toBe(leave);
       expect(reveal()).toBe(firstReveal);
     });
 
@@ -110,8 +108,7 @@ describe('LearnMode presentation', () => {
     await waitFor(() => {
       const next = document.querySelector<HTMLElement>('[data-study-card-id]');
       expect(next?.dataset.studyCardId).not.toBe(secondSurface?.dataset.studyCardId);
-      expect(screen.getByRole('progressbar', { name: 'Session progress' })).toBe(progress);
-      expect(progress.closest('header')).toBe(header);
+      expect(screen.getByRole('button', { name: 'Back' })).toBe(leave);
     });
     await waitFor(async () => expect(await db.sessionHistory.count()).toBe(1));
   });
@@ -132,7 +129,7 @@ describe('LearnMode presentation', () => {
             <ToastProvider>
               <MemoryRouter initialEntries={[`/lesson/${lesson.id}/learn`]}>
                 <Routes>
-                  <Route path="/lesson/:lessonId/learn" element={<LearnMode />} />
+                  <Route path="/lesson/:lessonId/learn" element={<LessonPractice />} />
                 </Routes>
               </MemoryRouter>
             </ToastProvider>
@@ -168,7 +165,7 @@ describe('LearnMode presentation', () => {
           <ToastProvider>
             <MemoryRouter initialEntries={[`/course/${deck.id}/learn`]}>
               <Routes>
-                <Route path="/course/:courseId/learn" element={<LearnMode />} />
+                <Route path="/course/:courseId/learn" element={<LessonPractice />} />
               </Routes>
             </MemoryRouter>
           </ToastProvider>
@@ -199,7 +196,7 @@ describe('LearnMode presentation', () => {
           <ToastProvider>
             <MemoryRouter initialEntries={[`/lesson/${lesson.id}/learn?mode=simple`]}>
               <Routes>
-                <Route path="/lesson/:lessonId/learn" element={<LearnMode />} />
+                <Route path="/lesson/:lessonId/learn" element={<LessonPractice />} />
               </Routes>
             </MemoryRouter>
           </ToastProvider>

@@ -25,6 +25,13 @@ import './StudyFrame.css';
 
 const NO_BARS: CourseBar[] = [];
 
+function RestingTabs({ courseId }: { courseId: string }) {
+  const { openStudySheet } = useStudySheet();
+  return (
+    <CourseTabs courseId={courseId} onStudyOptions={(anchor) => openStudySheet(courseId, anchor)} />
+  );
+}
+
 /** The Study page: a course's name and cards, with the current question beneath them. */
 export function StudyFrame({
   courseId,
@@ -41,7 +48,6 @@ export function StudyFrame({
 }) {
   const data = useOptionalSidebarData();
   const colours = useCourseColours();
-  const { openStudySheet } = useStudySheet();
   const [speed] = useMotionSpeed();
   const [actions, setActions] = useState<HTMLElement | null>(null);
   const [view, show] = useState<StudyFrameView | null>(null);
@@ -88,7 +94,7 @@ export function StudyFrame({
   const strip = (
     <CardStrip
       live
-      courseId={view ? `${courseId}:${view.title}` : courseId}
+      courseId={view?.bars ? `${courseId}:${view.title}` : courseId}
       bars={bars}
       hue={colours.get(courseId)}
     />
@@ -107,10 +113,7 @@ export function StudyFrame({
           {started ? (
             <span ref={setActions} className="study-acts" />
           ) : (
-            <CourseTabs
-              courseId={courseId}
-              onStudyOptions={(anchor) => openStudySheet(courseId, anchor)}
-            />
+            <RestingTabs courseId={courseId} />
           )}
         </header>
         {bars.length > 0 &&

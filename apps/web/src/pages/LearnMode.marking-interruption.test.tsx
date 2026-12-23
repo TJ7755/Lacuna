@@ -12,7 +12,7 @@ import type { Card } from '@lacuna/core/db/types';
 import type * as JevModule from '../jev';
 import type { JevTypedVerdict } from '../jev';
 import type * as MotionSpeedModule from '../state/motionSpeed';
-import { LearnMode } from './LearnMode';
+import { LessonPractice } from './LessonPractice';
 import { useTypedAutoMark } from './learn/useTypedAutoMark';
 
 vi.mock('../state/motionSpeed', async (importOriginal) => ({
@@ -59,7 +59,7 @@ it('holds a verdict behind the leave dialogue until the learner chooses Stay', a
         <ToastProvider>
           <MemoryRouter initialEntries={[`/lesson/${lesson.id}/learn?mode=simple`]}>
             <Routes>
-              <Route path="/lesson/:lessonId/learn" element={<LearnMode />} />
+              <Route path="/lesson/:lessonId/learn" element={<LessonPractice />} />
             </Routes>
           </MemoryRouter>
         </ToastProvider>
@@ -71,7 +71,7 @@ it('holds a verdict behind the leave dialogue until the learner chooses Stay', a
   });
   fireEvent.click(screen.getByRole('button', { name: 'Check answer' }));
   await waitFor(() => expect(marker).toHaveBeenCalledOnce());
-  fireEvent.click(screen.getByRole('button', { name: 'Exit' }));
+  fireEvent.click(screen.getByRole('button', { name: 'Back' }));
   await screen.findByRole('dialog', { name: 'Leave this session?' });
   await act(async () => {
     resolve({

@@ -8,7 +8,7 @@ import {
   loadQuestionSetOverview,
   loadQuestionSetPractice,
   loadQuestionLearnMode,
-  loadLearnMode,
+  loadLessonPractice,
   loadMergeReviewPanel,
   loadCourseMerge,
   loadTeacherHome,
@@ -54,7 +54,7 @@ const COURSE_PREFETCH_LOADERS: Array<{
   loader: RouteLoader;
 }> = [
   { pattern: /^\/course\/[^/]+\/questions\/learn\/?$/, loader: loadQuestionLearnMode },
-  { pattern: /^\/course\/[^/]+\/learn\/?$/, loader: loadLearnMode },
+  { pattern: /^\/course\/[^/]+\/learn\/?$/, loader: loadLessonPractice },
   { pattern: /^\/course\/[^/]+\/question-sets\/[^/]+\/edit\/?$/, loader: loadQuestionSetEditor },
   {
     pattern: /^\/course\/[^/]+\/question-sets\/[^/]+\/attempts\/[^/]+\/?$/,
@@ -104,7 +104,7 @@ function prefetchTarget(path: string): { loader: RouteLoader; dataKey?: string }
   if (normalised === '/' && /[?&](?:import|join)=/.test(path)) return { loader: loadImportPanel };
   if (/^\/gaps\/[^/]+$/.test(normalised)) return { loader: loadPupilClassPage };
   if (/^\/s\/[^/]+$/.test(normalised)) return { loader: loadShareLinkPage };
-  if (/^\/lesson\/[^/]+\/learn$/.test(normalised)) return { loader: loadLearnMode };
+  if (/^\/lesson\/[^/]+\/learn$/.test(normalised)) return { loader: loadLessonPractice };
   if (normalised.startsWith('/course/')) {
     const match = COURSE_PREFETCH_LOADERS.find(({ pattern }) => pattern.test(normalised));
     if (!match) return;

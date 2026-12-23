@@ -487,22 +487,16 @@ describe('CourseStudyFlow', () => {
     await waitFor(() => expect(request()).toMatchObject({ mode: 'catch-up' }));
   });
 
-  it('labels due reviews when Study continues directly from exam practice', async () => {
+  it('continues directly from exam practice to due reviews', async () => {
     mockFlows = [flow(EXAM_PRACTICE_STEP, 0), flow(DUE_REVIEW_STEP, 1)];
     renderFlow();
     await screen.findByTestId('learn-request');
     expect(request()).toMatchObject({ mode: 'exam' });
-    expect(screen.queryByRole('heading', { name: 'Other due reviews' })).not.toBeInTheDocument();
 
     fireEvent.click(screen.getByRole('button', { name: 'Clear step' }));
 
-    await screen.findByRole('heading', { name: 'Other due reviews' });
-    expect(request()).toMatchObject({ mode: 'recurring' });
+    await waitFor(() => expect(request()).toMatchObject({ mode: 'recurring' }));
     expect(screen.queryByRole('button', { name: NEXT })).not.toBeInTheDocument();
-
-    fireEvent.click(screen.getByRole('button', { name: 'Clear step' }));
-
-    expect(screen.getByRole('heading', { name: 'Other due reviews' })).toBeInTheDocument();
   });
 
   it('starts a fresh Learn session when the next step is another due review', async () => {

@@ -189,7 +189,7 @@ function CourseStudyFlowInner({ onRest }: { onRest: () => void }) {
     setCurrentStep(displayStep);
   }, [currentStep, displayStep, transition]);
 
-  // Freeze scope and heading with the committed step. An in-flight Learn
+  // Freeze scope with the committed step. An in-flight Learn
   // request must not depend on the live practiceByKey map: answering writes a
   // milestone, the live query emits a new Map, and a fresh scope array would
   // restart the session.
@@ -197,7 +197,6 @@ function CourseStudyFlowInner({ onRest }: { onRest: () => void }) {
     step: StudyFlowStep | null;
     generation: number;
     serial: number;
-    heading?: string;
     ids?: string[];
     milestoneIds?: string[];
     courseSource?: PreloadedCourseSource;
@@ -210,16 +209,10 @@ function CourseStudyFlowInner({ onRest }: { onRest: () => void }) {
     frozenScopeRef.current.step !== displayStep ||
     frozenScopeRef.current.generation !== stepGeneration
   ) {
-    const followsExamPractice =
-      displayStep?.kind === 'practice' &&
-      displayStep.mode === 'recurring' &&
-      previousStep?.kind === 'practice' &&
-      (previousStep.mode === 'exam' || previousStep.mode === 'assessment');
     frozenScopeRef.current = {
       step: displayStep,
       generation: stepGeneration,
       serial: frozenScopeRef.current.serial + 1,
-      heading: followsExamPractice ? 'Other due reviews' : undefined,
       ids:
         displayStep?.kind === 'practice' && displayStep.mode === 'curricular'
           ? [
@@ -516,7 +509,6 @@ function CourseStudyFlowInner({ onRest }: { onRest: () => void }) {
           // steps return to the planner to reconsider lessons, questions and Catch-up.
           isQuietPractice && displayStep.mode === 'recurring' ? pauseAfterBlock : undefined
         }
-        studyHeading={frozenScopeRef.current.heading}
         showConfirmedReport={false}
         onStepFinished={handleStepFinished}
         onCarriedUndo={handleCarriedUndo}

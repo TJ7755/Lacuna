@@ -7,7 +7,7 @@ import {
   queryStudyFaceText,
   resetLearnModeFixtures,
 } from './LearnMode.testFixtures';
-import { LearnMode } from './LearnMode';
+import { LessonPractice } from './LessonPractice';
 import { describe, expect, it, beforeEach } from 'vitest';
 import { act, render, screen, fireEvent, waitFor } from '@testing-library/react';
 import { MemoryRouter, Route, Routes } from 'react-router-dom';
@@ -19,7 +19,7 @@ import { AccentProvider } from '../state/AccentContext';
 describe('LearnMode progress', () => {
   beforeEach(resetLearnModeFixtures);
 
-  it('tracks current, wrong and correct cards as in-session progress', async () => {
+  it('draws wrong and correct cards on the strip as they are answered', async () => {
     const course = await createCourse('Computing');
     const lesson = await createLesson(course.id, 'Rendering');
     await createLessonCard(course.id, lesson.id, 'front_back', 'Question one', 'Answer one');
@@ -31,7 +31,7 @@ describe('LearnMode progress', () => {
           <ToastProvider>
             <MemoryRouter initialEntries={[`/lesson/${lesson.id}/learn?mode=simple`]}>
               <Routes>
-                <Route path="/lesson/:lessonId/learn" element={<LearnMode />} />
+                <Route path="/lesson/:lessonId/learn" element={<LessonPractice />} />
               </Routes>
             </MemoryRouter>
           </ToastProvider>
@@ -40,33 +40,23 @@ describe('LearnMode progress', () => {
     );
 
     await continueFromNotes();
-    expect(await screen.findByRole('progressbar', { name: 'Session progress' })).toHaveAttribute(
-      'aria-valuenow',
-      '0',
-    );
-    expect(document.querySelectorAll('[data-session-card-status="current"]')).toHaveLength(1);
-    const progressAnnouncement = document.querySelector('header [aria-live="polite"]');
-    expect(progressAnnouncement).toHaveTextContent('Card 1 of 2');
-    expect(progressAnnouncement).not.toHaveTextContent(/correct|wrong|current|unseen/i);
+    const bars = (state: string) =>
+      [...document.querySelectorAll<HTMLElement>(`.study-chart [data-state="${state}"]`)].map(
+        (bar) => bar.style.transform,
+      );
+    await waitFor(() => expect(bars('due')).toEqual(['scaleY(0.200)', 'scaleY(0.200)']));
 
     await answerNo();
-    await waitFor(() => {
-      expect(document.querySelectorAll('[data-session-card-status="wrong"]')).toHaveLength(1);
-      expect(document.querySelectorAll('[data-session-card-status="current"]')).toHaveLength(1);
-      expect(progressAnnouncement).toHaveTextContent('Card 2 of 2');
-    });
+    await waitFor(() => expect(bars('due').toSorted()).toEqual(['scaleY(0.200)', 'scaleY(0.350)']));
 
     await answerYes();
     await waitFor(() => {
-      expect(screen.getByRole('progressbar', { name: 'Session progress' })).toHaveAttribute(
-        'aria-valuenow',
-        '50',
-      );
-      expect(document.querySelectorAll('[data-session-card-status="correct"]')).toHaveLength(1);
+      expect(bars('due')).toEqual(['scaleY(0.350)']);
+      expect(bars('done')).toEqual(['scaleY(1.000)']);
     });
   });
 
-  it('separates session completion from predicted recall in a course objective session', async () => {
+  it('shows the predicted recall in a course objective session', async () => {
     const now = Date.now();
     const deck = await createCourse('Objective deck', { learnFirst: false });
     const deckLesson = await createLesson(deck.id, 'Lesson');
@@ -87,7 +77,7 @@ describe('LearnMode progress', () => {
           <ToastProvider>
             <MemoryRouter initialEntries={[`/course/${deck.id}/learn`]}>
               <Routes>
-                <Route path="/course/:courseId/learn" element={<LearnMode />} />
+                <Route path="/course/:courseId/learn" element={<LessonPractice />} />
               </Routes>
             </MemoryRouter>
           </ToastProvider>
@@ -95,12 +85,8 @@ describe('LearnMode progress', () => {
       </ThemeProvider>,
     );
 
-    expect(await screen.findByRole('progressbar', { name: 'Session progress' })).toHaveAttribute(
-      'aria-valuenow',
-      '0',
-    );
     // The recall forecast lives in the card actions menu.
-    fireEvent.click(screen.getByRole('button', { name: 'Card actions' }));
+    fireEvent.click(await screen.findByRole('button', { name: 'Card actions' }));
     const forecast = screen.getByText(/^\d+% forecast recall at the exam$/);
     const percentage = Number.parseInt(forecast.textContent!, 10);
     expect(percentage).toBeGreaterThan(0);
@@ -120,7 +106,7 @@ describe('LearnMode progress', () => {
           <ToastProvider>
             <MemoryRouter initialEntries={[`/course/${deck.id}/learn`]}>
               <Routes>
-                <Route path="/course/:courseId/learn" element={<LearnMode />} />
+                <Route path="/course/:courseId/learn" element={<LessonPractice />} />
               </Routes>
             </MemoryRouter>
           </ToastProvider>
@@ -130,7 +116,6 @@ describe('LearnMode progress', () => {
 
     const firstQuestion = (await findStudyFaceText(/undo question/i)).textContent;
     await answerYes();
-    expect(await screen.findByText(/^(Easy|Good|Hard), \d+% recall at exam$/)).toBeInTheDocument();
     fireEvent.click(await screen.findByRole('button', { name: 'Undo' }));
 
     await waitFor(async () => expect(await db.reviewHistory.count()).toBe(0));
@@ -148,7 +133,7 @@ describe('LearnMode progress', () => {
           <ToastProvider>
             <MemoryRouter initialEntries={[`/course/${deck.id}/learn`]}>
               <Routes>
-                <Route path="/course/:courseId/learn" element={<LearnMode />} />
+                <Route path="/course/:courseId/learn" element={<LessonPractice />} />
               </Routes>
             </MemoryRouter>
           </ToastProvider>
@@ -161,7 +146,7 @@ describe('LearnMode progress', () => {
 
     expect(
       await screen.findByRole('heading', {
-        name: /Nice work|Goal reached|Time.s up|hit your daily limit/i,
+        name: 'Practice complete',
       }),
     ).toBeInTheDocument();
     await act(async () => {
@@ -195,7 +180,7 @@ describe('LearnMode progress', () => {
           <ToastProvider>
             <MemoryRouter initialEntries={[`/course/${deck.id}/learn`]}>
               <Routes>
-                <Route path="/course/:courseId/learn" element={<LearnMode />} />
+                <Route path="/course/:courseId/learn" element={<LessonPractice />} />
               </Routes>
             </MemoryRouter>
           </ToastProvider>
@@ -234,7 +219,7 @@ describe('LearnMode progress', () => {
           <ToastProvider>
             <MemoryRouter initialEntries={[`/course/${deck.id}/learn?filter=flagged`]}>
               <Routes>
-                <Route path="/course/:courseId/learn" element={<LearnMode />} />
+                <Route path="/course/:courseId/learn" element={<LessonPractice />} />
               </Routes>
             </MemoryRouter>
           </ToastProvider>
@@ -259,7 +244,7 @@ describe('LearnMode progress', () => {
           <ToastProvider>
             <MemoryRouter initialEntries={[`/course/${deck.id}/learn?filter=suspended`]}>
               <Routes>
-                <Route path="/course/:courseId/learn" element={<LearnMode />} />
+                <Route path="/course/:courseId/learn" element={<LessonPractice />} />
               </Routes>
             </MemoryRouter>
           </ToastProvider>
@@ -267,14 +252,8 @@ describe('LearnMode progress', () => {
       </ThemeProvider>,
     );
 
-    expect(
-      await screen.findByText('No cards matching suspended cards to study'),
-    ).toBeInTheDocument();
-    expect(
-      screen.getByRole('progressbar', {
-        name: 'No cards matching suspended cards to study',
-      }),
-    ).toHaveAttribute('aria-valuenow', '0');
+    expect(await screen.findByText('Showing only suspended cards')).toBeInTheDocument();
+    expect(screen.queryByRole('heading', { name: 'Practice complete' })).not.toBeInTheDocument();
     expect(screen.queryByText('Suspended question')).not.toBeInTheDocument();
   });
 
@@ -292,7 +271,7 @@ describe('LearnMode progress', () => {
             <ToastProvider>
               <MemoryRouter initialEntries={[`/lesson/${lesson.id}/learn`]}>
                 <Routes>
-                  <Route path="/lesson/:lessonId/learn" element={<LearnMode />} />
+                  <Route path="/lesson/:lessonId/learn" element={<LessonPractice />} />
                 </Routes>
               </MemoryRouter>
             </ToastProvider>
@@ -304,8 +283,9 @@ describe('LearnMode progress', () => {
       fireEvent.click(await screen.findByRole('button', { name: 'Card actions' }));
       fireEvent.click(await screen.findByRole('button', { name: actionLabel }));
 
-      expect(await screen.findByRole('heading', { name: 'Nice work' })).toBeInTheDocument();
-      expect(screen.queryByText('Goal reached.')).not.toBeInTheDocument();
+      expect(
+        await screen.findByRole('heading', { name: 'No cards to practise' }),
+      ).toBeInTheDocument();
       await act(async () => {
         await new Promise((resolve) => setTimeout(resolve, 50));
       });
@@ -313,7 +293,7 @@ describe('LearnMode progress', () => {
     },
   );
 
-  it('reports 100% loop progress after every Simple card is learned', async () => {
+  it('reports every answer right after every Simple card is learned', async () => {
     const course = await createCourse('Complete course');
     const lesson = await createLesson(course.id, 'Complete lesson');
     await createLessonCard(course.id, lesson.id, 'front_back', 'Final question', 'Final answer');
@@ -324,7 +304,7 @@ describe('LearnMode progress', () => {
           <ToastProvider>
             <MemoryRouter initialEntries={[`/lesson/${lesson.id}/learn?mode=simple`]}>
               <Routes>
-                <Route path="/lesson/:lessonId/learn" element={<LearnMode />} />
+                <Route path="/lesson/:lessonId/learn" element={<LessonPractice />} />
               </Routes>
             </MemoryRouter>
           </ToastProvider>
@@ -335,11 +315,7 @@ describe('LearnMode progress', () => {
     await continueFromNotes();
     await answerYes();
 
-    expect(await screen.findByText('Goal reached.')).toBeInTheDocument();
-    await waitFor(() => {
-      expect(
-        screen.getByRole('progressbar', { name: 'Cards correct in this pass' }),
-      ).toHaveAttribute('aria-valuenow', '100');
-    });
+    expect(await screen.findByText('Practice complete')).toBeInTheDocument();
+    expect(screen.getByText('1 of 1 right')).toBeInTheDocument();
   });
 });

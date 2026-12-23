@@ -41,11 +41,18 @@ export function isStudyRoute(pathname: string): boolean {
   return STUDY_ROUTE.test(pathname);
 }
 
+const PRACTICE_ROUTE = /^\/(?:course|lesson)\/[^/]+\/learn$/;
+
 const ATTEMPT_ROUTE = /^\/course\/[^/]+\/question-sets\/[^/]+\/attempts\/[^/]+$/;
 
 /** Pages that centre a column of their own, using the whole height of the window. */
 export function ownsPageFrame(pathname: string): boolean {
-  return pathname === '/' || isStudyRoute(pathname) || ATTEMPT_ROUTE.test(pathname);
+  return (
+    pathname === '/' ||
+    isStudyRoute(pathname) ||
+    PRACTICE_ROUTE.test(pathname) ||
+    ATTEMPT_ROUTE.test(pathname)
+  );
 }
 
 const LESSON_ROUTE = /^\/course\/([^/]+)\/lesson\/[^/]+(?:\/cards)?$/;

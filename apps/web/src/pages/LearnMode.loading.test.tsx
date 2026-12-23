@@ -6,7 +6,7 @@ import { ThemeProvider } from '../state/ThemeContext';
 import { ToastProvider } from '../components/ui/Toast';
 import { createCourse, createLesson, createLessonCard } from '../db/repository';
 import * as courseData from '../state/useCourseData';
-import { LearnMode } from './LearnMode';
+import { LessonPractice } from './LessonPractice';
 
 it('waits for the lesson course before initialising the study session', async () => {
   const course = await createCourse('Direct study', { learnFirst: false });
@@ -25,7 +25,7 @@ it('waits for the lesson course before initialising the study session', async ()
       <ToastProvider>
         <MemoryRouter initialEntries={[`/lesson/${lesson.id}/learn`]}>
           <Routes>
-            <Route path="/lesson/:lessonId/learn" element={<LearnMode />} />
+            <Route path="/lesson/:lessonId/learn" element={<LessonPractice />} />
           </Routes>
         </MemoryRouter>
       </ToastProvider>
@@ -34,9 +34,10 @@ it('waits for the lesson course before initialising the study session', async ()
   const rendered = render(view());
   try {
     await waitFor(() => expect(courseLoaded).toBe(true));
-    expect(screen.getByRole('button', { name: /exit/i })).toBeEnabled();
     expect(screen.queryByRole('heading', { name: 'Delayed lesson' })).not.toBeInTheDocument();
-    expect(screen.queryByRole('button', { name: /^continue$/i })).not.toBeInTheDocument();
+    expect(
+      screen.queryByRole('button', { name: /^(continue|show answer)$/i }),
+    ).not.toBeInTheDocument();
     held = false;
     rendered.rerender(view());
     expect(await screen.findByRole('heading', { name: 'Delayed lesson' })).toBeInTheDocument();

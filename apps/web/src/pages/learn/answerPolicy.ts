@@ -1,12 +1,9 @@
-import type { Card, Grade, SchedulerConfig, UserPerformance } from '@lacuna/core/db/types';
-import type { ExamDateContext } from '@lacuna/core/fsrs/examDate';
+import type { Grade, UserPerformance } from '@lacuna/core/db/types';
 import { gradeFromMarks, gradeFromResponse } from '@lacuna/core/fsrs/grading';
-import { reviewFeedbackMessage, reviewRetentionMessage } from '../../fsrs/gradingFeedback';
 import type { MachineMarkedAnswer } from './types';
 export type AnswerInput = boolean | Grade | MachineMarkedAnswer;
 export interface AnswerResult {
   undoAvailable: boolean;
-  feedbackMessage?: string;
 }
 /** Whether an answer was correct: a machine mark, a manual grade above Again, or Yes. */
 export function answerCorrect(input: AnswerInput): boolean {
@@ -41,29 +38,6 @@ export function answerGrade({
     );
   }
   return manualGrade ?? gradeFromResponse(correct, hintUsed);
-}
-
-/** The undo availability and learner-facing message for a scheduled review. */
-export function answerFeedback({
-  recorded,
-  grade,
-  card,
-  deck,
-  examDateContext,
-}: {
-  recorded: boolean;
-  grade: Grade;
-  card: Card;
-  deck: SchedulerConfig;
-  examDateContext: ExamDateContext | undefined;
-}): AnswerResult {
-  if (!recorded || card.due === null) return { undoAvailable: recorded };
-  return {
-    undoAvailable: true,
-    feedbackMessage:
-      reviewRetentionMessage(grade, card, deck, examDateContext) ??
-      reviewFeedbackMessage(grade, card.due),
-  };
 }
 
 /** Arguments for `finish`: goal reached, daily limit, time limit, daily review goal. */

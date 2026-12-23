@@ -7,7 +7,7 @@ import {
   findStudyFaceText,
   resetLearnModeFixtures,
 } from './LearnMode.testFixtures';
-import { LearnMode } from './LearnMode';
+import { LessonPractice } from './LessonPractice';
 import { describe, expect, it, beforeEach, vi } from 'vitest';
 import { render, screen, fireEvent, waitFor } from '@testing-library/react';
 import { createMemoryRouter, MemoryRouter, Route, RouterProvider, Routes } from 'react-router-dom';
@@ -35,7 +35,7 @@ describe('LearnMode resume', () => {
             <ToastProvider>
               <MemoryRouter initialEntries={[`/lesson/${lesson.id}/learn?mode=simple`]}>
                 <Routes>
-                  <Route path="/lesson/:lessonId/learn" element={<LearnMode />} />
+                  <Route path="/lesson/:lessonId/learn" element={<LessonPractice />} />
                 </Routes>
               </MemoryRouter>
             </ToastProvider>
@@ -46,7 +46,7 @@ describe('LearnMode resume', () => {
         await findStudyFaceText(card.front);
         await answerYes();
       }
-      const keepStudying = await screen.findByRole('button', { name: 'Keep studying' });
+      const keepStudying = await screen.findByRole('button', { name: 'Practise again' });
       random.mockReturnValue(0);
       fireEvent.click(keepStudying);
       const expected = [cards[1].id, cards[2].id, cards[0].id];
@@ -82,7 +82,7 @@ describe('LearnMode resume', () => {
           <ToastProvider>
             <MemoryRouter initialEntries={[`/lesson/${lesson.id}/learn?filter=new`]}>
               <Routes>
-                <Route path="/lesson/:lessonId/learn" element={<LearnMode />} />
+                <Route path="/lesson/:lessonId/learn" element={<LessonPractice />} />
               </Routes>
             </MemoryRouter>
           </ToastProvider>
@@ -113,7 +113,7 @@ describe('LearnMode resume', () => {
           <ToastProvider>
             <MemoryRouter initialEntries={[`/lesson/${lesson.id}/learn?filter=new`]}>
               <Routes>
-                <Route path="/lesson/:lessonId/learn" element={<LearnMode />} />
+                <Route path="/lesson/:lessonId/learn" element={<LessonPractice />} />
               </Routes>
             </MemoryRouter>
           </ToastProvider>
@@ -146,7 +146,7 @@ describe('LearnMode resume', () => {
           <ToastProvider>
             <MemoryRouter initialEntries={[`/lesson/${lesson.id}/learn?filter=new`]}>
               <Routes>
-                <Route path="/lesson/:lessonId/learn" element={<LearnMode />} />
+                <Route path="/lesson/:lessonId/learn" element={<LessonPractice />} />
               </Routes>
             </MemoryRouter>
           </ToastProvider>
@@ -156,7 +156,7 @@ describe('LearnMode resume', () => {
 
     await continueFromNotes();
     await answerYesAndWaitForExposure(lesson.id);
-    fireEvent.click(await screen.findByRole('button', { name: 'Keep studying' }));
+    fireEvent.click(await screen.findByRole('button', { name: 'Practise again' }));
     await waitFor(() => {
       const storageKey = [...Array(localStorage.length)]
         .map((_, index) => localStorage.key(index))
@@ -177,7 +177,7 @@ describe('LearnMode resume', () => {
     await createLessonCard(course.id, lesson.id, 'front_back', 'Define erosion', 'Wearing away');
     const router = createMemoryRouter(
       [
-        { path: '/lesson/:lessonId/learn', element: <LearnMode /> },
+        { path: '/lesson/:lessonId/learn', element: <LessonPractice /> },
         {
           path: '/course/:courseId/lesson/:lessonId',
           element: <p>Lesson destination</p>,
@@ -206,14 +206,14 @@ describe('LearnMode resume', () => {
     const unload = new Event('beforeunload', { cancelable: true });
     window.dispatchEvent(unload);
     expect(unload.defaultPrevented).toBe(true);
-    fireEvent.click(screen.getByRole('button', { name: 'Exit' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Back' }));
     expect(await screen.findByRole('dialog', { name: 'Leave this session?' })).toHaveTextContent(
       '0 of 1 card answered. You can continue later.',
     );
     fireEvent.click(screen.getByRole('button', { name: 'Stay' }));
     expect(studyFaceText('Define erosion')).toBeInTheDocument();
 
-    fireEvent.click(screen.getByRole('button', { name: 'Exit' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Back' }));
     fireEvent.click(await screen.findByRole('button', { name: 'Leave' }));
     expect(await screen.findByText('Lesson destination')).toBeInTheDocument();
     expect(

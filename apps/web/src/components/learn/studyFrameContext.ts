@@ -3,7 +3,8 @@ import type { CourseBar } from '../../state/courseBars';
 
 export interface StudyFrameView {
   title: string;
-  bars: CourseBar[];
+  /** The course's own cards when left out. */
+  bars?: CourseBar[];
 }
 
 /** What a study session can ask of the page around it. */
@@ -22,11 +23,18 @@ export interface StudyFrameControls {
   setBare: (bare: boolean) => void;
 }
 
-/** Null when a session runs outside the Study page. */
+/** Null for the few parts of a session that are also shown elsewhere. */
 export const StudyFrameContext = createContext<StudyFrameControls | null>(null);
 
 export function useStudyFrame(): StudyFrameControls | null {
   return useContext(StudyFrameContext);
+}
+
+/** For a card session, which only ever runs on the Study page. */
+export function useOwnStudyFrame(): StudyFrameControls {
+  const frame = useContext(StudyFrameContext);
+  if (!frame) throw new Error('A card session needs the Study page around it');
+  return frame;
 }
 
 /** Gives a full page of work the whole Study page, without its title and strip. */

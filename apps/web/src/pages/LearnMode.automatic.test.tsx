@@ -11,6 +11,8 @@ import type * as JevModule from '../jev';
 import type * as MotionSpeedModule from '../state/motionSpeed';
 import { writeAnswerInput } from '../state/answerInput';
 import { LearnMode } from './LearnMode';
+import { InStudyFrame } from '../components/learn/StudyFrame.testFixtures';
+import { LessonPractice } from './LessonPractice';
 
 vi.mock('../state/motionSpeed', async (importOriginal) => ({
   ...(await importOriginal<typeof MotionSpeedModule>()),
@@ -61,7 +63,9 @@ describe('automatic final-answer Undo', () => {
                   <Route
                     path="/lesson/:lessonId/learn"
                     element={
-                      <LearnMode onStepFinished={onStepFinished} showConfirmedReport={false} />
+                      <InStudyFrame>
+                        <LearnMode onStepFinished={onStepFinished} showConfirmedReport={false} />
+                      </InStudyFrame>
                     }
                   />
                 </Routes>
@@ -73,25 +77,19 @@ describe('automatic final-answer Undo', () => {
       const input = await screen.findByRole('textbox', { name: 'Your answer' });
       fireEvent.change(input, { target: { value: 'Red' } });
       fireEvent.click(screen.getByRole('button', { name: 'Check answer' }));
-      await screen.findByRole('main', { name: 'Session report' });
+      await screen.findByRole('heading', { name: 'Last card done' });
       expect(onStepFinished).not.toHaveBeenCalled();
-      const report = screen.getByRole('main', { name: 'Session report' });
       if (!undoAnswer) {
         fireEvent.click(screen.getByRole('button', { name: 'Continue' }));
         await waitFor(() => expect(onStepFinished).toHaveBeenCalledOnce());
         return;
       }
-      const undo = [...report.querySelectorAll('button')].find(
-        (button) => button.textContent === 'Undo last answer',
-      );
-      expect(undo).toBeDefined();
       await act(async () => {
-        fireEvent.click(undo!);
+        fireEvent.click(screen.getByRole('button', { name: 'Undo' }));
       });
       await screen.findByRole('button', { name: 'Yes' });
       expect(await db.reviewHistory.where('cardId').equals(card.id).count()).toBe(0);
       expect(onStepFinished).not.toHaveBeenCalled();
-      fireEvent.click(screen.getByRole('button', { name: 'Undo' }));
       await act(async () => {
         await new Promise((resolve) => setTimeout(resolve, 400));
       });
@@ -121,7 +119,7 @@ it('does not automatically grade an abandoned answer after cross-tab preference 
         <ToastProvider>
           <MemoryRouter initialEntries={[`/lesson/${lesson.id}/learn?mode=simple`]}>
             <Routes>
-              <Route path="/lesson/:lessonId/learn" element={<LearnMode />} />
+              <Route path="/lesson/:lessonId/learn" element={<LessonPractice />} />
             </Routes>
           </MemoryRouter>
         </ToastProvider>
@@ -160,7 +158,7 @@ it('keeps a submitted typed answer eligible after the live preference changes to
         <ToastProvider>
           <MemoryRouter initialEntries={[`/lesson/${lesson.id}/learn?mode=simple`]}>
             <Routes>
-              <Route path="/lesson/:lessonId/learn" element={<LearnMode />} />
+              <Route path="/lesson/:lessonId/learn" element={<LessonPractice />} />
             </Routes>
           </MemoryRouter>
         </ToastProvider>

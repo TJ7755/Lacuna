@@ -7,6 +7,8 @@ import {
   resetLearnModeFixtures,
 } from './LearnMode.testFixtures';
 import { LearnMode } from './LearnMode';
+import { InStudyFrame } from '../components/learn/StudyFrame.testFixtures';
+import { LessonPractice } from './LessonPractice';
 import { describe, expect, it, beforeEach, vi } from 'vitest';
 import { render, screen, fireEvent, waitFor } from '@testing-library/react';
 import { MemoryRouter, Route, Routes } from 'react-router-dom';
@@ -37,7 +39,7 @@ describe('LearnMode assessment', () => {
           <ToastProvider>
             <MemoryRouter initialEntries={[`/course/${course.id}/learn?mode=cram`]}>
               <Routes>
-                <Route path="/course/:courseId/learn" element={<LearnMode />} />
+                <Route path="/course/:courseId/learn" element={<LessonPractice />} />
               </Routes>
             </MemoryRouter>
           </ToastProvider>
@@ -45,7 +47,7 @@ describe('LearnMode assessment', () => {
       </ThemeProvider>,
     );
 
-    expect(await screen.findByText(/Classics/)).toBeInTheDocument();
+    expect(await findStudyFaceText('Agora')).toBeInTheDocument();
     expect(screen.queryByText(/Cram mode|Weakest cards first/)).not.toBeInTheDocument();
   });
 
@@ -87,22 +89,23 @@ describe('LearnMode assessment', () => {
         <AccentProvider>
           <ToastProvider>
             <MemoryRouter>
-              <LearnMode
-                sessionId="flow-session-1"
-                request={{
-                  kind: 'practice',
-                  courseId: course.id,
-                  mode: 'assessment',
-                  assessmentId: assessment.id,
-                }}
-              />
+              <InStudyFrame>
+                <LearnMode
+                  sessionId="flow-session-1"
+                  request={{
+                    kind: 'practice',
+                    courseId: course.id,
+                    mode: 'assessment',
+                    assessmentId: assessment.id,
+                  }}
+                />
+              </InStudyFrame>
             </MemoryRouter>
           </ToastProvider>
         </AccentProvider>
       </ThemeProvider>,
     );
 
-    expect(await screen.findByText('Revolutions paper')).toBeInTheDocument();
     expect(await findStudyFaceText(/Assessment question/)).toBeInTheDocument();
     expect(queryStudyFaceText(/Unrelated question/)).toBeUndefined();
 
@@ -155,25 +158,26 @@ describe('LearnMode assessment', () => {
         <AccentProvider>
           <ToastProvider>
             <MemoryRouter>
-              <LearnMode
-                sessionId="revision-session-1"
-                request={{
-                  kind: 'practice',
-                  courseId: course.id,
-                  mode: 'assessment',
-                  assessmentId: assessment.id,
-                  planId: plan.id,
-                  windowId: plan.windows[0].id,
-                }}
-                onStepFinished={onStepFinished}
-              />
+              <InStudyFrame>
+                <LearnMode
+                  sessionId="revision-session-1"
+                  request={{
+                    kind: 'practice',
+                    courseId: course.id,
+                    mode: 'assessment',
+                    assessmentId: assessment.id,
+                    planId: plan.id,
+                    windowId: plan.windows[0].id,
+                  }}
+                  onStepFinished={onStepFinished}
+                />
+              </InStudyFrame>
             </MemoryRouter>
           </ToastProvider>
         </AccentProvider>
       </ThemeProvider>,
     );
 
-    expect(await screen.findByRole('heading', { name: /Revision plan/ })).toBeInTheDocument();
     expect(screen.queryByText(/Ordinary Practice ordering/)).not.toBeInTheDocument();
     expect(await findStudyFaceText(/What is erosion/)).toBeInTheDocument();
     await answerYes();
@@ -234,17 +238,19 @@ describe('LearnMode assessment', () => {
         <AccentProvider>
           <ToastProvider>
             <MemoryRouter>
-              <LearnMode
-                request={{
-                  kind: 'practice',
-                  courseId: course.id,
-                  mode: 'assessment',
-                  assessmentId: assessment.id,
-                  planId: plan.id,
-                  windowId: plan.windows[0].id,
-                }}
-                onStepFinished={onStepFinished}
-              />
+              <InStudyFrame>
+                <LearnMode
+                  request={{
+                    kind: 'practice',
+                    courseId: course.id,
+                    mode: 'assessment',
+                    assessmentId: assessment.id,
+                    planId: plan.id,
+                    windowId: plan.windows[0].id,
+                  }}
+                  onStepFinished={onStepFinished}
+                />
+              </InStudyFrame>
             </MemoryRouter>
           </ToastProvider>
         </AccentProvider>
