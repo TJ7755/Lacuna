@@ -2,10 +2,13 @@
   color: hsl(var(--ink));
 }
 .qs-composer-sheet {
-  overflow: clip;
   border-radius: 26px;
   background: hsl(var(--surface));
   padding: 8px 0;
+}
+/* Rounded corners trim the highlighted row, but never a row's open menu. */
+.qs-composer-sheet:not(:has(.qs-composer-menu [aria-expanded='true'])) {
+  overflow: clip;
 }
 .qs-composer-captions,
 .qs-composer-row {

@@ -91,7 +91,8 @@ for (const width of [1440, 390]) {
     await page.setViewportSize({ width, height: 1000 });
     await page.emulateMedia({ reducedMotion: 'reduce' });
     const course = await importScience(page);
-    await learnEveryCard(page);
+    // Due now, or whether there is anything to practise depends on the order of the ids.
+    await learnEveryCard(page, { due: Date.now() - 1000 });
     await page.reload();
     const records = await readAll<Card>(page, 'cards');
     await page.getByRole('radio', { name: 'Topics' }).click();

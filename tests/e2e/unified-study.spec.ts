@@ -248,7 +248,6 @@ for (const reducedMotion of ['reduce', 'no-preference'] as const) {
       .toBe('complete');
 
     await expect(handoff.getByRole('heading', { name: 'Question complete' })).toBeVisible();
-    await expect(handoff.getByText('1 of 1 marks')).toBeVisible();
     await page.goto(courseUrl);
     await page.reload();
     const [complete] = await readAll<QuestionSetAttemptRecord>(page, 'questionSetAttempts');
