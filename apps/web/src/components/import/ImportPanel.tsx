@@ -17,7 +17,6 @@ import { CourseLibraryPicker, type LibraryBrowseState } from './CourseLibraryPic
 import { ShareLinkImport } from './ShareLinkImport';
 import type { LibraryCourse } from '../../library/catalogue';
 import { IMPORT_FILES } from './importFiles';
-import { onboardingDestination } from '../../onboarding/onboardingState';
 
 type Source = 'library' | 'class' | 'lacuna' | 'anki' | 'text';
 const sources = [
@@ -47,25 +46,17 @@ function firstField(source: Source, chosen: boolean): string {
 
 export function ImportPanel({
   onClose,
-  onBusyChange,
   initialFile,
-  page = false,
 }: {
   onClose?: () => void;
   /** A file already chosen opens its own steps at once. */
   initialFile?: File;
-  onBusyChange?: (busy: boolean) => void;
-  /** Fills a page, so it carries the page's heading and way back. */
-  page?: boolean;
 }) {
   const [busy, setBusy] = useState(false);
   const [libraryBrowse, setLibraryBrowse] = useState<LibraryBrowseState>({
     query: '',
     subject: null,
   });
-  useEffect(() => {
-    onBusyChange?.(busy);
-  }, [busy, onBusyChange]);
   const [params] = useSearchParams();
   const [source, setSource] = useState<Source | null>(() =>
     initialFile ? sourceOf(initialFile) : params.has('join') ? 'class' : null,
@@ -142,13 +133,11 @@ export function ImportPanel({
       if (!busy) back();
     },
   });
-  const Title = page ? 'h1' : 'h2';
 
   return (
     <div
       ref={root}
       className="import-panel"
-      data-page={page || undefined}
       data-dragging={dragging || undefined}
       {...keys}
       onKeyDown={(event) => {
@@ -172,28 +161,24 @@ export function ImportPanel({
         chooseFile(event.dataTransfer.files[0]);
       }}
     >
-      {(page || source) && (
-        <header className="course-head">
-          <Title>
-            {libraryCourse ? libraryCourse.course.subject : source ? titles[source] : 'Import'}
-          </Title>
-          <Button
-            variant="ghost"
-            className="import-back"
-            disabled={busy}
-            aria-label={
-              libraryCourse
-                ? 'Back to the course library'
-                : source
-                  ? 'Back to import sources'
-                  : undefined
-            }
-            onClick={back}
-          >
-            Back
-          </Button>
-        </header>
-      )}
+      <header className="course-head">
+        <h1>{libraryCourse ? libraryCourse.course.subject : source ? titles[source] : 'Import'}</h1>
+        <Button
+          variant="ghost"
+          className="import-back"
+          disabled={busy}
+          aria-label={
+            libraryCourse
+              ? 'Back to the course library'
+              : source
+                ? 'Back to import sources'
+                : undefined
+          }
+          onClick={back}
+        >
+          Back
+        </Button>
+      </header>
       {!source ? (
         <>
           <ul className="import-sources" aria-label="Import from">
@@ -251,9 +236,7 @@ export function ImportPanel({
             chosen
             isCurrent={() => activeLibraryCourse.current === libraryCourse.token}
             onBusyChange={setBusy}
-            onOpenCourse={(id) =>
-              void navigate(onboardingDestination(`/course/${encodeURIComponent(id)}`))
-            }
+            onOpenCourse={(id) => void navigate(`/course/${encodeURIComponent(id)}`)}
           />
         ) : (
           <CourseLibraryPicker
@@ -310,7 +293,7 @@ export function ImportPanel({
         <SharedCourseImport
           onBusyChange={setBusy}
           initialFile={file}
-          onImported={(id) => void navigate(onboardingDestination(`/course/${id}`))}
+          onImported={(id) => void navigate(`/course/${id}`)}
         />
       ) : (
         <CardImportDialog
@@ -333,9 +316,7 @@ export function ImportPanel({
             const result = await importCardsToDestination(draft.destination, content);
             notify(`${countOf(result.count, 'card')} imported.`, 'positive');
             void navigate(
-              onboardingDestination(
-                `/course/${result.courseId}${result.lesson ? `/lesson/${result.lesson.id}` : ''}`,
-              ),
+              `/course/${result.courseId}${result.lesson ? `/lesson/${result.lesson.id}` : ''}`,
             );
           }}
         />

@@ -65,6 +65,7 @@ export const helpTopics: readonly HelpTopic[] = [
     answer:
       'Each bar is a card, and its height is your chance of remembering it. Coloured bars are due and bright ones are done.',
     keywords: ['chart', 'graph', 'colour', 'height', 'strip'],
+    action: { label: 'Try a few cards', to: '/start' },
   },
   {
     id: 'study-modes',

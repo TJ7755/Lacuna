@@ -5,7 +5,6 @@ import { useIsPresent } from 'motion/react';
 import { useLocation, useNavigate, useParams } from 'react-router-dom';
 import { AppLink as Link } from '../components/ui/AppLink';
 import { ShareLinkImport } from '../components/import/ShareLinkImport';
-import { onboardingDestination } from '../onboarding/onboardingState';
 
 /**
  * Student entry point for teacher share links (`/#/s/<code>`). `ShareLinkImport` fetches the
@@ -42,9 +41,8 @@ export function ShareLinkPage() {
         isCurrent={() => activeImportRoute.current === location.key}
         onOpenCourse={(courseId) => {
           const pathname = `/course/${encodeURIComponent(courseId)}`;
-          const destination = onboardingDestination(pathname);
-          void navigate(destination);
-          if (destination === pathname) focusImportedCourseHeading(pathname);
+          void navigate(pathname);
+          focusImportedCourseHeading(pathname);
         }}
         alternative={(shortCode) =>
           shortCode ? (

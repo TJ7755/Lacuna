@@ -22,6 +22,9 @@ export const loadArchivedCourses = () =>
 export const loadHelpPage = () =>
   import('../pages/HelpPage').then((module) => ({ default: module.HelpPage }));
 
+export const loadIntroduction = () =>
+  import('../pages/introduction/Introduction').then((module) => ({ default: module.Introduction }));
+
 export const loadLessonPractice = () =>
   import('../pages/LessonPractice').then((module) => ({ default: module.LessonPractice }));
 

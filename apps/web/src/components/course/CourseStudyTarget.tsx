@@ -1,6 +1,6 @@
 import './studyTarget.css';
 import { fieldLabelClassName, inputFrameClassName } from '../ui/Field';
-import { lazy, Suspense, useLayoutEffect, useRef, type ComponentProps, type Ref } from 'react';
+import { lazy, Suspense, useLayoutEffect, useRef, type ComponentProps } from 'react';
 import type { CourseSchedulingMode } from '@lacuna/core/db/types';
 
 import { cn } from '../ui/cn';
@@ -104,26 +104,22 @@ const TARGETS = [
   },
 ] as const;
 
-/** The two study targets as selectable tiles; shared by new courses and final assessments. */
+/** The two study targets as selectable tiles; for a course's final assessment. */
 export function StudyTargetTiles({
   name,
   value,
   onChange,
   disabled,
-  wording,
 }: {
   name: string;
   value: CourseSchedulingMode | null | undefined;
   onChange: (mode: CourseSchedulingMode) => void;
   disabled?: boolean;
-  /** Replaces the label and detail of each tile, for places that avoid scheduling terms. */
-  wording?: Record<CourseSchedulingMode, { label: string; detail: string }>;
 }) {
   return (
     <div className="study-target-tiles grid gap-2">
       {TARGETS.map((target) => {
-        const { value: mode, Icon } = target;
-        const { label, detail } = wording?.[mode] ?? target;
+        const { value: mode, label, detail, Icon } = target;
         const selected = value === mode;
         return (
           <label
@@ -163,51 +159,5 @@ export function StudyTargetTiles({
         );
       })}
     </div>
-  );
-}
-
-export function CourseStudyTarget({
-  schedulingMode,
-  setSchedulingMode,
-  saving,
-  datePickerRef,
-  examDate,
-  setExamDate,
-  setExamDateValid,
-  timeZone,
-}: {
-  schedulingMode: CourseSchedulingMode | null;
-  setSchedulingMode: (mode: CourseSchedulingMode) => void;
-  saving?: boolean;
-  datePickerRef?: Ref<HTMLDivElement>;
-  examDate: number;
-  setExamDate: (date: number) => void;
-  setExamDateValid: (valid: boolean) => void;
-  timeZone: string;
-}) {
-  return (
-    <>
-      <fieldset disabled={saving}>
-        <legend className={`mb-2 ${fieldLabelClassName}`}>Study target</legend>
-        <StudyTargetTiles
-          name="course-scheduling-mode"
-          value={schedulingMode}
-          onChange={setSchedulingMode}
-          disabled={saving}
-        />
-      </fieldset>
-
-      {schedulingMode === 'exam' && (
-        <div ref={datePickerRef}>
-          <DeferredDateField
-            value={examDate}
-            onChange={setExamDate}
-            onValidityChange={setExamDateValid}
-            timeZone={timeZone}
-            label="Exam date and time"
-          />
-        </div>
-      )}
-    </>
   );
 }

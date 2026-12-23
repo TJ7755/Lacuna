@@ -3,7 +3,6 @@ import type { CourseRecord, CourseSchedulingMode } from '@lacuna/core/db/types';
 import type { SharePayload, ShareSummary } from '../../db/share';
 import { useOptionalSidebarData } from '../../state/ShellCourseData';
 import { speedMultiplier, useMotionSpeed } from '../../state/motionSpeed';
-import { formatDateTime } from '../../utils/datetime';
 import { countOf } from '../../utils/plural';
 import { CourseFoot } from '../course/CourseFoot';
 import { DeferredDateField } from '../course/CourseStudyTarget';
@@ -22,8 +21,6 @@ export interface OfferScheduling {
   timeZone: string;
   valid: boolean;
   suggestion?: string;
-  /** Onboarding already asked, so the date is stated rather than asked for again. */
-  fromOnboarding: boolean;
 }
 
 export interface OfferMerge {
@@ -151,12 +148,7 @@ export function SharedCourseOffer({
       <CourseFoot
         form={
           <>
-            {scheduling?.fromOnboarding && exam && (
-              <p className="shared-course-line">
-                Exam on {formatDateTime(scheduling.examDate, scheduling.timeZone)}
-              </p>
-            )}
-            {scheduling && !scheduling.fromOnboarding && exam && (
+            {scheduling && exam && (
               <div className="shared-course-date">
                 <DeferredDateField
                   value={scheduling.examDate}
@@ -197,7 +189,7 @@ export function SharedCourseOffer({
         }
         more={
           <>
-            {scheduling && !scheduling.fromOnboarding && (
+            {scheduling && (
               <Button
                 variant="ghost"
                 disabled={busy}

@@ -1,0 +1,18 @@
+.intro-coach {
+  margin-top: 20px;
+  color: hsl(var(--ink-soft));
+  animation: intro-coach-in calc(0.2s * var(--study-motion, 1)) both;
+}
+.intro-coach:empty {
+  display: none;
+}
+@keyframes intro-coach-in {
+  from {
+    opacity: 0;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .intro-coach {
+    animation: none;
+  }
+}

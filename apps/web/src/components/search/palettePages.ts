@@ -31,6 +31,7 @@ export function usePalettePages(
       { name: 'Music', also: 'listening', to: '/music' },
       { name: 'Search content', also: 'filter tags cards', to: '/search' },
       { name: 'Archived courses', also: 'restore hidden', to: '/archived' },
+      { name: 'How Lacuna works', also: 'help tutorial introduction guide bars', to: '/start' },
       { name: 'Help', also: 'support how guide', to: '/help' },
       ...(onShortcuts
         ? [

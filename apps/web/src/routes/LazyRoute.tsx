@@ -3,10 +3,15 @@ import { PageLoadingBoundary } from '../components/ui/PageLoadingBoundary';
 
 export function LazyRoute({
   children,
-  animateArrival = true,
+  wholePage = false,
 }: {
   children: ReactNode;
-  animateArrival?: boolean;
+  /** Pages that fill the window and arrive in their own way. */
+  wholePage?: boolean;
 }) {
-  return <PageLoadingBoundary animateArrival={animateArrival}>{children}</PageLoadingBoundary>;
+  return (
+    <PageLoadingBoundary animateArrival={!wholePage} className={wholePage ? 'h-full' : undefined}>
+      {children}
+    </PageLoadingBoundary>
+  );
 }

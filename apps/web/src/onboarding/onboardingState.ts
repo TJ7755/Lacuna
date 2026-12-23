@@ -1,9 +1,8 @@
 import { storedString } from '../state/localSetting';
-import type { CourseSchedulingMode } from '@lacuna/core/db/types';
 import { initialiseAdvancedDetailsForNewLearner } from '../state/advancedDetails';
 
 // First-run onboarding (#816). Only a fresh install is marked pending, so existing learners
-// never see it; finishing or leaving the flow clears the mark.
+// never see it; reaching Home clears the mark.
 const ONBOARDING_KEY = 'lacuna-onboarding';
 
 export function markOnboardingPending(): void {
@@ -25,53 +24,8 @@ export function onboardingPending(): boolean {
 
 export function finishOnboarding(): void {
   try {
-    sessionStorage.removeItem(STUDY_TARGET_KEY);
-  } catch {
-    // Nothing to clear without storage.
-  }
-  try {
     storedString(ONBOARDING_KEY).write('done');
   } catch {
     // Best-effort, as above.
-  }
-}
-
-/**
- * First-course handover: onboarding marks setup complete and immediately opens this
- * destination, whichever flow made it (creation, class code or a shared course).
- */
-export function onboardingDestination(path: string): string {
-  return onboardingPending() ? `/start?then=${encodeURIComponent(path)}` : path;
-}
-
-export interface StudyTargetChoice {
-  mode: CourseSchedulingMode;
-  examDate?: number;
-}
-
-// The answer to "Do you have an exam coming up?", kept for this visit (surviving a reload) so
-// the course the learner makes or imports next starts with it, without asking again.
-const STUDY_TARGET_KEY = 'lacuna-onboarding-target';
-
-export function chooseStudyTarget(choice: StudyTargetChoice): void {
-  try {
-    sessionStorage.setItem(STUDY_TARGET_KEY, JSON.stringify(choice));
-  } catch {
-    // Without storage the next course simply asks again.
-  }
-}
-
-export function chosenStudyTarget(): StudyTargetChoice | null {
-  if (!onboardingPending()) return null;
-  try {
-    const choice: unknown = JSON.parse(sessionStorage.getItem(STUDY_TARGET_KEY) ?? 'null');
-    if (!choice || typeof choice !== 'object') return null;
-    const { mode, examDate } = choice as Partial<StudyTargetChoice>;
-    if (mode === 'steady') return { mode };
-    if (mode === 'exam' && (examDate === undefined || Number.isFinite(examDate)))
-      return { mode, examDate };
-    return null;
-  } catch {
-    return null;
   }
 }

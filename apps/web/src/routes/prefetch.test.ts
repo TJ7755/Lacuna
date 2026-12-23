@@ -30,6 +30,7 @@ const loaders = vi.hoisted(() => ({
   loadCoursePath: vi.fn<RouteLoader>(() => Promise.resolve({ default: () => null })),
   loadCourseSettings: vi.fn<RouteLoader>(() => Promise.resolve({ default: () => null })),
   loadImportPanel: vi.fn<RouteLoader>(() => Promise.resolve({ default: () => null })),
+  loadIntroduction: vi.fn<RouteLoader>(() => Promise.resolve({ default: () => null })),
   loadHelpPage: vi.fn<RouteLoader>(() => Promise.resolve({ default: () => null })),
   loadLessonCardsPage: vi.fn<RouteLoader>(() => Promise.resolve({ default: () => null })),
   loadLessonView: vi.fn<RouteLoader>(() => Promise.resolve({ default: () => null })),

@@ -32,7 +32,7 @@ export function Dashboard() {
   const [file, setFile] = useState<File>();
 
   // A retained source or exiting page is not an arrival: first-run navigation may
-  // still be opening onboarding, whose chosen target must survive that hand-off.
+  // still be opening the introduction.
   useEffect(() => {
     if (pathname === '/' && destination === '/' && onboardingPending()) finishOnboarding();
   }, [pathname, destination]);

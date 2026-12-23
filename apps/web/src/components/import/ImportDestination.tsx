@@ -8,21 +8,14 @@ import { defaultExamDate, getLocalTimeZone } from '../../utils/datetime';
 import { canEditLessons } from '../../course/lessonViewMode';
 import { Select } from '../ui/Select';
 import { Toggle } from '../ui/Toggle';
-import { chosenStudyTarget } from '../../onboarding/onboardingState';
 
 export function useImportDestination() {
   const [courseId, setCourseId] = useState('');
   const [lessonId, setLessonId] = useState('');
   const [title, setTitle] = useState('');
-  const [mode, setMode] = useState<CourseSchedulingMode>(
-    () => chosenStudyTarget()?.mode ?? 'steady',
-  );
-  const [examDate, setExamDate] = useState(
-    () => chosenStudyTarget()?.examDate ?? defaultExamDate(),
-  );
+  const [mode, setMode] = useState<CourseSchedulingMode>('steady');
+  const [examDate, setExamDate] = useState(defaultExamDate);
   const [validDate, setValidDate] = useState(true);
-  // Onboarding has just asked about the exam, so a new course takes that answer as it is.
-  const [targetChosen] = useState(() => chosenStudyTarget() !== null);
   const [timeZone] = useState(getLocalTimeZone);
   const courses = useCourses();
   const lessons = useLessons(courseId || undefined);
@@ -58,7 +51,6 @@ export function useImportDestination() {
     title,
     setTitle,
     mode,
-    targetChosen,
     setMode,
     examDate,
     setExamDate,
@@ -121,7 +113,7 @@ export function ImportDestination({ draft }: { draft: ReturnType<typeof useImpor
             />
           </label>
         )}
-        {!draft.courseId && !draft.targetChosen && (
+        {!draft.courseId && (
           <div data-toggle="">
             <span>Exam date</span>
             <Toggle
@@ -131,7 +123,7 @@ export function ImportDestination({ draft }: { draft: ReturnType<typeof useImpor
             />
           </div>
         )}
-        {!draft.courseId && !draft.targetChosen && exam && (
+        {!draft.courseId && exam && (
           <div>
             <div className="import-destination-date">
               <DeferredDateField

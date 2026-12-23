@@ -7,31 +7,19 @@ import {
   StudyCardTransition,
   type StudyCardTransitionHandle,
 } from '../../../apps/web/src/pages/learn/StudyCardTransition';
-import { SessionSegments } from '../../../apps/web/src/pages/learn/SessionSegments';
 
-export type Scene = 'grade' | 'rim' | 'segments';
+export type Scene = 'grade' | 'rim';
 interface Model {
   active: boolean;
-  index: number;
   m: number;
   serial: number;
 }
 let updateModel: (patch: Partial<Model>) => void;
 let departure: StudyCardTransitionHandle | null;
-const cards = Array.from({ length: 322 }, (_, index) => `card-${index}`);
 
-function Harness({
-  scene,
-  multiplier,
-  initialIndex,
-}: {
-  scene: Scene;
-  multiplier: number;
-  initialIndex: number;
-}) {
+function Harness({ scene, multiplier }: { scene: Scene; multiplier: number }) {
   const [model, setModel] = useState<Model>({
     active: false,
-    index: initialIndex,
     m: multiplier,
     serial: 0,
   });
@@ -60,26 +48,13 @@ function Harness({
         <div className="fixture-card">Answer</div>
       </StudyCardTransition>
     );
-  if (scene === 'segments')
-    body = (
-      <SessionSegments
-        cardIds={cards}
-        currentCardIds={[cards[model.index]]}
-        outcomes={new Map()}
-        value={0.1}
-        label="Session progress"
-        m={model.m}
-      />
-    );
   return <LazyMotion features={domAnimation}>{body}</LazyMotion>;
 }
 
-export function mount(scene: Scene, m = 1, initialIndex = 12) {
+export function mount(scene: Scene, m = 1) {
   localStorage.setItem('lacuna.motionSpeed', m === 1.4 ? 'slow' : m === 0.6 ? 'fast' : 'normal');
   flushSync(() =>
-    createRoot(document.querySelector('#root')!).render(
-      <Harness scene={scene} multiplier={m} initialIndex={initialIndex} />,
-    ),
+    createRoot(document.querySelector('#root')!).render(<Harness scene={scene} multiplier={m} />),
   );
 }
 export function change(patch: Partial<Model>) {
@@ -87,7 +62,7 @@ export function change(patch: Partial<Model>) {
 }
 export function start(scene: Scene) {
   if (scene === 'rim') flushSync(() => departure!.dismiss(true, () => {}));
-  else change(scene === 'segments' ? { index: 13 } : { active: true, serial: 1 });
+  else change({ active: true, serial: 1 });
 }
 export function cancel() {
   flushSync(() => departure?.cancel());

@@ -1,4 +1,4 @@
-import { useId, useLayoutEffect, type RefObject } from 'react';
+import { useLayoutEffect, type RefObject } from 'react';
 import type { Grade } from '@lacuna/core/db/types';
 import { CheckIcon, CloseIcon } from '../../components/ui/icons';
 import { TouchStudyControls } from './TouchStudyControls';
@@ -18,7 +18,6 @@ export function StudyControls({
   onReveal,
   onAnswer,
   autoMark,
-  recallPrompt,
   departing = false,
   m,
 }: {
@@ -34,14 +33,10 @@ export function StudyControls({
   onAnswer: (input: boolean | Grade, source?: 'touch' | 'keyboard') => void;
   /** Automatic marking of a typed answer: still judging, or the verdict it reached. */
   autoMark?: AutoMark;
-  recallPrompt?: string;
   departing?: boolean;
   m: number;
 }) {
   const question = phase === 'question';
-  const recallPromptId = useId();
-  const selfRating =
-    Boolean(recallPrompt) && !question && gradingMode === 'silent' && !(isTypingCard && autoMark);
   useLayoutEffect(() => {
     const input = typingInputRef.current;
     if (!isTypingCard || !input) return;
@@ -150,20 +145,7 @@ export function StudyControls({
   return (
     <>
       {!isTouchMode && (
-        <div
-          className={`study-controls ${isTypingCard ? 'mt-6' : 'mt-8'} w-full shrink-0`}
-          role={selfRating ? 'group' : undefined}
-          aria-labelledby={selfRating ? recallPromptId : undefined}
-        >
-          {recallPrompt && gradingMode === 'silent' && (
-            <p
-              id={recallPromptId}
-              className={`mb-3 text-center text-sm text-ink-soft${selfRating ? '' : ' invisible'}`}
-              aria-hidden={!selfRating}
-            >
-              {recallPrompt}
-            </p>
-          )}
+        <div className={`study-controls ${isTypingCard ? 'mt-6' : 'mt-8'} w-full shrink-0`}>
           {flow}
         </div>
       )}
@@ -177,7 +159,6 @@ export function StudyControls({
           m={m}
           typedField={isTypingCard ? typedField : undefined}
           autoMark={autoMark}
-          recallPrompt={recallPrompt}
         />
       )}
     </>

@@ -96,7 +96,7 @@ export function StudyFrame({
       live
       courseId={view?.bars ? `${courseId}:${view.title}` : courseId}
       bars={bars}
-      hue={colours.get(courseId)}
+      hue={view?.hue ?? colours.get(courseId)}
     />
   );
 

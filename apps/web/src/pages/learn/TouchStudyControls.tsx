@@ -1,4 +1,4 @@
-import { useId, type ReactNode } from 'react';
+import { type ReactNode } from 'react';
 import type { Grade } from '@lacuna/core/db/types';
 import { Button } from '../../components/ui/Button';
 import { cn } from '../../components/ui/cn';
@@ -19,7 +19,6 @@ export function TouchStudyControls({
   m,
   typedField,
   autoMark,
-  recallPrompt,
 }: {
   phase: Phase;
   feedback?: StudyGradeFeedback;
@@ -29,12 +28,9 @@ export function TouchStudyControls({
   m: number;
   typedField?: ReactNode;
   autoMark?: AutoMark;
-  recallPrompt?: string;
 }) {
-  const recallPromptId = useId();
   const question = phase === 'question';
   const manual = gradingMode === 'manual';
-  const selfRating = Boolean(recallPrompt) && !question && !manual && !autoMark;
 
   const grade = (input: boolean | Grade, label: ReactNode) => (
     <StudyGradeButton
@@ -55,20 +51,7 @@ export function TouchStudyControls({
   );
 
   return (
-    <div
-      role={selfRating ? 'group' : undefined}
-      aria-labelledby={selfRating ? recallPromptId : undefined}
-      className="study-touch-controls mx-auto mt-4 w-full max-w-xl shrink-0"
-    >
-      {recallPrompt && !manual && (
-        <p
-          id={recallPromptId}
-          className={cn('mb-2 text-center text-sm text-ink-soft', !selfRating && 'invisible')}
-          aria-hidden={!selfRating}
-        >
-          {recallPrompt}
-        </p>
-      )}
+    <div className="study-touch-controls mx-auto mt-4 w-full max-w-xl shrink-0">
       <StepSwap
         stepKey={phase}
         effect="fade-lift"

@@ -1,5 +1,5 @@
 import { type ComponentType, type ReactNode } from 'react';
-import { lazyRouteModule as lazy, loadRouteModuleForNavigation } from './routeModule';
+import { lazyRouteModule as lazy } from './routeModule';
 import { prefetchRoute, prepareRoute } from './prefetch';
 import { RoutePrefetchContext } from './RoutePrefetchContext';
 import { createHashRouter, Navigate } from 'react-router-dom';
@@ -23,6 +23,7 @@ import {
   loadCourseStudyFlow,
   loadDownload,
   loadHelpPage,
+  loadIntroduction,
   loadLessonView,
   loadLessonCardsPage,
   loadLessonPractice,
@@ -79,9 +80,7 @@ const QuestionLearnMode = lazy(loadQuestionLearnMode);
 const MergeReviewPanel = lazy(loadMergeReviewPanel);
 const Landing = lazy(loadLanding);
 const MusicApp = lazy(loadMusicApp);
-// Not in loaders: onboarding reaches the route prefetcher, which imports the loaders.
-const loadOnboarding = () => import('../pages/onboarding/Onboarding');
-const Onboarding = lazy(loadOnboarding);
+const Introduction = lazy(loadIntroduction);
 const Download = lazy(loadDownload);
 const Privacy = lazy(() =>
   import('../pages/publicPages').then((module) => ({ default: module.Privacy })),
@@ -91,9 +90,9 @@ const Terms = lazy(() =>
 );
 const NotFound = lazy(loadNotFound);
 
-function lazyRoute(Component: ComponentType, study = false) {
+function lazyRoute(Component: ComponentType, wholePage = false) {
   return (
-    <LazyRoute animateArrival={!study}>
+    <LazyRoute wholePage={wholePage}>
       <Component />
     </LazyRoute>
   );
@@ -126,10 +125,6 @@ export const router = createHashRouter([
   {
     loader: async ({ request }) => {
       const path = new URL(request.url).pathname;
-      if (path === '/start') {
-        await loadRouteModuleForNavigation(loadOnboarding, request.signal).catch(() => undefined);
-        return null;
-      }
       return prepareRoute(path, request.signal);
     },
     // Query changes belong to the mounted controls; awaiting the same module rolls back typing.
@@ -150,6 +145,7 @@ export const router = createHashRouter([
         element: <AppShell />,
         children: [
           { index: true, element: <Dashboard /> },
+          { path: 'start', element: lazyRoute(Introduction, true) },
           { path: 'deck/:deckId', element: <Navigate to="/" replace /> },
           { path: 'settings', element: lazyRoute(Settings) },
           { path: 'search', element: lazyRoute(SearchPage) },
@@ -283,11 +279,6 @@ export const router = createHashRouter([
       {
         path: '/landing',
         element: isolatedRoute('the landing page', lazyRoute(Landing)),
-      },
-      {
-        // First-run onboarding is a full-screen sequence outside the shell.
-        path: '/start',
-        element: isolatedRoute('onboarding', lazyRoute(Onboarding)),
       },
       {
         // Public download guidance stays outside the application shell.

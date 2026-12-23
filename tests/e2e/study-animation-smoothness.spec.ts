@@ -13,7 +13,6 @@ let script: string;
 const selectors = {
   grade: '[data-study-grade-fill]',
   rim: '[data-study-rim]',
-  segments: '[data-session-segment-row]',
 };
 test.use({ viewport: { width: 900, height: 500 }, trace: 'off', video: 'off' });
 test.beforeAll(async () => {
@@ -31,7 +30,7 @@ test.beforeAll(async () => {
   script = result.outputFiles[0].text;
 });
 
-async function mount(page: Page, scene: Fixture.Scene, m = 1, initialIndex = 12) {
+async function mount(page: Page, scene: Fixture.Scene, m = 1) {
   await page.route('**/__study_animation', (route) =>
     route.fulfill({
       contentType: 'text/html',
@@ -43,17 +42,13 @@ async function mount(page: Page, scene: Fixture.Scene, m = 1, initialIndex = 12)
     [data-study-grade-fill]{position:absolute;inset:0;background:black}
     [data-study-rim]{position:absolute;inset:0}
     .study-card-surface{width:400px;height:240px;background:black;color:transparent}
-    [data-session-segment-row]{height:10px}
     [data-session-card-status]{height:10px;background:black}
     </style><div id="root"></div>`,
     }),
   );
   await page.goto('/__study_animation');
   await page.addScriptTag({ content: script });
-  await page.evaluate(
-    ({ scene, m, initialIndex }) => window.StudyAnimationFixture.mount(scene, m, initialIndex),
-    { scene, m, initialIndex },
-  );
+  await page.evaluate(({ scene, m }) => window.StudyAnimationFixture.mount(scene, m), { scene, m });
   await page.waitForTimeout(600);
 }
 
@@ -93,7 +88,7 @@ for (const scene of ['grade', 'rim'] as const) {
   });
 }
 
-for (const scene of ['grade', 'rim', 'segments'] as const) {
+for (const scene of ['grade', 'rim'] as const) {
   test(`${scene} keeps painting through a busy main thread`, async ({ page }, info) => {
     await mount(page, scene);
     const cdp = await page.context().newCDPSession(page);
@@ -136,11 +131,8 @@ for (const scene of ['grade', 'rim', 'segments'] as const) {
     const samples = await Promise.all(
       frames.map(async (frame) => {
         const bitmap = sharp(Buffer.from(frame.data, 'base64'));
-        const pixels = await (
-          scene === 'segments'
-            ? bitmap
-            : bitmap.extract({ left: scene === 'rim' ? 1 : 200, top: 100, width: 1, height: 1 })
-        )
+        const pixels = await bitmap
+          .extract({ left: scene === 'rim' ? 1 : 200, top: 100, width: 1, height: 1 })
           .raw()
           .toBuffer();
         return {
@@ -159,46 +151,3 @@ for (const scene of ['grade', 'rim', 'segments'] as const) {
     expect(new Set(active.map(({ value }) => value)).size).toBeGreaterThanOrEqual(4);
   });
 }
-
-test('progress strip keeps the current card visible after navigation and resizing', async ({
-  page,
-}) => {
-  await mount(page, 'segments');
-  await page.evaluate(() => window.StudyAnimationFixture.start('segments'));
-  await expectCurrentSegmentVisible(page);
-  await page.evaluate(() => {
-    window.StudyAnimationFixture.change({ m: 0 });
-    document.querySelector<HTMLElement>('#root')!.style.width = '156px';
-  });
-  await expectCurrentSegmentVisible(page);
-  await page.evaluate(() => window.StudyAnimationFixture.change({ index: 5 }));
-  await expectCurrentSegmentVisible(page, 5);
-});
-
-async function expectCurrentSegmentVisible(page: Page, index = 13) {
-  const segment = page.locator('[data-session-card-status]').nth(index);
-  await expect(segment).toHaveAttribute('data-session-card-status', 'current');
-  await expect
-    .poll(() =>
-      segment.evaluate((node) => {
-        const segment = node.getBoundingClientRect();
-        const viewport = node.parentElement!.parentElement!.getBoundingClientRect();
-        return segment.left >= viewport.left && segment.right <= viewport.right;
-      }),
-    )
-    .toBe(true);
-}
-
-test('a session opened beyond its first window retains the measured position', async ({ page }) => {
-  await mount(page, 'segments', 1, 13);
-  await expectCurrentSegmentVisible(page);
-  await page.evaluate(async () => {
-    document.querySelector<HTMLElement>('#root')!.style.width = '0';
-    await new Promise(requestAnimationFrame);
-    await new Promise(requestAnimationFrame);
-  });
-  await page.evaluate(() => {
-    document.querySelector<HTMLElement>('#root')!.style.width = '156px';
-  });
-  await expectCurrentSegmentVisible(page);
-});

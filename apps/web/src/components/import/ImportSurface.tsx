@@ -41,7 +41,6 @@ export function ImportSurface({
   if (ImportPanel)
     return (
       <ImportPanel
-        page
         key={startWithClass ? 'class' : 'sources'}
         initialFile={file}
         onClose={onClose}

@@ -18,6 +18,7 @@ This is the direction for new and redesigned screens. Some existing screens do n
 - **A hidden line is a bar as long as its words.** Checking opens the bar into them.
 - **Search grows out of its button** and goes back into it.
 - **The chosen course and section glide.** One pill moves between them. It never disappears from one and appears in another.
+- **The introduction's bars sink away** when it ends, because they were never the learner's cards.
 - **Starting work puts the sidebar away.** The page itself does not move.
 
 ## Rules
@@ -75,6 +76,7 @@ Check light and dark, a short window, reduced motion and fast repeated key press
   calendar. Bars bend towards a new size if the chart resizes while they move
 - Words becoming a bar, and Undo: `apps/web/src/pages/learn/StudyWordsTransition.tsx`
   (`wordsFlight.ts` beside it holds the path the words take)
+- The introduction's bars leaving: `apps/web/src/pages/introduction/sinkBars.ts`
 - Typed answers: `apps/web/src/pages/learn/typedAnswerMotion.ts`
 - The AI-marking terms growing out of the answer: `apps/web/src/components/learn/JevPermit.tsx`
 - Lines learnt by heart: `apps/web/src/pages/learn/recitation/SequenceRecitation.css`

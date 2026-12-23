@@ -1,4 +1,3 @@
-import { getLocalTimeZone } from '../../utils/datetime';
 import 'fake-indexeddb/auto';
 import { fireEvent, render, screen, waitFor } from '@testing-library/react';
 import { beforeEach, expect, it, vi } from 'vitest';
@@ -6,11 +5,6 @@ import { SharedCourseImport } from './SharedCourseImport';
 import { db } from '../../db/schema';
 import { mergeLineageUpdate } from '../../db/mergeImport';
 import type { SharePayloadV6 } from '../../db/share';
-import {
-  chooseStudyTarget,
-  finishOnboarding,
-  markOnboardingPending,
-} from '../../onboarding/onboardingState';
 
 vi.mock('../ui/Toast', () => ({ useToast: () => ({ notify: vi.fn() }) }));
 vi.mock('../../state/motionSpeed', () => ({
@@ -76,67 +70,8 @@ const courseFile = (source: SharePayloadV6) =>
   );
 
 beforeEach(async () => {
-  finishOnboarding();
   await db.delete();
   await db.open();
-});
-
-it('imports with the onboarding exam date over a teacher suggestion, without asking again', async () => {
-  markOnboardingPending();
-  chooseStudyTarget({ mode: 'exam', examDate: learnerDate });
-  render(<SharedCourseImport />);
-  const input = screen.getByLabelText('Share link or code to import');
-  // The teacher sets the exam in another zone; the learner's date stays in their own.
-  const teacherZone =
-    getLocalTimeZone() === 'Pacific/Kiritimati' ? 'Etc/GMT+12' : 'Pacific/Kiritimati';
-  const source = {
-    ...payload(),
-    exams: [
-      {
-        id: 'final',
-        n: 'Final',
-        k: 'f' as const,
-        a: null,
-        m: 'p' as const,
-        c: 1000,
-        e: teacherDate,
-        tz: teacherZone,
-      },
-    ],
-  };
-  fireEvent.change(input, { target: { value: `LAC0${btoa(JSON.stringify(source))}` } });
-  fireEvent.click(screen.getByRole('button', { name: 'Read code' }));
-  const add = await screen.findByRole('button', { name: 'Add to my courses' });
-  expect(add).toBeEnabled();
-  expect(screen.queryByRole('button', { name: /exam date/ })).not.toBeInTheDocument();
-  expect(screen.getByText(/^Exam on /)).toBeInTheDocument();
-  fireEvent.click(add);
-  await waitFor(async () => expect(await db.courseAssessments.count()).toBe(1));
-  expect((await db.courseAssessments.toArray())[0]).toMatchObject({
-    schedulingMode: 'exam',
-    examDate: learnerDate,
-    timeZone: getLocalTimeZone(),
-  });
-});
-
-it('starts a suggestion-free course with the onboarding choice', async () => {
-  markOnboardingPending();
-  chooseStudyTarget({ mode: 'steady' });
-  const source = payload();
-  source.course.sm = 1;
-  delete source.course.e;
-  render(<SharedCourseImport />);
-  fireEvent.change(screen.getByLabelText('Share link or code to import'), {
-    target: { value: `LAC0${btoa(JSON.stringify(source))}` },
-  });
-  fireEvent.click(screen.getByRole('button', { name: 'Read code' }));
-  const add = await screen.findByRole('button', { name: 'Add to my courses' });
-  expect(add).toBeEnabled();
-  // Onboarding has just asked, so the picker is not repeated.
-  expect(screen.queryByRole('button', { name: /exam date/ })).not.toBeInTheDocument();
-  fireEvent.click(add);
-  await waitFor(async () => expect(await db.courseAssessments.count()).toBe(1));
-  expect((await db.courseAssessments.toArray())[0].schedulingMode).toBe('steady');
 });
 
 it('uses the suggested date for a code when the learner selects an exam', async () => {
@@ -217,28 +152,23 @@ it('reports an invalid suggested time zone during inspection without importing',
   expect(await db.courses.count()).toBe(0);
 });
 
-it.each(['exam', 'steady'] as const)(
-  'imports the %s target from a resolved link despite an onboarding exam',
-  async (mode) => {
-    markOnboardingPending();
-    chooseStudyTarget({ mode: 'exam', examDate: learnerDate });
-    render(<SharedCourseImport initialFile={courseFile(payload())} resolvedLink />);
-    const add = await screen.findByRole('button', { name: 'Add to my courses' });
-    expect(add).toBeEnabled();
+it.each(['exam', 'steady'] as const)('imports the %s target from a resolved link', async (mode) => {
+  render(<SharedCourseImport initialFile={courseFile(payload())} resolvedLink />);
+  const add = await screen.findByRole('button', { name: 'Add to my courses' });
+  expect(add).toBeEnabled();
+  expect(screen.queryByLabelText('Exam instant')).toBeNull();
+  fireEvent.click(screen.getByRole('button', { name: 'Set exam date' }));
+  fireEvent.change(await screen.findByLabelText('Exam instant'), {
+    target: { value: String(learnerDate) },
+  });
+  if (mode === 'steady') {
+    fireEvent.click(screen.getByRole('button', { name: 'No exam date' }));
     expect(screen.queryByLabelText('Exam instant')).toBeNull();
-    fireEvent.click(screen.getByRole('button', { name: 'Set exam date' }));
-    fireEvent.change(await screen.findByLabelText('Exam instant'), {
-      target: { value: String(learnerDate) },
-    });
-    if (mode === 'steady') {
-      fireEvent.click(screen.getByRole('button', { name: 'No exam date' }));
-      expect(screen.queryByLabelText('Exam instant')).toBeNull();
-    }
-    expect(await db.courses.count()).toBe(0);
-    fireEvent.click(add);
-    await waitFor(async () => expect(await db.courseAssessments.count()).toBe(1));
-    const assessment = (await db.courseAssessments.toArray())[0];
-    expect(assessment.schedulingMode).toBe(mode);
-    expect(assessment.examDate).toBe(mode === 'exam' ? learnerDate : undefined);
-  },
-);
+  }
+  expect(await db.courses.count()).toBe(0);
+  fireEvent.click(add);
+  await waitFor(async () => expect(await db.courseAssessments.count()).toBe(1));
+  const assessment = (await db.courseAssessments.toArray())[0];
+  expect(assessment.schedulingMode).toBe(mode);
+  expect(assessment.examDate).toBe(mode === 'exam' ? learnerDate : undefined);
+});

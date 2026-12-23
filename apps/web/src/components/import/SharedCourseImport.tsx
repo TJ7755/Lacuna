@@ -31,7 +31,6 @@ import { useToast } from '../ui/Toast';
 import { Button } from '../ui/Button';
 import { CameraIcon } from '../ui/icons';
 import { fieldLabelClassName } from '../ui/Field';
-import { chosenStudyTarget } from '../../onboarding/onboardingState';
 import { defaultExamDate, formatDateTime, getLocalTimeZone } from '../../utils/datetime';
 import { CourseFoot } from '../course/CourseFoot';
 import { SharedCourseOffer, type OfferMerge, type OfferScheduling } from './SharedCourseOffer';
@@ -51,10 +50,7 @@ interface PendingShareImport {
 /** Decode-time lineage check: does this payload's lineage match a
  *  course already tracked locally? If so, route the confirm step to the merge importer
  *  instead of the plain `importSharePayload` path. */
-async function resolvePending(
-  payload: SharePayload,
-  useOnboardingTarget = true,
-): Promise<PendingShareImport> {
+async function resolvePending(payload: SharePayload): Promise<PendingShareImport> {
   const summary = summariseShare(payload);
   if (isLineagePayload(payload)) {
     const course = await findCourseForLineage(payload.li);
@@ -71,22 +67,18 @@ async function resolvePending(
   const suggestedDate = (final ? final.sm !== 1 : payload.course?.sm !== 1)
     ? (final?.e ?? payload.course?.e)
     : undefined;
-  const chosen = useOnboardingTarget ? chosenStudyTarget() : null;
-  // Onboarding's date was picked in the learner's own zone, so it is kept in that zone.
-  const timeZone = (!chosen && final?.tz) || getLocalTimeZone();
+  const timeZone = final?.tz || getLocalTimeZone();
   return {
     summary,
     payload,
     scheduling: payload.course
       ? {
-          // Resolved links start with steady retention; other imports can keep onboarding’s answer.
-          mode: chosen?.mode ?? 'steady',
-          examDate: chosen?.examDate ?? suggestedDate ?? defaultExamDate(),
+          mode: 'steady',
+          examDate: suggestedDate ?? defaultExamDate(),
           timeZone,
           valid: true,
           suggestion:
             suggestedDate === undefined ? undefined : formatDateTime(suggestedDate, timeZone),
-          fromOnboarding: !!chosen,
         }
       : undefined,
   };
@@ -224,7 +216,7 @@ export function SharedCourseImport({
         if (initialFile.size > MAX_COURSE_FILE_BYTES)
           throw new Error('The course file exceeds the 100 MB limit.');
         const file = await decodeCourseFile(await initialFile.text());
-        const next = await resolvePending(file.payload, !resolvedLink);
+        const next = await resolvePending(file.payload);
         if (!cancelled && generation === inspectionGeneration.current)
           setPending({ ...next, file });
       } catch (error) {
@@ -235,7 +227,7 @@ export function SharedCourseImport({
     return () => {
       cancelled = true;
     };
-  }, [initialFile, resolvedLink]);
+  }, [initialFile]);
   function beginInspection() {
     setPending(null);
     setError('');

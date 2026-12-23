@@ -49,6 +49,7 @@ const ATTEMPT_ROUTE = /^\/course\/[^/]+\/question-sets\/[^/]+\/attempts\/[^/]+$/
 export function ownsPageFrame(pathname: string): boolean {
   return (
     pathname === '/' ||
+    pathname === '/start' ||
     isStudyRoute(pathname) ||
     PRACTICE_ROUTE.test(pathname) ||
     ATTEMPT_ROUTE.test(pathname)

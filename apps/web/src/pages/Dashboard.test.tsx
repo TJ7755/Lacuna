@@ -3,12 +3,7 @@ import { MemoryRouter, Route, Routes, useLocation } from 'react-router-dom';
 import type * as ReactRouterDom from 'react-router-dom';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import type { Today } from '../components/dashboard/useTodayRows';
-import {
-  chooseStudyTarget,
-  chosenStudyTarget,
-  markOnboardingPending,
-  onboardingPending,
-} from '../onboarding/onboardingState';
+import { markOnboardingPending, onboardingPending } from '../onboarding/onboardingState';
 import { Dashboard } from './Dashboard';
 
 const page = vi.hoisted(() => ({
@@ -90,12 +85,10 @@ describe('Home', () => {
 
   it('ends a pending onboarding only on arrival', () => {
     markOnboardingPending();
-    chooseStudyTarget({ mode: 'exam', examDate: 1_000 });
     page.destination = '/start';
     page.today = { rows: [], minutes: 0, studied: false };
     const leaving = render(element('/'));
     expect(onboardingPending()).toBe(true);
-    expect(chosenStudyTarget()).toEqual({ mode: 'exam', examDate: 1_000 });
     leaving.unmount();
     page.destination = undefined;
     act(() => void render(element('/')));

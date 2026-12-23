@@ -5,6 +5,8 @@ export interface StudyFrameView {
   title: string;
   /** The course's own cards when left out. */
   bars?: CourseBar[];
+  /** A colour other than the course's own. */
+  hue?: string;
 }
 
 /** What a study session can ask of the page around it. */
