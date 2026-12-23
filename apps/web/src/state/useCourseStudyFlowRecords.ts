@@ -6,7 +6,9 @@ import { db } from '../db/schema';
 import { replacementLifecycle } from '../db/replacementLifecycle';
 import type { Concept } from '@lacuna/core/questions/types';
 import { startOfDay } from '@lacuna/core/utils/datetime';
-import { dailyReviewCounts, hydrateCardsWithHistory } from '../db/reviewHistoryRead';
+import { dailyReviewCounts } from '../db/reviewHistoryRead';
+import { readReviewActivity } from '../db/reviewActivityRead';
+import type { ReviewActivity } from '@lacuna/core/fsrs/heatmap';
 import { performanceForCourseBackingDecks } from '../db/backingDecks';
 import { finalAssessmentForCourse, hydrateCourse } from '../db/assessmentMigration';
 import { retainedLiveQuery } from './retainedLiveQuery';
@@ -42,6 +44,7 @@ interface CourseStudyFlowRecords {
   practiceNodes: PracticeNode[];
   milestones: PracticeMilestone[];
   performance: UserPerformance[];
+  reviewActivity?: ReviewActivity;
   reviewsToday?: number;
   /** The refresh key this read answered, so callers can tell a stale result from a fresh one. */
   generation: number;
@@ -195,16 +198,11 @@ export function useCourseStudyFlowRecords(
         return cached;
       }
       const startEpoch = studyFlowMutationEpoch;
-      const previousCards =
-        cached && cached.courseId === cache.courseId && refreshKey > cached.records.generation
-          ? cached.records.cards
-          : undefined;
       const records = await readCourseStudyFlowRecords(
         cache.courseId,
         refreshKey,
         sittingStartedAt,
         'study',
-        previousCards,
       );
       const value = { courseId: cache.courseId, records };
       if (version === cache.version) {
@@ -229,46 +227,11 @@ export const useCoursePathRecords = retainedLiveQuery((courseId) =>
   readCourseStudyFlowRecords(courseId, 0, undefined, 'path'),
 );
 
-async function hydrateStudyFlowCards(
-  rawCards: Card[],
-  previousCards?: readonly Card[],
-): Promise<Card[]> {
-  if (!previousCards || previousCards.length === 0) return hydrateCardsWithHistory(rawCards);
-  const prevById = new Map(previousCards.map((card) => [card.id, card]));
-  const changed: Card[] = [];
-  const reused = new Map<string, Card['history']>();
-  for (const card of rawCards) {
-    const prev = prevById.get(card.id);
-    if (
-      prev &&
-      card.history.length === 0 &&
-      prev.updatedAt === card.updatedAt &&
-      prev.reps === card.reps &&
-      prev.lastReviewed === card.lastReviewed &&
-      prev.state === card.state &&
-      prev.lapses === card.lapses
-    ) {
-      reused.set(card.id, prev.history);
-    } else {
-      changed.push(card);
-    }
-  }
-  if (changed.length === rawCards.length) return hydrateCardsWithHistory(rawCards);
-  const hydratedChanged = changed.length > 0 ? await hydrateCardsWithHistory(changed) : [];
-  const hydratedById = new Map(hydratedChanged.map((card) => [card.id, card]));
-  return rawCards.map((card) => {
-    const updated = hydratedById.get(card.id);
-    if (updated) return updated;
-    return { ...card, history: reused.get(card.id) ?? card.history };
-  });
-}
-
 async function readCourseStudyFlowRecords(
   courseId: string | undefined,
   refreshKey = 0,
   sittingStartedAt?: number,
   mode: 'path' | 'study' = 'study',
-  previousCards?: readonly Card[],
 ): Promise<CourseStudyFlowRecords> {
   if (!courseId) {
     return {
@@ -323,32 +286,42 @@ async function readCourseStudyFlowRecords(
   // The Path only plans question practice when it is the course's sole study content.
   const study = mode === 'study';
   const planQuestions = study || (rawCards.length === 0 && lessons.length === 0);
+  const needsNewCardActivity =
+    study && course.learnFirst === false && Math.floor(course.newCardsPerDay ?? 0) > 0;
   const lessonIds = lessons.map((lesson) => lesson.id);
-  const [cards, links, exposures, completions, performance, reviewCounts, questionSetCount] =
-    await Promise.all([
-      study ? hydrateStudyFlowCards(rawCards, previousCards) : rawCards,
-      lessonIds.length > 0 ? db.lessonCards.where('lessonId').anyOf(lessonIds).toArray() : [],
-      lessonIds.length > 0
-        ? db.transaction('r', db.lessonCardExposures, async () => {
-            // Exact ranges use getAll rather than a cursor callback for every card.
-            // Sort lesson IDs to retain the anyOf index/primary-key result order.
-            const exposures = await Promise.all(
-              [...lessonIds]
-                .sort()
-                .map((id) => db.lessonCardExposures.where('lessonId').equals(id).toArray()),
-            );
-            return exposures.flat();
-          })
-        : [],
-      lessonIds.length > 0 ? db.lessonCompletions.where('lessonId').anyOf(lessonIds).toArray() : [],
-      study || practiceNodes.some((node) => node.type === 'manual')
-        ? performanceForCourseBackingDecks(courseId, rawCards)
-        : [],
-      study && (course.dailyReviewGoal || course.maxReviewsPerDay)
-        ? dailyReviewCounts('course')
-        : new Map<string, number>(),
-      planQuestions ? db.questionSets.where('courseId').equals(courseId).count() : 0,
-    ]);
+  const [
+    reviewActivity,
+    links,
+    exposures,
+    completions,
+    performance,
+    reviewCounts,
+    questionSetCount,
+  ] = await Promise.all([
+    needsNewCardActivity ? readReviewActivity(rawCards) : undefined,
+    lessonIds.length > 0 ? db.lessonCards.where('lessonId').anyOf(lessonIds).toArray() : [],
+    lessonIds.length > 0
+      ? db.transaction('r', db.lessonCardExposures, async () => {
+          // Exact ranges use getAll rather than a cursor callback for every card.
+          // Sort lesson IDs to retain the anyOf index/primary-key result order.
+          const exposures = await Promise.all(
+            [...lessonIds]
+              .sort()
+              .map((id) => db.lessonCardExposures.where('lessonId').equals(id).toArray()),
+          );
+          return exposures.flat();
+        })
+      : [],
+    lessonIds.length > 0 ? db.lessonCompletions.where('lessonId').anyOf(lessonIds).toArray() : [],
+    study || practiceNodes.some((node) => node.type === 'manual')
+      ? performanceForCourseBackingDecks(courseId, rawCards)
+      : [],
+    study && (course.dailyReviewGoal || course.maxReviewsPerDay)
+      ? dailyReviewCounts('course')
+      : new Map<string, number>(),
+    planQuestions ? db.questionSets.where('courseId').equals(courseId).count() : 0,
+  ]);
+  const cards = rawCards;
   const questionContext = {
     course,
     lessons,
@@ -418,6 +391,7 @@ async function readCourseStudyFlowRecords(
     practiceNodes,
     milestones,
     performance,
+    reviewActivity,
     reviewsToday: reviewCounts.get(courseId) ?? 0,
     generation: refreshKey,
   };

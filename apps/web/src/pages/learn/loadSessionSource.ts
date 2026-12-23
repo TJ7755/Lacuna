@@ -1,5 +1,6 @@
 import { db } from '../../db/schema';
 import { getCourse } from '../../db/read';
+import { readReviewActivity } from '../../db/reviewActivityRead';
 import { getSchedulingUnit } from '../../db/backingDecks';
 import { refreshRevisionPlan, startRevisionWindow } from '../../db/revisionPlanRepository';
 import type { Card, Course, Lesson, RevisionPlan, SchedulerConfig } from '@lacuna/core/db/types';
@@ -27,6 +28,7 @@ import {
   resolveCourseSessionSelection,
   prepareCourseSessionPool,
 } from './sessionPool';
+import type { ReviewActivity } from '@lacuna/core/fsrs/heatmap';
 import type { CoursePoolRequest, CourseSessionSource } from './sessionPool';
 import { savedSimpleSessionQueueIds } from './simpleSessionPersistence';
 
@@ -44,7 +46,10 @@ export interface SessionSourceRequest extends CoursePoolRequest {
   requestWindowId: string | undefined;
   plannedRevision: boolean;
   requestMilestoneLessonIds: string[] | undefined;
-  preloadedCourseSource?: { course: Course; source: CourseSessionSource };
+  preloadedCourseSource?: {
+    course: Course;
+    source: CourseSessionSource & { reviewActivity?: ReviewActivity };
+  };
 }
 
 export interface LoadedSessionSource {
@@ -214,6 +219,7 @@ export async function loadSessionSource(
   } else if (courseId) {
     const canReusePreloaded =
       !standaloneSimple &&
+      !plannedRevision &&
       preloadedCourseSource !== undefined &&
       preloadedCourseSource.course.id === courseId;
     const course = canReusePreloaded ? preloadedCourseSource.course : await getCourse(courseId);
@@ -230,7 +236,7 @@ export async function loadSessionSource(
       examPractice,
       catchUpPractice,
     };
-    const source = canReusePreloaded
+    const source: CourseSessionSource & { reviewActivity?: ReviewActivity } = canReusePreloaded
       ? preloadedCourseSource.source
       : await loadCourseSessionSource(courseId, standaloneSimple, plannedRevision);
     const { allCards, courseLinks, courseExposures } = source;
@@ -291,7 +297,11 @@ export async function loadSessionSource(
         course.learnFirst === false && !catchUpPractice ? schedulingUnit.newCardsPerDay : undefined,
     };
     if (course.learnFirst === false && !catchUpPractice && !plannedRevision && !standaloneSimple) {
-      cards = studyPool(cards, practiceConfig, Date.now(), undefined, allCards, examDateContext);
+      const activity =
+        Math.floor(practiceConfig.newCardsPerDay ?? 0) > 0
+          ? (source.reviewActivity ?? (await readReviewActivity(allCards)))
+          : undefined;
+      cards = studyPool(cards, practiceConfig, Date.now(), activity, allCards, examDateContext);
     }
     units = [course];
     sessionUnits = [

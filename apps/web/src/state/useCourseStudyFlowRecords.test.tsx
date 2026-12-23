@@ -81,7 +81,6 @@ it('counts Study reviews towards the daily limit under their historical course',
   const { result, unmount } = renderHook(() => useCourseStudyFlowRecords(course.id));
   try {
     await waitFor(() => expect(result.current?.reviewsToday).toBe(1));
-    expect(result.current?.cards[0].history.map((item) => item.timestamp)).toEqual([now, now]);
   } finally {
     unmount();
   }
@@ -136,10 +135,11 @@ it('still plans questions for a course with no cards or lessons so its Study ent
   }
 });
 
-it('keeps question planning in the active study conductor for a populated course', async () => {
+it('keeps question planning in the active study conductor for a populated course without scanning reviewHistory', async () => {
   const course = await courseWithQuestions(true);
   const card = (await db.cards.where('courseId').equals(course.id).first())!;
   await db.reviewHistory.add(reviewHistoryEntryForCard(card, review(100)));
+  const historyReads = vi.spyOn(db.reviewHistory, 'where');
   const { result, unmount } = renderHook(() => useCourseStudyFlowRecords(course.id));
   try {
     await waitFor(() =>
@@ -147,7 +147,21 @@ it('keeps question planning in the active study conductor for a populated course
         true,
       ),
     );
-    expect(result.current?.cards[0].history.map((entry) => entry.timestamp)).toEqual([100]);
+    expect(historyReads).not.toHaveBeenCalled();
+  } finally {
+    historyReads.mockRestore();
+    unmount();
+  }
+});
+
+it('reads reviewActivity when direct-FSRS courses enforce a daily new-card cap', async () => {
+  const course = await createCourse('Capped direct FSRS', { learnFirst: false, newCardsPerDay: 2 });
+  const card = await createCourseCard(course.id, 'front_back', 'Q', 'A');
+  const now = Date.now();
+  await db.reviewHistory.add(reviewHistoryEntryForCard(card, review(now, 'intro-today')));
+  const { result, unmount } = renderHook(() => useCourseStudyFlowRecords(course.id));
+  try {
+    await waitFor(() => expect(result.current?.reviewActivity?.get(card.id)).toEqual([now]));
   } finally {
     unmount();
   }
