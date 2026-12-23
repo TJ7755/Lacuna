@@ -436,6 +436,14 @@
   ) {
     font-size: max(16px, 1rem);
   }
+  /* The question forms load their own smaller sizes later. */
+  :is(.qs-field, .qs-technique-meta, .qs-technique-form, .qs-paper)
+    :is(input, textarea, select):not([type='checkbox'], [type='radio']) {
+    font-size: max(16px, 1rem) !important;
+  }
+  .sheet textarea.sheet-code {
+    font-size: max(16px, 1rem) !important;
+  }
 }
 
 .app-shell {
@@ -466,7 +474,7 @@
   }
 }
 @media (max-width: 1023px) {
-  body:has(.course-foot, .study-note, .attempt-footer) .toast-stack {
+  body:has(.course-foot, .study-page, .study-note, .attempt-footer) .toast-stack {
     top: calc(env(safe-area-inset-top) + 72px);
     bottom: auto;
     pointer-events: none;
