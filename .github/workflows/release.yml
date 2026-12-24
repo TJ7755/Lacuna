@@ -448,10 +448,9 @@ jobs:
           path: test-results/
           if-no-files-found: ignore
       - name: Verify macOS artefact allowlist
-        env:
-          VERSION: ${{ github.ref_name }}
         run: |
-          base="release/Lacuna-${VERSION#v}-arm64"
+          version="$(node -p "require('./package.json').version")"
+          base="release/Lacuna-${version}-arm64"
           unzip -tq "$base-mac.zip"
           hdiutil verify "$base.dmg"
           test -s "$base-mac.zip.blockmap"
