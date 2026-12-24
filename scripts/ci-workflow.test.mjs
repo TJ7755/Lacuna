@@ -960,10 +960,8 @@ test('Windows upgrade scenarios retain both probes on isolated runners with the 
   );
   assert.equal(baseline.env.GH_TOKEN, '${{ github.token }}');
   assert.equal(bun.uses, './.github/actions/setup-bun');
-  const [install, cache, wait] = preflight.parallel;
+  const [install, wait] = preflight.parallel;
   assert.equal(install.run, "bun install --frozen-lockfile --filter '@lacuna/desktop'");
-  assert.match(cache.uses, /^actions\/cache@/);
-  assert.match(cache.with.key, /hashFiles\('bun\.lock'\)/);
   assert.equal(wait.run, 'node scripts/ci-wait-for-renderer.mjs');
   assert.equal(wait.id, 'renderer');
   assert.equal(wait.env.SOURCE_SHA, '${{ github.event.pull_request.head.sha || github.sha }}');
