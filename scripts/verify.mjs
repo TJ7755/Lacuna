@@ -70,9 +70,9 @@ async function verify({ run, report }) {
   if (scope.app) {
     bun('typecheck');
     bun('test:ci:unit');
-    test('test:coverage');
-    test('test:coverage:recovery');
-    test('test:coverage:risk');
+    bun('test:coverage');
+    bun('test:coverage:recovery');
+    bun('test:coverage:risk');
   }
   if (scope.lint || scope.app) {
     bun('lint');

@@ -60,7 +60,7 @@ export default defineConfig({
       'apps/web/src/pages/learn/paperAssessmentRuntime.test.ts',
     ],
     setupFiles: ['./tests/setup.ts'],
-    maxWorkers: 1,
+    maxWorkers: '50%',
     coverage: {
       provider: 'v8',
       reporter: ['text', 'json-summary'],
