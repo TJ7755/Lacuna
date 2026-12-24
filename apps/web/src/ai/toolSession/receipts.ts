@@ -33,7 +33,7 @@ function targetReference(target: ScopeTarget): {
   return { kind: 'course', id: target.courseId, label: targetLabel(target) };
 }
 
-function summaryFor(toolName: string): string {
+export function summaryForTool(toolName: string): string {
   return `Completed ${toolName}`;
 }
 
@@ -52,7 +52,7 @@ function shortLabel(value: unknown, fallback: string): string {
 
 export function makeReceipt(input: CreateReceiptInput): AiActionReceipt {
   let reference: AiEntityReference = targetReference(input.target);
-  let summary = summaryFor(input.toolName);
+  let summary = summaryForTool(input.toolName);
   const toolInput = record(input.input);
   const result = record(input.result);
   if (input.toolName === 'lacuna.create_course' && toolInput) {
@@ -122,8 +122,4 @@ export function makeReceipt(input: CreateReceiptInput): AiActionReceipt {
     createdAt: input.completedAt,
     targets: [reference],
   });
-}
-
-export function summaryForTool(toolName: string): string {
-  return summaryFor(toolName);
 }
