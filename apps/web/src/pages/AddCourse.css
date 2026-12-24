@@ -71,6 +71,9 @@
 #add-course-choices button[aria-selected='true'] {
   background: hsl(var(--ink) / 0.07);
 }
+#add-course-choices button[data-own] > span:first-child {
+  font-weight: 600;
+}
 #add-course-choices span {
   min-width: 0;
   overflow-wrap: anywhere;

@@ -64,7 +64,10 @@ export function AddCourse({
   const navigate = useNavigate();
   const { notify } = useToast();
   const [text, setText] = useState('');
+  /** The highlighted row: -1 for none, -2 for the closest match to what was typed. */
   const [at, setAt] = useState(-1);
+  /** Create was pressed before a name was typed, so the question asks for one. */
+  const [naming, setNaming] = useState(false);
   const [busy, setBusy] = useState(false);
   const [chosen, setChosen] = useState<{ course: LibraryCourse; url: string }>();
   const box = useRef<HTMLInputElement>(null);
@@ -164,8 +167,9 @@ export function AddCourse({
             run: () => setChosen({ course, url: resolveCourseShareUrl(course.shareUrl)! }),
           })),
         ];
-  if (name && !link && !code)
-    choices.push(
+  // First, so it is never lost beneath the ready-made courses.
+  if (!link && !code)
+    choices.unshift(
       own
         ? {
             id: 'own',
@@ -175,12 +179,19 @@ export function AddCourse({
           }
         : {
             id: 'own',
-            name: `Create “${name}”`,
+            name: name ? `Create “${name}”` : 'Create a course',
             detail: 'Write your own notes and cards',
-            run: () => void create(),
+            run: () => {
+              if (name) return void create();
+              setNaming(true);
+              // Focused inside the press, or phones keep their keyboard closed.
+              box.current?.focus();
+            },
           },
     );
-  const on = Math.min(at, choices.length - 1);
+  /** Typing picks the closest ready-made course, unless the name is for one of your own. */
+  const closest = naming || own ? 0 : 1;
+  const on = Math.min(at === -2 ? closest : at, choices.length - 1);
 
   useEffect(() => {
     if (!chosen) box.current?.focus({ preventScroll: true });
@@ -220,14 +231,14 @@ export function AddCourse({
         aria-controls="add-course-choices"
         aria-activedescendant={on >= 0 ? `add-course-${on}` : undefined}
         aria-label="What are you learning?"
-        placeholder="What are you learning?"
+        placeholder={naming ? 'Name your course' : 'What are you learning?'}
         autoComplete="off"
         spellCheck={false}
         maxLength={300}
         value={text}
         onChange={(event) => {
           setText(event.target.value);
-          setAt(event.target.value.trim() ? 0 : -1);
+          setAt(event.target.value.trim() ? -2 : -1);
         }}
         onKeyDown={(event) => {
           if (event.nativeEvent.isComposing) return;
@@ -238,7 +249,8 @@ export function AddCourse({
             if (text) {
               setText('');
               setAt(-1);
-            } else onClose?.();
+            } else if (naming) setNaming(false);
+            else onClose?.();
           } else return;
           event.preventDefault();
           event.stopPropagation();
@@ -258,6 +270,7 @@ export function AddCourse({
             id={`add-course-${index}`}
             type="button"
             role="option"
+            data-own={choice.id === 'own' || undefined}
             tabIndex={-1}
             data-press="none"
             aria-selected={index === on}

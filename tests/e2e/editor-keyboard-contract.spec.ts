@@ -56,3 +56,21 @@ test('course composition confirmation does not submit and ordinary Enter still c
   await page.keyboard.press('Enter');
   await expect(page).toHaveURL(/#\/course\/[^/]+/);
 });
+
+test('Create a course is offered before anything is typed and asks for a name', async ({
+  page,
+}) => {
+  await page.setViewportSize({ width: 390, height: 664 });
+  await enterFreshLacuna(page);
+  await page.getByRole('option', { name: 'Create a course' }).click();
+  const name = page.getByRole('combobox', { name: 'What are you learning?' });
+  await expect(name).toBeFocused();
+  await expect(name).toHaveAttribute('placeholder', 'Name your course');
+  // Also the name of ready-made courses: Enter must still create this one.
+  await name.fill('Biology');
+  const create = page.getByRole('option', { name: 'Create “Biology”' });
+  await expect(create).toBeInViewport({ ratio: 1 });
+  await expect(create).toHaveAttribute('aria-selected', 'true');
+  await page.keyboard.press('Enter');
+  await expect(page).toHaveURL(/#\/course\/[^/]+/);
+});
