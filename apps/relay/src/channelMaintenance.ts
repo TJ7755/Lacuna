@@ -31,7 +31,7 @@ export async function cleanupExpiredChannels(
     const prefix = `c/${id}/`;
     const objects = await store.list(prefix);
     if (objects.length === 0) continue;
-    const current = await Promise.all(objects.map((object) => store.get(object.key)));
+    const current = await Promise.all(objects.map((object) => store.stat(object.key)));
     const latest = Math.max(...current.map((object) => object?.uploadedAt ?? 0));
     if (now - latest < CHANNEL_TTL_MS + CHANNEL_CLEANUP_GRACE_MS) continue;
 
@@ -39,7 +39,7 @@ export async function cleanupExpiredChannels(
     // before deleting; the extra grace exceeds the relay function's maximum
     // lifetime, so an authorised write from before expiry cannot still run.
     const fresh = await Promise.all(
-      ['meta', 'state', 'keybag'].map((name) => store.get(`${prefix}${name}`)),
+      ['meta', 'state', 'keybag'].map((name) => store.stat(`${prefix}${name}`)),
     );
     if (
       fresh.some(
