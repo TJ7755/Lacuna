@@ -96,6 +96,8 @@ test('an imported long course title retains its full accessible name', async ({
     .getByRole('navigation', { name: 'Courses', exact: true })
     .getByRole('link', { name: wrappingName, exact: true })
     .click();
+  // Reloading before the route changes would reopen Today.
+  await expect(page).toHaveURL(/#\/course\//);
   await page.reload();
   await expectContainedTitle(page, wrappingName, 'Core concepts & rendering');
   await page.screenshot({ path: testInfo.outputPath('imported-long-title.png') });
