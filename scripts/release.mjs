@@ -1,6 +1,6 @@
 import { workflowState } from './release-workflow-state.mjs';
 import assert from 'node:assert/strict';
-import { spawnSync } from 'node:child_process';
+import { spawn, spawnSync } from 'node:child_process';
 import { mkdirSync, mkdtempSync, readFileSync, writeFileSync } from 'node:fs';
 import { resolve, join } from 'node:path';
 import { pathToFileURL } from 'node:url';
@@ -76,6 +76,40 @@ export async function main(args, { execute, reportDirectory, env = process.env }
     if (result.status !== 0)
       throw new Error(`${program} ${argv[0]} failed: ${result.stderr ?? result.status}`);
     return result.stdout?.trim();
+  }
+  function runAsync(program, argv, inherit = false) {
+    if (execute) return Promise.resolve(execute(program, argv));
+    return new Promise((resolvePromise, rejectPromise) => {
+      const child = spawn(program, argv, {
+        cwd: root,
+        shell: false,
+        stdio: inherit ? 'inherit' : ['ignore', 'pipe', 'pipe'],
+      });
+      let stdout = '';
+      let stderr = '';
+      child.stdout?.on('data', (chunk) => {
+        stdout += chunk;
+      });
+      child.stderr?.on('data', (chunk) => {
+        stderr += chunk;
+      });
+      const timer = globalThis.setTimeout(() => {
+        child.kill('SIGTERM');
+        rejectPromise(new Error(`${program} ${argv[0]} timed out`));
+      }, 15 * 60_000);
+      child.once('error', (error) => {
+        globalThis.clearTimeout(timer);
+        rejectPromise(error);
+      });
+      child.once('close', (code) => {
+        globalThis.clearTimeout(timer);
+        if (code !== 0) {
+          rejectPromise(new Error(`${program} ${argv[0]} failed: ${stderr || code}`));
+        } else {
+          resolvePromise(stdout.trim());
+        }
+      });
+    });
   }
   const git = (...argv) => run('git', argv);
   const gh = (...argv) => run(process.env.GH_PATH || 'gh', argv);
@@ -196,26 +230,38 @@ export async function main(args, { execute, reportDirectory, env = process.env }
   const reportRoot = reportDirectory ?? join(root, 'artifacts', 'releases', tag);
   mkdirSync(reportRoot, { recursive: true });
   const directory = mkdtempSync(join(reportRoot, 'verification-'));
-  for (const asset of releaseAssets(version, { macos })) {
-    gh('release', 'download', tag, '--repo', repository, '--pattern', asset, '--dir', directory);
-    run(
-      process.env.GH_PATH || 'gh',
-      [
-        'attestation',
-        'verify',
-        join(directory, asset),
+  await Promise.all(
+    releaseAssets(version, { macos }).map(async (asset) => {
+      await runAsync(process.env.GH_PATH || 'gh', [
+        'release',
+        'download',
+        tag,
         '--repo',
         repository,
-        '--signer-workflow',
-        `${repository}/.github/workflows/release.yml`,
-        '--source-digest',
-        sha,
-        '--source-ref',
-        `refs/tags/${tag}`,
-      ],
-      true,
-    );
-  }
+        '--pattern',
+        asset,
+        '--dir',
+        directory,
+      ]);
+      await runAsync(
+        process.env.GH_PATH || 'gh',
+        [
+          'attestation',
+          'verify',
+          join(directory, asset),
+          '--repo',
+          repository,
+          '--signer-workflow',
+          `${repository}/.github/workflows/release.yml`,
+          '--source-digest',
+          sha,
+          '--source-ref',
+          `refs/tags/${tag}`,
+        ],
+        true,
+      );
+    }),
+  );
   const report = {
     ...verifyAssets(directory, version, { macos }),
     commit: sha,
