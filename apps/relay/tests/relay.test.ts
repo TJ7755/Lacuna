@@ -64,11 +64,21 @@ describe('relay', () => {
     expect(new Uint8Array(await gotNext.arrayBuffer())).toEqual(next);
   });
 
-  it('returns 404 with CORS on an empty slot', async () => {
+  it('probes channel metadata in order before reading an empty slot', async () => {
     const ctx = await minted();
+    const stat = vi.spyOn(ctx.store, 'stat');
+    const get = vi.spyOn(ctx.store, 'get');
     const res = await ctx.handle(getRequest(ctx.channelId, 'state'));
     expectCors(res);
     expect(res.status).toBe(404);
+    const prefix = `c/${ctx.channelId}`;
+    expect(stat.mock.calls).toEqual([
+      [`${prefix}/meta`],
+      [`${prefix}/state`],
+      [`${prefix}/keybag`],
+    ]);
+    expect(get.mock.calls).toEqual([[`${prefix}/state`]]);
+    expect(stat.mock.invocationCallOrder[2]).toBeLessThan(get.mock.invocationCallOrder[0]!);
   });
 
   it('rejects PUT without a token and with a wrong token', async () => {
@@ -462,12 +472,12 @@ describe('relay', () => {
     });
     const handle = createHandler({
       async stat() {
-        throw new Error('unused');
+        throw new Error('blob stat failed', {
+          cause: new Error(`Vercel Blob: missing token for c/${channelId}/meta token=${token}`),
+        });
       },
       async get() {
-        throw new Error('blob read failed', {
-          cause: new Error(`Vercel Blob: missing token for c/${channelId}/state token=${token}`),
-        });
+        throw new Error('unused');
       },
       async put() {
         throw new Error('unused');
@@ -493,7 +503,7 @@ describe('relay', () => {
     expect(res.status).toBe(500);
     expect(await res.json()).toEqual({ error: 'internal error' });
     const text = logged.join('\n');
-    expect(text).toContain('blob read failed');
+    expect(text).toContain('blob stat failed');
     expect(text).toContain('missing token');
     expect(text).not.toContain(channelId);
     expect(text).not.toContain(token);
