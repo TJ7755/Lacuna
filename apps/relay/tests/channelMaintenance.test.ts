@@ -53,8 +53,13 @@ describe('channel maintenance', () => {
   it('skips a channel refreshed while cleanup is reading it', async () => {
     vi.stubEnv('CRON_SECRET', secret);
     let now = 0;
+    const channelGets: string[] = [];
     class RacingStore extends MemoryStore {
       private refreshed = false;
+      override async get(key: string) {
+        if (key.startsWith('c/')) channelGets.push(key);
+        return super.get(key);
+      }
       override async list(prefix: string) {
         const objects = await super.list(prefix);
         if (prefix === `c/${ID}/` && !this.refreshed) {
@@ -73,6 +78,7 @@ describe('channel maintenance', () => {
     expect(response.status).toBe(200);
     expect(await response.json()).toMatchObject({ channelsDeleted: 0 });
     expect(await store.list(`c/${ID}/`)).toHaveLength(2);
+    expect(channelGets).toEqual([]);
   });
 
   it('limits each run to one page and reaches later channels on repeat', async () => {
