@@ -11,6 +11,7 @@ import {
   assertSnapshotSize,
   decodeSnapshot,
   encodeSnapshot,
+  guardSnapshotSize,
   snapshotsEquivalent,
   type SnapshotSizeReport,
   SyncSnapshotTooLargeError,
@@ -180,7 +181,7 @@ async function executeAttempt(
         const bytes = await sealState(options.channelKey, encoded.payload, {
           channelId: options.channelId,
         });
-        assertSnapshotSize(candidate, bytes.byteLength, encoded.jsonBytes);
+        guardSnapshotSize(candidate, bytes.byteLength, encoded.jsonBytes);
         await assertCurrentPairing(owner);
       },
     });
