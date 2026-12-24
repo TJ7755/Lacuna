@@ -453,7 +453,7 @@ function channelPrefix(id: string): string {
 async function channelLive(store: BlobStore, id: string, now: () => number): Promise<boolean> {
   const stamps: number[] = [];
   for (const key of [metaKey(id), slotKey(id, 'state'), slotKey(id, 'keybag')]) {
-    const stored = await store.get(key);
+    const stored = await store.stat(key);
     if (stored) stamps.push(stored.uploadedAt);
   }
   if (stamps.length === 0) return false;
