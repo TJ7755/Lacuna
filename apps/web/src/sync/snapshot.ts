@@ -136,6 +136,17 @@ async function pipeThrough(
   return result;
 }
 
+export function guardSnapshotSize(
+  snapshot: BackupFile,
+  transportBytes: number,
+  plaintextBytes: number,
+  limitBytes = SYNC_PLATFORM_BODY_LIMIT_BYTES,
+): void {
+  if (transportBytes > limitBytes) {
+    assertSnapshotSize(snapshot, transportBytes, plaintextBytes, limitBytes);
+  }
+}
+
 export function assertSnapshotSize(
   snapshot: BackupFile,
   transportBytes: number,

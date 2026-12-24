@@ -262,10 +262,8 @@ describe('syncCycle', () => {
 
   it('pushes a changed merged snapshot against the generation it pulled', async () => {
     const remoteSnapshot = backup({ exportedAt: 20 });
-    const mergedSnapshot = backup({
-      exportedAt: 21,
-      courses: [{ id: 'course-1', name: 'Chemistry' } as CourseRecord],
-    });
+    const courses = [{ id: 'course-1', name: 'Chemistry' } as CourseRecord];
+    const mergedSnapshot = backup({ exportedAt: 21, courses });
     const relay = provider({ pull: vi.fn().mockResolvedValue(await remoteBlob(remoteSnapshot)) });
 
     manualMergeMock.mockImplementationOnce(
@@ -273,7 +271,13 @@ describe('syncCycle', () => {
         _remote: BackupFile,
         mergeOptions: { beforeApply?: (candidate: BackupFile) => unknown },
       ) => {
-        await mergeOptions.beforeApply?.(mergedSnapshot);
+        const mapCourses = vi.spyOn(courses, 'map');
+        try {
+          await mergeOptions.beforeApply?.(mergedSnapshot);
+          expect(mapCourses).not.toHaveBeenCalled();
+        } finally {
+          mapCourses.mockRestore();
+        }
         return {
           cards: { kept: 0, added: 0, removed: 0 },
           courses: { kept: 0, added: 1, removed: 0 },
@@ -286,7 +290,11 @@ describe('syncCycle', () => {
     const result = await syncCycle(options(relay));
 
     expect(relay.push).toHaveBeenCalledWith('state', expect.any(Uint8Array), '"generation-1"');
-    expect(result).toMatchObject({ pushed: true, generation: '"generation-2"' });
+    expect(result).toMatchObject({
+      pushed: true,
+      generation: '"generation-2"',
+      size: { courseNames: ['Chemistry'] },
+    });
   });
 
   it('pulls again and retries once after a stale generation', async () => {

@@ -1,4 +1,4 @@
-import { describe, expect, it } from 'vitest';
+import { describe, expect, it, vi } from 'vitest';
 import type {
   AgentMemory,
   BackupFile,
@@ -16,6 +16,7 @@ import {
   assertSnapshotSize,
   decodeSnapshot,
   encodeSnapshot,
+  guardSnapshotSize,
   snapshotsEquivalent,
   SyncPayloadError,
   SyncSnapshotTooLargeError,
@@ -117,34 +118,39 @@ describe('snapshot wire helpers', () => {
     expect(snapshotsEquivalent(left, right)).toBe(true);
   });
 
-  it('names the course contributing to an oversized transport body', () => {
-    const snapshot = backup({
-      courses: [
-        {
-          id: 'course-1',
-          name: 'Organic Chemistry',
-          description: 'large course',
-        } as unknown as CourseRecord,
-      ],
-    });
-
-    try {
-      assertSnapshotSize(snapshot, 101, 50, 100);
-      throw new Error('expected the size check to fail');
-    } catch (error) {
-      expect(error).toBeInstanceOf(SyncSnapshotTooLargeError);
-      expect(error).toMatchObject({
-        report: expect.objectContaining({
-          plaintextBytes: 50,
-          transportBytes: 101,
-          limitBytes: 100,
-          courseNames: ['Organic Chemistry'],
-        }),
-        message:
-          'This sync snapshot is 0.00 MB, above the 0.00 MB limit. Reduce content in: Organic Chemistry.',
+  it.each([assertSnapshotSize, guardSnapshotSize])(
+    '%s reports oversized transport bodies',
+    (checkSize) => {
+      const snapshot = backup({
+        courses: [
+          {
+            id: 'course-1',
+            name: 'Organic Chemistry',
+            description: 'large course',
+          } as unknown as CourseRecord,
+        ],
       });
-    }
-  });
+
+      const mapCourses = vi.spyOn(snapshot.courses!, 'map');
+      try {
+        checkSize(snapshot, 101, 50, 100);
+        throw new Error('expected the size check to fail');
+      } catch (error) {
+        expect(error).toBeInstanceOf(SyncSnapshotTooLargeError);
+        expect(error).toMatchObject({
+          report: expect.objectContaining({
+            plaintextBytes: 50,
+            transportBytes: 101,
+            limitBytes: 100,
+            courseNames: ['Organic Chemistry'],
+          }),
+          message:
+            'This sync snapshot is 0.00 MB, above the 0.00 MB limit. Reduce content in: Organic Chemistry.',
+        });
+      }
+      expect(mapCourses).toHaveBeenCalledTimes(1);
+    },
+  );
 
   it('attributes cards, reviews and sessions to a course through their scheduling unit', () => {
     const snapshot = backup({
