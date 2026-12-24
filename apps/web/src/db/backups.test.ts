@@ -158,6 +158,34 @@ describe('backups', () => {
     expect(await db.backups.count()).toBe(1);
   });
 
+  it('treats an empty store, the 24-hour boundary, and duplicate timestamps by the latest key', async () => {
+    vi.spyOn(Date, 'now').mockReturnValue(24 * 60 * 60 * 1000);
+
+    expect(await restorePoints.backupIsStale()).toBe(true);
+
+    await db.backups.add({
+      createdAt: 0,
+      deckCount: 0,
+      cardCount: 0,
+      payload: {} as BackupFile,
+    });
+    expect(await restorePoints.backupIsStale()).toBe(true);
+
+    await db.backups.add({
+      createdAt: 1,
+      deckCount: 0,
+      cardCount: 0,
+      payload: {} as BackupFile,
+    });
+    await db.backups.add({
+      createdAt: 1,
+      deckCount: 0,
+      cardCount: 0,
+      payload: {} as BackupFile,
+    });
+    expect(await restorePoints.backupIsStale()).toBe(false);
+  });
+
   function dailyWorker() {
     const worker = {
       postMessage: vi.fn(),
