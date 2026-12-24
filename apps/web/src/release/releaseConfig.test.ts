@@ -250,22 +250,29 @@ describe('release configuration', () => {
 
     const githubPlatforms = [
       {
-        job: 'build-win',
+        job: 'build-win-nsis',
         runner: 'windows-latest',
-        build: 'bun run electron:build:win',
-        label: 'Windows',
-        artefact: 'lacuna-win-x64',
+        build: 'electron-builder --win nsis --x64',
+        label: 'Windows NSIS',
+        artefact: 'lacuna-win-nsis-x64',
         paths: [
           'release/Lacuna-Setup-*.exe',
           'release/Lacuna-Setup-*.exe.blockmap',
-          'release/Lacuna-Portable-*.exe',
           'release/latest.yml',
         ],
       },
       {
+        job: 'build-win-portable',
+        runner: 'windows-latest',
+        build: 'electron-builder --win portable --x64',
+        label: 'Windows portable',
+        artefact: 'lacuna-win-portable-x64',
+        paths: ['release/Lacuna-Portable-*.exe'],
+      },
+      {
         job: 'build-linux',
         runner: 'ubuntu-latest',
-        build: 'bun run electron:build:linux',
+        build: 'electron-builder --linux --x64',
         label: 'Linux',
         artefact: 'lacuna-linux-x64',
         paths: ['release/*.AppImage', 'release/*.deb', 'release/latest-linux.yml'],
@@ -273,7 +280,7 @@ describe('release configuration', () => {
       {
         job: 'build-mac',
         runner: 'macos-latest',
-        build: 'bun run electron:build:mac',
+        build: 'electron-builder --mac --arm64',
         label: 'macOS',
         artefact: 'lacuna-mac-arm64',
         paths: [
@@ -292,7 +299,7 @@ describe('release configuration', () => {
       const attest = workflowStep(job, `Attest ${platform.label} artefacts`);
       const upload = workflowStep(job, `Upload ${platform.label} artefacts`);
 
-      expect(job).toContain('needs: verify');
+      expect(job).toContain('needs: [verify, build-renderer]');
       expect(job).toContain(`runs-on: ${platform.runner}`);
       expect(job).toContain(platform.build);
       expect(job).toContain(
@@ -303,7 +310,7 @@ describe('release configuration', () => {
       if (platform.job !== 'build-mac') {
         for (const path of platform.paths) expect(allowlistCheck).toContain(path);
       }
-      if (platform.job === 'build-win') {
+      if (platform.job === 'build-win-nsis') {
         expect(allowlistCheck).toContain('shell: pwsh');
         expect(allowlistCheck).toContain('Get-ChildItem -Path $pattern -File');
         expect(job).toContain('bun run perf:check:electron-package');
@@ -316,7 +323,7 @@ describe('release configuration', () => {
       } else if (platform.job === 'build-linux') {
         expect(allowlistCheck).toContain('shell: bash');
         expect(allowlistCheck).toContain('compgen -G "$pattern"');
-      } else {
+      } else if (platform.job === 'build-mac') {
         expect(allowlistCheck).toContain('unzip -tq');
         expect(allowlistCheck).toContain('hdiutil verify');
       }
@@ -335,17 +342,20 @@ describe('release configuration', () => {
       expect(job.indexOf(attest)).toBeLessThan(job.indexOf(upload));
     }
 
-    const windowsJob = workflowJob(releaseWorkflow, 'build-win');
-    expect(windowsJob).toContain('bun run test:e2e:electron-ai');
+    const windowsJob = workflowJob(releaseWorkflow, 'build-win-nsis');
+    expect(workflowJob(releaseWorkflow, 'test-win-ai')).toContain('bun run test:e2e:electron-ai');
     expect(windowsJob).toContain('bun run test:e2e:electron-package');
     expect(windowsJob).toContain('LACUNA_ELECTRON_APP_DIR: release/win-unpacked');
     expect(windowsJob.indexOf('bun run test:e2e:electron-package')).toBeLessThan(
-      windowsJob.indexOf('name: Attest Windows artefacts'),
+      windowsJob.indexOf('name: Attest Windows NSIS artefacts'),
     );
     expect(releaseWorkflow).not.toContain('release/*.AppImage.blockmap');
 
     const publisher = workflowJob(releaseWorkflow, 'publish-draft');
-    expect(publisher).toContain('needs: [build-win, build-linux, build-mac]');
+    expect(publisher).toContain("github.event_name != 'pull_request'");
+    for (const job of [...githubPlatforms.map(({ job }) => job), 'test-win-ai', 'test-mac-ai']) {
+      expect(publisher).toContain(`needs.${job}.result`);
+    }
     expect(publisher).toContain(
       'permissions:\n      artifact-metadata: write\n      attestations: write\n' +
         '      contents: write\n      id-token: write',
