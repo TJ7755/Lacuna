@@ -4,24 +4,19 @@ import { MiniRing } from '../ui/MiniRing';
 import { SectionCard } from '../ui/SectionCard';
 import { buttonClassName } from '../ui/buttonStyles';
 import { ChevronRightIcon, FlameIcon, MusicIcon } from '../ui/icons';
-import type { MusicCourseSettings, MusicOverviewStats } from '../../music/store/musicDb';
+import type { MusicSummarySnapshot } from '../../music/store/musicDb';
 import { calendarDaysUntil } from '../../utils/datetime';
 
-interface MusicSnapshot {
-  stats: MusicOverviewStats;
-  settings: MusicCourseSettings;
-}
-
-function useMusicSnapshot(): MusicSnapshot | null {
-  const [snapshot, setSnapshot] = useState<MusicSnapshot | null>(null);
+function useMusicSnapshot(): MusicSummarySnapshot | null {
+  const [snapshot, setSnapshot] = useState<MusicSummarySnapshot | null>(null);
 
   useEffect(() => {
     if (typeof indexedDB === 'undefined') return;
     let cancelled = false;
     void import('../../music/store/musicDb')
-      .then(async ({ getCourseSettings, getOverviewStats }) => {
-        const [stats, settings] = await Promise.all([getOverviewStats(), getCourseSettings()]);
-        if (!cancelled) setSnapshot({ stats, settings });
+      .then(async ({ getMusicSummarySnapshot }) => {
+        const nextSnapshot = await getMusicSummarySnapshot();
+        if (!cancelled) setSnapshot(nextSnapshot);
       })
       .catch(() => {});
     return () => {

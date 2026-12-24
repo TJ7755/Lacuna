@@ -27,10 +27,7 @@ import {
   MUSIC_SKILLS_BY_ID,
 } from './store/musicCourse';
 import {
-  getAllModuleProgress,
-  getCourseSettings,
-  getHighScores,
-  getOverviewStats,
+  getMusicAppSnapshot,
   selectNextDueSkill,
   updateCourseSettings,
   type ModuleProgressSummary,
@@ -103,16 +100,11 @@ function MusicShell() {
   const [scores, setScores] = useState<MusicHighScore[]>([]);
 
   const refreshData = useCallback(async () => {
-    const [nextSettings, nextStats, nextProgress, nextScores] = await Promise.all([
-      getCourseSettings(),
-      getOverviewStats(),
-      getAllModuleProgress(),
-      getHighScores(),
-    ]);
-    setSettings(nextSettings);
-    setStats(nextStats);
-    setProgress(nextProgress);
-    setScores(nextScores);
+    const snapshot = await getMusicAppSnapshot();
+    setSettings(snapshot.settings);
+    setStats(snapshot.stats);
+    setProgress(snapshot.progress);
+    setScores(snapshot.scores);
   }, []);
 
   useEffect(() => {

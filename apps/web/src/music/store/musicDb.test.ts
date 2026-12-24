@@ -1,16 +1,20 @@
 import 'fake-indexeddb/auto';
-import Dexie from 'dexie';
+import Dexie, { type DBCore, type Middleware } from 'dexie';
 import { afterEach, describe, expect, it } from 'vitest';
 import {
   createMusicDbForTests,
   exportMusicBackup,
   getAllModuleProgress,
+  getCourseSettings,
   getHighScores,
+  getMusicAppSnapshot,
+  getMusicSummarySnapshot,
   getOverviewStats,
   importMusicBackup,
   recordSprintScore,
   recordSkillReview,
   selectNextDueSkill,
+  updateCourseSettings,
 } from './musicDb';
 import { MUSIC_SKILLS } from './musicCourse';
 
@@ -20,6 +24,44 @@ function freshDb() {
   const db = createMusicDbForTests(`lacuna-music-test-${Math.random().toString(36).slice(2)}`);
   openDbs.push(db);
   return db;
+}
+
+function countedDb() {
+  const counts = { requests: 0, transactions: 0 };
+  const db = freshDb();
+  const middleware: Middleware<DBCore> = {
+    stack: 'dbcore',
+    name: 'CountMusicReads',
+    create(downCore) {
+      return {
+        ...downCore,
+        transaction(stores, mode, options) {
+          counts.transactions += 1;
+          return downCore.transaction(stores, mode, options);
+        },
+        table(name) {
+          const table = downCore.table(name);
+          return {
+            ...table,
+            get(request) {
+              counts.requests += 1;
+              return table.get(request);
+            },
+            getMany(request) {
+              counts.requests += 1;
+              return table.getMany(request);
+            },
+            query(request) {
+              counts.requests += 1;
+              return table.query(request);
+            },
+          };
+        },
+      };
+    },
+  };
+  db.use(middleware);
+  return { db, counts };
 }
 
 afterEach(async () => {
@@ -155,6 +197,54 @@ describe('music FSRS-7 store', () => {
       db,
     );
     expect(next?.skillId).toMatch(/-minor$/);
+  });
+
+  it('loads the app snapshot in one transaction with a single skills read', async () => {
+    const { db, counts } = countedDb();
+    const now = Date.UTC(2026, 11, 14, 12, 0, 0);
+    await updateCourseSettings({ examDate: now + 5 * 86_400_000, requestRetention: 0.85 }, db);
+    await recordSkillReview('key:Eb-major', 3, 3500, now, db);
+    await recordSprintScore(
+      'note-reading',
+      'Treble · Easier',
+      { score: 80, answered: 8, correctCount: 7, achievedAt: now },
+      db,
+    );
+    await recordSprintScore(
+      'dictation',
+      'Pitch',
+      { score: 120, answered: 8, correctCount: 8, achievedAt: now + 1000 },
+      db,
+    );
+    await db.open();
+    counts.requests = 0;
+    counts.transactions = 0;
+
+    const snapshot = await getMusicAppSnapshot(now, db);
+
+    expect(counts).toEqual({ requests: 4, transactions: 1 });
+    expect(snapshot.settings).toEqual(await getCourseSettings(db));
+    expect(snapshot.stats).toEqual(await getOverviewStats(now, db));
+    expect(snapshot.progress).toEqual(await getAllModuleProgress(now, db));
+    expect(snapshot.scores).toEqual(await getHighScores(undefined, db));
+    expect(snapshot.scores.map((row) => row.score)).toEqual([120, 80]);
+  });
+
+  it('loads the dashboard summary in one transaction with settings defaults', async () => {
+    const { db, counts } = countedDb();
+    const now = Date.UTC(2026, 11, 14, 12, 0, 0);
+    await recordSkillReview('key:Eb-major', 3, 3500, now, db);
+    await db.open();
+    counts.requests = 0;
+    counts.transactions = 0;
+
+    const snapshot = await getMusicSummarySnapshot(now, db);
+
+    expect(counts).toEqual({ requests: 3, transactions: 1 });
+    expect(snapshot).toEqual({
+      settings: await getCourseSettings(db),
+      stats: await getOverviewStats(now, db),
+    });
   });
 
   it('persists high scores and supports full JSON backup/restore', async () => {
