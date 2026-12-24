@@ -81,9 +81,6 @@ export function planStudySession({
   }
   const first = decision.step;
   const startsWithDueReview = first.kind === 'practice' && first.mode === 'recurring';
-  const steps = [describeStep(first, lessonCardsById, meanReviewSeconds)];
-  const totalMinutes = steps.every((step) => step.minutes !== undefined)
-    ? steps.reduce((sum, step) => sum + step.minutes!, 0)
-    : undefined;
-  return { steps, totalMinutes, startsWithDueReview };
+  const step = describeStep(first, lessonCardsById, meanReviewSeconds);
+  return { steps: [step], totalMinutes: step.minutes, startsWithDueReview };
 }
