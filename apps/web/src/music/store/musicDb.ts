@@ -67,6 +67,16 @@ export interface MusicOverviewStats {
   readonly streak: number;
 }
 
+export interface MusicSummarySnapshot {
+  readonly settings: MusicCourseSettings;
+  readonly stats: MusicOverviewStats;
+}
+
+export interface MusicAppSnapshot extends MusicSummarySnapshot {
+  readonly progress: Map<MusicModuleId, ModuleProgressSummary>;
+  readonly scores: MusicHighScore[];
+}
+
 export interface MusicBackupPayload {
   readonly version: 1;
   readonly exportedAt: number;
@@ -119,17 +129,23 @@ function freshSkillMemory(id: string, moduleId: MusicModuleId): MusicSkillState 
   };
 }
 
-export async function getCourseSettings(
-  db: LacunaMusicDatabase = musicDb,
-): Promise<MusicCourseSettings> {
-  const existing = await db.settings.get('singleton');
-  if (existing) return existing;
+function defaultCourseSettings(): MusicCourseSettings {
   return {
     id: 'singleton',
     examDate: null,
     requestRetention: DEFAULT_REQUEST_RETENTION,
     dailyNewLimit: 20,
   };
+}
+
+function resolveCourseSettings(existing: MusicCourseSettings | undefined): MusicCourseSettings {
+  return existing ?? defaultCourseSettings();
+}
+
+export async function getCourseSettings(
+  db: LacunaMusicDatabase = musicDb,
+): Promise<MusicCourseSettings> {
+  return resolveCourseSettings(await db.settings.get('singleton'));
 }
 
 export async function updateCourseSettings(
@@ -242,11 +258,10 @@ export async function selectNextDueSkill(
   return { skillId: soonest.id, moduleId: soonest.moduleId, isNew: false };
 }
 
-export async function getAllModuleProgress(
-  now = Date.now(),
-  db: LacunaMusicDatabase = musicDb,
-): Promise<Map<MusicModuleId, ModuleProgressSummary>> {
-  const stored = await db.skills.toArray();
+function deriveModuleProgress(
+  stored: MusicSkillState[],
+  now: number,
+): Map<MusicModuleId, ModuleProgressSummary> {
   const byId = new Map(stored.map((s) => [s.id, s]));
 
   const grouped = new Map<MusicModuleId, ModuleProgressSummary>();
@@ -282,20 +297,23 @@ export async function getAllModuleProgress(
   return grouped;
 }
 
+export async function getAllModuleProgress(
+  now = Date.now(),
+  db: LacunaMusicDatabase = musicDb,
+): Promise<Map<MusicModuleId, ModuleProgressSummary>> {
+  return deriveModuleProgress(await db.skills.toArray(), now);
+}
+
 function dayKey(ts: number): string {
   const d = new Date(ts);
   return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
 }
 
-export async function getOverviewStats(
-  now = Date.now(),
-  db: LacunaMusicDatabase = musicDb,
-): Promise<MusicOverviewStats> {
-  const [progressMap, reviews] = await Promise.all([
-    getAllModuleProgress(now, db),
-    db.reviews.toArray(),
-  ]);
-
+function deriveOverviewStats(
+  progressMap: Map<MusicModuleId, ModuleProgressSummary>,
+  reviews: MusicReviewLog[],
+  now: number,
+): MusicOverviewStats {
   let totalSkills = 0;
   let reviewedSkills = 0;
   let dueTotal = 0;
@@ -326,6 +344,56 @@ export async function getOverviewStats(
     reviewedToday,
     streak,
   };
+}
+
+export async function getOverviewStats(
+  now = Date.now(),
+  db: LacunaMusicDatabase = musicDb,
+): Promise<MusicOverviewStats> {
+  const [skills, reviews] = await Promise.all([db.skills.toArray(), db.reviews.toArray()]);
+  return deriveOverviewStats(deriveModuleProgress(skills, now), reviews, now);
+}
+
+function sortHighScores(rows: MusicHighScore[]): MusicHighScore[] {
+  return rows.sort((a, b) => b.score - a.score);
+}
+
+export async function getMusicSummarySnapshot(
+  now = Date.now(),
+  db: LacunaMusicDatabase = musicDb,
+): Promise<MusicSummarySnapshot> {
+  return db.transaction('r', db.settings, db.skills, db.reviews, async () => {
+    const [storedSettings, skills, reviews] = await Promise.all([
+      db.settings.get('singleton'),
+      db.skills.toArray(),
+      db.reviews.toArray(),
+    ]);
+    return {
+      settings: resolveCourseSettings(storedSettings),
+      stats: deriveOverviewStats(deriveModuleProgress(skills, now), reviews, now),
+    };
+  });
+}
+
+export async function getMusicAppSnapshot(
+  now = Date.now(),
+  db: LacunaMusicDatabase = musicDb,
+): Promise<MusicAppSnapshot> {
+  return db.transaction('r', db.settings, db.skills, db.reviews, db.highScores, async () => {
+    const [storedSettings, skills, reviews, scores] = await Promise.all([
+      db.settings.get('singleton'),
+      db.skills.toArray(),
+      db.reviews.toArray(),
+      db.highScores.toArray(),
+    ]);
+    const progress = deriveModuleProgress(skills, now);
+    return {
+      settings: resolveCourseSettings(storedSettings),
+      stats: deriveOverviewStats(progress, reviews, now),
+      progress,
+      scores: sortHighScores(scores),
+    };
+  });
 }
 
 type RankedRound = NonNullable<MusicHighScore['rounds']>[number];
@@ -403,7 +471,7 @@ export async function getHighScores(
   const rows = moduleId
     ? await db.highScores.where('moduleId').equals(moduleId).toArray()
     : await db.highScores.toArray();
-  return rows.sort((a, b) => b.score - a.score);
+  return sortHighScores(rows);
 }
 
 export async function exportMusicBackup(
