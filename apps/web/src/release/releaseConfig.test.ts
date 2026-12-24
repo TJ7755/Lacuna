@@ -483,7 +483,7 @@ describe('release configuration', () => {
     expect(securityWorkflow).toContain("cron: '31 3 * * 1'");
     expect(securityWorkflow).toMatch(/^permissions:\n {2}contents: read/m);
 
-    expect(securityWorkflow.match(/bun install --frozen-lockfile/g)).toHaveLength(2);
+    expect(securityWorkflow).not.toContain('bun install --frozen-lockfile');
     expect(
       securityWorkflow.match(/bun "\$GITHUB_WORKSPACE\/scripts\/security-audit\.mjs"/g),
     ).toHaveLength(2);
