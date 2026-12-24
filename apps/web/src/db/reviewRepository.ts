@@ -150,8 +150,10 @@ export async function recordReview(args: RecordReviewArgs): Promise<RecordReview
         db.reviewHistory,
       ],
       async () => {
-        const existingReview = await db.reviewHistory.get(reviewHistoryEntryIdForEvent(eventId));
-        const existingSession = await db.sessionHistory.where('eventId').equals(eventId).first();
+        const [existingReview, existingSession] = await Promise.all([
+          db.reviewHistory.get(reviewHistoryEntryIdForEvent(eventId)),
+          db.sessionHistory.where('eventId').equals(eventId).first(),
+        ]);
         if (existingReview || existingSession) {
           const persistedCard = await db.cards.get(card.id);
           if (!persistedCard || existingReview?.cardId !== card.id) {
@@ -364,13 +366,11 @@ async function reviewUndoState(
   unitId: string,
   kind: ReviewUnitKind,
 ): Promise<string> {
-  const card = await db.cards.get(cardId);
-  const unit =
-    kind === 'course' ? await db.courses.get(unitId) : await db.schedulingUnits.get(unitId);
-  const performance =
-    kind === 'course'
-      ? await db.coursePerformance.get(unitId)
-      : await db.schedulingPerformance.get(unitId);
+  const [card, unit, performance] = await Promise.all([
+    db.cards.get(cardId),
+    kind === 'course' ? db.courses.get(unitId) : db.schedulingUnits.get(unitId),
+    kind === 'course' ? db.coursePerformance.get(unitId) : db.schedulingPerformance.get(unitId),
+  ]);
   return JSON.stringify([card, unit, performance]);
 }
 
