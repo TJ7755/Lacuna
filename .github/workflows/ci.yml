@@ -885,22 +885,6 @@ jobs:
       - parallel:
           - run: bun install --frozen-lockfile --filter '@lacuna/desktop'
             if: steps.scope.outputs.windows_native != 'false'
-          - name: Cache Windows packaging archives
-            if: steps.scope.outputs.windows_native != 'false'
-            uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
-            with:
-              # The runtime check verifies every archive before packaging uses it.
-              path: |
-                ~/AppData/Local/electron/Cache/*/electron-v*-win32-x64.zip
-                ~/AppData/Local/electron-builder/Cache/winCodeSign-2.6.0/winCodeSign-2.6.0.7z
-                ~/AppData/Local/electron-builder/Cache/nsis-3.0.4.1/nsis-3.0.4.1.7z
-                ~/AppData/Local/electron-builder/Cache/nsis-resources-3.4.1/nsis-resources-3.4.1.7z
-                ~/AppData/Local/electron-builder/Cache/7zip@1.0.0/7zip-win-x64.tar.gz
-                ~/AppData/Local/electron-builder/Cache/icons@1.2.3/icons-bundle.tar.gz
-              key: electron-win-packaging-archives-v2-${{ runner.arch }}-${{ hashFiles('scripts/ci-electron-runtime.mjs') }}-${{ hashFiles('bun.lock') }}
-              restore-keys: |
-                electron-win-packaging-archives-v2-${{ runner.arch }}-${{ hashFiles('scripts/ci-electron-runtime.mjs') }}-
-                electron-win-packaging-archives-v1-${{ runner.arch }}-
           - name: Require the current desktop renderer build
             if: steps.scope.outputs.windows_native != 'false'
             id: renderer
