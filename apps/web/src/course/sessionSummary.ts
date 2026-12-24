@@ -1,5 +1,6 @@
 import type { Grade } from '@lacuna/core/db/types';
 import type { SelfMarkSummary } from '@lacuna/core/questions/questionSets';
+import type { LearnModeType } from './learnSessionRequest';
 
 export interface QuestionStudySummary {
   kind: 'question';
@@ -41,16 +42,7 @@ export interface SessionSummary {
   /** True for the first-pass YES/NO loop, whose answers also update FSRS. */
   simpleMode?: boolean;
   /** Visual mode identifier for the session report UI. */
-  mode?:
-    | 'fsrs'
-    | 'simple'
-    | 'cram'
-    | 'filtered'
-    | 'filtered-due'
-    | 'filtered-new'
-    | 'filtered-leech'
-    | 'filtered-flagged'
-    | 'filtered-suspended';
+  mode?: LearnModeType;
   revision?: {
     cardsCovered: number;
     cardsImproved: number;
