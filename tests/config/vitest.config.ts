@@ -78,9 +78,8 @@ export default defineConfig({
         },
       },
     ],
-    // One worker keeps the suite inside the memory budget of supported developer
-    // machines and makes timing-sensitive component tests deterministic.
-    maxWorkers: 1,
+    // Half the cores leaves room for other checks and agents on the same machine.
+    maxWorkers: '50%',
     coverage: {
       provider: 'v8',
       reporter: ['text', 'html'],

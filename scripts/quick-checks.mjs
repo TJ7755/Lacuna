@@ -45,7 +45,6 @@ export function quickChecks(paths) {
           '--run',
           '--config',
           'tests/config/vitest.config.ts',
-          '--maxWorkers=1',
           '--passWithNoTests',
           ...related,
         ]);

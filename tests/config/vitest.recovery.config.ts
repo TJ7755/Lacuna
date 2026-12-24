@@ -30,7 +30,7 @@ export default defineConfig({
       'apps/web/src/db/assets.test.ts',
     ],
     setupFiles: ['./tests/setup.ts'],
-    maxWorkers: 1,
+    maxWorkers: '50%',
     coverage: {
       provider: 'v8',
       reporter: ['text', 'html'],
