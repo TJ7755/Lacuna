@@ -8,8 +8,8 @@ const MAX_RESTORE_POINTS = 10;
 const STALE_MS = 24 * 60 * 60 * 1000;
 
 export async function backupIsStale(): Promise<boolean> {
-  const last = await db.backups.orderBy('createdAt').last();
-  return !last || Date.now() - last.createdAt >= STALE_MS;
+  const lastCreatedAt = await db.backups.orderBy('createdAt').lastKey();
+  return typeof lastCreatedAt !== 'number' || Date.now() - lastCreatedAt >= STALE_MS;
 }
 
 export async function createRestorePoint(
