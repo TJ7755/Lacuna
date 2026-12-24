@@ -5,8 +5,8 @@ inputs:
     description: Lockfile for the workspace this job installs; keeps partial caches separate.
     default: bun.lock
   cache-packages:
-    description: Restore package downloads only when this job installs dependencies.
-    default: 'true'
+    description: Restore package downloads only when explicitly requested; cold bun install is faster on hosted runners.
+    default: 'false'
 runs:
   using: composite
   steps:
