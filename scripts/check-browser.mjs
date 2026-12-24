@@ -5,6 +5,22 @@ import { join, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 
 const root = fileURLToPath(new URL('..', import.meta.url));
+// Three workers match CI and leave room for other work.
+// The timing specs measure one page at a time, so they run after the parallel pass.
+const fullSuitePasses = [
+  {
+    name: 'functional',
+    args: ['--project=chromium-functional', '--fully-parallel', '--workers=3'],
+  },
+  {
+    name: 'timing',
+    args: [
+      '--project=chromium-image-performance',
+      '--project=chromium-study-performance',
+      '--workers=1',
+    ],
+  },
+];
 const digest = (text) => createHash('sha256').update(text).digest('hex');
 function sourceState(directory) {
   const git = (...args) => execFileSync('git', args, { cwd: directory, encoding: 'utf8' });
@@ -90,6 +106,7 @@ export function verifyBrowser({
   };
   // Playwright gives these inherited destinations precedence over reporter configuration.
   for (const key of [
+    'LACUNA_BROWSER_PASS',
     'PLAYWRIGHT_HTML_OUTPUT_DIR',
     'PLAYWRIGHT_HTML_REPORT',
     'PLAYWRIGHT_JSON_OUTPUT_FILE',
@@ -105,11 +122,11 @@ export function verifyBrowser({
   const save = () => writeFileSync(reportPath, `${JSON.stringify(report, null, 2)}\n`);
   save();
   console.log(`Browser evidence: ${reportPath}`);
-  const run = (commandArgs) => {
+  const run = (commandArgs, extraEnv = {}) => {
     const result = execute('bun', commandArgs, {
       cwd: directory,
       stdio: 'inherit',
-      env: browserEnv,
+      env: { ...browserEnv, ...extraEnv },
     });
     if (result.error) throw result.error;
     if (result.signal) throw new Error(`Browser command terminated by ${result.signal}`);
@@ -133,14 +150,31 @@ export function verifyBrowser({
       if (JSON.stringify(sourceState(directory)) !== JSON.stringify(source)) {
         throw new Error('Source changed during the build; rerun against one candidate');
       }
-      status = run([
-        'x',
-        'playwright',
-        'test',
-        '-c',
-        'tests/config/playwright.web.isolated.config.ts',
-        ...args,
-      ]);
+      const test = (testArgs, extraEnv) =>
+        run(
+          [
+            'x',
+            'playwright',
+            'test',
+            '-c',
+            'tests/config/playwright.web.isolated.config.ts',
+            ...testArgs,
+          ],
+          extraEnv,
+        );
+      if (site === 'lacuna' && args.every((arg) => arg === '--project=chromium')) {
+        report.passes = [];
+        status = 0;
+        for (const { name, args: passArgs } of fullSuitePasses) {
+          const exitCode = test(passArgs, { LACUNA_BROWSER_PASS: name });
+          report.passes.push({ name, exitCode });
+          status ||= exitCode;
+          // Playwright exits with 130 when interrupted.
+          if (exitCode === 130) break;
+        }
+      } else {
+        status = test(args);
+      }
     }
     report.sourceAfter = sourceState(directory);
     if (JSON.stringify(report.sourceAfter) !== JSON.stringify(source)) {

@@ -118,6 +118,78 @@ test('rejects output and reporter overrides before starting verification', () =>
   }
 });
 
+test('runs the whole suite in two passes and reports a failure in either', () => {
+  for (const [failing, args] of [
+    ['functional', []],
+    ['timing', ['--project=chromium']],
+    [undefined, []],
+  ]) {
+    const directory = fixture();
+    const passes = [];
+    const status = verifyBrowser({
+      directory,
+      args,
+      env: { LACUNA_BROWSER_PASS: 'inherited' },
+      execute: (_command, args, options) => {
+        const pass = options.env.LACUNA_BROWSER_PASS;
+        if (args[0] === 'run') {
+          assert.equal(pass, undefined);
+          build(args);
+          return { status: 0 };
+        }
+        passes.push([pass, args.filter((arg) => /^--(project|workers)/.test(arg))]);
+        return { status: pass === failing ? 23 : 0 };
+      },
+    });
+    assert.equal(status, failing ? 23 : 0);
+    assert.deepEqual(passes, [
+      ['functional', ['--project=chromium-functional', '--workers=3']],
+      [
+        'timing',
+        [
+          '--project=chromium-image-performance',
+          '--project=chromium-study-performance',
+          '--workers=1',
+        ],
+      ],
+    ]);
+  }
+});
+
+test('an interrupted first pass does not start the second', () => {
+  const directory = fixture();
+  let runs = 0;
+  const status = verifyBrowser({
+    directory,
+    execute: (_command, args) => {
+      if (args[0] !== 'run') return { status: ++runs && 130 };
+      build(args);
+      return { status: 0 };
+    },
+  });
+  assert.equal(status, 130);
+  assert.equal(runs, 1);
+});
+
+test('a filtered run stays a single pass', () => {
+  const directory = fixture();
+  let runs = 0;
+  verifyBrowser({
+    directory,
+    args: ['accessibility.spec.ts'],
+    execute: (_command, args, options) => {
+      if (args[0] === 'run') build(args);
+      else {
+        runs++;
+        assert.equal(options.env.LACUNA_BROWSER_PASS, undefined);
+        assert.equal(args.at(-1), 'accessibility.spec.ts');
+      }
+      return { status: 0 };
+    },
+  });
+  assert.equal(runs, 1);
+});
+
 test('starts the preview with structured arguments and preserves its exit status', () => {
   const directory = fixture();
   const env = {

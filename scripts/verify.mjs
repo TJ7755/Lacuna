@@ -98,7 +98,15 @@ async function verify({ run, report }) {
     report.browserPrerequisites =
       'OS browser dependencies must already be installed; browser launches validate them. No --with-deps or global package changes are performed.';
     add('bun', ['x', 'playwright', 'install', 'chromium', 'webkit']);
-    bun('test:e2e:web', '.', ['--', '--workers=1']);
+    // The timing specs measure one page at a time, so they run after the parallel pass.
+    const browserPass = ['--', '-c', 'tests/config/playwright.web.ci.config.ts'];
+    bun('test:e2e:web', '.', [...browserPass, '--project=chromium-functional', '--workers=3']);
+    bun('test:e2e:web', '.', [
+      ...browserPass,
+      '--project=chromium-image-performance',
+      '--project=chromium-study-performance',
+      '--workers=1',
+    ]);
     for (const { site, specs } of scope.standalone_suites) {
       // The reporting suite uses a feature-flagged main web build in CI.
       if (site === 'reporting') continue;
