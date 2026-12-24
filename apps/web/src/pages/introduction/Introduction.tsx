@@ -1,12 +1,14 @@
 import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
 import type { Grade } from '@lacuna/core/db/types';
+import { JevPermit } from '../../components/learn/JevPermit';
 import { StudyFrame } from '../../components/learn/StudyFrame';
 import { FrameActions, StudyLeaveButton } from '../../components/learn/StudyLeave';
 import { StudyNote } from '../../components/learn/StudyNote';
 import { useOwnStudyFrame } from '../../components/learn/studyFrameContext';
 import { Button } from '../../components/ui/Button';
 import { KeyHints } from '../../components/ui/KeyHints';
+import { useJevPermission } from '../../jev/permission';
 import { finishOnboarding } from '../../onboarding/onboardingState';
 import { useAnswerStrictness } from '../../state/answerStrictness';
 import type { CourseBar } from '../../state/courseBars';
@@ -78,6 +80,14 @@ function IntroSession() {
   const transition = useRef<StudyCardTransitionHandle>(null);
   const field = useRef<HTMLInputElement>(null);
   const leaving = useRef(false);
+  const permission = useJevPermission();
+  const [skipping, setSkipping] = useState(false);
+  const [settled, setSettled] = useState(false);
+  /** Where the controls last stood, for the question about AI to grow out of. */
+  const controls = useRef<DOMRect>(undefined);
+  const holdControls = () => {
+    controls.current = main.current?.querySelector('.study-controls')?.getBoundingClientRect();
+  };
 
   const card = cards.find(({ id }) => id === progress.queue[0]) ?? null;
   const typing = card?.id === TYPED_ID;
@@ -105,6 +115,7 @@ function IntroSession() {
   const answer = (input: boolean | Grade) => {
     if (!card) return;
     const correct = typeof input === 'number' ? input > 1 : input;
+    holdControls();
     const commit = () => {
       setPast((before) => [...before, { progress, typed }]);
       setProgress(({ queue, sunk }) => ({
@@ -158,7 +169,15 @@ function IntroSession() {
     else void navigate('/', { replace: true });
   };
 
+  const skip = () => {
+    if (!permission.needed()) return void leave();
+    holdControls();
+    setSkipping(true);
+  };
+
   const finished = card === null;
+  // Asked before the first lesson, whose multiple-choice options are the first use of it.
+  const asking = !settled && (skipping || (finished && permission.needed()));
   const main = useStudyFocus(card?.id, phase, hintsOpen, true);
   useLearnKeyboardShortcuts({
     phase: finished ? 'finished' : phase,
@@ -173,7 +192,7 @@ function IntroSession() {
     undoLast: undo,
     menuOpen: false,
     setMenuOpen: noop,
-    editing: false,
+    editing: asking || settled,
     current: card,
     automaticGrading: right,
     suppressClassicGrading: false,
@@ -212,15 +231,30 @@ function IntroSession() {
   return (
     <div className="study-session flex h-full min-h-0 flex-col">
       <FrameActions>
-        {past.length > 0 && (
+        {past.length > 0 && !skipping && !settled && (
           <Button variant="ghost" size="sm" className="h-11 px-4" onClick={undo}>
             Undo
           </Button>
         )}
-        {!finished && <StudyLeaveButton label={frame.leaveLabel} onLeave={() => void leave()} />}
+        {!finished && !skipping && <StudyLeaveButton label={frame.leaveLabel} onLeave={skip} />}
       </FrameActions>
       <KeyHints open={hintsOpen} onClose={() => setHintsOpen(false)} />
-      {finished ? (
+      {asking ? (
+        <section data-study-main aria-label="AI marking" className="intro-permit">
+          <JevPermit
+            title="Turn on AI marking?"
+            yes="Agree and turn on"
+            no="No thanks"
+            from={controls.current}
+            m={m}
+            onChoose={(agreed) => {
+              permission.choose(agreed);
+              setSettled(true);
+              void leave();
+            }}
+          />
+        </section>
+      ) : settled ? null : finished ? (
         <StudyNote title="Introduction complete">
           <Button
             variant="primary"

@@ -6,6 +6,19 @@
 .intro-coach:empty {
   display: none;
 }
+/* Stands where the answer button was, and scrolls if a short screen cannot hold it. */
+.intro-permit {
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  min-height: 0;
+  overflow: hidden auto;
+  /* Room for the panel's outline. */
+  padding: 1px;
+}
+.intro-permit > * {
+  margin-top: auto;
+}
 @keyframes intro-coach-in {
   from {
     opacity: 0;

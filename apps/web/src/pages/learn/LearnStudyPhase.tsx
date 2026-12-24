@@ -344,7 +344,7 @@ export function LearnStudyPhase({
                 phase={phase}
                 multiplier={m}
                 onDepartureChange={setCardDeparting}
-                // A card picked from choices still has to be recalled, so its bar waits.
+                // A card picked from choices still has to be recalled, so its bar changes colour but does not rise.
                 onPredict={(id, correct) => frame.predict(id, choiceQuestion ? null : correct)}
               >
                 {isMachineMarkedCard && current.payload?.kind === 'numeric' ? (

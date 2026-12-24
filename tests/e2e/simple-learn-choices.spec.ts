@@ -76,7 +76,12 @@ test('borrows course-wide distractors despite a copied prompt and reviews only t
     body: await page.screenshot(),
     contentType: 'image/png',
   });
+  const bar = page.locator('.study-chart .card-strip i');
+  await expect(bar).toHaveAttribute('style', /scaleY\(0\.2/);
   await choose(view, 'pomme');
+  // Recognising it colours its bar. Only recalling it can raise it.
+  await expect(bar).toHaveAttribute('data-picked', 'true');
+  await expect(bar).toHaveAttribute('style', /scaleY\(0\.2/);
   await expect(view.typing).toBeFocused();
   const cardId = await view.main
     .locator('[data-study-card-id]:not([inert])')

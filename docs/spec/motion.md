@@ -14,6 +14,7 @@ This is the direction for new and redesigned screens. Some existing screens do n
 
 - **A course is its cards.** Each course in the sidebar and the Study page show the same bars in the same order. Height is how likely the card is to be remembered.
 - **An answer becomes its bar.** The words lift off the page, condense, and land in the strip. The next question is already live. Undo brings the words back out of the bar.
+- **A bar that keeps its height bobs.** The words knock it up from below and it settles on a spring, with a little passed to its neighbours. That says the answer was taken without claiming better recall.
 - **A typed answer rises from its box** to where it is read and marked. The marks are drawn on the learner's own words.
 - **A hidden line is a bar as long as its words.** Checking opens the bar into them.
 - **Search grows out of its button** and goes back into it.
@@ -39,6 +40,7 @@ This is the direction for new and redesigned screens. Some existing screens do n
 ## Colour carries meaning
 
 - Course colour: due, or needs attention.
+- Halfway from course colour to lime: picked from choices, but not yet recalled. The bar does not rise, because height is only for recall.
 - Lime: done, studied, or the main action. It is the soul of the app, so do not spend it on decoration.
 - Grey: everything else.
 - Of the four grades, only Easy may be lime.
@@ -75,10 +77,10 @@ Check light and dark, a short window, reduced motion and fast repeated key press
   beside it says where each one goes; `examPlans.ts` does the same for an exam's lessons and its
   calendar. Bars bend towards a new size if the chart resizes while they move
 - Words becoming a bar, and Undo: `apps/web/src/pages/learn/StudyWordsTransition.tsx`
-  (`wordsFlight.ts` beside it holds the path the words take)
+  (`wordsFlight.ts` beside it holds the path the words take, and `barBob.ts` the bob where they land)
 - The introduction's bars leaving: `apps/web/src/pages/introduction/sinkBars.ts`
 - Typed answers: `apps/web/src/pages/learn/typedAnswerMotion.ts`
-- The AI-marking terms growing out of the answer: `apps/web/src/components/learn/JevPermit.tsx`
+- The AI-marking terms growing out of the answer, or the introduction's last button: `apps/web/src/components/learn/JevPermit.tsx`
 - Lines learnt by heart: `apps/web/src/pages/learn/recitation/SequenceRecitation.css`
 - Search: `apps/web/src/components/search/CommandPalette.tsx`
 - Sidebar: `apps/web/src/components/layout/TodaySidebar.tsx`

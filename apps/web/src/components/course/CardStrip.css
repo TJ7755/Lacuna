@@ -23,6 +23,9 @@
 .card-strip i[data-state='due'] {
   background: var(--strip-due);
 }
+.card-strip i[data-picked] {
+  background: color-mix(in oklch, var(--strip-due), hsl(var(--accent)));
+}
 .card-strip i[data-state='done'] {
   background: hsl(var(--accent));
 }
@@ -32,6 +35,12 @@
 }
 .card-strip[data-live][data-dense] {
   gap: 1px;
+}
+/* Takes its colour as the words that were picked land in it. */
+.card-strip[data-live] i[data-picked] {
+  transition:
+    transform calc(0.3s * var(--strip-motion, 1)) cubic-bezier(0.16, 1, 0.3, 1),
+    background calc(0.12s * var(--strip-motion, 1)) calc(0.2s * var(--strip-motion, 1));
 }
 /* The answered question lands at the foot of its bar, which springs up to meet it. */
 .card-strip[data-live] i[data-state='done'] {

@@ -19,6 +19,8 @@ export interface CourseBar {
   /** Predicted recall on the day it is needed: the exam, or now without one. */
   recall: number;
   state: BarState;
+  /** Due, and picked out from choices but not yet recalled. */
+  picked?: boolean;
 }
 
 export interface CourseBarSources {
@@ -94,11 +96,12 @@ export interface DrawnBar {
   cardIds: string[];
   recall: number;
   state: BarState;
+  picked?: boolean;
 }
 
 function merge(bars: CourseBar[], count: number): DrawnBar[] {
   if (bars.length <= count) {
-    return bars.map(({ cardId, recall, state }) => ({ cardIds: [cardId], recall, state }));
+    return bars.map(({ cardId, ...bar }) => ({ cardIds: [cardId], ...bar }));
   }
   return Array.from({ length: count }, (_, index) => {
     const group = bars.slice(
@@ -113,6 +116,7 @@ function merge(bars: CourseBar[], count: number): DrawnBar[] {
         : group.some((bar) => bar.state === 'done')
           ? 'done'
           : 'rest',
+      picked: group.every((bar) => bar.picked || bar.state !== 'due'),
     };
   });
 }

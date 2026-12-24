@@ -53,6 +53,7 @@ export const CardStrip = memo(function CardStrip({
           key={bar.cardIds[0]}
           data-cards={live ? bar.cardIds.join(' ') : undefined}
           data-state={bar.state}
+          data-picked={(bar.state === 'due' && bar.picked) || undefined}
           style={{ transform: `scaleY(${Math.max(SMALLEST, bar.recall).toFixed(3)})` }}
         />
       ))}

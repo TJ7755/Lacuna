@@ -130,6 +130,11 @@ export function selectIntroductionCard(
   );
 }
 
+/** Cards recognised among choices, which still have to be recalled. */
+export function recognisedCards(introduction: LessonIntroduction) {
+  return introduction.attempts.filter(([, attempt]) => attempt === 'recall').map(([id]) => id);
+}
+
 /** Cards learned before the lesson was reopened, which its current pass no longer holds. */
 export function learnedEarlier(introduction: LessonIntroduction, cardIds: readonly string[]) {
   const current = new Set(cardIds);

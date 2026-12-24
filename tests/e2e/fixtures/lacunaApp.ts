@@ -103,6 +103,10 @@ export async function expectHome(page: Page) {
 export async function skipOnboarding(page: Page) {
   await expect(page).toHaveURL(/#\/start$/);
   await page.getByRole('button', { name: 'Skip', exact: true }).click();
+  // AI marking is only asked about when this device has not already answered.
+  const no = page.getByRole('button', { name: 'No thanks', exact: true });
+  await expect(no.or(page.locator('html:not(:has(.study-session))')).first()).toBeAttached();
+  if (await no.isVisible()) await no.click();
   await expect(page).toHaveURL(/#\/$/);
   await expectHome(page);
 }

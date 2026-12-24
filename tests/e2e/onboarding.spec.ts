@@ -27,7 +27,7 @@ for (const width of [1280, 390]) {
     await expect(done).toHaveCount(4);
     await reveal.click();
     await card.getByRole('button', { name: 'Yes', exact: true }).click();
-    await page.getByRole('button', { name: 'Add a course', exact: true }).click();
+    await page.getByRole('button', { name: 'No thanks', exact: true }).click();
     await expect(page.getByRole('combobox', { name: 'What are you learning?' })).toBeVisible();
 
     const counts = await page.evaluate(
@@ -142,6 +142,8 @@ test.describe('phone introduction', () => {
       expect(box.y + box.height).toBeLessThanOrEqual(272);
     }
     await check.tap();
-    await expect(page.getByRole('button', { name: 'Add a course', exact: true })).toBeVisible();
+    const agree = page.getByRole('button', { name: /^Agree/ });
+    await agree.scrollIntoViewIfNeeded();
+    await expect(agree).toBeInViewport({ ratio: 1 });
   });
 });

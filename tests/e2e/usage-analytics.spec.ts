@@ -65,6 +65,7 @@ test('a hosted learner controls the complete analytics flow', async ({
     await choice.getByRole('button', { name: 'Continue', exact: true }).click();
     await expect(choice).toBeHidden();
     await page.getByRole('button', { name: 'Skip', exact: true }).click();
+    await page.getByRole('button', { name: 'No thanks', exact: true }).click();
     await expect(page.getByRole('combobox', { name: 'What are you learning?' })).toBeVisible();
     await page.goto(`${SITE}/#/search`);
     await page.getByRole('combobox', { name: 'Search content' }).fill('private-search-fixture');
@@ -125,6 +126,7 @@ test('a failed analytics download leaves the learner app usable', async ({
   const exit = page.getByRole('button', { name: 'Skip', exact: true });
   await expect(exit).toBeVisible();
   await exit.click();
+  await page.getByRole('button', { name: 'No thanks', exact: true }).click();
   await expect(page.getByRole('combobox', { name: 'What are you learning?' })).toBeVisible();
   expect(blocked).toBeGreaterThan(0);
   expect(recoveryProbes).toBe(0);
@@ -156,6 +158,7 @@ test('a saved analytics choice lets the learner start while analytics is still d
     await page.goto(`${SITE}/#/start`, { waitUntil: 'domcontentloaded' });
     await requestStarted;
     await page.getByRole('button', { name: 'Skip', exact: true }).click({ timeout: 5_000 });
+    await page.getByRole('button', { name: 'No thanks', exact: true }).click();
     await expect(page.getByRole('combobox', { name: 'What are you learning?' })).toBeVisible();
   } finally {
     release();

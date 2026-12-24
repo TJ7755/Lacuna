@@ -26,7 +26,7 @@ import { startOfDay } from '@lacuna/core/utils/datetime';
 
 import { resolveAnswerMode, reviewAnswerInput } from '../../utils/resolveAnswerMode';
 import { answerCorrect, type AnswerInput, type AnswerResult } from './answerSteps';
-import { learnedEarlier } from './lessonIntroduction';
+import { learnedEarlier, recognisedCards } from './lessonIntroduction';
 import { startSessionLoad } from './sessionLoading';
 import { shuffledSimpleQueue } from './recitation/recitationFlow';
 import { hasMachineMarkedPayload, isUnrenderableItemPayload } from './sessionCardCapabilities';
@@ -755,6 +755,9 @@ export class SessionRuntime {
     return this.machineState.introduction;
   }
 
+  private get recognisedCards() {
+    return this.introduction ? recognisedCards(this.introduction) : [];
+  }
   private get learnedEarlier() {
     return this.introduction ? learnedEarlier(this.introduction, this.sessionCardIds) : [];
   }
@@ -1445,6 +1448,7 @@ export class SessionRuntime {
         : undefined,
     introductionPresentation: this.introductions.presentation,
     learnedEarlier: this.learnedEarlier,
+    recognisedCards: this.recognisedCards,
     checkIntroduction: this.checkIntroduction,
     continueIntroduction: this.continueIntroduction,
     hintStep: this.responsePresentation.hintStep,

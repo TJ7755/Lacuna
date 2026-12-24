@@ -1,7 +1,8 @@
 import 'fake-indexeddb/auto';
-import { act, fireEvent, render, screen, waitFor } from '@testing-library/react';
+import { act, cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react';
 import { MemoryRouter, Route, Routes } from 'react-router-dom';
 import { beforeEach, expect, it, vi } from 'vitest';
+import { jevEngine } from '../../jev/engine';
 import { markOnboardingPending, onboardingPending } from '../../onboarding/onboardingState';
 import { Introduction } from './Introduction';
 
@@ -13,6 +14,9 @@ vi.mock('../../state/motionSpeed', () => ({
 const bars = () => [...document.querySelectorAll<HTMLElement>('.card-strip i')];
 const done = () => bars().filter((bar) => bar.dataset.state === 'done').length;
 const press = (key: string, code = key) => act(() => void fireEvent.keyDown(window, { key, code }));
+
+const aiMarking = () =>
+  Boolean(JSON.parse(localStorage.getItem('lacuna.jevSettings') ?? 'null')?.enabled);
 
 function open() {
   render(
@@ -27,6 +31,10 @@ function open() {
 
 beforeEach(() => {
   localStorage.clear();
+  // Has the AI-marking settings forget an earlier test's answer.
+  const release = jevEngine.subscribe(() => {});
+  window.dispatchEvent(new StorageEvent('storage', { key: null }));
+  release();
   markOnboardingPending();
 });
 
@@ -55,9 +63,11 @@ it('teaches the bars with five cards, then opens Home', async () => {
   const field = screen.getByRole('textbox', { name: 'Your answer' });
   fireEvent.change(field, { target: { value: 'a flashcard' } });
   fireEvent.keyDown(field, { key: 'Enter' });
-  const add = await screen.findByRole('button', { name: 'Add a course' }, { timeout: 3000 });
+  const agree = await screen.findByRole('button', { name: /^Agree/ }, { timeout: 3000 });
   expect(done()).toBe(5);
-  fireEvent.click(add);
+  expect(aiMarking()).toBe(false);
+  fireEvent.click(agree);
+  expect(aiMarking()).toBe(true);
   expect(await screen.findByText('Home')).toBeInTheDocument();
   expect(onboardingPending()).toBe(false);
 });
@@ -98,7 +108,16 @@ it('leaves a different typed answer for the learner to grade', async () => {
   expect(done()).toBe(4);
 });
 
-it('can be skipped', async () => {
+it('asks about AI marking before Skip leaves, and only once', async () => {
+  open();
+  fireEvent.click(screen.getByRole('button', { name: 'Skip' }));
+  // Keys meant for the cards must not agree or answer behind the question.
+  press(' ', 'Space');
+  expect(aiMarking()).toBe(false);
+  fireEvent.click(screen.getByRole('button', { name: 'No thanks' }));
+  await waitFor(() => expect(screen.getByText('Home')).toBeInTheDocument());
+  expect(aiMarking()).toBe(false);
+  cleanup();
   open();
   fireEvent.click(screen.getByRole('button', { name: 'Skip' }));
   await waitFor(() => expect(screen.getByText('Home')).toBeInTheDocument());

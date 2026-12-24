@@ -19,7 +19,7 @@ import { AccentProvider } from '../state/AccentContext';
 describe('LearnMode progress', () => {
   beforeEach(resetLearnModeFixtures);
 
-  it('draws wrong and correct cards on the strip as they are answered', async () => {
+  it('raises a card on the strip only once it is recalled', async () => {
     const course = await createCourse('Computing');
     const lesson = await createLesson(course.id, 'Rendering');
     await createLessonCard(course.id, lesson.id, 'front_back', 'Question one', 'Answer one');
@@ -46,12 +46,14 @@ describe('LearnMode progress', () => {
       );
     await waitFor(() => expect(bars('due')).toEqual(['scaleY(0.200)', 'scaleY(0.200)']));
 
+    const missed = (await findStudyFaceText(/^Question/)).textContent!;
     await answerNo();
-    await waitFor(() => expect(bars('due').toSorted()).toEqual(['scaleY(0.200)', 'scaleY(0.350)']));
+    await findStudyFaceText(missed === 'Question one' ? 'Question two' : 'Question one');
+    expect(bars('due')).toEqual(['scaleY(0.200)', 'scaleY(0.200)']);
 
     await answerYes();
     await waitFor(() => {
-      expect(bars('due')).toEqual(['scaleY(0.350)']);
+      expect(bars('due')).toEqual(['scaleY(0.200)']);
       expect(bars('done')).toEqual(['scaleY(1.000)']);
     });
   });

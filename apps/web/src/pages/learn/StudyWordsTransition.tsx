@@ -11,6 +11,7 @@ import { m as motion, useMotionValue } from 'motion/react';
 import { StudyCardMotionContext } from './studyCardMotion';
 import type { StudyCardTransitionHandle } from './StudyCardTransition';
 import type { Phase } from './types';
+import { bobBar } from './barBob';
 import { FLIGHT_MS, flightPath, wordsBox } from './wordsFlight';
 
 const RETURN_MS = 280;
@@ -25,10 +26,11 @@ interface Flight {
 }
 
 /** The drawn bar for a card, when the strip is on show. */
+function barFor(cardId: string) {
+  return document.querySelector<HTMLElement>(`.study-chart [data-cards~="${CSS.escape(cardId)}"]`);
+}
 function barOf(cardId: string): DOMRect | undefined {
-  const bar = document.querySelector<HTMLElement>(
-    `.study-chart [data-cards~="${CSS.escape(cardId)}"]`,
-  );
+  const bar = barFor(cardId);
   if (!bar || getComputedStyle(bar).visibility === 'hidden') return;
   const box = bar.getBoundingClientRect();
   return box.width > 0 ? box : undefined;
@@ -157,7 +159,10 @@ export const StudyWordsTransition = forwardRef<
         copy.remove();
         flights.current.delete(flight);
       };
-      animation.addEventListener('finish', land);
+      animation.addEventListener('finish', () => {
+        land();
+        bobBar(barFor(cardId), m);
+      });
       animation.addEventListener('cancel', land);
     },
     [cardId, m],

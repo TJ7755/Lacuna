@@ -10,7 +10,7 @@ const jevAnswered = createLocalSetting<number | null>({
   parse: (raw) => (raw && Number.isInteger(Number(raw)) ? Number(raw) : null),
 });
 
-/** AI marking is asked about when there is first an answer to mark, and only once. */
+/** Asked at the end of the introduction, or else at the first answer to mark, and only once. */
 export function useJevPermission() {
   const settings = useJevSettings();
   const jev = useJevController();

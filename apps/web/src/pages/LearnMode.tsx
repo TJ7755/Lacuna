@@ -214,6 +214,7 @@ function LearnSession({
     editing,
     sessionCardIds,
     learnedEarlier,
+    recognisedCards,
     sessionCardOutcomes,
     backOut,
     confirmCompletion,
@@ -286,11 +287,27 @@ function LearnSession({
             const outcome = sessionCardOutcomes.get(cardId);
             return outcome === 'correct' || learnedEarlier.includes(cardId)
               ? { cardId, recall: 1, state: 'done' }
-              : { cardId, recall: outcome ? 0.35 : 0.2, state: 'due' };
+              : {
+                  cardId,
+                  // Height is for recall, which is not known until the card has been recalled.
+                  recall: 0.2,
+                  state: 'due',
+                  // Shown once the words leave for the bar, not while the answer is being read.
+                  picked: recognisedCards.includes(cardId) && cardId !== choiceTarget?.id,
+                };
           })
         : undefined,
     });
-  }, [showInFrame, lessonTitle, isSimpleMode, learnedEarlier, sessionCardIds, sessionCardOutcomes]);
+  }, [
+    showInFrame,
+    lessonTitle,
+    isSimpleMode,
+    learnedEarlier,
+    recognisedCards,
+    choiceTarget?.id,
+    sessionCardIds,
+    sessionCardOutcomes,
+  ]);
   useLayoutEffect(() => () => showInFrame(null), [showInFrame]);
 
   useEffect(() => {
