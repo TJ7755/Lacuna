@@ -149,6 +149,35 @@ it('expires and sweeps linked shares, including their source pointer', async () 
   expect(await ctx.store.list('shares/')).toEqual([]);
 });
 
+it('keeps ordinary, linked two-hop and healthy official reads at the reviewed counts', async () => {
+  const ctx = await fixture();
+  const linked = await ctx.mint(ctx.source.shareId);
+  let reads = 0;
+  const stat = ctx.store.stat.bind(ctx.store);
+  const get = ctx.store.get.bind(ctx.store);
+  vi.spyOn(ctx.store, 'stat').mockImplementation(async (key) => {
+    reads += 1;
+    return stat(key);
+  });
+  vi.spyOn(ctx.store, 'get').mockImplementation(async (key) => {
+    reads += 1;
+    return get(key);
+  });
+
+  expect((await ctx.get(ctx.source.shareId, 'payload')).status).toBe(200);
+  expect(reads).toBe(9);
+  reads = 0;
+  expect((await ctx.get(linked.shareId, 'payload')).status).toBe(200);
+  expect(reads).toBe(16);
+
+  const officialId = '6fb10671c70197caeff8616f80697ac5';
+  await ctx.store.put(`shares/${officialId}/auth`, new Uint8Array([1]), { exclusive: true });
+  await ctx.store.put(`shares/${officialId}/payload`, new Uint8Array([2]), { exclusive: true });
+  reads = 0;
+  expect((await ctx.get(officialId, 'payload')).status).toBe(200);
+  expect(reads).toBe(6);
+});
+
 it('keeps a class link live when its publisher continues publishing updates', async () => {
   const ctx = await fixture();
   const linked = await ctx.mint(ctx.source.shareId);
