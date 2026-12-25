@@ -2,7 +2,6 @@ import { liveQuery, type Subscription } from 'dexie';
 import type { Card } from '@lacuna/core/db/types';
 import { MS_PER_DAY } from '@lacuna/core/fsrs/params';
 import { canEditLessons } from '../../course/lessonViewMode';
-import { buryCard, setCardFlag, suspendCard } from '../../db/cardRepository';
 import { db } from '../../db/schema';
 import { startOfDay } from '@lacuna/core/utils/datetime';
 import type { Phase } from './types';
@@ -69,6 +68,7 @@ export class SessionCardActions {
     const { current: card, generation, mounted } = this.environment.read();
     if (!mounted || !card) return;
     try {
+      const { suspendCard } = await import('../../db/cardRepository');
       await suspendCard(card.id);
       if (!this.environment.read().mounted || generation !== this.environment.read().generation)
         return;
@@ -85,6 +85,7 @@ export class SessionCardActions {
     if (!mounted || !card) return;
     try {
       const until = startOfDay(Date.now()) + MS_PER_DAY;
+      const { buryCard } = await import('../../db/cardRepository');
       await buryCard(card.id, until);
       if (!this.environment.read().mounted || generation !== this.environment.read().generation)
         return;
@@ -147,6 +148,7 @@ export class SessionCardActions {
     if (!mounted || !card) return;
     try {
       const next = !card.flagged;
+      const { setCardFlag } = await import('../../db/cardRepository');
       await setCardFlag(card.id, next);
       if (!this.environment.read().mounted || generation !== this.environment.read().generation)
         return;

@@ -1,4 +1,3 @@
-import { Link } from 'react-router-dom';
 import { LandingHero, LandingHeader } from '../components/landing/LandingHero';
 import { LandingFaq } from '../components/landing/LandingFaq';
 import { LacunaIcon } from '../components/ui/icons';
@@ -37,19 +36,19 @@ export function Landing() {
       </main>
       <footer className="landing-footer">
         <div className="landing-footer-start">
-          <Link to="/welcome" className="landing-brand">
+          <a href="#/welcome" className="landing-brand">
             <LacunaIcon />
             Lacuna
-          </Link>
+          </a>
         </div>
         <div className="landing-footer-end">
-          <Link to="/privacy">Privacy</Link>
-          <Link to="/terms">Terms</Link>
+          <a href="#/privacy">Privacy</a>
+          <a href="#/terms">Terms</a>
           <a href="https://github.com/TJ7755/Lacuna" target="_blank" rel="noreferrer">
             GitHub
           </a>
           <a href="/courses/">Courses</a>
-          {!window.electronAPI?.isElectron && <Link to="/download">Download for desktop</Link>}
+          {!window.electronAPI?.isElectron && <a href="#/download">Download for desktop</a>}
           <a
             href={
               window.electronAPI?.isElectron

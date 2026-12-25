@@ -1,3 +1,5 @@
+export const JEV_TYPED_MAX_PARTS = 8;
+
 export interface JevExpectedAnswerPart {
   start: number;
   end: number;

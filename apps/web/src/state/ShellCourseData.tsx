@@ -200,36 +200,58 @@ export function ShellCourseDataProvider({
     );
     const deckSeconds = buildDeckSecondsMap(performance);
     const forecastCourses = courses.filter((course) => !paperCourseIds.has(course.id));
-    const sidebarAt = (
+    const hasScopedAssessments = assessments.some(
+      (assessment) => assessment.kind === 'checkpoint' || assessment.coverageMode !== 'prefix',
+    );
+    let cachedSidebar:
+      | {
+          now: number;
+          reviewStats: ReturnType<typeof studyReviewStats>;
+          sidebar: SidebarData;
+        }
+      | undefined;
+    const computeSidebar = (
       now: number,
+      maxAgeMs: number,
       reviewStats = studyReviewStats(cards, now, activity),
-    ): SidebarData => ({
-      courses,
-      lessons: orderedLessons,
-      summaries: computeCourseSummaries(
+    ): { reviewStats: ReturnType<typeof studyReviewStats>; sidebar: SidebarData } => {
+      if (cachedSidebar && now >= cachedSidebar.now && now - cachedSidebar.now <= maxAgeMs) {
+        return { reviewStats: cachedSidebar.reviewStats, sidebar: cachedSidebar.sidebar };
+      }
+      const sidebar: SidebarData = {
         courses,
-        lessons,
-        cards,
-        assessments,
-        now,
-        { links: lessonLinks, exposures: [], completions: [] },
-        activity,
-        concepts,
-      ),
-      stats: {
-        ...reviewStats,
-        forecast: studyWorkloadForecast(
+        lessons: orderedLessons,
+        summaries: computeCourseSummaries(
+          courses,
+          lessons,
           cards,
-          deckSeconds,
+          assessments,
           now,
-          activeCourseIds,
+          { links: lessonLinks, exposures: [], completions: [] },
           activity,
-          schedulingByCourse,
+          concepts,
         ),
-      },
-      // The legacy forecast assumes one horizon; paper Courses use their per-Card summary.
-      forecasts: dashboardForecasts(forecastCourses, lessons, cards, now),
-    });
+        stats: {
+          ...reviewStats,
+          forecast: studyWorkloadForecast(
+            cards,
+            deckSeconds,
+            now,
+            activeCourseIds,
+            activity,
+            schedulingByCourse,
+          ),
+        },
+        // The legacy forecast assumes one horizon; paper Courses use their per-Card summary.
+        forecasts: dashboardForecasts(forecastCourses, lessons, cards, now),
+      };
+      cachedSidebar = { now, reviewStats, sidebar };
+      return { reviewStats, sidebar };
+    };
+    // Leaving Today reuses the current snapshot's sidebar without re-scanning all cards.
+    const sidebarAt = (now: number): SidebarData =>
+      computeSidebar(now, Number.POSITIVE_INFINITY).sidebar;
+    let dashboardLoadedOnce = false;
 
     return {
       sidebarAt,
@@ -253,12 +275,14 @@ export function ShellCourseDataProvider({
             courseSeconds.set(row.courseId, row.runningMeanResponseTime);
           }
         }
-        // Time advances without a database mutation. Refresh eligibility and the
-        // sidebar alongside Today while reusing the retained records.
+        // On initial dashboard load, reuse the sidebar just computed for this snapshot.
+        // On Today re-entry, time may have advanced without a database mutation, so
+        // refresh eligibility and the sidebar from the current clock.
         const now = Date.now();
-        const reviewStats = studyReviewStats(cards, now, activity);
-        const sidebar = sidebarAt(now, reviewStats);
-        const hasExtraCoverageLinks = links.length !== lessonLinks.length;
+        const reuseInitialSidebar = !dashboardLoadedOnce;
+        dashboardLoadedOnce = true;
+        const { reviewStats, sidebar } = computeSidebar(now, reuseInitialSidebar ? 2_000 : -1);
+        const hasExtraCoverageLinks = hasScopedAssessments && links.length !== lessonLinks.length;
         const dashboardSummaries = hasExtraCoverageLinks
           ? computeCourseSummaries(
               courses,

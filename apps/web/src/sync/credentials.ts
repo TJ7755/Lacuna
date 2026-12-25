@@ -1,6 +1,6 @@
 import { updateSyncState } from '../db/mutationStamp';
 import type { SyncState } from '@lacuna/core/db/types';
-import { normaliseRelayUrl } from './relay';
+import { normaliseRelayUrl } from './relayUrl';
 
 const CHANNEL_KEY_HEX_RE = /^[0-9a-f]{64}$/;
 const WRITE_TOKEN_RE = /^[0-9a-f]{64}$/;

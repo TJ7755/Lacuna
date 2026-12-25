@@ -1,4 +1,4 @@
-import { useLayoutEffect, useRef, type RefObject } from 'react';
+import { lazy, Suspense, useLayoutEffect, useRef, type RefObject } from 'react';
 import { m as motion, type HTMLMotionProps } from 'motion/react';
 import { formatShortDate } from '../../utils/datetime';
 import { countOf } from '../../utils/plural';
@@ -6,8 +6,11 @@ import { MOTION_EASING, expandingActionSpring, scaledSpring } from '../ui/motion
 import { cn } from '../ui/cn';
 import { CardsIcon, CheckIcon, ChevronRightIcon, FlagIcon } from '../ui/icons';
 import { PathNodeActionsMenu } from './PathNodeActionsMenu';
-import { QuestionSetCourseRow } from './QuestionSetCourseRow';
 import { SelectionMark } from './CourseCardParts';
+
+const QuestionSetCourseRow = lazy(() =>
+  import('./coursePathLazy').then((module) => ({ default: module.QuestionSetCourseRow })),
+);
 import type { LessonReorderInteraction } from './useLessonPathReorder';
 import {
   focusAfterLessonDeletion,
@@ -158,22 +161,24 @@ export function renderCoursePathRows(
           style={{ zIndex: reorder?.lifted ? 30 : undefined }}
           className="relative flex flex-col has-[[aria-expanded=true]]:z-20"
         >
-          <QuestionSetCourseRow
-            node={node}
-            index={index}
-            lessons={lessons}
-            authoring={!selecting && authoring && !archived}
-            selection={
-              selecting
-                ? {
-                    selectMode: true,
-                    selected: isSelected,
-                    onToggle: (shiftKey) => selection.onToggle(node.practiceNode.id, shiftKey),
-                  }
-                : undefined
-            }
-            reorder={reorder}
-          />
+          <Suspense fallback={null}>
+            <QuestionSetCourseRow
+              node={node}
+              index={index}
+              lessons={lessons}
+              authoring={!selecting && authoring && !archived}
+              selection={
+                selecting
+                  ? {
+                      selectMode: true,
+                      selected: isSelected,
+                      onToggle: (shiftKey) => selection.onToggle(node.practiceNode.id, shiftKey),
+                    }
+                  : undefined
+              }
+              reorder={reorder}
+            />
+          </Suspense>
           <PathDropMarker reorder={reorder} m={m} />
         </motion.li>
       );

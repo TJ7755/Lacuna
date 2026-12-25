@@ -1,5 +1,5 @@
 import { useLayoutEffect, useRef, useState, type ReactNode } from 'react';
-import { m as motion } from 'motion/react';
+import { LazyMotion, m as motion } from 'motion/react';
 import { FlipCard } from '../../pages/learn/FlipCard';
 import { StudyControls } from '../../pages/learn/StudyControls';
 import { speedMultiplier, useMotionSpeed, type MotionSpeed } from '../../state/motionSpeed';
@@ -8,6 +8,8 @@ import { stepSwapTiming } from '../ui/StepSwap';
 import { QuestionSetPreview } from '../question-sets/QuestionSetPreview';
 import { osmosisCard, osmosisPaper } from './practiceExample';
 import '../question-sets/question-sets.css';
+
+const loadMotionFeatures = () => import('../../motionFeatures').then((module) => module.default);
 
 const modes = [
   { value: 'flashcard', label: 'Flashcard' },
@@ -86,7 +88,7 @@ export default function LandingPractice({ onReady }: { onReady: () => void }) {
   const exam = mode === 'exam';
   useLayoutEffect(onReady, [onReady]);
   return (
-    <>
+    <LazyMotion features={loadMotionFeatures}>
       <SegmentedPills
         className="landing-modes"
         label="Practice example"
@@ -105,6 +107,6 @@ export default function LandingPractice({ onReady }: { onReady: () => void }) {
           <QuestionSetPreview content={osmosisPaper} singleQuestionDemo />
         </ExamplePane>
       </div>
-    </>
+    </LazyMotion>
   );
 }

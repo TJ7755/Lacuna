@@ -161,14 +161,16 @@ describe('QuestionSetCourseRow', () => {
     ).not.toBeInTheDocument();
   });
 
-  it('opens the activity editor from Edit while authoring', () => {
+  it('opens the activity editor from Edit while authoring', async () => {
     mocks.activityData = [{ id: 'set-1', content, attempt: null, exam: undefined }];
     renderRow(true);
 
     fireEvent.click(screen.getByRole('button', { name: 'Question set actions: Practice Qs' }));
     fireEvent.click(screen.getByRole('menuitem', { name: 'Edit' }));
 
-    expect(screen.getByRole('dialog', { name: 'Edit practice questions' })).toBeInTheDocument();
+    expect(
+      await screen.findByRole('dialog', { name: 'Edit practice questions' }),
+    ).toBeInTheDocument();
   });
 
   it('opens every member of a multiple-set activity with its own progress', () => {

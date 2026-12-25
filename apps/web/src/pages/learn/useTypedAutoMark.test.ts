@@ -1,7 +1,6 @@
 import { act, renderHook } from '@testing-library/react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import type { Card } from '@lacuna/core/db/types';
-import type * as JevModule from '../../jev';
 import type { JevTypedAnswerRequest, JevTypedVerdict } from '../../jev';
 import { JEV_JUDGING_MS, JEV_TYPED_TIMEOUT_MS } from '../../jev';
 import { TYPED_AUTO_MARK_DELAY_MS, useTypedAutoMark } from './useTypedAutoMark';
@@ -10,8 +9,7 @@ const jev = vi.hoisted(() => ({
   marker: null as null | ((request: JevTypedAnswerRequest) => Promise<JevTypedVerdict>),
 }));
 
-vi.mock('../../jev', async (importOriginal) => ({
-  ...(await importOriginal<typeof JevModule>()),
+vi.mock('../../jev/typedMarker', () => ({
   useJevTypedMarker: () => jev.marker,
 }));
 

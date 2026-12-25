@@ -11,7 +11,7 @@ import { localLessonOrderUnavailableReason } from '../course/lessonOrder';
 
 import { COURSE_PAGE_FRAME } from '../components/course/coursePageLayout';
 import { PageLoading } from '../components/ui/PageLoadingBoundary';
-import { useCallback, useEffect, useMemo, useState } from 'react';
+import { lazy, Suspense, useCallback, useEffect, useMemo, useState } from 'react';
 import { useNavigate, useParams, useSearchParams } from 'react-router-dom';
 import { AppLink as Link } from '../components/ui/AppLink';
 import { AnimatePresence } from 'motion/react';
@@ -21,10 +21,18 @@ import { useCoursePathRecords } from '../state/useCourseStudyFlowRecords';
 import { progressValue } from '@lacuna/core/fsrs/objective';
 import { lessonEffectiveReleaseDates } from '../course/path';
 import { courseHeaderStats } from '../course/headerStats';
-import { PracticeNodeEditor } from '../components/course/PracticeNodeEditor';
-import { QuestionSetPathEditor } from '../components/course/QuestionSetPathEditor';
-import { AssessmentPathEditor } from '../components/course/AssessmentPathEditor';
 import { lockHintFor } from '../components/course/lockHint';
+
+const loadCoursePathLazy = () => import('../components/course/coursePathLazy');
+const PracticeNodeEditor = lazy(() =>
+  loadCoursePathLazy().then((module) => ({ default: module.PracticeNodeEditor })),
+);
+const QuestionSetPathEditor = lazy(() =>
+  loadCoursePathLazy().then((module) => ({ default: module.QuestionSetPathEditor })),
+);
+const AssessmentPathEditor = lazy(() =>
+  loadCoursePathLazy().then((module) => ({ default: module.AssessmentPathEditor })),
+);
 import { CourseHeader } from '../components/course/CourseHeader';
 import { useStudySheet } from '../components/learn/StudySheetContext';
 import { CourseOverview } from '../components/course/CourseOverview';
@@ -167,51 +175,53 @@ export function CoursePath() {
     </p>
   ) : null;
   const pathEditors = archived ? null : (
-    <AnimatePresence>
-      {selectedAssessmentId &&
-        assessments.find((assessment) => assessment.id === selectedAssessmentId) && (
-          <AssessmentPathEditor
-            key={selectedAssessmentId}
+    <Suspense fallback={null}>
+      <AnimatePresence>
+        {selectedAssessmentId &&
+          assessments.find((assessment) => assessment.id === selectedAssessmentId) && (
+            <AssessmentPathEditor
+              key={selectedAssessmentId}
+              courseId={course.id}
+              assessment={assessments.find((assessment) => assessment.id === selectedAssessmentId)!}
+              schedulingOnly
+              lessons={lessons}
+              cards={courseCards}
+              links={lessonLinks}
+              preferredLessonIds={courseLessonOrderPreference(course)}
+              timeZone={course.timeZone}
+              onSaved={() => {
+                setSelectedAssessmentId(null);
+              }}
+            />
+          )}
+        {practiceEditor && (
+          <PracticeNodeEditor
             courseId={course.id}
-            assessment={assessments.find((assessment) => assessment.id === selectedAssessmentId)!}
-            schedulingOnly
             lessons={lessons}
             cards={courseCards}
             links={lessonLinks}
-            preferredLessonIds={courseLessonOrderPreference(course)}
-            timeZone={course.timeZone}
-            onSaved={() => {
-              setSelectedAssessmentId(null);
-            }}
+            node={practiceEditor.node}
+            defaultPosition={practiceEditor.defaultPosition}
+            onSaved={() => setPracticeEditor(null)}
           />
         )}
-      {practiceEditor && (
-        <PracticeNodeEditor
-          courseId={course.id}
-          lessons={lessons}
-          cards={courseCards}
-          links={lessonLinks}
-          node={practiceEditor.node}
-          defaultPosition={practiceEditor.defaultPosition}
-          onSaved={() => setPracticeEditor(null)}
-        />
-      )}
-      {assessmentEditor && (
-        <AssessmentPathEditor
-          courseId={course.id}
-          assessment={assessmentEditor.assessment}
-          defaultAfterLessonId={assessmentEditor.defaultAfterLessonId}
-          lessons={lessons}
-          cards={courseCards}
-          links={lessonLinks}
-          timeZone={course.timeZone}
-          preferredLessonIds={courseLessonOrderPreference(course)}
-          learnerOwnedOnly={localOrder}
-          schoolTest={assessmentEditor.schoolTest}
-          onSaved={() => setAssessmentEditor(null)}
-        />
-      )}
-    </AnimatePresence>
+        {assessmentEditor && (
+          <AssessmentPathEditor
+            courseId={course.id}
+            assessment={assessmentEditor.assessment}
+            defaultAfterLessonId={assessmentEditor.defaultAfterLessonId}
+            lessons={lessons}
+            cards={courseCards}
+            links={lessonLinks}
+            timeZone={course.timeZone}
+            preferredLessonIds={courseLessonOrderPreference(course)}
+            learnerOwnedOnly={localOrder}
+            schoolTest={assessmentEditor.schoolTest}
+            onSaved={() => setAssessmentEditor(null)}
+          />
+        )}
+      </AnimatePresence>
+    </Suspense>
   );
 
   const dueCardCount = dueReviewCardIds.size;
@@ -362,11 +372,13 @@ export function CoursePath() {
       />
       {pathEditors}
       {addingQuestionSet && lastLesson && (
-        <QuestionSetPathEditor
-          courseId={course.id}
-          afterLessonId={lastLesson.id}
-          onClose={() => setAddingQuestionSet(false)}
-        />
+        <Suspense fallback={null}>
+          <QuestionSetPathEditor
+            courseId={course.id}
+            afterLessonId={lastLesson.id}
+            onClose={() => setAddingQuestionSet(false)}
+          />
+        </Suspense>
       )}
     </div>
   );

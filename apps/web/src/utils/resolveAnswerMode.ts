@@ -1,8 +1,7 @@
 import type { AnswerMode, Card, ReviewLog } from '@lacuna/core/db/types';
 import type { AnswerInputPreference } from '../state/answerInput';
 import { markdownAnswerShape } from '../components/markdown/MarkdownView';
-import { splitJevExpectedAnswer } from '../jev/answerParts';
-import { JEV_TYPED_MAX_PARTS } from '../jev/protocol';
+import { JEV_TYPED_MAX_PARTS, splitJevExpectedAnswer } from '../jev/answerParts';
 import { isTypingEligible, typingExpectedAnswer } from './answerMode';
 
 // About a short paragraph: longer answers make repeated typing burdensome.
