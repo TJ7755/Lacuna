@@ -82,11 +82,8 @@ export function DateTimePicker({
     year: selected.year,
     month: selected.month,
   }));
-  // Direction for month slide animation: -1 = prev, 1 = next
   const [slideDir, setSlideDir] = useState(0);
-  // Month/year picker mode
   const [pickerMode, setPickerMode] = useState<PickerMode>('days');
-  // Keyboard focus: index into the cells array
   const [focusIndex, setFocusIndex] = useState<number | null>(null);
   const [monthFocusIndex, setMonthFocusIndex] = useState(0);
   const [yearFocusIndex, setYearFocusIndex] = useState(4);
@@ -109,7 +106,6 @@ export function DateTimePicker({
       ?.focus();
   }, [open, popoverReady]);
 
-  // Extract selected-date components in the target time zone
   const selectedDay = selected.day;
   const selectedMonth = selected.month;
   const selectedYear = selected.year;
@@ -125,13 +121,11 @@ export function DateTimePicker({
     return Array.from({ length: 9 }, (_, i) => start + i);
   }, [year]);
 
-  // Extract "today" components in the target time zone
   const today = useMemo(() => getComponentsInZone(Date.now(), timeZone), [timeZone]);
   const todayDay = today.day;
   const todayMonth = today.month;
   const todayYear = today.year;
 
-  // Find the initial focus index (selected day or today)
   const initialFocusIndex = useMemo(() => {
     const idx = cells.findIndex(
       (c) =>
@@ -358,7 +352,6 @@ export function DateTimePicker({
     };
   }, [focusIndex, monthFocusIndex, open, pickerMode, yearFocusIndex, year, month]);
 
-  // Reset slide direction after animation completes
   useEffect(() => {
     if (slideDir !== 0) {
       const id = window.setTimeout(() => setSlideDir(0), 300);
@@ -487,15 +480,10 @@ export function DateTimePicker({
                 }
                 className="fixed z-[60] max-h-[calc(100vh-2rem)] w-80 max-w-[calc(100vw-2rem)] overflow-y-auto rounded-3xl border border-line-strong bg-surface card-surface"
               >
-                {/* Header: month navigation */}
                 <div className="flex items-center justify-between px-4 py-3">
                   <button
                     type="button"
-                    onClick={() => {
-                      if (pickerMode === 'days') enterMode('months');
-                      else if (pickerMode === 'months') enterMode('years');
-                      else enterMode('months');
-                    }}
+                    onClick={() => enterMode(pickerMode === 'months' ? 'years' : 'months')}
                     className="flex min-h-11 items-center justify-start rounded-full px-3 py-1 text-left text-sm font-medium text-ink transition-colors hover:bg-ink/5 active:bg-ink/5"
                     aria-label={
                       pickerMode === 'days'
@@ -576,7 +564,6 @@ export function DateTimePicker({
                     })}
                 </AnimatePresence>
 
-                {/* Time selector */}
                 <div className="border-t border-line px-4 py-3">
                   <div className="flex items-center justify-between">
                     <span className="flex items-center gap-2 text-sm text-ink-soft">
@@ -584,53 +571,39 @@ export function DateTimePicker({
                       Time
                     </span>
                     <div className="flex items-center gap-2">
-                      <input
-                        type="text"
-                        inputMode="numeric"
-                        aria-label="Hour"
-                        maxLength={2}
-                        value={hourDraft}
-                        aria-invalid={validationError ? 'true' : undefined}
-                        onChange={(e) => {
-                          if (/^\d{0,2}$/.test(e.target.value)) setHourDraft(e.target.value);
-                          setValidationError(null);
-                          onValidityChange?.(false);
-                        }}
-                        onBlur={() => {
-                          commitTimeDrafts();
-                        }}
-                        onKeyDown={(e) => {
-                          if (e.key === 'Enter') {
-                            e.preventDefault();
-                            commitTimeDrafts();
-                          }
-                        }}
-                        className="h-11 w-14 rounded-xl border-[1.5px] border-line bg-surface text-center text-sm text-ink outline-none focus:border-accent-ink tabular"
-                      />
-                      <span className="text-ink-faint">:</span>
-                      <input
-                        type="text"
-                        inputMode="numeric"
-                        aria-label="Minute"
-                        maxLength={2}
-                        value={minuteDraft}
-                        aria-invalid={validationError ? 'true' : undefined}
-                        onChange={(e) => {
-                          if (/^\d{0,2}$/.test(e.target.value)) setMinuteDraft(e.target.value);
-                          setValidationError(null);
-                          onValidityChange?.(false);
-                        }}
-                        onBlur={() => {
-                          commitTimeDrafts();
-                        }}
-                        onKeyDown={(e) => {
-                          if (e.key === 'Enter') {
-                            e.preventDefault();
-                            commitTimeDrafts();
-                          }
-                        }}
-                        className="h-11 w-14 rounded-xl border-[1.5px] border-line bg-surface text-center text-sm text-ink outline-none focus:border-accent-ink tabular"
-                      />
+                      {(
+                        [
+                          { label: 'Hour', value: hourDraft, setValue: setHourDraft },
+                          { label: 'Minute', value: minuteDraft, setValue: setMinuteDraft },
+                        ] as const
+                      ).map((field, index) => (
+                        <div key={field.label} className="contents">
+                          {index === 1 && <span className="text-ink-faint">:</span>}
+                          <input
+                            type="text"
+                            inputMode="numeric"
+                            aria-label={field.label}
+                            maxLength={2}
+                            value={field.value}
+                            aria-invalid={validationError ? 'true' : undefined}
+                            onChange={(e) => {
+                              if (/^\d{0,2}$/.test(e.target.value)) field.setValue(e.target.value);
+                              setValidationError(null);
+                              onValidityChange?.(false);
+                            }}
+                            onBlur={() => {
+                              commitTimeDrafts();
+                            }}
+                            onKeyDown={(e) => {
+                              if (e.key === 'Enter') {
+                                e.preventDefault();
+                                commitTimeDrafts();
+                              }
+                            }}
+                            className="h-11 w-14 rounded-xl border-[1.5px] border-line bg-surface text-center text-sm text-ink outline-none focus:border-accent-ink tabular"
+                          />
+                        </div>
+                      ))}
                     </div>
                   </div>
                   {validationError && (
@@ -640,7 +613,6 @@ export function DateTimePicker({
                   )}
                 </div>
 
-                {/* Footer: quick actions */}
                 <div className="flex items-center justify-between border-t border-line px-4 py-2">
                   <button
                     type="button"
