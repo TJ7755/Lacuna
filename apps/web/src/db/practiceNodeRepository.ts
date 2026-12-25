@@ -1,3 +1,4 @@
+import Dexie from 'dexie';
 import { db, makeId } from './schema';
 import { canEditLessons } from '../course/lessonViewMode';
 import { friendlyDbError } from './dbErrors';
@@ -82,7 +83,7 @@ export async function createQuestionSetPracticeNode(
   questionSetIds: string | readonly string[],
   afterLessonId: string,
 ): Promise<QuestionSetPracticeNode> {
-  const { parseQuestionSetPracticeNode } = await import('./questionSetPracticeNode');
+  const { parseQuestionSetPracticeNode } = await Dexie.waitFor(import('./questionSetPracticeNode'));
   return db.transaction(
     'rw',
     [db.courses, db.questionSets, db.lessons, db.practiceNodes],
@@ -111,7 +112,7 @@ export async function updateQuestionSetPracticeNode(
   questionSetIds?: string | readonly string[],
   expectedUpdatedAt?: number,
 ): Promise<QuestionSetPracticeNode> {
-  const { parseQuestionSetPracticeNode } = await import('./questionSetPracticeNode');
+  const { parseQuestionSetPracticeNode } = await Dexie.waitFor(import('./questionSetPracticeNode'));
   return db.transaction(
     'rw',
     [db.courses, db.questionSets, db.lessons, db.practiceNodes],

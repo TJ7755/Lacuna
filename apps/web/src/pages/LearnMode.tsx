@@ -22,9 +22,7 @@ import type * as SimpleLearnQuestionsModule from './learn/simpleLearnQuestions';
 import { filterSimpleLearnCardPool } from './learn/sessionPool';
 
 const LessonNotesIntro = lazy(() =>
-  import('../components/learn/LessonNotesIntro').then((module) => ({
-    default: module.LessonNotesIntro,
-  })),
+  import('./learn/learnStudyLazy').then((module) => ({ default: module.LessonNotesIntro })),
 );
 const LessonDistractorsBridge = lazy(() => import('./learn/LessonDistractorsBridge'));
 const EMPTY_RANKINGS: ReadonlyMap<string, readonly string[]> = new Map();

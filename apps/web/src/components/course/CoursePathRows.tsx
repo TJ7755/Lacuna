@@ -9,7 +9,7 @@ import { PathNodeActionsMenu } from './PathNodeActionsMenu';
 import { SelectionMark } from './CourseCardParts';
 
 const QuestionSetCourseRow = lazy(() =>
-  import('./QuestionSetCourseRow').then((module) => ({ default: module.QuestionSetCourseRow })),
+  import('./coursePathLazy').then((module) => ({ default: module.QuestionSetCourseRow })),
 );
 import type { LessonReorderInteraction } from './useLessonPathReorder';
 import {

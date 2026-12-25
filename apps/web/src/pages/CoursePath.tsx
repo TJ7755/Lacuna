@@ -23,20 +23,15 @@ import { lessonEffectiveReleaseDates } from '../course/path';
 import { courseHeaderStats } from '../course/headerStats';
 import { lockHintFor } from '../components/course/lockHint';
 
+const loadCoursePathLazy = () => import('../components/course/coursePathLazy');
 const PracticeNodeEditor = lazy(() =>
-  import('../components/course/PracticeNodeEditor').then((module) => ({
-    default: module.PracticeNodeEditor,
-  })),
+  loadCoursePathLazy().then((module) => ({ default: module.PracticeNodeEditor })),
 );
 const QuestionSetPathEditor = lazy(() =>
-  import('../components/course/QuestionSetPathEditor').then((module) => ({
-    default: module.QuestionSetPathEditor,
-  })),
+  loadCoursePathLazy().then((module) => ({ default: module.QuestionSetPathEditor })),
 );
 const AssessmentPathEditor = lazy(() =>
-  import('../components/course/AssessmentPathEditor').then((module) => ({
-    default: module.AssessmentPathEditor,
-  })),
+  loadCoursePathLazy().then((module) => ({ default: module.AssessmentPathEditor })),
 );
 import { CourseHeader } from '../components/course/CourseHeader';
 import { useStudySheet } from '../components/learn/StudySheetContext';

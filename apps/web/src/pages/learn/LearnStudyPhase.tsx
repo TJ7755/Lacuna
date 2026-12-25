@@ -15,36 +15,27 @@ import { StudyControls } from './StudyControls';
 import { StreakCelebration } from './StreakCelebration';
 import type { LearnModeType, SessionCardOutcome } from './types';
 
+const loadLearnStudyLazy = () => import('./learnStudyLazy');
+const loadLearnMathsFacesLazy = () => import('./learnMathsFacesLazy');
+
 const LessonChoiceControls = lazy(() =>
-  import('./LessonChoiceControls').then((module) => ({ default: module.LessonChoiceControls })),
+  loadLearnStudyLazy().then((module) => ({ default: module.LessonChoiceControls })),
 );
 const CardEditOverlay = lazy(() =>
-  import('../../components/cards/CardEditOverlay').then((module) => ({
-    default: module.CardEditOverlay,
-  })),
+  loadLearnStudyLazy().then((module) => ({ default: module.CardEditOverlay })),
 );
-const KeyHints = lazy(() =>
-  import('../../components/ui/KeyHints').then((module) => ({ default: module.KeyHints })),
-);
+const KeyHints = lazy(() => loadLearnStudyLazy().then((module) => ({ default: module.KeyHints })));
 const NumericStudyFace = lazy(() =>
-  import('../../components/items/NumericStudyFace').then((module) => ({
-    default: module.NumericStudyFace,
-  })),
+  loadLearnMathsFacesLazy().then((module) => ({ default: module.NumericStudyFace })),
 );
 const WorkingStudyFace = lazy(() =>
-  import('../../components/items/WorkingStudyFace').then((module) => ({
-    default: module.WorkingStudyFace,
-  })),
+  loadLearnMathsFacesLazy().then((module) => ({ default: module.WorkingStudyFace })),
 );
 const UnknownItemFace = lazy(() =>
-  import('../../components/items/UnknownItemFace').then((module) => ({
-    default: module.UnknownItemFace,
-  })),
+  loadLearnStudyLazy().then((module) => ({ default: module.UnknownItemFace })),
 );
 const SequenceRecitation = lazy(() =>
-  import('./recitation/SequenceRecitation').then((module) => ({
-    default: module.SequenceRecitation,
-  })),
+  loadLearnStudyLazy().then((module) => ({ default: module.SequenceRecitation })),
 );
 import type { useLearnSession } from './useLearnSession';
 import type { useLearnView } from './useLearnView';

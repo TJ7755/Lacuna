@@ -1,5 +1,5 @@
 import type { LessonReorderInteraction } from './useLessonPathReorder';
-import { lazy, Suspense, useState } from 'react';
+import { useState } from 'react';
 import { m as motion } from 'motion/react';
 import { useLocation, useNavigate } from 'react-router-dom';
 import type { QuestionSetPathNode } from '../../course/path';
@@ -15,10 +15,7 @@ import { MOTION_EASING } from '../ui/motion';
 import { ChevronRightIcon } from '../ui/icons';
 import { QuestionSetBadge, SelectionMark } from './CourseCardParts';
 import { useQuestionSetPathData } from './useQuestionSetPathData';
-
-const QuestionSetPathEditor = lazy(() =>
-  import('./QuestionSetPathEditor').then((module) => ({ default: module.QuestionSetPathEditor })),
-);
+import { QuestionSetPathEditor } from './QuestionSetPathEditor';
 
 /** A Practice questions stop in the course's lesson list; it opens the sets directly. */
 export function QuestionSetCourseRow({
@@ -161,13 +158,11 @@ export function QuestionSetCourseRow({
         </div>
       )}
       {editing && (
-        <Suspense fallback={null}>
-          <QuestionSetPathEditor
-            courseId={courseId}
-            node={node.practiceNode}
-            onClose={() => setEditing(false)}
-          />
-        </Suspense>
+        <QuestionSetPathEditor
+          courseId={courseId}
+          node={node.practiceNode}
+          onClose={() => setEditing(false)}
+        />
       )}
     </>
   );
