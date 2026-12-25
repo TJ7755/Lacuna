@@ -102,4 +102,49 @@ describe('Markdown renderer plain text', () => {
     expect(parser.render).toHaveBeenCalledOnce();
     expect(plugin).toHaveBeenCalledOnce();
   });
+
+  it('matches renderToStaticMarkup for KaTeX maths, tables, images and sanitised markup', async () => {
+    const [{ default: rehypeKatex }, { default: rehypeHighlight }] = await Promise.all([
+      import('rehype-katex'),
+      import('rehype-highlight'),
+    ]);
+    const cases = [
+      { source: 'Euler: $e^{i\\pi} + 1 = 0$', math: rehypeKatex },
+      { source: '```ts\nconst answer = 42;\n```', highlight: rehypeHighlight },
+      { source: '| A | B |\n|---|---|\n| 1 | 2 |' },
+      { source: '![Diagram](https://example.com/a.png)' },
+      { source: '<img src=x onerror=alert(1)><a href="javascript:alert(1)">bad</a>' },
+    ];
+    for (const item of cases) {
+      const rehypePlugins = [
+        ...REHYPE_PLUGINS!,
+        ...(item.math ? [item.math] : [answerMathPlugin]),
+        ...(item.highlight ? [[item.highlight, { detect: true, ignoreMissing: true }]] : []),
+      ];
+      const expected = renderToStaticMarkup(
+        <FullMarkdown
+          remarkPlugins={REMARK_PLUGINS}
+          rehypePlugins={rehypePlugins as never}
+          components={{
+            img: ({ node: _node, ...props }) => (
+              <img {...props} alt={props.alt || 'Image'} loading="lazy" decoding="async" />
+            ),
+            table: ({ node: _node, ...props }) => (
+              <div className="lacuna-table-wrap">
+                <table {...props} />
+              </div>
+            ),
+          }}
+        >
+          {item.source}
+        </FullMarkdown>,
+      );
+      expect(
+        renderMarkdownToHtml(item.source, false, false, {
+          math: item.math as never,
+          highlight: item.highlight as never,
+        }),
+      ).toBe(expected);
+    }
+  });
 });
