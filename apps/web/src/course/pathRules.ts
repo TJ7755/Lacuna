@@ -59,10 +59,6 @@ export function lessonEffectiveReleaseDates(
   return result;
 }
 
-// ---------------------------------------------------------------------------
-// 2. isLessonUnlocked
-// ---------------------------------------------------------------------------
-
 /**
  * Returns whether a lesson is currently accessible.
  *
