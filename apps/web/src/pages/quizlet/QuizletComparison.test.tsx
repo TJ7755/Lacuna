@@ -53,7 +53,7 @@ it('puts exam scheduling in the opening section', () => {
 it('embeds the study card renderer in A and reveals a real card face', async () => {
   open();
   const practice = document.getElementById('practice')!;
-  const reveal = within(practice).getAllByRole('button', { name: 'Show answer' });
+  const reveal = await within(practice).findAllByRole('button', { name: 'Show answer' });
   fireEvent.click(reveal.find((button) => button.tagName === 'BUTTON')!);
   expect(await within(practice).findByRole('button', { name: 'Hide answer' })).toBeInTheDocument();
   expect(practice.querySelector('[data-study-face="back"]')).toHaveTextContent(

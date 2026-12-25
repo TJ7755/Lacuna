@@ -230,12 +230,14 @@ describe('LessonView View mode', () => {
     expectAppDestination(back, '/course/course-1');
   });
 
-  it('offers the shared Edit mode on a normal lesson route', () => {
+  it('offers the shared Edit mode on a normal lesson route', async () => {
     renderPage();
 
     fireEvent.click(screen.getByRole('button', { name: 'Edit mode' }));
 
-    expect(mockUpdateCourse).toHaveBeenCalledWith('course-1', { lessonViewMode: 'edit' });
+    await waitFor(() => {
+      expect(mockUpdateCourse).toHaveBeenCalledWith('course-1', { lessonViewMode: 'edit' });
+    });
   });
 
   it('renders notes read-only, with no add/edit/delete controls', () => {
