@@ -1,709 +1,709 @@
 {
   "source": {
-    "commit": "2d735d8c1fea6a14adcd7638def4379b95cc3ba1",
-    "run": "https://github.com/TJ7755/Lacuna/actions/runs/51351876163",
+    "commit": "17df30373942540e50b435a129628f4e442b77e2",
+    "run": "https://github.com/TJ7755/Lacuna/actions/runs/51859249074",
     "playwright": "1.66.1"
   },
   "files": {
     "accent-label-contrast.spec.ts": {
       "tests": 2,
-      "durationMs": 11720
+      "durationMs": 17398
     },
     "accessibility.spec.ts": {
       "tests": 3,
-      "durationMs": 13302
+      "durationMs": 8442
     },
     "advanced-details.spec.ts": {
       "tests": 2,
-      "durationMs": 11612
+      "durationMs": 9585
     },
     "anki-import.spec.ts": {
       "tests": 1,
-      "durationMs": 5826
+      "durationMs": 5803
     },
     "assessment-editor-width.spec.ts": {
       "tests": 1,
-      "durationMs": 3230
+      "durationMs": 4569
     },
     "assessment-expansion.spec.ts": {
       "tests": 2,
-      "durationMs": 15821
+      "durationMs": 16834
     },
     "audio-playback.spec.ts": {
       "tests": 1,
-      "durationMs": 11861
+      "durationMs": 10981
     },
     "audio-save-pending.spec.ts": {
       "tests": 1,
-      "durationMs": 9827
+      "durationMs": 8785
     },
     "backup-status.spec.ts": {
       "tests": 5,
-      "durationMs": 12082
+      "durationMs": 12636
     },
     "card-draft-preservation.spec.ts": {
       "tests": 5,
-      "durationMs": 22627
+      "durationMs": 23097
     },
     "card-editor-layout.spec.ts": {
       "tests": 5,
-      "durationMs": 30124
+      "durationMs": 22985
     },
     "card-import-dialogue.spec.ts": {
       "tests": 3,
-      "durationMs": 25873
+      "durationMs": 22282
     },
     "cards-virtualisation.spec.ts": {
       "tests": 3,
-      "durationMs": 20256
+      "durationMs": 17232
     },
     "concept-practice.spec.ts": {
       "tests": 5,
-      "durationMs": 44196
+      "durationMs": 34543
     },
     "control-accessibility.spec.ts": {
       "tests": 1,
-      "durationMs": 2832
+      "durationMs": 2457
     },
     "course-deletion.spec.ts": {
       "tests": 2,
-      "durationMs": 8889
+      "durationMs": 8293
     },
     "course-entry.spec.ts": {
       "tests": 1,
-      "durationMs": 12137
+      "durationMs": 8403
     },
     "course-file-sharing.spec.ts": {
       "tests": 1,
-      "durationMs": 5895
+      "durationMs": 7342
     },
     "course-library-flow.spec.ts": {
       "tests": 4,
-      "durationMs": 31236
+      "durationMs": 25163
     },
     "course-loading.spec.ts": {
       "tests": 2,
-      "durationMs": 20505
+      "durationMs": 20901
     },
     "course-navigation-layout.spec.ts": {
       "tests": 4,
-      "durationMs": 21182
+      "durationMs": 15096
     },
     "course-overview.spec.ts": {
       "tests": 6,
-      "durationMs": 19817
+      "durationMs": 20691
     },
     "course-path-readiness.spec.ts": {
       "tests": 1,
-      "durationMs": 4456
+      "durationMs": 7678
     },
     "course-popover-layering.spec.ts": {
       "tests": 2,
-      "durationMs": 9257
+      "durationMs": 5876
     },
     "course-progress.spec.ts": {
       "tests": 3,
-      "durationMs": 21297
+      "durationMs": 13230
     },
     "course-relink.spec.ts": {
       "tests": 1,
-      "durationMs": 5977
+      "durationMs": 4524
     },
     "course-rename-focus.spec.ts": {
       "tests": 1,
-      "durationMs": 3876
+      "durationMs": 2455
     },
     "course-review-availability.spec.ts": {
       "tests": 4,
-      "durationMs": 28516
+      "durationMs": 29987
     },
     "course-settings-scroll.spec.ts": {
       "tests": 1,
-      "durationMs": 2710
+      "durationMs": 2914
     },
     "course-specification-settings.spec.ts": {
       "tests": 2,
-      "durationMs": 8957
+      "durationMs": 8636
     },
     "daily-backup-worker.spec.ts": {
       "tests": 3,
-      "durationMs": 28496
+      "durationMs": 28840
     },
     "dashboard-course-actions.spec.ts": {
       "tests": 3,
-      "durationMs": 8905
+      "durationMs": 8847
     },
     "dashboard-header-text.spec.ts": {
       "tests": 2,
-      "durationMs": 10813
+      "durationMs": 12701
     },
     "dashboard-history.spec.ts": {
       "tests": 5,
-      "durationMs": 18414
+      "durationMs": 20640
     },
     "data-recovery.spec.ts": {
       "tests": 1,
-      "durationMs": 14328
+      "durationMs": 12412
     },
     "deployment-recovery.spec.ts": {
       "tests": 2,
-      "durationMs": 4585
+      "durationMs": 5731
     },
     "desktop-audit.spec.ts": {
       "tests": 8,
-      "durationMs": 63668
+      "durationMs": 51666
     },
     "desktop-update-feedback.spec.ts": {
       "tests": 1,
-      "durationMs": 1250
+      "durationMs": 1466
     },
     "diagram-keyboard-audit.spec.ts": {
       "tests": 2,
-      "durationMs": 9310
+      "durationMs": 10102
     },
     "diagram-narrow-audit.spec.ts": {
       "tests": 4,
-      "durationMs": 19148
+      "durationMs": 15643
     },
     "direction-c-audit.spec.ts": {
       "tests": 1,
-      "durationMs": 2597
+      "durationMs": 2838
     },
     "direction-c-detail.spec.ts": {
       "tests": 2,
-      "durationMs": 4732
+      "durationMs": 7393
     },
     "editor-keyboard-contract.spec.ts": {
       "tests": 5,
-      "durationMs": 15936
+      "durationMs": 14778
     },
     "expanding-controls-audit.spec.ts": {
       "tests": 6,
-      "durationMs": 26836
+      "durationMs": 30247
     },
     "feedback-smoothness.spec.ts": {
       "tests": 4,
-      "durationMs": 1964
+      "durationMs": 1920
     },
     "feedback.spec.ts": {
       "tests": 1,
-      "durationMs": 3734
+      "durationMs": 3158
     },
     "first-interaction-latency.spec.ts": {
       "tests": 1,
-      "durationMs": 2129
+      "durationMs": 2975
     },
     "first-learning-journey.spec.ts": {
       "tests": 3,
-      "durationMs": 24150
+      "durationMs": 23332
     },
     "fixed-question-authoring.spec.ts": {
       "tests": 1,
-      "durationMs": 7459
+      "durationMs": 6732
     },
     "forecast-labels.spec.ts": {
       "tests": 2,
-      "durationMs": 3243
+      "durationMs": 3650
     },
     "gaps-class-code-entry.spec.ts": {
       "tests": 2,
-      "durationMs": 9553
+      "durationMs": 12112
     },
     "gaps-entry.spec.ts": {
       "tests": 2,
-      "durationMs": 4567
+      "durationMs": 5327
     },
     "generated-question-authoring.spec.ts": {
       "tests": 1,
-      "durationMs": 7059
+      "durationMs": 8238
     },
     "global-question-set-search.spec.ts": {
       "tests": 1,
-      "durationMs": 4380
+      "durationMs": 4338
     },
     "global-search-relevance.spec.ts": {
       "tests": 1,
-      "durationMs": 6335
+      "durationMs": 3854
     },
     "import-compact-layout.spec.ts": {
       "tests": 3,
-      "durationMs": 17780
+      "durationMs": 20275
     },
     "import-focus-scroll.spec.ts": {
       "tests": 2,
-      "durationMs": 7888
+      "durationMs": 6164
     },
     "import-navigation.spec.ts": {
       "tests": 4,
-      "durationMs": 31509
+      "durationMs": 28787
     },
     "integration-status.spec.ts": {
       "tests": 2,
-      "durationMs": 7733
+      "durationMs": 4668
     },
     "interaction-contours.spec.ts": {
       "tests": 3,
-      "durationMs": 10190
+      "durationMs": 9963
     },
     "interaction-smoothness.spec.ts": {
       "tests": 3,
-      "durationMs": 5981
+      "durationMs": 7655
     },
     "jev-public-beta.spec.ts": {
       "tests": 1,
-      "durationMs": 4002
+      "durationMs": 5550
     },
     "jev-study.spec.ts": {
       "tests": 18,
-      "durationMs": 147286
+      "durationMs": 147497
     },
     "landing-film-fallback.spec.ts": {
       "tests": 2,
-      "durationMs": 1807
+      "durationMs": 2901
     },
     "landing-loading.spec.ts": {
       "tests": 3,
-      "durationMs": 5433
+      "durationMs": 6044
     },
     "landing-motion.spec.ts": {
       "tests": 1,
-      "durationMs": 1963
+      "durationMs": 2154
     },
     "landing-prerender-paint.spec.ts": {
       "tests": 12,
-      "durationMs": 4067
+      "durationMs": 6195
     },
     "landing-prerender.spec.ts": {
       "tests": 3,
-      "durationMs": 3838
+      "durationMs": 5929
     },
     "landing-rework.spec.ts": {
       "tests": 5,
-      "durationMs": 8279
+      "durationMs": 12926
     },
     "landing-transition.spec.ts": {
       "tests": 1,
-      "durationMs": 4189
+      "durationMs": 2769
     },
     "lesson-actions.spec.ts": {
       "tests": 6,
-      "durationMs": 16444
+      "durationMs": 18124
     },
     "lesson-add-toolbar.spec.ts": {
       "tests": 1,
-      "durationMs": 2791
+      "durationMs": 2808
     },
     "lesson-card-workspace.spec.ts": {
       "tests": 4,
-      "durationMs": 28070
+      "durationMs": 28276
     },
     "lesson-management-audit.spec.ts": {
       "tests": 2,
-      "durationMs": 9470
+      "durationMs": 9141
     },
     "library-links.spec.ts": {
       "tests": 6,
-      "durationMs": 12536
+      "durationMs": 9922
     },
     "local-lesson-order.spec.ts": {
       "tests": 12,
-      "durationMs": 73251
+      "durationMs": 67626
     },
     "long-course-title.spec.ts": {
       "tests": 3,
-      "durationMs": 17457
+      "durationMs": 20297
     },
     "markdown-diagrams.spec.ts": {
       "tests": 1,
-      "durationMs": 3131
+      "durationMs": 3740
     },
     "merge-review-layout.spec.ts": {
       "tests": 2,
-      "durationMs": 12118
+      "durationMs": 10789
     },
     "missing-course-recovery.spec.ts": {
       "tests": 3,
-      "durationMs": 8014
+      "durationMs": 10718
     },
     "music-flow.spec.ts": {
       "tests": 3,
-      "durationMs": 10739
+      "durationMs": 11576
     },
     "navigation-customisation.spec.ts": {
       "tests": 2,
-      "durationMs": 7176
+      "durationMs": 2265
     },
     "new-course-double-click.spec.ts": {
       "tests": 2,
-      "durationMs": 7550
+      "durationMs": 5400
     },
     "not-found.spec.ts": {
       "tests": 2,
-      "durationMs": 3021
+      "durationMs": 1995
     },
     "offline-reload.spec.ts": {
       "tests": 1,
-      "durationMs": 10795
+      "durationMs": 10667
     },
     "onboarding-demo-context.spec.ts": {
       "tests": 2,
-      "durationMs": 12906
+      "durationMs": 11232
     },
     "onboarding-demo-retry.spec.ts": {
       "tests": 2,
-      "durationMs": 10876
+      "durationMs": 11115
     },
     "onboarding-motion.spec.ts": {
       "tests": 2,
-      "durationMs": 21851
+      "durationMs": 21685
     },
     "onboarding.spec.ts": {
       "tests": 2,
-      "durationMs": 7685
+      "durationMs": 4080
     },
     "optimiser-worker.spec.ts": {
       "tests": 2,
-      "durationMs": 1898
+      "durationMs": 1318
     },
     "page-loading.spec.ts": {
       "tests": 2,
-      "durationMs": 3029
+      "durationMs": 4432
     },
     "paper-assessments.spec.ts": {
       "tests": 1,
-      "durationMs": 9114
+      "durationMs": 9540
     },
     "path-inline-editing.spec.ts": {
       "tests": 1,
-      "durationMs": 18801
+      "durationMs": 16870
     },
     "pomodoro-timer.spec.ts": {
       "tests": 1,
-      "durationMs": 7127
+      "durationMs": 6115
     },
     "practice-queue.spec.ts": {
       "tests": 4,
-      "durationMs": 25699
+      "durationMs": 24784
     },
     "preference-transitions.spec.ts": {
       "tests": 2,
-      "durationMs": 10250
+      "durationMs": 7017
     },
     "progress-charts.spec.ts": {
       "tests": 3,
-      "durationMs": 8676
+      "durationMs": 9693
     },
     "progress-heatmap-drag.spec.ts": {
       "tests": 1,
-      "durationMs": 2391
+      "durationMs": 1462
     },
     "progress-leeches.spec.ts": {
       "tests": 1,
-      "durationMs": 9815
+      "durationMs": 6836
     },
     "progress-narrow-text.spec.ts": {
       "tests": 1,
-      "durationMs": 2369
+      "durationMs": 2569
     },
     "public-policies.spec.ts": {
       "tests": 2,
-      "durationMs": 14485
+      "durationMs": 15142
     },
     "qualification-guidance.spec.ts": {
       "tests": 2,
-      "durationMs": 4127
+      "durationMs": 3023
     },
     "question-authoring-protection.spec.ts": {
       "tests": 3,
-      "durationMs": 11302
+      "durationMs": 9304
     },
     "question-editor-mobile-footer.spec.ts": {
       "tests": 9,
-      "durationMs": 61397
+      "durationMs": 62687
     },
     "question-route-arrival.spec.ts": {
       "tests": 1,
-      "durationMs": 2393
+      "durationMs": 3252
     },
     "question-set-attempt-layout.spec.ts": {
       "tests": 6,
-      "durationMs": 39552
+      "durationMs": 49731
     },
     "question-set-bulk-delete.spec.ts": {
       "tests": 1,
-      "durationMs": 3940
+      "durationMs": 2397
     },
     "question-set-composer.spec.ts": {
       "tests": 4,
-      "durationMs": 24934
+      "durationMs": 20606
     },
     "question-set-jev-unsure.spec.ts": {
       "tests": 6,
-      "durationMs": 32107
+      "durationMs": 35431
     },
     "question-set-link-lesson.spec.ts": {
       "tests": 1,
-      "durationMs": 9381
+      "durationMs": 8787
     },
     "question-set-navigation-motion.spec.ts": {
       "tests": 3,
-      "durationMs": 19484
+      "durationMs": 14488
     },
     "question-set-practice-keyboard.spec.ts": {
       "tests": 5,
-      "durationMs": 23070
+      "durationMs": 33718
     },
     "question-set-related-cards.spec.ts": {
       "tests": 3,
-      "durationMs": 20000
+      "durationMs": 19014
     },
     "question-set-search-scroll.spec.ts": {
       "tests": 2,
-      "durationMs": 8581
+      "durationMs": 9759
     },
     "question-set-search.spec.ts": {
       "tests": 1,
-      "durationMs": 7156
+      "durationMs": 8566
     },
     "question-technique-authoring.spec.ts": {
       "tests": 3,
-      "durationMs": 14177
+      "durationMs": 14720
     },
     "quick-search-layout.spec.ts": {
       "tests": 1,
-      "durationMs": 3182
+      "durationMs": 2185
     },
     "quick-search-loading.spec.ts": {
       "tests": 1,
-      "durationMs": 2254
+      "durationMs": 2710
     },
     "quizlet-comparison.spec.ts": {
       "tests": 3,
-      "durationMs": 5021
+      "durationMs": 4573
     },
     "radios-to-toggles.spec.ts": {
       "tests": 2,
-      "durationMs": 6275
+      "durationMs": 4384
     },
     "recall-judgement.spec.ts": {
       "tests": 2,
-      "durationMs": 20891
+      "durationMs": 22406
     },
     "recitation.spec.ts": {
       "tests": 1,
-      "durationMs": 10263
+      "durationMs": 11647
     },
     "recovery-feedback.spec.ts": {
       "tests": 5,
-      "durationMs": 8484
+      "durationMs": 11123
     },
     "release-smoke.spec.ts": {
       "tests": 7,
-      "durationMs": 27681
+      "durationMs": 21390
     },
     "report-continuation.spec.ts": {
       "tests": 3,
-      "durationMs": 30036
+      "durationMs": 30364
     },
     "review-activity-layout.spec.ts": {
       "tests": 1,
-      "durationMs": 3518
+      "durationMs": 4283
     },
     "school-use-spine.spec.ts": {
       "tests": 1,
-      "durationMs": 8252
+      "durationMs": 9153
     },
     "search-result-navigation.spec.ts": {
       "tests": 1,
-      "durationMs": 10174
+      "durationMs": 9668
     },
     "seo-course-pages.spec.ts": {
       "tests": 2,
-      "durationMs": 9829
+      "durationMs": 7355
     },
     "session-report.spec.ts": {
       "tests": 1,
-      "durationMs": 6970
+      "durationMs": 6456
     },
     "settings-scroll-extent.spec.ts": {
       "tests": 6,
-      "durationMs": 17051
+      "durationMs": 17746
     },
     "settings-text-reflow.spec.ts": {
       "tests": 6,
-      "durationMs": 11333
+      "durationMs": 11524
     },
     "settings-your-data.spec.ts": {
       "tests": 6,
-      "durationMs": 15082
+      "durationMs": 22311
     },
     "share-links.spec.ts": {
       "tests": 7,
-      "durationMs": 46660
+      "durationMs": 48230
     },
     "shared-course-import-action.spec.ts": {
       "tests": 1,
-      "durationMs": 8299
+      "durationMs": 5397
     },
     "shared-course-scheduling.spec.ts": {
       "tests": 2,
-      "durationMs": 11813
+      "durationMs": 14011
     },
     "sidebar-details.spec.ts": {
       "tests": 4,
-      "durationMs": 10233
+      "durationMs": 9484
     },
     "simple-learn-choices.spec.ts": {
       "tests": 11,
-      "durationMs": 67960
+      "durationMs": 74191
     },
     "simple-learn.spec.ts": {
       "tests": 2,
-      "durationMs": 12944
+      "durationMs": 11585
     },
     "specialised-card-entry.spec.ts": {
       "tests": 12,
-      "durationMs": 58239
+      "durationMs": 68062
     },
     "specialised-editor-preservation.spec.ts": {
       "tests": 2,
-      "durationMs": 6909
+      "durationMs": 8487
     },
     "specification-progress.spec.ts": {
       "tests": 2,
-      "durationMs": 6167
+      "durationMs": 12685
     },
     "specification-topic-pages.spec.ts": {
       "tests": 1,
-      "durationMs": 1338
+      "durationMs": 1712
     },
     "startup-arrival.spec.ts": {
       "tests": 1,
-      "durationMs": 1849
+      "durationMs": 1831
     },
     "storage-persistence-notice.spec.ts": {
       "tests": 3,
-      "durationMs": 5496
+      "durationMs": 6487
     },
     "study-again-animation.spec.ts": {
       "tests": 2,
-      "durationMs": 17265
+      "durationMs": 14998
     },
     "study-animation-smoothness.spec.ts": {
       "tests": 7,
-      "durationMs": 10828
+      "durationMs": 10077
     },
     "study-card-adaptive-size.spec.ts": {
       "tests": 1,
-      "durationMs": 17694
+      "durationMs": 15933
     },
     "study-card-correction.spec.ts": {
       "tests": 2,
-      "durationMs": 9843
+      "durationMs": 12442
     },
     "study-card-fit.spec.ts": {
       "tests": 15,
-      "durationMs": 57257
+      "durationMs": 74701
     },
     "study-card-glide.spec.ts": {
       "tests": 4,
-      "durationMs": 25628
+      "durationMs": 20755
     },
     "study-card-layout.spec.ts": {
       "tests": 1,
-      "durationMs": 11973
+      "durationMs": 12335
     },
     "study-catch-up.spec.ts": {
       "tests": 1,
-      "durationMs": 9180
+      "durationMs": 10177
     },
     "study-control-expansion.spec.ts": {
       "tests": 6,
-      "durationMs": 21153
+      "durationMs": 18435
     },
     "study-double-activation.spec.ts": {
       "tests": 3,
-      "durationMs": 27162
+      "durationMs": 31116
     },
     "study-keyboard-handoff.spec.ts": {
       "tests": 2,
-      "durationMs": 13559
+      "durationMs": 12026
     },
     "study-response.spec.ts": {
       "tests": 1,
-      "durationMs": 9216
+      "durationMs": 8781
     },
     "study-swipe.spec.ts": {
       "tests": 9,
-      "durationMs": 48997
+      "durationMs": 37840
     },
     "study-target-scrollbar-audit.spec.ts": {
       "tests": 1,
-      "durationMs": 6965
+      "durationMs": 6879
     },
     "sync-convergence.spec.ts": {
       "tests": 6,
-      "durationMs": 99524
+      "durationMs": 96607
     },
     "sync-pairing-feedback.spec.ts": {
       "tests": 3,
-      "durationMs": 12331
+      "durationMs": 9815
     },
     "sync-relay.spec.ts": {
       "tests": 1,
-      "durationMs": 4099
+      "durationMs": 4455
     },
     "toast-control-geometry.spec.ts": {
       "tests": 1,
-      "durationMs": 1349
+      "durationMs": 1668
     },
     "toast-layout.spec.ts": {
       "tests": 2,
-      "durationMs": 12283
+      "durationMs": 14152
     },
     "today-flow.spec.ts": {
       "tests": 7,
-      "durationMs": 68781
+      "durationMs": 61114
     },
     "today-overlays.spec.ts": {
       "tests": 5,
-      "durationMs": 28569
+      "durationMs": 26805
     },
     "today-paint.spec.ts": {
       "tests": 4,
-      "durationMs": 24699
+      "durationMs": 24745
     },
     "today-sync-status.spec.ts": {
       "tests": 2,
-      "durationMs": 4268
+      "durationMs": 4095
     },
     "transition-priorities.spec.ts": {
       "tests": 1,
-      "durationMs": 4301
+      "durationMs": 3238
     },
     "unified-study.spec.ts": {
       "tests": 4,
-      "durationMs": 35614
+      "durationMs": 29013
     },
     "usage-analytics.spec.ts": {
       "tests": 3,
-      "durationMs": 9312
+      "durationMs": 8875
     },
     "utility-keyboard-audit.spec.ts": {
       "tests": 5,
-      "durationMs": 7771
+      "durationMs": 7785
     },
     "video-embeds.spec.ts": {
       "tests": 1,
-      "durationMs": 9055
+      "durationMs": 8853
     },
     "volt-appearance.spec.ts": {
       "tests": 12,
-      "durationMs": 31688
+      "durationMs": 28367
     },
     "working-study-focus.spec.ts": {
       "tests": 1,
-      "durationMs": 5839
+      "durationMs": 3290
     }
   }
 }
