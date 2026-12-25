@@ -7,7 +7,6 @@ import { ThemeProvider } from '../state/ThemeContext';
 import { AccentProvider } from '../state/AccentContext';
 import { createCourse, createLesson, createLessonCard } from '../db/repository';
 import { db } from '../db/schema';
-import type * as JevModule from '../jev';
 import type * as MotionSpeedModule from '../state/motionSpeed';
 import { writeAnswerInput } from '../state/answerInput';
 import { LearnMode } from './LearnMode';
@@ -17,8 +16,7 @@ vi.mock('../state/motionSpeed', async (importOriginal) => ({
   speedMultiplier: () => 0,
 }));
 const marker = vi.hoisted(() => vi.fn());
-vi.mock('../jev', async (importOriginal) => ({
-  ...(await importOriginal<typeof JevModule>()),
+vi.mock('../jev/typedMarker', () => ({
   useJevTypedMarker: () => marker,
 }));
 

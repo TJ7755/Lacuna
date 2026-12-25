@@ -1,9 +1,5 @@
-import { transitionedQuestion, resolveTransitionSource } from './questionTransition';
-import { questionPresentationFingerprint } from './generators/declarative';
-import { questionGeneratorRegistry } from './generators';
 import { db, makeId } from '../db/schema';
 import type { JevDiagnosis } from '@lacuna/core/jev/diagnosis';
-import { resolveFamilyVariant } from './bank';
 import {
   normaliseQuestionSchedulerConfig,
   questionSchedulerConfigFingerprint,
@@ -48,6 +44,17 @@ export async function startQuestionSetAttempt(
   selection?: Omit<ConceptPracticeSelection, 'conceptId'> & { conceptId?: string },
   variantIndex?: number,
 ): Promise<QuestionSetAttemptRecord> {
+  // Preload legacy generator and family bank modules outside the IndexedDB transaction
+  // so read-only callers (CoursePath, LearnMode) do not pull in markSchemeCompiler.
+  const initialRaw = await db.questionSets.get(questionSetId);
+  const needsLegacyGenerated = Boolean(initialRaw?.legacyQuestionId);
+  const needsFamilyBank = variantIndex !== undefined;
+  const [transitionMod, generatorsMod, declarativeMod, bankMod] = await Promise.all([
+    needsLegacyGenerated ? import('./questionTransition') : null,
+    needsLegacyGenerated ? import('./generators') : null,
+    needsLegacyGenerated ? import('./generators/declarative') : null,
+    needsFamilyBank ? import('./bank') : null,
+  ]);
   return db.transaction(
     'rw',
     [db.courses, db.questions, db.questionSets, db.questionSetAttempts],
@@ -62,6 +69,9 @@ export async function startQuestionSetAttempt(
           throw new Error('The original Question definition is unavailable.');
         if (source.suspended) throw new Error('A suspended Question cannot be started.');
         if (source.kind === 'generated') {
+          const { transitionedQuestion, resolveTransitionSource } = transitionMod!;
+          const { questionGeneratorRegistry } = generatorsMod!;
+          const { questionPresentationFingerprint } = declarativeMod!;
           const question = receipt.questions[0];
           const answer = question.answer!;
           const links = {
@@ -99,7 +109,7 @@ export async function startQuestionSetAttempt(
       if (variantIndex !== undefined && !generatedSelection) {
         if (!selection || !receipt.bank?.family)
           throw new Error('Invalid family variant selection.');
-        receipt = resolveFamilyVariant(receipt, variantIndex);
+        receipt = bankMod!.resolveFamilyVariant(receipt, variantIndex);
       }
       if (selection) {
         if (mode !== 'practice' || selection.questionSetId !== questionSetId)

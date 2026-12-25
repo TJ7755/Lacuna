@@ -3,13 +3,13 @@ import type { Card, Grade } from '@lacuna/core/db/types';
 import { markdownPlainText } from '../../components/markdown/MarkdownView';
 import type { AnswerStrictness } from '../../state/answerStrictness';
 import { renderClozeFront } from '../../utils/cloze';
+import { useJevTypedMarker } from '../../jev/typedMarker';
 import {
   JEV_JUDGING_MS,
   JEV_TYPED_TIMEOUT_MS,
-  useJevTypedMarker,
   type JevMarkProvenance,
   type JevTypedFeedback,
-} from '../../jev';
+} from '@lacuna/core/jev/types';
 import type { TypedAnswerJudgement } from '../../components/markdown/typedAnswerFeedback';
 import { typingExpectedAnswer } from './sessionCardCapabilities';
 import type { Phase } from './types';

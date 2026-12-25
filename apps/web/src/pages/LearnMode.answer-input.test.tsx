@@ -5,7 +5,6 @@ import { MemoryRouter, Route, Routes } from 'react-router-dom';
 import { ToastProvider } from '../components/ui/Toast';
 import { createCourse, createLesson, createLessonCard } from '../db/repository';
 import { db } from '../db/schema';
-import type * as JevModule from '../jev';
 import type { JevTypedVerdict } from '../jev';
 import { AccentProvider } from '../state/AccentContext';
 import { writeAnswerInput } from '../state/answerInput';
@@ -19,8 +18,7 @@ vi.mock('../state/motionSpeed', async (original) => ({
   speedMultiplier: () => 0,
 }));
 const marker = vi.hoisted(() => vi.fn());
-vi.mock('../jev', async (original) => ({
-  ...(await original<typeof JevModule>()),
+vi.mock('../jev/typedMarker', () => ({
   useJevTypedMarker: () => marker,
 }));
 

@@ -271,13 +271,19 @@ export default defineConfig({
               includeDependenciesRecursively: false,
             },
             {
+              // Keep the lightweight Jev opt-in check, timing constants and answer splitter out of protocol/Zod schemas when AI marking is off.
+              name: 'jev-marker-ref',
+              test: /[\\/]src[\\/]jev[\\/](?:typedMarker|engineRef|types|answerParts)\.ts$/,
+              includeDependenciesRecursively: false,
+            },
+            {
               name: 'web-runtime',
               test(id) {
                 const path = id.replaceAll('\\', '/');
                 return (
                   path === '\0vite/preload-helper.js' ||
                   path === '\0vite/modulepreload-polyfill.js' ||
-                  /\/src\/(?:webBootstrap|landingHandover|pwa\/staleChunkRecovery|onboarding\/onboardingState)\.ts$/.test(
+                  /\/src\/(?:webBootstrap|landingHandover|state\/motionSpeed|components\/layout\/landingTransitionEvents|pwa\/staleChunkRecovery|onboarding\/onboardingState)\.ts$/.test(
                     path,
                   ) ||
                   /\/src\/components\/ui\/(?:icons|Field|SectionCard)\.tsx$/.test(path) ||
@@ -287,7 +293,7 @@ export default defineConfig({
             },
             {
               name: 'landing-motion',
-              test: /[\\/](?:src[\\/](?:state[\\/]motionSpeed\.ts|components[\\/]layout[\\/]LandingTransition\.tsx)$|node_modules[\\/](?:framer-motion[\\/]dist[\\/]es[\\/](?:components[\\/](?:LazyMotion|AnimatePresence|LayoutGroup)[\\/]|value[\\/]use-transform\.mjs$|animation[\\/](?:animate[\\/]|animators[\\/]waapi[\\/]animate-style\.mjs$|hooks[\\/]use-animate-style\.mjs$))|motion-dom[\\/]dist[\\/]es[\\/]animation[\\/]animate[\\/]))/,
+              test: /[\\/](?:src[\\/]components[\\/]layout[\\/]LandingTransition\.tsx$|node_modules[\\/](?:framer-motion[\\/]dist[\\/]es[\\/](?:components[\\/](?:LazyMotion|AnimatePresence|LayoutGroup)[\\/]|value[\\/]use-transform\.mjs$|animation[\\/](?:animate[\\/]|animators[\\/]waapi[\\/]animate-style\.mjs$|hooks[\\/]use-animate-style\.mjs$))|motion-dom[\\/]dist[\\/]es[\\/]animation[\\/]animate[\\/]))/,
             },
             {
               name: 'motion-animation',

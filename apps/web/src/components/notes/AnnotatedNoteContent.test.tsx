@@ -12,7 +12,7 @@ vi.mock('dexie-react-hooks', () => ({
   useLiveQuery: () => liveAnnotations,
 }));
 
-vi.mock('../../db/repository', () => ({
+vi.mock('../../db/noteRepository', () => ({
   createNoteAnnotation: (...args: unknown[]) => createAnnotation(...args),
   updateNoteAnnotation: (...args: unknown[]) => updateAnnotation(...args),
   deleteNoteAnnotation: (...args: unknown[]) => deleteAnnotation(...args),

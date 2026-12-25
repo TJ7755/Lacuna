@@ -76,7 +76,7 @@ describe('CoursePath View mode', () => {
     },
   );
 
-  it('shows a one-lesson course as a path when it contains a Practice Qs activity', () => {
+  it('shows a one-lesson course as a path when it contains a Practice Qs activity', async () => {
     pathState.mockLessons = [lesson1];
     const activity: QuestionSetPracticeNode = {
       id: 'question-set-activity-1',
@@ -92,7 +92,9 @@ describe('CoursePath View mode', () => {
 
     renderPage();
 
-    fireEvent.click(screen.getByRole('button', { name: 'Practice questions: Question set' }));
+    fireEvent.click(
+      await screen.findByRole('button', { name: 'Practice questions: Question set' }),
+    );
     expect(mockNavigate).toHaveBeenCalledWith(
       `/course/${course.id}/question-sets/${activity.questionSetIds[0]}`,
       expect.objectContaining({

@@ -7,29 +7,43 @@ import { ChevronRightIcon, FlameIcon, MusicIcon } from '../ui/icons';
 import type { MusicSummarySnapshot } from '../../music/store/musicDb';
 import { calendarDaysUntil } from '../../utils/datetime';
 
-function useMusicSnapshot(): MusicSummarySnapshot | null {
+const MUSIC_DB_NAME = 'lacuna-music-v1';
+
+async function hasMusicDatabase(): Promise<boolean> {
+  if (typeof indexedDB === 'undefined' || typeof indexedDB.databases !== 'function') return true;
+  try {
+    const databases = await indexedDB.databases();
+    return databases.some((entry) => entry.name === MUSIC_DB_NAME);
+  } catch {
+    return true;
+  }
+}
+
+function useMusicSnapshot(variant: 'today' | 'progress'): MusicSummarySnapshot | null {
   const [snapshot, setSnapshot] = useState<MusicSummarySnapshot | null>(null);
 
   useEffect(() => {
     if (typeof indexedDB === 'undefined') return;
     let cancelled = false;
-    void import('../../music/store/musicDb')
-      .then(async ({ getMusicSummarySnapshot }) => {
-        const nextSnapshot = await getMusicSummarySnapshot();
-        if (!cancelled) setSnapshot(nextSnapshot);
-      })
-      .catch(() => {});
+    void (async () => {
+      // On Today the card stays hidden until the learner has used Music. Avoid
+      // downloading the Music database chunk when no Music database exists yet.
+      if (variant === 'today' && !(await hasMusicDatabase())) return;
+      const { getMusicSummarySnapshot } = await import('../../music/store/musicDb');
+      const nextSnapshot = await getMusicSummarySnapshot();
+      if (!cancelled) setSnapshot(nextSnapshot);
+    })().catch(() => {});
     return () => {
       cancelled = true;
     };
-  }, []);
+  }, [variant]);
 
   return snapshot;
 }
 
 /** Compact Lacuna-native Music FSRS summary shown on Today (Dashboard) and Progress (Analytics). */
 export function MusicSummaryCard({ variant = 'today' }: { variant?: 'today' | 'progress' }) {
-  const snapshot = useMusicSnapshot();
+  const snapshot = useMusicSnapshot(variant);
   if (!snapshot) return null;
 
   const { stats, settings } = snapshot;

@@ -1,4 +1,5 @@
 import { createHostedTransport, HostedTransportError, hostedLimitError } from './transport';
+import { registerLoadedJevEngine } from './engineRef';
 import { HOSTED_SERVICE_ORIGIN } from '../config/origins';
 import { decisionHash, jevDecisionCache, type JevDecisionCache } from './cache';
 import { splitJevExpectedAnswer } from './answerParts';
@@ -551,3 +552,4 @@ export function createJevEngine(
   };
 }
 export const jevEngine = createJevEngine();
+registerLoadedJevEngine(jevEngine);

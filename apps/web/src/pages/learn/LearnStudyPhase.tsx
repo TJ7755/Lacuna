@@ -1,14 +1,9 @@
-import { useCallback, useId, useState, type RefObject } from 'react';
+import { lazy, Suspense, useCallback, useId, useState, type RefObject } from 'react';
 import { AnimatePresence, m as motion } from 'motion/react';
 import type { Card, ItemPayload } from '@lacuna/core/db/types';
-import { LessonChoiceControls } from './LessonChoiceControls';
 import type { LessonChoiceCard } from './simpleLearnQuestions';
-import { CardEditOverlay } from '../../components/cards/CardEditOverlay';
-import { KeyHints } from '../../components/ui/KeyHints';
-import { NumericStudyFace } from '../../components/items/NumericStudyFace';
-import { WorkingStudyFace } from '../../components/items/WorkingStudyFace';
-import { UnknownItemFace } from '../../components/items/UnknownItemFace';
 import type { NavigationGuardHandle } from '../../components/ui/NavigationGuard';
+import { PageLoading } from '../../components/ui/PageLoadingBoundary';
 import type { useGradingMode } from '../../state/gradingMode';
 import type { useAnswerStrictness } from '../../state/answerStrictness';
 import type { useMotionSpeed } from '../../state/motionSpeed';
@@ -18,8 +13,39 @@ import { FlipCard } from './FlipCard';
 import { StudyCardTransition } from './StudyCardTransition';
 import { StudyControls } from './StudyControls';
 import { StreakCelebration } from './StreakCelebration';
-import { SequenceRecitation } from './recitation/SequenceRecitation';
 import type { LearnModeType, SessionCardOutcome } from './types';
+
+const LessonChoiceControls = lazy(() =>
+  import('./LessonChoiceControls').then((module) => ({ default: module.LessonChoiceControls })),
+);
+const CardEditOverlay = lazy(() =>
+  import('../../components/cards/CardEditOverlay').then((module) => ({
+    default: module.CardEditOverlay,
+  })),
+);
+const KeyHints = lazy(() =>
+  import('../../components/ui/KeyHints').then((module) => ({ default: module.KeyHints })),
+);
+const NumericStudyFace = lazy(() =>
+  import('../../components/items/NumericStudyFace').then((module) => ({
+    default: module.NumericStudyFace,
+  })),
+);
+const WorkingStudyFace = lazy(() =>
+  import('../../components/items/WorkingStudyFace').then((module) => ({
+    default: module.WorkingStudyFace,
+  })),
+);
+const UnknownItemFace = lazy(() =>
+  import('../../components/items/UnknownItemFace').then((module) => ({
+    default: module.UnknownItemFace,
+  })),
+);
+const SequenceRecitation = lazy(() =>
+  import('./recitation/SequenceRecitation').then((module) => ({
+    default: module.SequenceRecitation,
+  })),
+);
 import type { useLearnSession } from './useLearnSession';
 import type { useLearnView } from './useLearnView';
 import type { useLearnAnswerFeedback } from './useLearnAnswerFeedback';
@@ -203,19 +229,25 @@ export function LearnStudyPhase({
   return (
     <>
       {/* In-session card editor: fixes a card without leaving the session (timer paused). */}
-      <AnimatePresence>
-        {editing && current && (
-          <CardEditOverlay
-            card={current}
-            draftScope={lessonId ?? (courseId ? `bank:${courseId}` : undefined)}
-            tagSuggestions={editTagSuggestions}
-            onSaved={handleEdited}
-            onCancel={cancelEdit}
-          />
-        )}
-      </AnimatePresence>
+      <Suspense fallback={null}>
+        <AnimatePresence>
+          {editing && current && (
+            <CardEditOverlay
+              card={current}
+              draftScope={lessonId ?? (courseId ? `bank:${courseId}` : undefined)}
+              tagSuggestions={editTagSuggestions}
+              onSaved={handleEdited}
+              onCancel={cancelEdit}
+            />
+          )}
+        </AnimatePresence>
+      </Suspense>
       {/* Help overlay (opened with ?) */}
-      <KeyHints open={hintsOpen} onClose={() => setHintsOpen(false)} />
+      {hintsOpen && (
+        <Suspense fallback={null}>
+          <KeyHints open={hintsOpen} onClose={() => setHintsOpen(false)} />
+        </Suspense>
+      )}
       {focusMode && !focusChromeVisible && !menuOpen && !awaitingUndo && (
         <button
           type="button"
@@ -301,26 +333,28 @@ export function LearnStudyPhase({
       >
         <StreakCelebration moment={streakMoment} multiplier={m} onDone={clearStreakMoment} />
         {current && recitationSequence ? (
-          <SequenceRecitation
-            key={isSimpleMode ? recitationSequence.id : current.id}
-            sequence={recitationSequence}
-            masteredItemIds={recitationMasteredItemIds(recitationSequence.id)}
-            onCheck={({ results, responseTimeSec, masteredItemIds, done }) =>
-              answerRecitation(results, responseTimeSec, done ? 'all' : masteredItemIds)
-            }
-            onFocusLines={setRecitationFocus}
-            savedState={savedRecitationStep(recitationSequence.id)}
-            onStateChange={(state) => saveRecitationStep(recitationSequence.id, state)}
-            review={
-              isSimpleMode || !current.sequenceItemId
-                ? undefined
-                : {
-                    itemId: current.sequenceItemId,
-                    onReveal: revealRecitation,
-                    onGrade: (correct) => answerWithUndo(correct ? 3 : 1),
-                  }
-            }
-          />
+          <Suspense fallback={<PageLoading />}>
+            <SequenceRecitation
+              key={isSimpleMode ? recitationSequence.id : current.id}
+              sequence={recitationSequence}
+              masteredItemIds={recitationMasteredItemIds(recitationSequence.id)}
+              onCheck={({ results, responseTimeSec, masteredItemIds, done }) =>
+                answerRecitation(results, responseTimeSec, done ? 'all' : masteredItemIds)
+              }
+              onFocusLines={setRecitationFocus}
+              savedState={savedRecitationStep(recitationSequence.id)}
+              onStateChange={(state) => saveRecitationStep(recitationSequence.id, state)}
+              review={
+                isSimpleMode || !current.sequenceItemId
+                  ? undefined
+                  : {
+                      itemId: current.sequenceItemId,
+                      onReveal: revealRecitation,
+                      onGrade: (correct) => answerWithUndo(correct ? 3 : 1),
+                    }
+              }
+            />
+          </Suspense>
         ) : (
           current && (
             <div
@@ -337,29 +371,35 @@ export function LearnStudyPhase({
                 onDepartureChange={setCardDeparting}
               >
                 {isMachineMarkedCard && current.payload?.kind === 'numeric' ? (
-                  <NumericStudyFace
-                    key={`${current.id}:${current.updatedAt}`}
-                    card={
-                      current as Card & {
-                        payload: Extract<ItemPayload, { kind: 'numeric' }>;
+                  <Suspense fallback={<PageLoading />}>
+                    <NumericStudyFace
+                      key={`${current.id}:${current.updatedAt}`}
+                      card={
+                        current as Card & {
+                          payload: Extract<ItemPayload, { kind: 'numeric' }>;
+                        }
                       }
-                    }
-                    allowCheckerDisputes={!isSimpleMode}
-                    onAnswer={(result) => answerWithUndo(result, 'keyboard')}
-                  />
+                      allowCheckerDisputes={!isSimpleMode}
+                      onAnswer={(result) => answerWithUndo(result, 'keyboard')}
+                    />
+                  </Suspense>
                 ) : isMachineMarkedCard && current.payload?.kind === 'working' ? (
-                  <WorkingStudyFace
-                    key={`${current.id}:${current.updatedAt}`}
-                    card={
-                      current as Card & {
-                        payload: Extract<ItemPayload, { kind: 'working' }>;
+                  <Suspense fallback={<PageLoading />}>
+                    <WorkingStudyFace
+                      key={`${current.id}:${current.updatedAt}`}
+                      card={
+                        current as Card & {
+                          payload: Extract<ItemPayload, { kind: 'working' }>;
+                        }
                       }
-                    }
-                    allowCheckerDisputes={!isSimpleMode}
-                    onAnswer={(result) => answerWithUndo(result, 'keyboard')}
-                  />
+                      allowCheckerDisputes={!isSimpleMode}
+                      onAnswer={(result) => answerWithUndo(result, 'keyboard')}
+                    />
+                  </Suspense>
                 ) : hasUnrenderableItemPayload ? (
-                  <UnknownItemFace card={current} />
+                  <Suspense fallback={<PageLoading />}>
+                    <UnknownItemFace card={current} />
+                  </Suspense>
                 ) : (
                   <FlipCard
                     card={current}
@@ -395,18 +435,20 @@ export function LearnStudyPhase({
         )}
 
         {choiceQuestion && (
-          <LessonChoiceControls
-            key={serial}
-            card={choiceQuestion}
-            promptId={promptId}
-            candidates={choiceCandidates}
-            rankedIds={rankedChoices ?? []}
-            onCheck={checkChoice}
-            onAdvance={advanceChoice}
-            paused={editing || menuOpen || hintsOpen || leaveConfirmationOpen}
-            departing={cardDeparting}
-            m={m}
-          />
+          <Suspense fallback={null}>
+            <LessonChoiceControls
+              key={serial}
+              card={choiceQuestion}
+              promptId={promptId}
+              candidates={choiceCandidates}
+              rankedIds={rankedChoices ?? []}
+              onCheck={checkChoice}
+              onAdvance={advanceChoice}
+              paused={editing || menuOpen || hintsOpen || leaveConfirmationOpen}
+              departing={cardDeparting}
+              m={m}
+            />
+          </Suspense>
         )}
         {isTypingCard && (
           <div role="status" className="sr-only">

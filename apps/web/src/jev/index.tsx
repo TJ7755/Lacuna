@@ -15,11 +15,7 @@ export function useJevStatus() {
 export function useJevController(): JevController {
   return jevEngine;
 }
-export function useJevTypedMarker() {
-  useJevSettings();
-  useJevStatus();
-  return jevEngine.marker();
-}
+export { useJevTypedMarker } from './typedMarker';
 export { useJevAllocationMarking, markJevAttempt } from './attempts';
 export { useLessonDistractors } from './lessonDistractors';
 export { splitJevExpectedAnswer, type JevExpectedAnswerPart } from './answerParts';

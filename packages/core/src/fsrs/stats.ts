@@ -94,6 +94,11 @@ export function studyReviewStats(
 ): Pick<StudyStats, 'streak' | 'reviewedToday'> {
   const today = startOfDay(now);
   const tomorrow = addDays(today, 1);
+  // Bucket past timestamps by approximate local day using today's offset, verifying
+  // each cached [start, end) interval so DST boundaries remain exact without
+  // allocating a Date for every historical review.
+  const baseOffsetMs = new Date(today).getTimezoneOffset() * 60_000;
+  const dayBounds = new Map<number, { start: number; end: number }>();
 
   // Day streak and reviews-today come from each card's append-only review history.
   const studiedDays = new Set<number>();
@@ -104,7 +109,15 @@ export function studyReviewStats(
         studiedDays.add(today);
         reviewedToday += 1;
       } else {
-        studiedDays.add(startOfDay(timestamp));
+        const approxDay = Math.floor((timestamp - baseOffsetMs) / 86_400_000);
+        const cached = dayBounds.get(approxDay);
+        if (cached && timestamp >= cached.start && timestamp < cached.end) {
+          studiedDays.add(cached.start);
+        } else {
+          const dayStart = startOfDay(timestamp);
+          if (!cached) dayBounds.set(approxDay, { start: dayStart, end: addDays(dayStart, 1) });
+          studiedDays.add(dayStart);
+        }
       }
     }
   }

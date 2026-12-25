@@ -4,10 +4,9 @@ import { StudyEntrance } from '../components/learn/StudyEntrance';
 import './learn/studyLayout.css';
 import { typedAnswerJudgement, useTypedAutoMark } from './learn/useTypedAutoMark';
 import { PageLoading, PageLoadingBoundary } from '../components/ui/PageLoadingBoundary';
-import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { lazy, Suspense, useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { useNavigate, useParams, useSearchParams } from 'react-router-dom';
 import { AnimatePresence, m as motion } from 'motion/react';
-import { LessonNotesIntro } from '../components/learn/LessonNotesIntro';
 import { useDistraction } from '../components/learn/useDistraction';
 import type { SessionSummary } from '../components/learn/types';
 import { useGradingMode } from '../state/gradingMode';
@@ -19,9 +18,25 @@ import { useShortcutBindings } from '../state/shortcutBindings';
 import { useMotionSpeed, speedMultiplier } from '../state/motionSpeed';
 import { useIsTouchMode } from '../state/inputMode';
 import { useToast } from '../components/ui/Toast';
-import { useLessonDistractors } from '../jev';
-import { canOfferChoices, lessonChoiceCandidates } from './learn/simpleLearnQuestions';
+import type * as SimpleLearnQuestionsModule from './learn/simpleLearnQuestions';
 import { filterSimpleLearnCardPool } from './learn/sessionPool';
+
+const LessonNotesIntro = lazy(() =>
+  import('../components/learn/LessonNotesIntro').then((module) => ({
+    default: module.LessonNotesIntro,
+  })),
+);
+const LessonDistractorsBridge = lazy(() => import('./learn/LessonDistractorsBridge'));
+const EMPTY_RANKINGS: ReadonlyMap<string, readonly string[]> = new Map();
+
+let cachedSimpleLearnQuestions: typeof SimpleLearnQuestionsModule | undefined;
+let simpleLearnQuestionsPromise: Promise<typeof SimpleLearnQuestionsModule> | undefined;
+function loadSimpleLearnQuestions(): Promise<typeof SimpleLearnQuestionsModule> {
+  simpleLearnQuestionsPromise ??= import('./learn/simpleLearnQuestions').then(
+    (module) => (cachedSimpleLearnQuestions = module),
+  );
+  return simpleLearnQuestionsPromise;
+}
 import { useLearnSession } from './learn/useLearnSession';
 import { useLearnView } from './learn/useLearnView';
 import { useLearnAnswerFeedback } from './learn/useLearnAnswerFeedback';
@@ -220,19 +235,36 @@ function LearnSession({
     persistSimpleResume,
   } = session;
 
+  const needsChoiceHelpers =
+    isSimpleMode || courseChoiceCards !== undefined || lessonChoiceCards !== undefined;
+  const [choiceHelpers, setChoiceHelpers] = useState<typeof SimpleLearnQuestionsModule | undefined>(
+    () => (needsChoiceHelpers ? cachedSimpleLearnQuestions : undefined),
+  );
+  useEffect(() => {
+    if (!needsChoiceHelpers || choiceHelpers) return;
+    let cancelled = false;
+    void loadSimpleLearnQuestions().then((module) => {
+      if (!cancelled) setChoiceHelpers(module);
+    });
+    return () => {
+      cancelled = true;
+    };
+  }, [needsChoiceHelpers, choiceHelpers]);
+
   const choiceBank = useMemo(
-    () => lessonChoiceCandidates(courseChoiceCards ?? []),
-    [courseChoiceCards],
+    () => (choiceHelpers ? choiceHelpers.lessonChoiceCandidates(courseChoiceCards ?? []) : []),
+    [choiceHelpers, courseChoiceCards],
   );
   const lessonChoices = useMemo(
-    () => lessonChoiceCandidates(lessonChoiceCards ?? []),
-    [lessonChoiceCards],
+    () => (choiceHelpers ? choiceHelpers.lessonChoiceCandidates(lessonChoiceCards ?? []) : []),
+    [choiceHelpers, lessonChoiceCards],
   );
-  // Only distractors broaden; target eligibility and Jev preparation stay lesson-scoped.
-  const rankedChoices = useLessonDistractors(
-    lessonChoiceCards ? lessonId : undefined,
-    lessonChoices,
-  );
+  const [rankedChoices, setRankedChoices] =
+    useState<ReadonlyMap<string, readonly string[]>>(EMPTY_RANKINGS);
+  const needsLessonDistractors = Boolean(lessonChoiceCards && lessonId && lessonChoices.length > 0);
+  useEffect(() => {
+    if (!needsLessonDistractors) setRankedChoices(EMPTY_RANKINGS);
+  }, [needsLessonDistractors]);
   const choiceCandidates = useMemo(() => {
     const availableIds = new Set(
       filterSimpleLearnCardPool(courseChoiceCards ?? []).map(({ id }) => id),
@@ -247,7 +279,9 @@ function LearnSession({
     ? lessonChoices.find((candidate) => candidate.id === current?.id)
     : undefined;
   const choiceQuestion =
-    choiceTarget && canOfferChoices(choiceTarget, choiceCandidates) ? choiceTarget : undefined;
+    choiceTarget && choiceHelpers?.canOfferChoices(choiceTarget, choiceCandidates)
+      ? choiceTarget
+      : undefined;
 
   const isTypingCard = phase === 'answer' ? presentedAnswerInput === 'typed' : isTypingQuestion;
   const holdingFinalAnswer = quietCardPractice === true && phase === 'finished' && canUndo;
@@ -382,19 +416,30 @@ function LearnSession({
   if (phase === 'notes' && lessonNotesScreen) {
     return (
       <StudyEntrance>
-        <LessonNotesIntro
-          lessonName={lessonNotesScreen.lessonName}
-          notes={lessonNotesScreen.notes}
-          onExit={backOut}
-          onContinue={() => void continueFromNotes()}
-          motionMultiplier={m}
-        />
+        <Suspense fallback={<PageLoading />}>
+          <LessonNotesIntro
+            lessonName={lessonNotesScreen.lessonName}
+            notes={lessonNotesScreen.notes}
+            onExit={backOut}
+            onContinue={() => void continueFromNotes()}
+            motionMultiplier={m}
+          />
+        </Suspense>
       </StudyEntrance>
     );
   }
 
   return (
     <StudyEntrance className="min-h-dvh overflow-x-clip bg-paper">
+      {needsLessonDistractors && (
+        <Suspense fallback={null}>
+          <LessonDistractorsBridge
+            lessonId={lessonId}
+            cards={lessonChoices}
+            onRankings={setRankedChoices}
+          />
+        </Suspense>
+      )}
       <SessionExitGuard
         ref={exitGuardRef}
         onOpenChange={handleLeaveOpenChange}
