@@ -1,5 +1,5 @@
+import { lazy, Suspense } from 'react';
 import { TeacherSection } from './TeacherSection';
-import { NativeFlashcardDemo } from './NativeFlashcardDemo';
 import { ExamReadinessHistory } from './ExamReadinessHistory';
 import { ExamSteps } from './ExamSteps';
 import { ComparisonMatrix } from './ComparisonMatrix';
@@ -7,6 +7,10 @@ import { ProductTour } from './ProductTour';
 import { ExamLens } from './ExamLens';
 import { AccessSection, FaqSection, FitGuide, MigrationSection } from './DecisionSections';
 import { Closing, Cta, ProofStrip, SectionHeading } from './ComparisonUi';
+
+const NativeFlashcardDemo = lazy(() =>
+  import('./NativeFlashcardDemo').then((module) => ({ default: module.NativeFlashcardDemo })),
+);
 
 function ComparisonSection() {
   return (
@@ -74,7 +78,9 @@ export function ProductStory() {
         <SectionHeading title="Don’t just recognise it. Work with it.">
           Flip a card, fill a gap or recall the next step.
         </SectionHeading>
-        <NativeFlashcardDemo />
+        <Suspense fallback={null}>
+          <NativeFlashcardDemo />
+        </Suspense>
       </section>
       <ComparisonSection />
       <TeacherSection />

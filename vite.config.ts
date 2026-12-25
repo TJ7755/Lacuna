@@ -267,7 +267,7 @@ export default defineConfig({
             },
             {
               name: 'study-card',
-              test: /[\\/]src[\\/](?:state[\\/]answerStrictness\.ts|utils[\\/](?:answerMode|cloze)\.ts|components[\\/]cards[\\/]CardContent\.tsx|pages[\\/]learn[\\/]StudyCardTransition\.tsx)$/,
+              test: /[\\/]src[\\/](?:state[\\/]answerStrictness\.ts|utils[\\/]answerMode\.ts|components[\\/]cards[\\/]CardContent\.tsx|pages[\\/]learn[\\/]StudyCardTransition\.tsx)$/,
               includeDependenciesRecursively: false,
             },
             {
