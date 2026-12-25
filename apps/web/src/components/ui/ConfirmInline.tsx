@@ -44,10 +44,6 @@ interface ConfirmInlineSwapProps extends ConfirmInlineProps {
   swapClassName?: string;
 }
 
-function inlineConfirmTiming(multiplier: number) {
-  return motionTransition('feedback', multiplier);
-}
-
 const FOCUSABLE_SELECTOR =
   'button:not([disabled]), [href], [role="link"][tabindex="0"], input:not([disabled]), textarea:not([disabled]), select:not([disabled])';
 
@@ -218,7 +214,7 @@ export function ConfirmInlineSwap({
     <motion.div
       ref={rootRef}
       layout="position"
-      transition={inlineConfirmTiming(multiplier)}
+      transition={motionTransition('feedback', multiplier)}
       className={cn(
         'inline-flex min-w-0 max-w-full items-center',
         active && 'w-full',
@@ -240,7 +236,7 @@ export function ConfirmInlineSwap({
             initial={multiplier > 0 ? { opacity: 0 } : false}
             animate={{ opacity: 1 }}
             exit={multiplier > 0 ? { opacity: 0 } : undefined}
-            transition={inlineConfirmTiming(multiplier)}
+            transition={motionTransition('feedback', multiplier)}
             className="flex w-full min-w-0 max-w-full items-center"
           >
             <ConfirmInline
@@ -260,7 +256,7 @@ export function ConfirmInlineSwap({
             initial={multiplier > 0 ? { opacity: 0 } : false}
             animate={{ opacity: 1 }}
             exit={multiplier > 0 ? { opacity: 0 } : undefined}
-            transition={inlineConfirmTiming(multiplier)}
+            transition={motionTransition('feedback', multiplier)}
             className="flex min-w-0 max-w-full items-center"
           >
             {children}

@@ -251,8 +251,8 @@ function useStackWhenCramped(
     const observer = new ResizeObserver(measure);
     observer.observe(parent);
     for (const button of buttons.current.slice(0, optionCount)) {
-      if (button?.querySelector('[data-pill-label]'))
-        observer.observe(button.querySelector('[data-pill-label]')!);
+      const label = button?.querySelector('[data-pill-label]');
+      if (label) observer.observe(label);
     }
     measure();
     return () => observer.disconnect();

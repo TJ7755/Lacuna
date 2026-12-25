@@ -139,12 +139,6 @@
     height: 100%;
     width: 145px;
   }
-  .update-ready-copy {
-    padding: 24px;
-  }
-  .update-ready-content > h2 {
-    font-size: 20px;
-  }
   .update-ready-actions {
     padding-top: 20px;
   }

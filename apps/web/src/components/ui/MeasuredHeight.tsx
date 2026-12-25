@@ -1,4 +1,4 @@
-﻿import { m as motion } from 'motion/react';
+import { m as motion } from 'motion/react';
 import { useLayoutEffect, useRef, useState } from 'react';
 import type { ReactNode } from 'react';
 import { speedMultiplier, useMotionSpeed } from '../../state/motionSpeed';

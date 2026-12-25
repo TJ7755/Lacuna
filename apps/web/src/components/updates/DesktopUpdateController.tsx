@@ -105,15 +105,13 @@ function UpdateProgressNotice({
         )}
       </div>
       {downloading && state.progress && (
-        <>
-          <ProgressBar
-            className="mt-2"
-            motionMultiplier={multiplier}
-            value={state.progress.percent / 100}
-            label="Update download"
-            height={4}
-          />
-        </>
+        <ProgressBar
+          className="mt-2"
+          motionMultiplier={multiplier}
+          value={state.progress.percent / 100}
+          label="Update download"
+          height={4}
+        />
       )}
     </div>
   );
