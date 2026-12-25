@@ -12,7 +12,7 @@
 
 import { startOfDay } from '@lacuna/core/utils/datetime';
 import { resolveCardExamDates, type ExamDateContext } from '@lacuna/core/fsrs/examDate';
-import { cardSchedulingHorizon } from '@lacuna/core/fsrs/horizon';
+import { cardSchedulingHorizons, schedulingHorizon } from '@lacuna/core/fsrs/horizon';
 import { simContext } from '@lacuna/core/fsrs/forwardSim';
 import { worthwhileAssessmentPractice } from '@lacuna/core/fsrs/assessmentTiming';
 import { makeEngine } from '@lacuna/core/fsrs/fsrs';
@@ -78,15 +78,23 @@ export function studyPool(
   // still counted in progress/objective denominators (which use availableCards).
   if (deck.archived) return [];
   const eligible: Card[] = [];
-  for (let i = 0; i < cards.length; i += 1) {
-    const c = cards[i];
-    if (!isAvailable(c, now)) continue;
-    if (
-      c.state === 0 ||
-      isDue(c, now) ||
-      cardSchedulingHorizon(c, deck, examDateContext, now) > now
-    ) {
-      eligible.push(c);
+  if (!examDateContext) {
+    const hasFutureHorizon = schedulingHorizon(deck, now) > now;
+    for (let i = 0; i < cards.length; i += 1) {
+      const c = cards[i];
+      if (!isAvailable(c, now)) continue;
+      if (hasFutureHorizon || c.state === 0 || isDue(c, now)) {
+        eligible.push(c);
+      }
+    }
+  } else {
+    const available = availableCards(cards, now);
+    const horizons = cardSchedulingHorizons(available, deck, examDateContext, now);
+    for (let i = 0; i < available.length; i += 1) {
+      const c = available[i];
+      if (c.state === 0 || isDue(c, now) || horizons[i] > now) {
+        eligible.push(c);
+      }
     }
   }
   const cap = Math.floor(deck.newCardsPerDay ?? 0);

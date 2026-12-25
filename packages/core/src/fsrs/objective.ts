@@ -22,7 +22,7 @@ import {
   type SimContext,
 } from '@lacuna/core/fsrs/forwardSim';
 import { averagePredictedRetrievability, masteryFraction } from '@lacuna/core/fsrs/progress';
-import { cardSchedulingHorizon } from '@lacuna/core/fsrs/horizon';
+import { cardSchedulingHorizon, cardSchedulingHorizons } from '@lacuna/core/fsrs/horizon';
 import { availableCards } from '@lacuna/core/fsrs/eligibility';
 import { MASTERY_R } from '@lacuna/core/fsrs/params';
 import type { ExamDateContext } from '@lacuna/core/fsrs/examDate';
@@ -79,9 +79,14 @@ export function progressValue(
  * Without an upcoming exam date (steady retention or passed exam), due reviews
  * precede new cards and are ordered by lowest current retrievability R(now) first.
  */
-export function scoreCard(card: Card, oc: ObjectiveContext, now: number = Date.now()): number {
+export function scoreCard(
+  card: Card,
+  oc: ObjectiveContext,
+  now: number = Date.now(),
+  resolvedHorizon?: number,
+): number {
   const { deck, ctx } = oc;
-  const horizon = cardSchedulingHorizon(card, deck, oc.examDateContext, now);
+  const horizon = resolvedHorizon ?? cardSchedulingHorizon(card, deck, oc.examDateContext, now);
 
   if (horizon <= now) {
     return card.state === 0 ? 0 : 2 - (rAtExam(card, now, now, ctx.model) ?? 0);
@@ -112,8 +117,9 @@ export function sortByObjective(
   now: number = Date.now(),
   tieBreak?: (a: Card, b: Card) => number,
 ): ScoredCard[] {
+  const horizons = cardSchedulingHorizons(cards, oc.deck, oc.examDateContext, now);
   return cards
-    .map((card) => ({ card, score: scoreCard(card, oc, now) }))
+    .map((card, index) => ({ card, score: scoreCard(card, oc, now, horizons[index]) }))
     .sort((a, b) => b.score - a.score || (tieBreak?.(a.card, b.card) ?? 0));
 }
 
@@ -128,8 +134,10 @@ export function isObjectiveComplete(
   oc: ObjectiveContext,
   now: number = Date.now(),
 ): boolean {
-  for (const card of cards) {
-    const horizon = cardSchedulingHorizon(card, oc.deck, oc.examDateContext, now);
+  const horizons = cardSchedulingHorizons(cards, oc.deck, oc.examDateContext, now);
+  for (let i = 0; i < cards.length; i += 1) {
+    const card = cards[i];
+    const horizon = horizons[i];
     if (horizon <= now) {
       if (card.state === 0 || card.due === null || card.due <= now) return false;
     } else if (oc.objective === 'securedTopics') {

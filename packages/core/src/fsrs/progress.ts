@@ -5,7 +5,7 @@
 import type { FSRS7ModelCore } from 'ts-fsrs/models/fsrs-7';
 import { rAtExam } from '@lacuna/core/fsrs/forwardSim';
 import { modelOf } from '@lacuna/core/fsrs/fsrs';
-import { cardSchedulingHorizon } from '@lacuna/core/fsrs/horizon';
+import { cardSchedulingHorizon, cardSchedulingHorizons } from '@lacuna/core/fsrs/horizon';
 import { MASTERY_R } from '@lacuna/core/fsrs/params';
 import type { ExamDateContext } from '@lacuna/core/fsrs/examDate';
 import type { Card, SchedulerConfig } from '@lacuna/core/db/types';
@@ -30,9 +30,10 @@ export function masteryFraction(
 ): number | null {
   if (cards.length === 0) return 1;
   const model = modelOf(deck.fsrsParameters);
+  const horizons = cardSchedulingHorizons(cards, deck, examDateContext, now);
   let secured = 0;
-  for (const card of cards) {
-    const value = predictedRetrievabilityAtHorizon(card, deck, now, examDateContext, model);
+  for (let i = 0; i < cards.length; i += 1) {
+    const value = rAtExam(cards[i], horizons[i], now, model);
     if (value === null) return null;
     if (value >= MASTERY_R) secured += 1;
   }
@@ -48,9 +49,10 @@ export function averagePredictedRetrievability(
 ): number | null {
   if (cards.length === 0) return 1;
   const model = modelOf(deck.fsrsParameters);
+  const horizons = cardSchedulingHorizons(cards, deck, examDateContext, now);
   let total = 0;
-  for (const card of cards) {
-    const value = predictedRetrievabilityAtHorizon(card, deck, now, examDateContext, model);
+  for (let i = 0; i < cards.length; i += 1) {
+    const value = rAtExam(cards[i], horizons[i], now, model);
     if (value === null) return null;
     total += value;
   }

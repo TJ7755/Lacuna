@@ -10,6 +10,7 @@
 import {
   isUpcomingExamDate,
   resolveCardExamDate,
+  resolveCardExamDates,
   type ExamDateContext,
 } from '@lacuna/core/fsrs/examDate';
 import type { Card, SchedulerConfig } from '@lacuna/core/db/types';
@@ -37,4 +38,19 @@ export function cardSchedulingHorizon(
   if (!examDateContext) return schedulingHorizon(deck, now);
   const examDate = resolveCardExamDate(card, examDateContext, now);
   return isUpcomingExamDate(examDate, now) ? examDate : now;
+}
+
+/** Batch counterpart of {@link cardSchedulingHorizon}, sharing assessment coverage across cards. */
+export function cardSchedulingHorizons(
+  cards: Card[],
+  deck: SchedulerConfig,
+  examDateContext?: ExamDateContext,
+  now: number = Date.now(),
+): number[] {
+  if (!examDateContext) {
+    const horizon = schedulingHorizon(deck, now);
+    return new Array<number>(cards.length).fill(horizon);
+  }
+  const dates = resolveCardExamDates(cards, examDateContext, now);
+  return dates.map((examDate) => (isUpcomingExamDate(examDate, now) ? examDate : now));
 }

@@ -3,6 +3,7 @@
 // Cooldowns live in memory for the duration of a Learn session only.
 
 import { scoreCard, type ObjectiveContext } from '@lacuna/core/fsrs/objective';
+import { cardSchedulingHorizons } from '@lacuna/core/fsrs/horizon';
 import type { Card } from '@lacuna/core/db/types';
 
 /** Default maximum cooldown, scaled down for very small decks (size - 1, floored at 0). */
@@ -53,16 +54,19 @@ export function selectNextCard(
   let bestCooldown = Infinity;
   let bestCooldownScore = -Infinity;
 
-  for (const card of cards) {
+  const horizons = cardSchedulingHorizons(cards, oc.deck, oc.examDateContext, now);
+
+  for (let i = 0; i < cards.length; i += 1) {
+    const card = cards[i];
     const cd = cooldowns.get(card.id) ?? 0;
     if (cd <= 0) {
-      const score = scoreCard(card, oc, now);
+      const score = scoreCard(card, oc, now, horizons[i]);
       if (beats(card, score, bestEligible, bestEligibleScore)) {
         bestEligible = card;
         bestEligibleScore = score;
       }
     } else if (bestEligible === null && cd <= bestCooldown) {
-      const score = scoreCard(card, oc, now);
+      const score = scoreCard(card, oc, now, horizons[i]);
       if (cd < bestCooldown || beats(card, score, bestCooldownCard, bestCooldownScore)) {
         bestCooldownCard = card;
         bestCooldown = cd;

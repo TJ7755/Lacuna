@@ -81,8 +81,21 @@ export function computeCourseSummaries(
   }
 
   const lessonsByCourse: Record<string, Lesson[]> = {};
+  const lessonToCourse = new Map<string, string>();
   for (const lesson of lessons) {
     (lessonsByCourse[lesson.courseId] ??= []).push(lesson);
+    lessonToCourse.set(lesson.id, lesson.courseId);
+  }
+
+  const linksByCourse: Record<string, LessonCardLink[]> = {};
+  for (const link of progress.links) {
+    const courseId = lessonToCourse.get(link.lessonId);
+    if (courseId) (linksByCourse[courseId] ??= []).push(link);
+  }
+
+  const conceptsByCourse: Record<string, Concept[]> = {};
+  for (const concept of concepts) {
+    if (concept.courseId) (conceptsByCourse[concept.courseId] ??= []).push(concept);
   }
 
   const assessmentsByCourse: Record<string, CourseAssessment[]> = {};
@@ -102,10 +115,11 @@ export function computeCourseSummaries(
   for (const course of courses) {
     const courseCards = cardsByCourse[course.id] ?? [];
     const courseLessons = lessonsByCourse[course.id] ?? [];
+    const courseLinks = linksByCourse[course.id] ?? [];
     const coreCards = coreCourseCards(courseCards, extensionLessonIds);
     const available = availableCards(coreCards, now);
     const coreLessons = courseLessons.filter((lesson) => !lesson.isExtension);
-    const lessonCards = lessonCardMembershipByLesson(coreLessons, courseCards, progress.links);
+    const lessonCards = lessonCardMembershipByLesson(coreLessons, courseCards, courseLinks);
     const completedLessonCount = coreLessons.filter(({ id }) => {
       const members = lessonCards.get(id) ?? [];
       return members.length
@@ -117,8 +131,8 @@ export function computeCourseSummaries(
       course,
       courseLessons,
       assessmentsByCourse[course.id] ?? [],
-      progress.links,
-      concepts,
+      courseLinks,
+      conceptsByCourse[course.id] ?? [],
     );
     summaries[course.id] = {
       lessonCount: coreLessons.length,

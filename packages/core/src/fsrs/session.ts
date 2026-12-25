@@ -24,7 +24,7 @@ import {
 } from '@lacuna/core/fsrs/objective';
 import { selectNextCard, type CooldownMap } from '@lacuna/core/fsrs/cooldown';
 import { studyPool, availableCards, dueCards, isAvailable } from '@lacuna/core/fsrs/eligibility';
-import { cardSchedulingHorizon } from '@lacuna/core/fsrs/horizon';
+import { cardSchedulingHorizons } from '@lacuna/core/fsrs/horizon';
 import {
   courseBudgetedStudyPool,
   courseNewCardBudget,
@@ -33,7 +33,7 @@ import {
 import { cramScore } from '@lacuna/core/fsrs/cram';
 import {
   isUpcomingExamDate,
-  resolveCardExamDate,
+  resolveCardExamDates,
   type ExamDateContext,
 } from '@lacuna/core/fsrs/examDate';
 import { daysUntil } from '@lacuna/core/utils/datetime';
@@ -360,21 +360,49 @@ export function selectNext(
         })();
   const deadlines = new Map<string, number>();
   let earliest = Infinity;
-  for (const card of candidates) {
-    const units = singleUnit ? [singleUnit] : indexedUnitsForCard(card, index!);
-    const deadline = (unit: SessionDeckContext) => {
-      const date = unit.oc.examDateContext
-        ? resolveCardExamDate(card, unit.oc.examDateContext, now)
-        : unit.deck.examDate;
-      return isUpcomingExamDate(date, now) ? date : Infinity;
-    };
-    const unit =
-      units.length === 1
-        ? units[0]
-        : resolveScoringUnit(card, units, (candidate) => -deadline(candidate));
-    const cardDeadline = deadline(unit);
-    deadlines.set(card.id, cardDeadline);
-    if (cardDeadline < earliest) earliest = cardDeadline;
+  if (singleUnit) {
+    const dates = singleUnit.oc.examDateContext
+      ? resolveCardExamDates(candidates, singleUnit.oc.examDateContext, now)
+      : undefined;
+    const defaultDeadline = isUpcomingExamDate(singleUnit.deck.examDate, now)
+      ? singleUnit.deck.examDate
+      : Infinity;
+    for (let i = 0; i < candidates.length; i += 1) {
+      const date = dates ? dates[i] : defaultDeadline;
+      const cardDeadline = isUpcomingExamDate(date, now) ? date : Infinity;
+      deadlines.set(candidates[i].id, cardDeadline);
+      if (cardDeadline < earliest) earliest = cardDeadline;
+    }
+  } else {
+    const unitDeadlines = new Map<SessionDeckContext, Map<string, number>>();
+    for (const unit of ctx.decks.values()) {
+      const deckCards = index!.byUnit.get(unitKey(unit.scope)) ?? [];
+      if (deckCards.length === 0) continue;
+      const map = new Map<string, number>();
+      if (unit.oc.examDateContext) {
+        const dates = resolveCardExamDates(deckCards, unit.oc.examDateContext, now);
+        for (let i = 0; i < deckCards.length; i += 1) {
+          const date = dates[i];
+          map.set(deckCards[i].id, isUpcomingExamDate(date, now) ? date : Infinity);
+        }
+      } else {
+        const d = isUpcomingExamDate(unit.deck.examDate, now) ? unit.deck.examDate : Infinity;
+        for (const card of deckCards) map.set(card.id, d);
+      }
+      unitDeadlines.set(unit, map);
+    }
+    for (const card of candidates) {
+      const units = indexedUnitsForCard(card, index!);
+      const deadline = (unit: SessionDeckContext) =>
+        unitDeadlines.get(unit)?.get(card.id) ?? Infinity;
+      const unit =
+        units.length === 1
+          ? units[0]
+          : resolveScoringUnit(card, units, (candidate) => -deadline(candidate));
+      const cardDeadline = deadline(unit);
+      deadlines.set(card.id, cardDeadline);
+      if (cardDeadline < earliest) earliest = cardDeadline;
+    }
   }
   pool = candidates.filter((card) => deadlines.get(card.id) === earliest);
 
@@ -394,7 +422,8 @@ export function selectNext(
       poolIds.has(card.id),
     );
     if (deckCards.length === 0) continue;
-    const scores = deckCards.map((c) => scoreCard(c, oc, now));
+    const horizons = cardSchedulingHorizons(deckCards, deck, oc.examDateContext, now);
+    const scores = deckCards.map((c, i) => scoreCard(c, oc, now, horizons[i]));
     const values = new Map<string, number>();
     if (earliest === Infinity) {
       deckCards.forEach((c, i) => {
@@ -407,8 +436,7 @@ export function selectNext(
       const degenerate = Math.abs(span) < 1e-9;
       deckCards.forEach((c, i) => {
         const normalised = degenerate ? 0.5 : (scores[i] - min) / span;
-        const horizon = cardSchedulingHorizon(c, deck, oc.examDateContext, now);
-        const weight = 1 / (1 + daysUntil(horizon, now));
+        const weight = 1 / (1 + daysUntil(horizons[i], now));
         values.set(c.id, weight * normalised);
       });
     }
