@@ -395,6 +395,16 @@ async function putShareSlot(
   return new Response(null, { status: 204, headers });
 }
 
+export function authorizeShareAuth(auth: { body: Uint8Array }, request: Request): 'ok' | 401 {
+  const token = shareBearerToken(request);
+  if (token === null) return 401;
+  const presented = hashShareToken(token);
+  if (presented.length !== auth.body.length || !timingSafeEqual(presented, auth.body)) {
+    return 401;
+  }
+  return 'ok';
+}
+
 export async function authorizeShare(
   store: BlobStore,
   id: string,
@@ -404,11 +414,7 @@ export async function authorizeShare(
   if (token === null) return 401;
   const auth = await store.get(shareAuthKey(id));
   if (!auth) return 404;
-  const presented = hashShareToken(token);
-  if (presented.length !== auth.body.length || !timingSafeEqual(presented, auth.body)) {
-    return 401;
-  }
-  return 'ok';
+  return authorizeShareAuth(auth, request);
 }
 
 const SHARE_CURSOR_KEY = 'maintenance/share-cursor';

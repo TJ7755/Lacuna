@@ -605,7 +605,80 @@ describe('encrypted insight mailbox', () => {
       return written;
     });
     expect((await f.put()).status).toBe(404);
-    expect(await f.store.list(`insights/${f.shareId}/${day}/envelopes/`)).toEqual([]);
+    expect(await f.store.list(`insights/${f.shareId}/`)).toEqual([]);
+  });
+
+  it('cleans up envelope and quota when revocation races body streaming', async () => {
+    const f = await fixture();
+    const bodyText = JSON.stringify(f.envelope);
+    const bytes = new TextEncoder().encode(bodyText);
+    const stream = new ReadableStream<Uint8Array>({
+      async start(controller) {
+        await f.store.del([`shares/${f.shareId}/auth`]);
+        controller.enqueue(bytes);
+        controller.close();
+      },
+    });
+    const response = await f.handle(
+      new Request(`https://relay.example/insights/${f.shareId}/${day}/${'c'.repeat(32)}`, {
+        method: 'PUT',
+        headers: {
+          'Content-Type': 'application/json',
+          'Content-Length': String(bytes.byteLength),
+          ...snapshotHeaders(),
+        },
+        body: stream,
+      }),
+    );
+    expect(response.status).toBe(404);
+    expect(await f.store.list(`insights/${f.shareId}/`)).toEqual([]);
+  });
+
+  it('keeps accepting uploads for a share over 90 days old while a republished slot stays live', async () => {
+    const mintedAt = start - CHANNEL_TTL_MS - 60_000;
+    const f = await fixture(mintedAt);
+    // Auth is past the TTL, so uploads fail until another share slot refreshes liveness.
+    expect((await f.put()).status).toBe(404);
+    f.setTime(start - 60_000);
+    await f.store.put(`shares/${f.shareId}/payload`, new Uint8Array([1]), { exclusive: true });
+    f.setTime(start);
+    expect((await f.put(undefined, undefined, snapshotHeaders())).status).toBe(204);
+  });
+
+  it('bounds storage calls on active-share uploads and mailbox reads without skipping post-write auth rechecks', async () => {
+    const f = await fixture();
+    const stat = vi.spyOn(f.store, 'stat');
+    const get = vi.spyOn(f.store, 'get');
+    const put = vi.spyOn(f.store, 'put');
+    const listPage = vi.spyOn(f.store, 'listPage');
+    const totalCalls = () =>
+      stat.mock.calls.length +
+      get.mock.calls.length +
+      put.mock.calls.length +
+      listPage.mock.calls.length;
+    const resetCalls = () => {
+      stat.mockClear();
+      get.mockClear();
+      put.mockClear();
+      listPage.mockClear();
+    };
+
+    expect((await f.put(undefined, undefined, snapshotHeaders(1))).status).toBe(204);
+    expect(totalCalls()).toBe(8);
+    expect(stat.mock.calls.map(([key]) => key)).toEqual([
+      `shares/${f.shareId}/auth`,
+      `shares/${f.shareId}/auth`,
+    ]);
+
+    resetCalls();
+    expect(
+      (await f.put(undefined, { ...f.envelope, k: 'a'.repeat(64) }, snapshotHeaders(2))).status,
+    ).toBe(204);
+    expect(totalCalls()).toBe(6);
+
+    resetCalls();
+    expect((await f.read()).status).toBe(200);
+    expect(totalCalls()).toBe(6);
   });
 
   it('advances bounded maintenance scans and preserves unexpired objects', async () => {
