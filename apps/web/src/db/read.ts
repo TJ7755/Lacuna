@@ -34,6 +34,7 @@ import { listNotes as repositoryListNotes } from './noteRepository';
 import { listSequences as repositoryListSequences } from './sequenceRepository';
 import { listOcclusions as repositoryListOcclusions } from './occlusionRepository';
 import { availableCards, dueReviewPool } from '@lacuna/core/fsrs/eligibility';
+import { cardSchedulingHorizons } from '@lacuna/core/fsrs/horizon';
 import {
   makeObjectiveContext,
   progressValue,
@@ -215,10 +216,12 @@ export async function getWeakCards(
     : [];
   const examDateContext = makeExamDateContext(course, lessons, assessments, links, concepts);
   const oc = makeObjectiveContext(course, examDateContext);
-  const scored: WeakCard[] = availableCards(cards, now).map((card) => ({
+  const available = availableCards(cards, now);
+  const horizons = cardSchedulingHorizons(available, course, examDateContext, now);
+  const scored: WeakCard[] = available.map((card, index) => ({
     card,
     leech: isLeech(card, course.leechThreshold),
-    score: scoreCard(card, oc, now),
+    score: scoreCard(card, oc, now, horizons[index]),
   }));
   scored.sort((a, b) => {
     if (a.leech !== b.leech) return a.leech ? -1 : 1;
