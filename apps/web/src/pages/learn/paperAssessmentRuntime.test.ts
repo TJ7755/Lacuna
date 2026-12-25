@@ -132,7 +132,7 @@ it('keeps paper scope, revision, selected targets and final lifecycle aligned wi
     examPractice: false,
     catchUpPractice: false,
   };
-  const source = await loadCourseSessionSource(course.id, false);
+  const { source } = (await loadCourseSessionSource(course.id, false))!;
   const selected = prepareCourseSessionPool(
     datedCourse,
     source,
