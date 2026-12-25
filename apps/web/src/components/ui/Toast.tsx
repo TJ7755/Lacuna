@@ -8,13 +8,14 @@ import {
   type ReactNode,
 } from 'react';
 
-let toastIdCounter = 0;
 import { AnimatePresence, m as motion } from 'motion/react';
 import { cn } from './cn';
 import { CheckIcon, CloseIcon, InfoIcon } from './icons';
 import { useMotionSpeed, speedMultiplier } from '../../state/motionSpeed';
 import { Button } from './Button';
 import { motionTransition } from './motion';
+
+let toastIdCounter = 0;
 
 type ToastTone = 'neutral' | 'positive' | 'negative';
 
@@ -134,9 +135,9 @@ function ToastBar({
 }: {
   toast: ToastItem;
   onDismiss: () => void;
-  motionMultiplier?: number;
+  motionMultiplier: number;
 }) {
-  const m = motionMultiplier ?? 1;
+  const m = motionMultiplier;
   const rafRef = useRef<number>(0);
   const startRef = useRef<number>(0);
   const hoveredRef = useRef(false);

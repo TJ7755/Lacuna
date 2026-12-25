@@ -24,17 +24,13 @@ export const MOTION_EASING = {
 
 export type MotionEasing = keyof typeof MOTION_EASING;
 
-function motionDuration(tier: MotionTier, multiplier: number): number {
-  return MOTION_DURATION[tier] * multiplier;
-}
-
 export function motionTransition(
   tier: MotionTier,
   multiplier: number,
   easing: MotionEasing = 'standard',
 ) {
   return {
-    duration: motionDuration(tier, multiplier),
+    duration: MOTION_DURATION[tier] * multiplier,
     ease: MOTION_EASING[easing],
   };
 }
