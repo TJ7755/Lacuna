@@ -1,7 +1,6 @@
-import { db } from '../../db/schema';
 import { getSchedulingUnit } from '../../db/backingDecks';
 import { refreshRevisionPlan, startRevisionWindow } from '../../db/revisionPlanRepository';
-import type { Card, Course, Lesson, RevisionPlan, SchedulerConfig } from '@lacuna/core/db/types';
+import type { Card, Course, RevisionPlan, SchedulerConfig } from '@lacuna/core/db/types';
 import {
   countsForDirectLessonCompletion,
   directLessonStudyPool,
@@ -112,15 +111,12 @@ export async function loadSessionSource(
   let firstStudyLessonId: string | undefined;
   let firstStudyLessonName: string | undefined;
   if (lessonId) {
-    const lesson: Lesson | undefined = await db.lessons.get(lessonId);
-    if (!lesson) {
-      return { redirect: '/' };
-    }
-    const lessonSource = await loadLessonSessionSource(lesson.courseId, lessonId);
+    const lessonSource = await loadLessonSessionSource(lessonId);
     if (!lessonSource) {
       return { redirect: '/' };
     }
     const {
+      lesson,
       course,
       courseLessons,
       examDates,
@@ -131,6 +127,7 @@ export async function loadSessionSource(
       lessonExposures,
       linkedCardIds,
       membership,
+      schedulingUnit: loadedSchedulingUnit,
     } = lessonSource;
     result.resolvedCourseId = course.id;
     result.courseChoiceCards = allCourseCards;
@@ -142,7 +139,7 @@ export async function loadSessionSource(
       courseLinks,
       concepts,
     );
-    const schedulingUnit = (await getSchedulingUnit(course.id, lessonId)) ?? course;
+    const schedulingUnit = loadedSchedulingUnit ?? course;
     cards = standaloneSimple
       ? course.archived
         ? []
@@ -279,7 +276,7 @@ export async function loadSessionSource(
           );
     cards = prepared.cards;
     const { examDateContext } = prepared;
-    const schedulingUnit = (await getSchedulingUnit(course.id)) ?? course;
+    const schedulingUnit = source.schedulingUnit ?? (await getSchedulingUnit(course.id)) ?? course;
     const practiceConfig: SessionSchedulingConfig = {
       ...schedulingUnit,
       // Catch-up is admitted by its adaptive pacing policy. Reapplying the fixed

@@ -4,7 +4,6 @@ import { createContext, useContext, useEffect, useMemo, useRef, type ReactNode }
 import { useLiveQuery } from 'dexie-react-hooks';
 import { finalAssessmentForCourse, hydrateCourse } from '../db/assessmentMigration';
 import { performanceForCards } from '../db/backingDecks';
-import { readReviewActivity } from '../db/reviewActivityRead';
 import type { ReviewActivity } from '@lacuna/core/fsrs/heatmap';
 import { db } from '../db/schema';
 import { replacementLifecycle } from '../db/replacementLifecycle';
@@ -103,59 +102,81 @@ export function ShellCourseDataProvider({
   // Route changes only toggle the dashboard supplement. Keep the shared library
   // snapshot alive so Today navigation never reloads every Card and its text.
   const data = useLiveQuery(async () => {
-    const [records, lessons, cards, assessments, practiceNodes, concepts, lessonLinks] =
-      await db.transaction(
-        'r',
-        [
-          db.courses,
-          db.lessons,
-          db.cards,
-          db.courseAssessments,
-          db.concepts,
-          db.practiceNodes,
-          db.lessonCards,
-        ],
-        async () => {
-          const [records, lessons, cards, assessments, practiceNodes] = await Promise.all([
+    const [
+      records,
+      lessons,
+      cards,
+      assessments,
+      practiceNodes,
+      concepts,
+      lessonLinks,
+      activity,
+      performance,
+    ] = await db.transaction(
+      'r',
+      [
+        db.courses,
+        db.lessons,
+        db.cards,
+        db.courseAssessments,
+        db.concepts,
+        db.practiceNodes,
+        db.lessonCards,
+        db.reviewActivity,
+        db.schedulingPerformance,
+      ],
+      async () => {
+        const [records, lessons, cards, assessments, practiceNodes, activityRows] =
+          await Promise.all([
             db.courses.toArray(),
             db.lessons.toArray(),
             db.cards.toArray(),
             db.courseAssessments.toArray(),
             db.practiceNodes.toArray(),
+            db.reviewActivity.toArray(),
           ]);
-          const hasPapers = assessments.some(
-            (assessment) => assessment.coverageMode === 'specification',
-          );
-          const concepts = hasPapers ? await db.concepts.toArray() : [];
-          const lessonLinks =
-            hasPapers && lessons.length
-              ? await db.lessonCards
-                  .where('lessonId')
-                  .anyOf(lessons.map((lesson) => lesson.id))
-                  .toArray()
-              : [];
-          return [
-            records,
-            lessons,
-            cards,
-            assessments,
-            practiceNodes,
-            concepts,
-            lessonLinks,
-          ] as const;
-        },
-      );
+        const hasPapers = assessments.some(
+          (assessment) => assessment.coverageMode === 'specification',
+        );
+        const courseIds = new Set(records.map((record) => record.id));
+        const [concepts, lessonLinks, performance] = await Promise.all([
+          hasPapers ? db.concepts.toArray() : [],
+          hasPapers && lessons.length
+            ? db.lessonCards
+                .where('lessonId')
+                .anyOf(lessons.map((lesson) => lesson.id))
+                .toArray()
+            : [],
+          performanceForCards(
+            cards.filter((card) => card.courseId && courseIds.has(card.courseId)),
+          ),
+        ]);
+        const activity = new Map<string, number[]>();
+        if (cards.length > 0) {
+          const liveCardIds = new Set(cards.map((card) => card.id));
+          for (const row of activityRows) {
+            if (liveCardIds.has(row.cardId)) activity.set(row.cardId, row.timestamps);
+          }
+        }
+        return [
+          records,
+          lessons,
+          cards,
+          assessments,
+          practiceNodes,
+          concepts,
+          lessonLinks,
+          activity,
+          performance,
+        ] as const;
+      },
+    );
     setClockBoundaries({
       exams: [...lessons, ...assessments].map((row) => row.examDate),
       burials: cards.map((card) => card.buriedUntil),
     });
     const courses = records.map((record) =>
       hydrateCourse(record, finalAssessmentForCourse(record.id, assessments)),
-    );
-    const activity = await readReviewActivity(cards);
-    const courseIds = new Set(courses.map((course) => course.id));
-    const performance = await performanceForCards(
-      cards.filter((card) => card.courseId && courseIds.has(card.courseId)),
     );
     const activeCourseIds = new Set(
       courses.filter((course) => !course.archived).map((course) => course.id),
