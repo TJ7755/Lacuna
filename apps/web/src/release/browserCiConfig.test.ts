@@ -1,14 +1,38 @@
-import { spawnSync } from 'node:child_process';
+import { execFile } from 'node:child_process';
 import { mkdtempSync, rmSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { resolve } from 'node:path';
+import { promisify } from 'node:util';
 import { expect, it } from 'vitest';
 
+const execFileAsync = promisify(execFile);
 const root = resolve(import.meta.dirname, '../../../..');
 
-it('serves only the isolated build, refuses port reuse and separates reports', () => {
+async function runCommand(
+  command: string,
+  args: string[],
+  options: { cwd: string; env?: NodeJS.ProcessEnv; timeout?: number },
+): Promise<{ status: number; stdout: string; stderr: string }> {
+  try {
+    const { stdout, stderr } = await execFileAsync(command, args, {
+      ...options,
+      encoding: 'utf8',
+      maxBuffer: 20 * 1024 * 1024,
+    });
+    return { status: 0, stdout, stderr };
+  } catch (error) {
+    const err = error as { code?: number; stdout?: string; stderr?: string };
+    return {
+      status: typeof err.code === 'number' ? err.code : 1,
+      stdout: err.stdout ?? '',
+      stderr: err.stderr ?? '',
+    };
+  }
+}
+
+it('serves only the isolated build, refuses port reuse and separates reports', async () => {
   const directory = resolve(tmpdir(), "lacuna browser's evidence");
-  const result = spawnSync(
+  const result = await runCommand(
     'bun',
     [
       '-e',
@@ -18,7 +42,6 @@ it('serves only the isolated build, refuses port reuse and separates reports', (
     {
       cwd: root,
       env: { ...process.env, LACUNA_BROWSER_RUN_DIR: directory, PLAYWRIGHT_WEB_PORT: '4317' },
-      encoding: 'utf8',
       timeout: 20_000,
     },
   );
@@ -38,29 +61,33 @@ it('serves only the isolated build, refuses port reuse and separates reports', (
   ]);
 });
 
-it('builds ordinary previews and serves prebuilt CI output without silently changing port', () => {
-  for (const prebuilt of ['', 'false', 'true']) {
-    const result = spawnSync(
-      'bun',
-      [
-        '-e',
-        'const { default: config } = await import(process.argv[1]); process.stdout.write(JSON.stringify(config.webServer));',
-        resolve(root, 'tests/config/playwright.web.config.ts'),
-      ],
-      {
-        cwd: root,
-        env: {
-          ...process.env,
-          CI: 'true',
-          // Bun parallel workers set this marker, which makes Playwright reject discovery.
-          JEST_WORKER_ID: undefined,
-          LACUNA_BROWSER_PREBUILT: prebuilt,
-          PLAYWRIGHT_WEB_PORT: '4399',
+it('builds ordinary previews and serves prebuilt CI output without silently changing port', async () => {
+  const results = await Promise.all(
+    ['', 'false', 'true'].map(async (prebuilt) => ({
+      prebuilt,
+      result: await runCommand(
+        'bun',
+        [
+          '-e',
+          'const { default: config } = await import(process.argv[1]); process.stdout.write(JSON.stringify(config.webServer));',
+          resolve(root, 'tests/config/playwright.web.config.ts'),
+        ],
+        {
+          cwd: root,
+          env: {
+            ...process.env,
+            CI: 'true',
+            // Bun parallel workers set this marker, which makes Playwright reject discovery.
+            JEST_WORKER_ID: undefined,
+            LACUNA_BROWSER_PREBUILT: prebuilt,
+            PLAYWRIGHT_WEB_PORT: '4399',
+          },
+          timeout: 20_000,
         },
-        encoding: 'utf8',
-        timeout: 20_000,
-      },
-    );
+      ),
+    })),
+  );
+  for (const { prebuilt, result } of results) {
     expect(result.status, result.stderr).toBe(0);
     const server = JSON.parse(result.stdout) as { command: string; reuseExistingServer: boolean };
     expect(server.command.includes('bun run build:assets &&')).toBe(prebuilt !== 'true');
@@ -96,11 +123,11 @@ function cases(suites: Suite[], ancestors: string[] = []): string[] {
 }
 
 // scripts/ci-browser-shards.mjs plans functional shards and verifies their inventory at run time.
-it('partitions the complete local Chromium suite across the functional and isolated timing projects', () => {
+it('partitions the complete local Chromium suite across the functional and isolated timing projects', async () => {
   const directory = mkdtempSync(resolve(tmpdir(), 'lacuna-browser-discovery-'));
 
-  function list(config: string, project: string, ...args: string[]): Listing {
-    const result = spawnSync(
+  async function list(config: string, project: string, ...args: string[]): Promise<Listing> {
+    const result = await runCommand(
       process.execPath,
       [
         resolve(root, 'node_modules/@playwright/test/cli.js'),
@@ -122,11 +149,9 @@ it('partitions the complete local Chromium suite across the functional and isola
           PLAYWRIGHT_JSON_OUTPUT_FILE: '',
           PLAYWRIGHT_JSON_OUTPUT_NAME: '',
         },
-        encoding: 'utf8',
         timeout: 20_000,
       },
     );
-    expect(result.error).toBeUndefined();
     expect(result.status, result.stderr || result.stdout).toBe(0);
     const listing = JSON.parse(result.stdout) as Listing;
     expect(listing.errors).toEqual([]);
@@ -134,17 +159,39 @@ it('partitions the complete local Chromium suite across the functional and isola
   }
 
   try {
-    const local = list('playwright.web.config.ts', 'chromium');
-    const functional = list('playwright.web.ci.config.ts', 'chromium-functional');
-    const image = list('playwright.web.ci.config.ts', 'chromium-image-performance', '--workers=1');
-    const study = [1, 2, 3].map((shard) =>
+    const [local, functional, image, study1, study2, study3, config] = await Promise.all([
+      list('playwright.web.config.ts', 'chromium'),
+      list('playwright.web.ci.config.ts', 'chromium-functional'),
+      list('playwright.web.ci.config.ts', 'chromium-image-performance', '--workers=1'),
       list(
         'playwright.web.ci.config.ts',
         'chromium-study-performance',
         '--workers=1',
-        `--shard=${shard}/3`,
+        '--shard=1/3',
       ),
-    );
+      list(
+        'playwright.web.ci.config.ts',
+        'chromium-study-performance',
+        '--workers=1',
+        '--shard=2/3',
+      ),
+      list(
+        'playwright.web.ci.config.ts',
+        'chromium-study-performance',
+        '--workers=1',
+        '--shard=3/3',
+      ),
+      runCommand(
+        'bun',
+        [
+          '-e',
+          'const { default: config } = await import(process.argv[1]); process.stdout.write(JSON.stringify(config.projects));',
+          resolve(root, 'tests/config/playwright.web.ci.config.ts'),
+        ],
+        { cwd: root, timeout: 20_000 },
+      ),
+    ]);
+    const study = [study1, study2, study3];
     const functionalCases = cases(functional.suites);
     const imageCases = cases(image.suites);
     const studyCases = study.flatMap(({ suites }) => cases(suites));
@@ -180,15 +227,6 @@ it('partitions the complete local Chromium suite across the functional and isola
     expect(image.config.filteredProjects).toEqual([
       expect.objectContaining({ name: 'chromium-image-performance' }),
     ]);
-    const config = spawnSync(
-      'bun',
-      [
-        '-e',
-        'const { default: config } = await import(process.argv[1]); process.stdout.write(JSON.stringify(config.projects));',
-        resolve(root, 'tests/config/playwright.web.ci.config.ts'),
-      ],
-      { cwd: root, encoding: 'utf8', timeout: 20_000 },
-    );
     expect(config.status, config.stderr).toBe(0);
     const projects = JSON.parse(config.stdout) as {
       name: string;
