@@ -8,7 +8,9 @@ runs:
   using: composite
   steps:
     - name: Restore the pinned Node archive
-      uses: actions/cache@668228422ae6a00e4ad889ee87cd7109ec5666a7 # v5.0.4
+      # Pin a distinct actions/cache revision from setup-bun so parallel runtime
+      # setup cannot race on unpacking the same action directory.
+      uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
       with:
         path: ${{ runner.temp }}/lacuna-node-archives
         key: node-archive-${{ runner.os }}-${{ runner.arch }}-${{ inputs.node-version }}-${{ hashFiles('scripts/ci-node-runtime.mjs') }}
