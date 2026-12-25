@@ -1,4 +1,3 @@
-import { waitUntil } from '@vercel/functions';
 import {
   loadJevSigningKey,
   loadJevMaintainerIds,
@@ -18,6 +17,12 @@ import {
   DEFAULT_JEV_MONTHLY_REQUEST_LIMIT,
 } from '../../server/jev/usage.js';
 import { jevMarkRequestSchema } from '../../../web/src/jev/apiEntry.js';
+
+let waitUntilPromise: Promise<(promise: Promise<unknown>) => void> | null = null;
+function loadWaitUntil() {
+  waitUntilPromise ??= import('@vercel/functions').then((mod) => mod.waitUntil);
+  return waitUntilPromise;
+}
 
 export default {
   async fetch(request: Request): Promise<Response> {
@@ -77,6 +82,7 @@ export default {
     let inputTokens: number | null = null;
     let stage: 'usage' | 'provider' = 'usage';
     let providerSignal: AbortSignal | undefined;
+    const waitUntilReady = loadWaitUntil();
     try {
       const admission = await getJevUsageStore(url, token).reserve(installationId, {
         monthlyTokens: limit,
@@ -135,12 +141,14 @@ export default {
       return response;
     } finally {
       // Admission counts failed calls too. Unknown provider usage is never presented as measured usage.
-      if (settle)
+      if (settle) {
+        const waitUntil = await waitUntilReady;
         waitUntil(
           settle(inputTokens).catch(() => {
             console.error({ event: 'jev-usage-settlement-failure' });
           }),
         );
+      }
     }
   },
 };

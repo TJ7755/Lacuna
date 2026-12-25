@@ -1,4 +1,13 @@
-import { z } from 'zod';
+import {
+  array,
+  discriminatedUnion,
+  enum as zEnum,
+  literal,
+  strictObject,
+  string,
+  union,
+  type infer as ZodInfer,
+} from 'zod';
 
 /** Pilot skills describe the demand of a criterion, never a learner's diagnosis. */
 export const SCIENCE_EXPLANATION_TECHNIQUES = [
@@ -56,8 +65,8 @@ export const SCIENCE_TECHNIQUES = [
 ] as const;
 
 /** Built-in identities shared by every course, so their schedules survive re-enabling. */
-export const builtInTechniqueIdSchema = z.enum(SCIENCE_TECHNIQUES.map((skill) => skill.id));
-export type BuiltInTechniqueId = z.infer<typeof builtInTechniqueIdSchema>;
+export const builtInTechniqueIdSchema = zEnum(SCIENCE_TECHNIQUES.map((skill) => skill.id));
+export type BuiltInTechniqueId = ZodInfer<typeof builtInTechniqueIdSchema>;
 
 export function isBuiltInTechniqueId(id: string): id is BuiltInTechniqueId {
   return builtInTechniqueIdSchema.safeParse(id).success;
@@ -65,8 +74,8 @@ export function isBuiltInTechniqueId(id: string): id is BuiltInTechniqueId {
 
 /** Custom identities are namespaced so they can never collide with a built-in identity. */
 export const CUSTOM_TECHNIQUE_ID_PREFIX = 'custom-';
-const customTechniqueIdSchema = z.string().regex(/^custom-[0-9a-z][0-9a-z-]{7,63}$/);
-export const courseTechniqueIdSchema = z.union([builtInTechniqueIdSchema, customTechniqueIdSchema]);
+const customTechniqueIdSchema = string().regex(/^custom-[0-9a-z][0-9a-z-]{7,63}$/);
+export const courseTechniqueIdSchema = union([builtInTechniqueIdSchema, customTechniqueIdSchema]);
 /** A built-in or course-scoped custom technique identity. */
 export type TechniqueId = string;
 
@@ -74,24 +83,23 @@ export const COURSE_TECHNIQUE_LIMIT = 64;
 export const TECHNIQUE_NAME_MAX = 80;
 export const TECHNIQUE_TEXT_MAX = 400;
 
-const optionalText = z.string().trim().min(1).max(TECHNIQUE_TEXT_MAX).optional();
-export const courseTechniqueSchema = z.strictObject({
+const optionalText = string().trim().min(1).max(TECHNIQUE_TEXT_MAX).optional();
+export const courseTechniqueSchema = strictObject({
   id: courseTechniqueIdSchema,
-  name: z.string().trim().min(1).max(TECHNIQUE_NAME_MAX),
+  name: string().trim().min(1).max(TECHNIQUE_NAME_MAX),
   /** What a full-mark answer does. Optional, but Jev classifies more reliably with it. */
   description: optionalText,
   example: optionalText,
   /** Archived techniques keep their tags and history but leave pickers, Jev and Study. */
-  archived: z.literal(true).optional(),
+  archived: literal(true).optional(),
 });
-export type CourseTechnique = z.infer<typeof courseTechniqueSchema>;
+export type CourseTechnique = ZodInfer<typeof courseTechniqueSchema>;
 
 export function techniqueNameKey(name: string): string {
   return name.trim().toLocaleLowerCase('en-GB');
 }
 
-export const courseTechniquesSchema = z
-  .array(courseTechniqueSchema)
+export const courseTechniquesSchema = array(courseTechniqueSchema)
   .max(COURSE_TECHNIQUE_LIMIT)
   .refine(
     (rows) => new Set(rows.map((row) => row.id)).size === rows.length,
@@ -113,22 +121,20 @@ export function validTechniqueSelection(tags: {
   );
 }
 
-const jevModel = z.string().trim().min(1).max(120);
+const jevModel = string().trim().min(1).max(120);
 
 /** Fixed pilot taxonomies. Jev-attributed legacy tags never schedule. */
-export const legacyTechniqueTagsSchema = z
-  .strictObject({
-    taxonomyId: z.enum(['science-explanations', 'science-techniques']),
-    taxonomyVersion: z.literal(1),
-    techniqueIds: z.array(builtInTechniqueIdSchema).max(SCIENCE_TECHNIQUES.length),
-    provenance: z.discriminatedUnion('source', [
-      z.strictObject({ source: z.literal('author') }),
-      z.strictObject({ source: z.literal('jev'), model: jevModel }),
-    ]),
-  })
-  .refine(validTechniqueSelection, 'Unsupported or duplicate technique tags.');
+export const legacyTechniqueTagsSchema = strictObject({
+  taxonomyId: zEnum(['science-explanations', 'science-techniques']),
+  taxonomyVersion: literal(1),
+  techniqueIds: array(builtInTechniqueIdSchema).max(SCIENCE_TECHNIQUES.length),
+  provenance: discriminatedUnion('source', [
+    strictObject({ source: literal('author') }),
+    strictObject({ source: literal('jev'), model: jevModel }),
+  ]),
+}).refine(validTechniqueSelection, 'Unsupported or duplicate technique tags.');
 
-const courseTechniqueIds = z.array(courseTechniqueIdSchema).max(COURSE_TECHNIQUE_LIMIT);
+const courseTechniqueIds = array(courseTechniqueIdSchema).max(COURSE_TECHNIQUE_LIMIT);
 const distinct = (ids: readonly string[]) => new Set(ids).size === ids.length;
 
 /**
@@ -137,30 +143,28 @@ const distinct = (ids: readonly string[]) => new Set(ids).size === ids.length;
  * for review and never scheduled. Author provenance marks a manual decision that later
  * classification keeps; unreviewed suggestions survive it until the author decides them.
  */
-export const courseTechniqueTagsSchema = z
-  .strictObject({
-    taxonomyId: z.literal('course'),
-    taxonomyVersion: z.literal(1),
-    techniqueIds: courseTechniqueIds,
-    suggestedIds: courseTechniqueIds.optional(),
-    provenance: z.discriminatedUnion('source', [
-      z.strictObject({ source: z.literal('author') }),
-      z.strictObject({ source: z.literal('jev'), model: jevModel }),
-    ]),
-  })
-  .refine(
-    (tags) =>
-      distinct(tags.techniqueIds) &&
-      distinct(tags.suggestedIds ?? []) &&
-      !(tags.suggestedIds ?? []).some((id) => tags.techniqueIds.includes(id)),
-    'Duplicate technique tags.',
-  );
+export const courseTechniqueTagsSchema = strictObject({
+  taxonomyId: literal('course'),
+  taxonomyVersion: literal(1),
+  techniqueIds: courseTechniqueIds,
+  suggestedIds: courseTechniqueIds.optional(),
+  provenance: discriminatedUnion('source', [
+    strictObject({ source: literal('author') }),
+    strictObject({ source: literal('jev'), model: jevModel }),
+  ]),
+}).refine(
+  (tags) =>
+    distinct(tags.techniqueIds) &&
+    distinct(tags.suggestedIds ?? []) &&
+    !(tags.suggestedIds ?? []).some((id) => tags.techniqueIds.includes(id)),
+  'Duplicate technique tags.',
+);
 
-export const techniqueTagsSchema = z.union([legacyTechniqueTagsSchema, courseTechniqueTagsSchema]);
+export const techniqueTagsSchema = union([legacyTechniqueTagsSchema, courseTechniqueTagsSchema]);
 
-export type LegacyTechniqueTags = z.infer<typeof legacyTechniqueTagsSchema>;
-export type CourseTechniqueTags = z.infer<typeof courseTechniqueTagsSchema>;
-export type TechniqueTags = z.infer<typeof techniqueTagsSchema>;
+export type LegacyTechniqueTags = ZodInfer<typeof legacyTechniqueTagsSchema>;
+export type CourseTechniqueTags = ZodInfer<typeof courseTechniqueTagsSchema>;
+export type TechniqueTags = ZodInfer<typeof techniqueTagsSchema>;
 
 /** Identities whose marks feed technique memory, before the allocation's dimension is applied. */
 export function activeTechniqueIds(tags: TechniqueTags | undefined): readonly TechniqueId[] {

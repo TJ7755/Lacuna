@@ -1,4 +1,14 @@
-import { z } from 'zod';
+import {
+  discriminatedUnion,
+  enum as zEnum,
+  literal,
+  number,
+  object,
+  record,
+  string,
+  union,
+  type infer as ZodInfer,
+} from 'zod';
 import { splitJevExpectedAnswer } from '../../../web/src/jev/answerParts.js';
 import { JEV_DIAGNOSTIC_OUTCOMES } from '../../../../packages/core/src/jev/diagnosis.js';
 import { diagnosticQuestions, readDiagnosis } from './diagnosis.js';
@@ -28,29 +38,29 @@ import {
   type JevLessonDistractorResult,
 } from '../../../web/src/jev/protocol.js';
 
-const probability = z.number().min(0).max(1);
+const probability = number().min(0).max(1);
 // Official wire contract, checked 21 October 2026:
 // https://docs.typesafe.ai/api.md, /primitives/choice.md and /primitives/score.md
-const responseSchema = z.object({
-  model: z.literal(JEV_MODEL),
-  answers: z.record(
-    z.string(),
-    z.discriminatedUnion('type', [
-      z.object({ type: z.literal('noul'), noul: probability }),
-      z.object({
-        type: z.literal('choice'),
-        choice: z.union([
-          z.enum([...JEV_ANSWER_KINDS, ...JEV_DIAGNOSTIC_OUTCOMES]),
-          z.string().regex(/^(?:[0-9]|answer_[0-9]{1,2})$/),
+const responseSchema = object({
+  model: literal(JEV_MODEL),
+  answers: record(
+    string(),
+    discriminatedUnion('type', [
+      object({ type: literal('noul'), noul: probability }),
+      object({
+        type: literal('choice'),
+        choice: union([
+          zEnum([...JEV_ANSWER_KINDS, ...JEV_DIAGNOSTIC_OUTCOMES]),
+          string().regex(/^(?:[0-9]|answer_[0-9]{1,2})$/),
         ]),
         confidence: probability,
-        probabilities: z.record(z.string(), probability),
+        probabilities: record(string(), probability),
       }),
     ]),
   ),
-  usage: z.object({
-    input_tokens: z.number().int().nonnegative(),
-    output_tokens: z.number().int().nonnegative(),
+  usage: object({
+    input_tokens: number().int().nonnegative(),
+    output_tokens: number().int().nonnegative(),
   }),
 });
 
@@ -131,7 +141,7 @@ async function callWire(
     throw new JevProviderError('network');
   }
   if (!response.ok) throw new JevProviderError('http', response.status);
-  let parsed: z.infer<typeof responseSchema>;
+  let parsed: ZodInfer<typeof responseSchema>;
   try {
     parsed = responseSchema.parse(await response.json());
   } catch {
@@ -146,7 +156,7 @@ async function callWire(
   return parsed;
 }
 function verdict(
-  decision: z.infer<typeof responseSchema>['answers'][string],
+  decision: ZodInfer<typeof responseSchema>['answers'][string],
   maximum: number,
   purpose: JevDecisionRequest['purpose'],
 ): Omit<JevDecisionResult, 'inputTokens'> {

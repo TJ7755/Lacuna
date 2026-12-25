@@ -1,4 +1,15 @@
-import { z } from 'zod';
+import {
+  array,
+  boolean,
+  discriminatedUnion,
+  enum as zEnum,
+  literal,
+  number,
+  strictObject,
+  string,
+  union,
+  type infer as ZodInfer,
+} from 'zod';
 import {
   jevDiagnosticRequestSchema,
   jevDiagnosisSchema,
@@ -41,66 +52,62 @@ export const JEV_ANSWER_KINDS = [
   'wrong',
   'blank',
 ] as const;
-export const jevTypedFeedbackSchema = z.strictObject({
-  kind: z.enum(JEV_ANSWER_KINDS).nullable(),
-  parts: z
-    .array(
-      z
-        .strictObject({
-          start: z.number().int().nonnegative(),
-          end: z.number().int().positive(),
-          covered: z.boolean().nullable(),
-        })
-        .refine((part) => part.end > part.start),
-    )
-    .max(JEV_TYPED_MAX_PARTS),
+export const jevTypedFeedbackSchema = strictObject({
+  kind: zEnum(JEV_ANSWER_KINDS).nullable(),
+  parts: array(
+    strictObject({
+      start: number().int().nonnegative(),
+      end: number().int().positive(),
+      covered: boolean().nullable(),
+    }).refine((part) => part.end > part.start),
+  ).max(JEV_TYPED_MAX_PARTS),
 });
 /** The longest free text one request field may carry. */
 export const JEV_TEXT_MAX = 12_000;
-const text = z.string().max(JEV_TEXT_MAX);
+const text = string().max(JEV_TEXT_MAX);
 // Only these purposes are executable; future purposes require a new validated branch.
-export const jevDecisionRequestSchema = z.discriminatedUnion('purpose', [
-  z.strictObject({
-    purpose: z.literal('typed-equivalence'),
+export const jevDecisionRequestSchema = discriminatedUnion('purpose', [
+  strictObject({
+    purpose: literal('typed-equivalence'),
     prompt: text.min(1),
     expected: text.min(1),
     answer: text,
-    requireCorrectSpelling: z.literal(true).optional(),
+    requireCorrectSpelling: literal(true).optional(),
   }),
-  z.strictObject({
-    purpose: z.literal('mark-allocation'),
+  strictObject({
+    purpose: literal('mark-allocation'),
     prompt: text.min(1),
     criterion: text.min(1),
     explanation: text,
-    maxMarks: z.number().int().min(1).max(9),
+    maxMarks: number().int().min(1).max(9),
     answer: text,
     diagnostic: jevDiagnosticRequestSchema.optional(),
   }),
 ]);
-export type JevDecisionRequest = z.infer<typeof jevDecisionRequestSchema>;
-export const jevDecisionResultSchema = z.strictObject({
-  value: z.number().int().min(0).max(9).nullable(),
-  confidence: z.number().min(0).max(1),
-  inputTokens: z.number().int().nonnegative(),
-  model: z.literal(JEV_MODEL),
+export type JevDecisionRequest = ZodInfer<typeof jevDecisionRequestSchema>;
+export const jevDecisionResultSchema = strictObject({
+  value: number().int().min(0).max(9).nullable(),
+  confidence: number().min(0).max(1),
+  inputTokens: number().int().nonnegative(),
+  model: literal(JEV_MODEL),
   feedback: jevTypedFeedbackSchema.optional(),
   diagnosis: jevDiagnosisSchema.optional(),
 });
-export type JevDecisionResult = z.infer<typeof jevDecisionResultSchema>;
+export type JevDecisionResult = ZodInfer<typeof jevDecisionResultSchema>;
 export type JevDecisionClient = (
   request: JevDecisionRequest,
   signal: AbortSignal,
 ) => Promise<JevDecisionResult>;
 
 export const jevAllocationInputSchema = jevDecisionRequestSchema.options[1].omit({ purpose: true });
-export type JevAllocationInput = z.infer<typeof jevAllocationInputSchema>;
+export type JevAllocationInput = ZodInfer<typeof jevAllocationInputSchema>;
 export const JEV_BATCH_MAX_ALLOCATIONS = 128;
 export const JEV_BATCH_REQUEST_BYTE_LIMIT = 90_000;
-export const jevAllocationBatchRequestSchema = z.strictObject({
-  purpose: z.literal('mark-allocation'),
-  allocations: z.array(jevAllocationInputSchema).min(1).max(JEV_BATCH_MAX_ALLOCATIONS),
+export const jevAllocationBatchRequestSchema = strictObject({
+  purpose: literal('mark-allocation'),
+  allocations: array(jevAllocationInputSchema).min(1).max(JEV_BATCH_MAX_ALLOCATIONS),
 });
-export type JevAllocationBatchRequest = z.infer<typeof jevAllocationBatchRequestSchema>;
+export type JevAllocationBatchRequest = ZodInfer<typeof jevAllocationBatchRequestSchema>;
 
 /**
  * Technique classification asks, for every marking point and catalogue technique, whether
@@ -113,48 +120,44 @@ export const JEV_CLASSIFY_SUGGEST_THRESHOLD = 0.4;
 /** Points × techniques per request, so one request stays one bounded provider call. */
 export const JEV_CLASSIFY_MAX_QUESTIONS = 192;
 export const JEV_CLASSIFY_MAX_POINTS = 64;
-export const jevClassifyTechniqueSchema = z.strictObject({
+export const jevClassifyTechniqueSchema = strictObject({
   id: courseTechniqueIdSchema,
-  name: z.string().trim().min(1).max(TECHNIQUE_NAME_MAX),
-  description: z.string().trim().min(1).max(TECHNIQUE_TEXT_MAX).optional(),
-  example: z.string().trim().min(1).max(TECHNIQUE_TEXT_MAX).optional(),
+  name: string().trim().min(1).max(TECHNIQUE_NAME_MAX),
+  description: string().trim().min(1).max(TECHNIQUE_TEXT_MAX).optional(),
+  example: string().trim().min(1).max(TECHNIQUE_TEXT_MAX).optional(),
 });
-export const jevClassifyPointSchema = z.strictObject({
+export const jevClassifyPointSchema = strictObject({
   prompt: text.min(1),
   criterion: text.min(1),
   explanation: text,
-  maxMarks: z.number().int().positive().max(10_000),
+  maxMarks: number().int().positive().max(10_000),
 });
-export type JevClassifyPoint = z.infer<typeof jevClassifyPointSchema>;
-export const jevTechniqueClassificationRequestSchema = z
-  .strictObject({
-    purpose: z.literal('technique-classification'),
-    techniques: z.array(jevClassifyTechniqueSchema).min(1).max(COURSE_TECHNIQUE_LIMIT),
-    points: z.array(jevClassifyPointSchema).min(1).max(JEV_CLASSIFY_MAX_POINTS),
-  })
-  .refine(
-    (request) =>
-      new Set(request.techniques.map((technique) => technique.id)).size ===
-        request.techniques.length &&
-      request.techniques.length * request.points.length <= JEV_CLASSIFY_MAX_QUESTIONS,
-    'Duplicate techniques or too many classification questions.',
-  );
-export type JevTechniqueClassificationRequest = z.infer<
+export type JevClassifyPoint = ZodInfer<typeof jevClassifyPointSchema>;
+export const jevTechniqueClassificationRequestSchema = strictObject({
+  purpose: literal('technique-classification'),
+  techniques: array(jevClassifyTechniqueSchema).min(1).max(COURSE_TECHNIQUE_LIMIT),
+  points: array(jevClassifyPointSchema).min(1).max(JEV_CLASSIFY_MAX_POINTS),
+}).refine(
+  (request) =>
+    new Set(request.techniques.map((technique) => technique.id)).size ===
+      request.techniques.length &&
+    request.techniques.length * request.points.length <= JEV_CLASSIFY_MAX_QUESTIONS,
+  'Duplicate techniques or too many classification questions.',
+);
+export type JevTechniqueClassificationRequest = ZodInfer<
   typeof jevTechniqueClassificationRequestSchema
 >;
-export const jevTechniqueClassificationResultSchema = z.strictObject({
-  model: z.literal(JEV_MODEL),
-  inputTokens: z.number().int().nonnegative(),
-  points: z
-    .array(
-      z.strictObject({
-        techniqueIds: z.array(courseTechniqueIdSchema).max(COURSE_TECHNIQUE_LIMIT),
-        suggestedIds: z.array(courseTechniqueIdSchema).max(COURSE_TECHNIQUE_LIMIT),
-      }),
-    )
-    .max(JEV_CLASSIFY_MAX_POINTS),
+export const jevTechniqueClassificationResultSchema = strictObject({
+  model: literal(JEV_MODEL),
+  inputTokens: number().int().nonnegative(),
+  points: array(
+    strictObject({
+      techniqueIds: array(courseTechniqueIdSchema).max(COURSE_TECHNIQUE_LIMIT),
+      suggestedIds: array(courseTechniqueIdSchema).max(COURSE_TECHNIQUE_LIMIT),
+    }),
+  ).max(JEV_CLASSIFY_MAX_POINTS),
 });
-export type JevTechniqueClassificationResult = z.infer<
+export type JevTechniqueClassificationResult = ZodInfer<
   typeof jevTechniqueClassificationResultSchema
 >;
 
@@ -168,48 +171,37 @@ export const JEV_DISTRACTOR_MAX_PROMPT = 500;
 export const JEV_DISTRACTOR_MAX_ANSWER = 160;
 const JEV_DISTRACTOR_MIN_RANKED = 3;
 const JEV_DISTRACTOR_MAX_RANKED = 8;
-const distractorCard = z.strictObject({
-  prompt: z.string().trim().min(1).max(JEV_DISTRACTOR_MAX_PROMPT).optional(),
-  answer: z.string().trim().min(1).max(JEV_DISTRACTOR_MAX_ANSWER),
+const distractorCard = strictObject({
+  prompt: string().trim().min(1).max(JEV_DISTRACTOR_MAX_PROMPT).optional(),
+  answer: string().trim().min(1).max(JEV_DISTRACTOR_MAX_ANSWER),
 });
-export const jevLessonDistractorRequestSchema = z
-  .strictObject({
-    purpose: z.literal('lesson-distractors'),
-    cards: z.array(distractorCard).min(3).max(JEV_DISTRACTOR_MAX_BANK),
-    targets: z
-      .array(z.number().int().nonnegative())
-      .min(1)
-      .max(JEV_DISTRACTOR_BATCH_TARGETS)
-      .optional(),
-  })
-  .refine(({ cards, targets }) => {
-    if (new TextEncoder().encode(JSON.stringify(cards)).length > JEV_DISTRACTOR_MAX_BYTES)
-      return false;
-    if (!targets)
-      return cards.length <= JEV_DISTRACTOR_SINGLE_BATCH && cards.every((card) => card.prompt);
-    return (
-      targets.length === new Set(targets).size && targets.every((target) => cards[target]?.prompt)
-    );
-  }, 'Lesson distractor content or targets exceed their bounds.');
-export type JevLessonDistractorRequest = z.infer<typeof jevLessonDistractorRequestSchema>;
-export const jevLessonDistractorResultSchema = z.strictObject({
-  model: z.literal(JEV_MODEL),
-  inputTokens: z.number().int().nonnegative(),
-  rankings: z
-    .array(
-      z
-        .array(
-          z
-            .number()
-            .int()
-            .nonnegative()
-            .max(JEV_DISTRACTOR_MAX_BANK - 1),
-        )
-        .max(JEV_DISTRACTOR_MAX_RANKED),
-    )
-    .max(JEV_DISTRACTOR_SINGLE_BATCH),
+export const jevLessonDistractorRequestSchema = strictObject({
+  purpose: literal('lesson-distractors'),
+  cards: array(distractorCard).min(3).max(JEV_DISTRACTOR_MAX_BANK),
+  targets: array(number().int().nonnegative()).min(1).max(JEV_DISTRACTOR_BATCH_TARGETS).optional(),
+}).refine(({ cards, targets }) => {
+  if (new TextEncoder().encode(JSON.stringify(cards)).length > JEV_DISTRACTOR_MAX_BYTES)
+    return false;
+  if (!targets)
+    return cards.length <= JEV_DISTRACTOR_SINGLE_BATCH && cards.every((card) => card.prompt);
+  return (
+    targets.length === new Set(targets).size && targets.every((target) => cards[target]?.prompt)
+  );
+}, 'Lesson distractor content or targets exceed their bounds.');
+export type JevLessonDistractorRequest = ZodInfer<typeof jevLessonDistractorRequestSchema>;
+export const jevLessonDistractorResultSchema = strictObject({
+  model: literal(JEV_MODEL),
+  inputTokens: number().int().nonnegative(),
+  rankings: array(
+    array(
+      number()
+        .int()
+        .nonnegative()
+        .max(JEV_DISTRACTOR_MAX_BANK - 1),
+    ).max(JEV_DISTRACTOR_MAX_RANKED),
+  ).max(JEV_DISTRACTOR_SINGLE_BATCH),
 });
-export type JevLessonDistractorResult = z.infer<typeof jevLessonDistractorResultSchema>;
+export type JevLessonDistractorResult = ZodInfer<typeof jevLessonDistractorResultSchema>;
 
 export function lessonDistractorTargets(request: JevLessonDistractorRequest): number[] {
   return request.targets ?? request.cards.map((_card, index) => index);
@@ -265,17 +257,17 @@ export function validLessonDistractorRankings(
   );
 }
 
-export const jevMarkRequestSchema = z.union([
+export const jevMarkRequestSchema = union([
   jevDecisionRequestSchema,
   jevAllocationBatchRequestSchema,
   jevTechniqueClassificationRequestSchema,
   jevLessonDistractorRequestSchema,
 ]);
-export const jevAllocationBatchResultSchema = z.strictObject({
-  model: z.literal(JEV_MODEL),
-  inputTokens: z.number().int().nonnegative(),
-  decisions: z
-    .array(jevDecisionResultSchema.omit({ inputTokens: true }))
-    .max(JEV_BATCH_MAX_ALLOCATIONS),
+export const jevAllocationBatchResultSchema = strictObject({
+  model: literal(JEV_MODEL),
+  inputTokens: number().int().nonnegative(),
+  decisions: array(jevDecisionResultSchema.omit({ inputTokens: true })).max(
+    JEV_BATCH_MAX_ALLOCATIONS,
+  ),
 });
-export type JevAllocationBatchResult = z.infer<typeof jevAllocationBatchResultSchema>;
+export type JevAllocationBatchResult = ZodInfer<typeof jevAllocationBatchResultSchema>;
