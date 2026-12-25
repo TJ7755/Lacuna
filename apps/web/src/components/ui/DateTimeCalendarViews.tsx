@@ -74,6 +74,7 @@ export function renderDaysCalendar({
             month === todayMonth &&
             year === todayYear;
           const isFocused = focusIndex === i;
+          const resolved = resolveAdjacentMonth(cell.day, cell.currentMonth, year, month);
 
           return (
             <button
@@ -83,7 +84,7 @@ export function renderDaysCalendar({
               }}
               type="button"
               tabIndex={isFocused ? 0 : -1}
-              aria-label={`${cell.day} ${MONTHS[resolveAdjacentMonth(cell.day, cell.currentMonth, year, month).m]} ${resolveAdjacentMonth(cell.day, cell.currentMonth, year, month).y}`}
+              aria-label={`${cell.day} ${MONTHS[resolved.m]} ${resolved.y}`}
               aria-current={isSelected ? 'date' : undefined}
               onFocus={() => setFocusIndex(i)}
               onClick={() => selectDay(cell.day, cell.currentMonth)}
