@@ -1,4 +1,19 @@
-import { z } from 'zod';
+import {
+  array,
+  instanceof as zInstanceof,
+  literal,
+  NEVER,
+  null as zNull,
+  number,
+  object,
+  record,
+  string,
+  union,
+  unknown,
+  type input as ZodInput,
+  type output as ZodOutput,
+  type ZodType,
+} from 'zod';
 import { parseInsightEnvelope, INSIGHT_MAX_ENVELOPE_BYTES } from '../insights/insightsProtocol.js';
 
 export const relayLimits = {
@@ -11,38 +26,34 @@ export const relayLimits = {
   insight: INSIGHT_MAX_ENVELOPE_BYTES,
 } as const;
 // Pure initialisers let feature clients discard schemas for unrelated relay operations.
-export const relayIdSchema = /*#__PURE__*/ (() => z.string().regex(/^[0-9a-f]{32}$/))();
-export const relayTokenSchema = /*#__PURE__*/ (() => z.string().regex(/^[0-9a-f]{64}$/))();
-export const relayErrorSchema = /*#__PURE__*/ (() =>
-  z.object({ error: z.string().min(1) }).strict())();
-const empty = /*#__PURE__*/ (() => z.null())();
-const bytes = /*#__PURE__*/ (() => z.instanceof(Uint8Array))();
-const publicKey = /*#__PURE__*/ (() => z.string().regex(/^[A-Za-z0-9_-]{80,100}$/))();
+export const relayIdSchema = /*#__PURE__*/ (() => string().regex(/^[0-9a-f]{32}$/))();
+export const relayTokenSchema = /*#__PURE__*/ (() => string().regex(/^[0-9a-f]{64}$/))();
+export const relayErrorSchema = /*#__PURE__*/ (() => object({ error: string().min(1) }).strict())();
+const empty = /*#__PURE__*/ (() => zNull())();
+const bytes = /*#__PURE__*/ (() => zInstanceof(Uint8Array))();
+const publicKey = /*#__PURE__*/ (() => string().regex(/^[A-Za-z0-9_-]{80,100}$/))();
 const client = /*#__PURE__*/ (() =>
-  z
-    .object({
-      name: z.string().trim().min(1).max(100),
-      version: z.string().trim().min(1).max(100).optional(),
-    })
-    .strict())();
-const timestamp = /*#__PURE__*/ (() => z.number().finite().nonnegative())();
-const sessionId = /*#__PURE__*/ (() => z.string().regex(/^[A-HJ-KM-NP-TV-Z2-9]{20}$/))();
+  object({
+    name: string().trim().min(1).max(100),
+    version: string().trim().min(1).max(100).optional(),
+  }).strict())();
+const timestamp = /*#__PURE__*/ (() => number().finite().nonnegative())();
+const sessionId = /*#__PURE__*/ (() => string().regex(/^[A-HJ-KM-NP-TV-Z2-9]{20}$/))();
 const envelope = /*#__PURE__*/ (() =>
-  z.unknown().transform((value, ctx) => {
+  unknown().transform((value, ctx) => {
     try {
       return parseInsightEnvelope(value);
     } catch {
       ctx.addIssue({ code: 'custom', message: 'Invalid insight envelope' });
-      return z.NEVER;
+      return NEVER;
     }
   }))();
 const page = /*#__PURE__*/ (() =>
-  z
-    .object({
-      v: z.literal(2),
-      envelopes: z.array(z.object({ slotId: relayIdSchema, envelope }).strict()).max(16),
-      cursor: z.string().min(1).max(2048).nullable(),
-    })
+  object({
+    v: literal(2),
+    envelopes: array(object({ slotId: relayIdSchema, envelope }).strict()).max(16),
+    cursor: string().min(1).max(2048).nullable(),
+  })
     .strict()
     .superRefine((value, ctx) => {
       if (new Set(value.envelopes.map((row) => row.slotId)).size !== value.envelopes.length)
@@ -64,36 +75,30 @@ const errors = {
   503: relayErrorSchema,
 };
 export const relayRequestHeadersSchema = /*#__PURE__*/ (() =>
-  z
-    .object({
-      authorization: z.string().optional(),
-      'content-length': z
-        .string()
-        .regex(/^[0-9]+$/)
-        .optional(),
-      'content-type': z.string().optional(),
-      'if-match': z.string().min(1).optional(),
-      'x-lacuna-pairing-code': z.string().optional(),
-      'x-insights-revision': z
-        .string()
-        .regex(/^[1-9][0-9]*$/)
-        .optional(),
-    })
-    .passthrough())();
+  object({
+    authorization: string().optional(),
+    'content-length': string()
+      .regex(/^[0-9]+$/)
+      .optional(),
+    'content-type': string().optional(),
+    'if-match': string().min(1).optional(),
+    'x-lacuna-pairing-code': string().optional(),
+    'x-insights-revision': string()
+      .regex(/^[1-9][0-9]*$/)
+      .optional(),
+  }).passthrough())();
 export const relayResponseHeadersSchema = /*#__PURE__*/ (() =>
-  z
-    .object({
-      etag: z.string().min(1).optional(),
-      'x-lacuna-generation': z.string().min(1).optional(),
-      'content-type': z.string().optional(),
-    })
-    .passthrough())();
+  object({
+    etag: string().min(1).optional(),
+    'x-lacuna-generation': string().min(1).optional(),
+    'content-type': string().optional(),
+  }).passthrough())();
 function route<
   const P extends string,
   const K extends string,
-  S extends z.ZodType,
+  S extends ZodType,
   const Status extends number = 200,
-  R extends z.ZodType = typeof empty,
+  R extends ZodType = typeof empty,
 >(
   path: P,
   method: string,
@@ -115,12 +120,12 @@ function route<
   };
 }
 const mintChannel = /*#__PURE__*/ (() =>
-  z.object({ channelId: relayIdSchema, writeToken: relayTokenSchema }).strict())();
+  object({ channelId: relayIdSchema, writeToken: relayTokenSchema }).strict())();
 const mintShare = /*#__PURE__*/ (() =>
-  z.object({ shareId: relayIdSchema, writeToken: relayTokenSchema }).strict())();
-const receipt = /*#__PURE__*/ (() => z.object({ generation: z.string().min(1) }).strict())();
+  object({ shareId: relayIdSchema, writeToken: relayTokenSchema }).strict())();
+const receipt = /*#__PURE__*/ (() => object({ generation: string().min(1) }).strict())();
 const code = /*#__PURE__*/ (() =>
-  z.object({ code: z.string().regex(/^[0-9ABCDEFGHJKMNPQRSTVWXYZ]{8}$/) }).strict())();
+  object({ code: string().regex(/^[0-9ABCDEFGHJKMNPQRSTVWXYZ]{8}$/) }).strict())();
 export const channelCreateRoute = /*#__PURE__*/ (() =>
   route('/channel', 'POST', 'channel', mintChannel, 201))();
 export const channelDeleteRoute = /*#__PURE__*/ (() =>
@@ -135,7 +140,7 @@ export const shareCreateRoute = /*#__PURE__*/ (() =>
     'share-collection',
     mintShare,
     201,
-    z.object({ sourceShareId: relayIdSchema }).strict().optional(),
+    object({ sourceShareId: relayIdSchema }).strict().optional(),
     relayLimits.shareCreate,
   ))();
 export const shareDeleteRoute = /*#__PURE__*/ (() =>
@@ -153,27 +158,20 @@ export const classCodeCreateRoute = /*#__PURE__*/ (() => ({
   responses: { ...errors, 200: code, 201: code },
 }))();
 export const classCodeLookupRoute = /*#__PURE__*/ (() =>
-  route(
-    '/class-codes/:code',
-    'GET',
-    'class-code',
-    z.object({ shareId: relayIdSchema }).strict(),
-  ))();
+  route('/class-codes/:code', 'GET', 'class-code', object({ shareId: relayIdSchema }).strict()))();
 export const aiCreateRoute = /*#__PURE__*/ (() =>
   route(
     '/ai/sessions',
     'POST',
     'ai-session-collection',
-    z
-      .object({
-        sessionId,
-        pairingCode: z.string(),
-        browserToken: relayTokenSchema,
-        expiresAt: timestamp,
-      })
-      .strict(),
+    object({
+      sessionId,
+      pairingCode: string(),
+      browserToken: relayTokenSchema,
+      expiresAt: timestamp,
+    }).strict(),
     201,
-    z.object({ browserPublicKey: publicKey }).strict(),
+    object({ browserPublicKey: publicKey }).strict(),
     relayLimits.aiJson,
   ))();
 export const aiClaimRoute = /*#__PURE__*/ (() =>
@@ -181,16 +179,14 @@ export const aiClaimRoute = /*#__PURE__*/ (() =>
     '/ai/claim',
     'POST',
     'ai-claim',
-    z
-      .object({
-        sessionId,
-        browserPublicKey: publicKey,
-        terminalToken: relayTokenSchema,
-        expiresAt: timestamp,
-      })
-      .strict(),
+    object({
+      sessionId,
+      browserPublicKey: publicKey,
+      terminalToken: relayTokenSchema,
+      expiresAt: timestamp,
+    }).strict(),
     200,
-    z.object({ terminalPublicKey: publicKey, client }).strict(),
+    object({ terminalPublicKey: publicKey, client }).strict(),
     relayLimits.aiJson,
   ))();
 export const aiPeerRoute = /*#__PURE__*/ (() =>
@@ -198,10 +194,10 @@ export const aiPeerRoute = /*#__PURE__*/ (() =>
     '/ai/s/:id/peer',
     'GET',
     'ai-peer',
-    z.object({ terminalPublicKey: publicKey, client, expiresAt: timestamp }).strict(),
+    object({ terminalPublicKey: publicKey, client, expiresAt: timestamp }).strict(),
   ))();
 export const aiReadRoute = /*#__PURE__*/ (() =>
-  route('/ai/s/:id/:mailbox', 'GET', 'ai-mailbox', z.union([bytes, receipt])))();
+  route('/ai/s/:id/:mailbox', 'GET', 'ai-mailbox', union([bytes, receipt])))();
 export const aiWriteRoute = /*#__PURE__*/ (() =>
   route('/ai/s/:id/:mailbox', 'PUT', 'ai-mailbox', receipt, 200, bytes, relayLimits.aiMailbox))();
 export const aiDeleteRoute = /*#__PURE__*/ (() =>
@@ -225,7 +221,7 @@ export const maintenanceRoute = /*#__PURE__*/ (() =>
     '/ai/maintenance',
     'GET',
     'ai-maintenance',
-    z.record(z.string(), z.number().int().nonnegative()),
+    record(string(), number().int().nonnegative()),
   ))();
 export const syncRoutes = {
   channelCreate: channelCreateRoute,
@@ -273,38 +269,65 @@ export const relayRoutes = {
   maintenance: maintenanceRoute,
 } as const;
 export type RelayEndpoint = keyof typeof relayRoutes;
-export function matchRelayRoute(url: string, method?: string) {
-  const parsed = new URL(url, 'http://relay.invalid');
-  const pathname =
-    parsed.pathname === '/api'
-      ? (parsed.searchParams.get('__path') ?? parsed.pathname)
-      : parsed.pathname;
-  for (const endpoint of Object.keys(relayRoutes) as RelayEndpoint[]) {
+
+interface CompiledRelayRoute {
+  endpoint: RelayEndpoint;
+  definition: (typeof relayRoutes)[RelayEndpoint];
+  names: string[];
+  regex: RegExp;
+}
+
+let compiledRelayRoutes: CompiledRelayRoute[] | null = null;
+function getCompiledRelayRoutes(): CompiledRelayRoute[] {
+  if (compiledRelayRoutes) return compiledRelayRoutes;
+  compiledRelayRoutes = (Object.keys(relayRoutes) as RelayEndpoint[]).map((endpoint) => {
     const definition = relayRoutes[endpoint];
-    if (method && definition.method !== method) continue;
     const names: string[] = [];
     const pattern = definition.path.replace(/:([A-Za-z]+)/g, (_, name: string) => {
       names.push(name);
       return '([^/]+)';
     });
-    const match = new RegExp(`^${pattern}$`).exec(pathname);
+    return { endpoint, definition, names, regex: new RegExp(`^${pattern}$`) };
+  });
+  return compiledRelayRoutes;
+}
+
+function relayPathname(url: string): string {
+  const parsed = new URL(url, 'http://relay.invalid');
+  return parsed.pathname === '/api'
+    ? (parsed.searchParams.get('__path') ?? parsed.pathname)
+    : parsed.pathname;
+}
+
+export function matchRelayRoute(url: string, method?: string) {
+  const pathname = relayPathname(url);
+  for (const compiled of getCompiledRelayRoutes()) {
+    const { endpoint, definition, names, regex } = compiled;
+    if (method && definition.method !== method) continue;
+    const match = regex.exec(pathname);
     if (!match) continue;
     const params: Record<string, string> = {};
     for (let i = 0; i < names.length; i++) params[names[i]!] = match[i + 1]!;
-    if (definition.kind === 'ai-mailbox' && !['browser', 'terminal'].includes(params.mailbox!))
+    if (
+      definition.kind === 'ai-mailbox' &&
+      params.mailbox !== 'browser' &&
+      params.mailbox !== 'terminal'
+    )
       continue;
-    if (definition.kind === 'slot' && !['state', 'keybag'].includes(params.slot!)) continue;
-    if (definition.kind === 'share-slot' && !['payload', 'meta', 'teacher'].includes(params.slot!))
+    if (definition.kind === 'slot' && params.slot !== 'state' && params.slot !== 'keybag') continue;
+    if (
+      definition.kind === 'share-slot' &&
+      params.slot !== 'payload' &&
+      params.slot !== 'meta' &&
+      params.slot !== 'teacher'
+    )
       continue;
     return { endpoint, definition, params };
   }
   return null;
 }
-export function relayResponseSchema(
-  endpoint: RelayEndpoint,
-  status: number,
-): z.ZodType | undefined {
-  return (relayRoutes[endpoint].responses as Record<number, z.ZodType>)[status];
+export function relayResponseSchema(endpoint: RelayEndpoint, status: number): ZodType | undefined {
+  return (relayRoutes[endpoint].responses as Record<number, ZodType>)[status];
 }
 export function createRelayClient<Routes extends Partial<typeof relayRoutes>>(
   routes: Routes,
@@ -346,9 +369,11 @@ export function createRelayClient<Routes extends Partial<typeof relayRoutes>>(
   };
 }
 
-export type RelayRequestBody<K extends RelayEndpoint> = z.input<(typeof relayRoutes)[K]['request']>;
-export type RelayResponseBody<K extends RelayEndpoint> = z.output<
-  (typeof relayRoutes)[K]['responses'][keyof (typeof relayRoutes)[K]['responses']] & z.ZodType
+export type RelayRequestBody<K extends RelayEndpoint> = ZodInput<
+  (typeof relayRoutes)[K]['request']
+>;
+export type RelayResponseBody<K extends RelayEndpoint> = ZodOutput<
+  (typeof relayRoutes)[K]['responses'][keyof (typeof relayRoutes)[K]['responses']] & ZodType
 >;
 export function parseRelayResponse<K extends RelayEndpoint>(
   endpoint: K,
@@ -360,13 +385,12 @@ export function parseRelayResponse<K extends RelayEndpoint>(
   return schema.parse(value) as RelayResponseBody<K>;
 }
 
+const CHANNEL_SLOT_SHAPE = /^\/c\/[^/]+\/[^/]+$/;
+const SHARE_SLOT_SHAPE = /^\/shares\/[^/]+\/[^/]+$/;
+
 export function matchRelayInvalidSlot(url: string): 'slot-invalid' | 'share-slot-invalid' | null {
-  const parsed = new URL(url, 'http://relay.invalid');
-  const path =
-    parsed.pathname === '/api'
-      ? (parsed.searchParams.get('__path') ?? parsed.pathname)
-      : parsed.pathname;
-  if (/^\/c\/[^/]+\/[^/]+$/.test(path) && !matchRelayRoute(url)) return 'slot-invalid';
-  if (/^\/shares\/[^/]+\/[^/]+$/.test(path) && !matchRelayRoute(url)) return 'share-slot-invalid';
+  const path = relayPathname(url);
+  if (CHANNEL_SLOT_SHAPE.test(path) && !matchRelayRoute(url)) return 'slot-invalid';
+  if (SHARE_SLOT_SHAPE.test(path) && !matchRelayRoute(url)) return 'share-slot-invalid';
   return null;
 }

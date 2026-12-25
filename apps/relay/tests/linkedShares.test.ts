@@ -165,17 +165,17 @@ it('keeps ordinary, linked two-hop and healthy official reads at the reviewed co
   });
 
   expect((await ctx.get(ctx.source.shareId, 'payload')).status).toBe(200);
-  expect(reads).toBe(9);
+  expect(reads).toBe(4);
   reads = 0;
   expect((await ctx.get(linked.shareId, 'payload')).status).toBe(200);
-  expect(reads).toBe(16);
+  expect(reads).toBe(6);
 
   const officialId = '6fb10671c70197caeff8616f80697ac5';
   await ctx.store.put(`shares/${officialId}/auth`, new Uint8Array([1]), { exclusive: true });
   await ctx.store.put(`shares/${officialId}/payload`, new Uint8Array([2]), { exclusive: true });
   reads = 0;
   expect((await ctx.get(officialId, 'payload')).status).toBe(200);
-  expect(reads).toBe(6);
+  expect(reads).toBe(4);
 });
 
 it('keeps a class link live when its publisher continues publishing updates', async () => {
