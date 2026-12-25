@@ -10,6 +10,9 @@ files:
   - '!dist/courses/**/*.html'
   # These entry assets only serve the excluded public course pages.
   - '!dist/assets/courses-*.{css,js}'
+  # The Quizlet comparison and its demo are web-only. The study card code is shared.
+  - '!dist/compare/**'
+  - '!dist/assets/{quizlet,ComparisonResponsive,NativeFlashcardDemo}-*.{css,js}'
   # Optional Music instrument listening clips stay web-hosted so desktop installers stay lean.
   - '!dist/audio/**'
   - '!**/*.map'

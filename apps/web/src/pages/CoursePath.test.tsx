@@ -15,7 +15,7 @@ import {
 import { CoursePath } from './CoursePath';
 import { expectAppDestination } from '../../../../tests/helpers/expectAppDestination';
 import { describe, expect, it, beforeEach } from 'vitest';
-import { fireEvent, render, screen, within } from '@testing-library/react';
+import { fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import { Link, MemoryRouter, Route, Routes } from 'react-router-dom';
 import { ToastProvider } from '../components/ui/Toast';
 import type { QuestionSetPracticeNode } from '@lacuna/core/db/types';
@@ -160,12 +160,14 @@ describe('CoursePath View mode', () => {
     expect(mockUpdateCourse).not.toHaveBeenCalled();
   });
 
-  it('offers one explicit Edit mode beside the course sections', () => {
+  it('offers one explicit Edit mode beside the course sections', async () => {
     renderPage();
 
     fireEvent.click(screen.getByRole('button', { name: 'Edit mode' }));
 
-    expect(mockUpdateCourse).toHaveBeenCalledWith('course-1', { lessonViewMode: 'edit' });
+    await waitFor(() => {
+      expect(mockUpdateCourse).toHaveBeenCalledWith('course-1', { lessonViewMode: 'edit' });
+    });
   });
 
   it('keeps course figures in one compact card under the lessons, not under the title', () => {

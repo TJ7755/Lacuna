@@ -146,13 +146,18 @@ export async function handleClassCodeCreate(
 ): Promise<Response> {
   if (!SHARE_ID_RE.test(id)) return shareJson(404, request, { error: 'not found' });
   if (request.method !== 'POST') return shareJson(405, request, { error: 'method not allowed' });
-  const auth = await authorizeShare(store, id, request);
-  if (auth !== 'ok')
-    return shareJson(auth, request, { error: auth === 401 ? 'unauthorized' : 'not found' });
-  if (!(await shareLive(store, id, now)) || !(await store.stat(`shares/${id}/teacher`)))
-    return shareJson(409, request, { error: 'teacher key required' });
+  const auth = await authenticateShare(store, id, request);
+  if (!auth.ok)
+    return shareJson(auth.status, request, {
+      error: auth.status === 401 ? 'unauthorized' : 'not found',
+    });
   const pointer = `shares/${id}/class-code`;
-  const existing = await store.get(pointer);
+  const [live, teacher, existing] = await Promise.all([
+    authRecordLive(store, id, auth.record, now),
+    store.stat(`shares/${id}/teacher`),
+    store.get(pointer),
+  ]);
+  if (!live || !teacher) return shareJson(409, request, { error: 'teacher key required' });
   if (existing) return shareJson(200, request, { code: new TextDecoder().decode(existing.body) });
 
   for (let attempt = 0; attempt < 5; attempt++) {
@@ -192,14 +197,18 @@ export async function handleClassCodeLookup(
   const mapping = await store.get(`class-codes/${code}`);
   const id = mapping ? new TextDecoder().decode(mapping.body) : '';
   if (!SHARE_ID_RE.test(id)) return shareJson(404, request, { error: 'not found' });
-  const pointer = await store.get(`shares/${id}/class-code`);
+  const [pointer, auth, teacher] = await Promise.all([
+    store.get(`shares/${id}/class-code`),
+    store.stat(shareAuthKey(id)),
+    store.stat(`shares/${id}/teacher`),
+  ]);
   const matches = pointer && new TextDecoder().decode(pointer.body) === code;
-  if (!(await shareLive(store, id, now)) || !(await store.get(shareAuthKey(id)))) {
+  const live = auth !== null && (await authRecordLive(store, id, auth, now));
+  if (!live) {
     await store.del([`class-codes/${code}`, ...(matches ? [`shares/${id}/class-code`] : [])]);
     return shareJson(404, request, { error: 'not found' });
   }
-  if (!matches || !(await store.stat(`shares/${id}/teacher`)))
-    return shareJson(404, request, { error: 'not found' });
+  if (!matches || !teacher) return shareJson(404, request, { error: 'not found' });
   return shareJson(200, request, { shareId: id });
 }
 
@@ -213,8 +222,12 @@ export async function handleShareItem(
     const headers = shareCorsHeaders(request);
     headers.set('Cache-Control', 'no-store');
     if (!SHARE_ID_RE.test(id)) return new Response(null, { status: 404, headers });
-    const auth = await authorizeShare(store, id, request);
-    const status = auth === 'ok' ? ((await shareLive(store, id, now)) ? 204 : 410) : auth;
+    const auth = await authenticateShare(store, id, request);
+    const status = auth.ok
+      ? (await authRecordLive(store, id, auth.record, now))
+        ? 204
+        : 410
+      : auth.status;
     // Verification must not renew the share or run the expired-share deletion path.
     return new Response(null, { status, headers });
   }
@@ -325,14 +338,20 @@ async function putShareSlot(
     );
   }
 
-  if (!(await shareLive(store, id, now))) {
+  const authRecord = await store.get(shareAuthKey(id));
+  if (!authRecord) {
+    if (!(await shareLive(store, id, now)) && !(await hasRetainedInsights(store, id, now()))) {
+      await sweepShare(store, id);
+    }
+    return shareJson(404, request, { error: 'not found' });
+  }
+  if (!(await authRecordLive(store, id, authRecord, now))) {
     if (!(await hasRetainedInsights(store, id, now()))) await sweepShare(store, id);
     return shareJson(404, request, { error: 'not found' });
   }
 
-  const auth = await authorizeShare(store, id, request);
-  if (auth !== 'ok')
-    return shareJson(auth, request, { error: auth === 401 ? 'unauthorized' : 'not found' });
+  const auth = authorizeShareAuth(authRecord, request);
+  if (auth !== 'ok') return shareJson(401, request, { error: 'unauthorized' });
 
   if (slot !== 'teacher' && (await store.stat(shareSourceKey(id)))) {
     return shareJson(409, request, { error: 'linked course content is read-only' });
@@ -395,6 +414,41 @@ async function putShareSlot(
   return new Response(null, { status: 204, headers });
 }
 
+async function authRecordLive(
+  store: BlobStore,
+  id: string,
+  auth: { uploadedAt: number },
+  now: () => number,
+): Promise<boolean> {
+  if (now() - auth.uploadedAt < CHANNEL_TTL_MS) return true;
+  return shareLive(store, id, now);
+}
+
+async function authenticateShare(
+  store: BlobStore,
+  id: string,
+  request: Request,
+): Promise<
+  { ok: true; record: { body: Uint8Array; uploadedAt: number } } | { ok: false; status: 401 | 404 }
+> {
+  const token = shareBearerToken(request);
+  if (token === null) return { ok: false, status: 401 };
+  const record = await store.get(shareAuthKey(id));
+  if (!record) return { ok: false, status: 404 };
+  if (authorizeShareAuth(record, request) !== 'ok') return { ok: false, status: 401 };
+  return { ok: true, record };
+}
+
+export function authorizeShareAuth(auth: { body: Uint8Array }, request: Request): 'ok' | 401 {
+  const token = shareBearerToken(request);
+  if (token === null) return 401;
+  const presented = hashShareToken(token);
+  if (presented.length !== auth.body.length || !timingSafeEqual(presented, auth.body)) {
+    return 401;
+  }
+  return 'ok';
+}
+
 export async function authorizeShare(
   store: BlobStore,
   id: string,
@@ -404,11 +458,7 @@ export async function authorizeShare(
   if (token === null) return 401;
   const auth = await store.get(shareAuthKey(id));
   if (!auth) return 404;
-  const presented = hashShareToken(token);
-  if (presented.length !== auth.body.length || !timingSafeEqual(presented, auth.body)) {
-    return 401;
-  }
-  return 'ok';
+  return authorizeShareAuth(auth, request);
 }
 
 const SHARE_CURSOR_KEY = 'maintenance/share-cursor';

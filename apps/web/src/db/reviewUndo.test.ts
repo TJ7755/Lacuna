@@ -330,4 +330,71 @@ describe('undoReview', () => {
     await waitForTrajectorySample('event-retry');
     expect(await db.sessionHistory.count()).toBe(1);
   });
+
+  it.each(
+    (['scheduling-unit', 'course'] as const).flatMap((kind) =>
+      ([true, false] as const).flatMap((correct) =>
+        ([false, true] as const).map((hasExistingPerformance) => ({
+          kind,
+          correct,
+          hasExistingPerformance,
+        })),
+      ),
+    ),
+  )(
+    'matches persisted undo state and reverses review for $kind, correct=$correct, existingPerf=$hasExistingPerformance',
+    async ({ kind, correct, hasExistingPerformance }) => {
+      const course = await createCourse('Undo snapshot parity');
+      const card = await createCard(course.id, 'front_back', 'q', 'a');
+      if (!hasExistingPerformance) {
+        await db.schedulingPerformance.delete(course.id);
+        await db.coursePerformance.delete(course.id);
+      }
+      const deck = kind === 'course' ? course : (await db.schedulingUnits.get(course.id))!;
+      const perfBefore = (await performanceForReviewUnit(deck.id, kind)) ?? null;
+      const unitBefore =
+        kind === 'course' ? await db.courses.get(deck.id) : await db.schedulingUnits.get(deck.id);
+
+      const result = await recordReview({
+        card,
+        deck,
+        kind,
+        eventId: `ev-${kind}-${String(correct)}-${String(hasExistingPerformance)}`,
+        sessionId: 'session-parity',
+        sessionKind: 'deck',
+        grade: correct ? 3 : 1,
+        responseTimeSec: 2.5,
+        distracted: false,
+        correct,
+        now: 1_725_200_000_000,
+      });
+
+      const persistedState = JSON.stringify([
+        await db.cards.get(card.id),
+        kind === 'course' ? await db.courses.get(deck.id) : await db.schedulingUnits.get(deck.id),
+        kind === 'course'
+          ? await db.coursePerformance.get(deck.id)
+          : await db.schedulingPerformance.get(deck.id),
+      ]);
+      expect(result.undoStateAfter).toBe(persistedState);
+
+      await undoReview({
+        eventId: `ev-${kind}-${String(correct)}-${String(hasExistingPerformance)}`,
+        cardBefore: result.cardBefore,
+        perfBefore,
+        sessionHistoryId: result.sessionHistoryId,
+        deckId: deck.id,
+        kind,
+        lastInteractedAtBefore: result.lastInteractedAtBefore,
+        updatedAtBefore: result.updatedAtBefore,
+        undoStateAfter: result.undoStateAfter,
+      });
+
+      expect((await db.cards.get(card.id))?.reps).toBe(0);
+      expect(
+        kind === 'course' ? await db.courses.get(deck.id) : await db.schedulingUnits.get(deck.id),
+      ).toEqual(unitBefore);
+      expect((await performanceForReviewUnit(deck.id, kind)) ?? null).toEqual(perfBefore);
+    },
+  );
 });

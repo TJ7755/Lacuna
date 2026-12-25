@@ -10,11 +10,13 @@ import { dueReviewPool, isAvailable } from '@lacuna/core/fsrs/eligibility';
 import {
   isUpcomingExamDate,
   makeExamDateContext,
-  resolveCardExamDate,
+  resolveCardExamDates,
 } from '@lacuna/core/fsrs/examDate';
+import { rAtExam } from '@lacuna/core/fsrs/forwardSim';
+import { modelOf } from '@lacuna/core/fsrs/fsrs';
+import { cardSchedulingHorizons } from '@lacuna/core/fsrs/horizon';
 import { progressValue } from '@lacuna/core/fsrs/objective';
 import { MASTERY_R } from '@lacuna/core/fsrs/params';
-import { predictedRetrievabilityAtHorizon } from '@lacuna/core/fsrs/progress';
 import type { Concept } from '@lacuna/core/questions/types';
 import { calendarDaysUntil } from '../utils/datetime';
 import { resolveAssessmentCoverage } from '@lacuna/core/course/assessmentCoverage';
@@ -176,21 +178,25 @@ export function buildCourseProgress(input: CourseProgressInput): CourseProgressR
     assessment && isUpcomingExamDate(assessment.examDate, now)
       ? { ...course, examDate: assessment.examDate }
       : undefined;
+  const model = modelOf(course.fsrsParameters);
   const measure = (cards: Card[]) =>
     target ? progressValue(cards, target, now) : progressValue(cards, course, now, examDateContext);
-  const secured = (cards: Card[]) =>
-    cards.filter(
-      (card) =>
-        ((target
-          ? predictedRetrievabilityAtHorizon(card, target, now)
-          : predictedRetrievabilityAtHorizon(card, course, now, examDateContext)) ?? 0) >=
-        MASTERY_R,
-    ).length;
+  const secured = (cards: Card[]) => {
+    const horizons = target
+      ? cardSchedulingHorizons(cards, target, undefined, now)
+      : cardSchedulingHorizons(cards, course, examDateContext, now);
+    let count = 0;
+    for (let i = 0; i < cards.length; i += 1) {
+      if ((rAtExam(cards[i], horizons[i], now, model) ?? 0) >= MASTERY_R) count += 1;
+    }
+    return count;
+  };
 
   const courseAssessments = assessment
     ? []
     : selectableAssessments(input.assessments, course.id, now);
 
+  let resolvedDatesByCard: Map<string, number | undefined> | undefined;
   let forecast: ProgressForecast;
   if (counted.length === 0) forecast = { kind: 'empty' };
   else if (assessment && assessment.examDate === undefined) forecast = { kind: 'undated' };
@@ -208,10 +214,9 @@ export function buildCourseProgress(input: CourseProgressInput): CourseProgressR
       securedCards: secured(counted),
     };
   else {
-    const dates = counted.map((card) => {
-      const date = resolveCardExamDate(card, examDateContext, now);
-      return isUpcomingExamDate(date, now) ? date : undefined;
-    });
+    const rawDates = resolveCardExamDates(counted, examDateContext, now);
+    resolvedDatesByCard = new Map(counted.map((card, index) => [card.id, rawDates[index]]));
+    const dates = rawDates.map((date) => (isUpcomingExamDate(date, now) ? date : undefined));
     const shared = new Set(dates);
     const sharedDate = shared.size === 1 ? dates[0] : undefined;
     const byDate = new Map<number | undefined, Card[]>();
@@ -283,7 +288,7 @@ export function buildCourseProgress(input: CourseProgressInput): CourseProgressR
         const ids = new Set(covered.cards.map((card) => card.id));
         const cards = counted.filter((card) => ids.has(card.id));
         const overlapsEarlierTarget = cards.some((card) => {
-          const nearest = resolveCardExamDate(card, examDateContext, now);
+          const nearest = resolvedDatesByCard?.get(card.id);
           return nearest !== undefined && nearest < date;
         });
         if (!overlapsEarlierTarget) return [];

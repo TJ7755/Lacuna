@@ -3,13 +3,7 @@ import { scaledSpring } from '../ui/motion';
 import { Component, createRef, type ErrorInfo, type ReactNode } from 'react';
 import { m as motion } from 'motion/react';
 import { Button } from '../ui/Button';
-import {
-  buildDiagnostics,
-  formatDiagnostics,
-  gatherCounts,
-  gatherContentSample,
-  type DiagnosticBundle,
-} from '../../db/diagnostics';
+import type { DiagnosticBundle } from '../../db/diagnostics';
 import { speedMultiplier, useMotionSpeed } from '../../state/motionSpeed';
 
 interface Props {
@@ -76,7 +70,8 @@ export class ErrorBoundary extends Component<Props, State> {
     }
     this.setState({ componentStack: info.componentStack ?? null });
     // Gather non-sensitive counts for the diagnostic bundle (best-effort).
-    gatherCounts()
+    void import('../../db/diagnostics')
+      .then(({ gatherCounts }) => gatherCounts())
       .then((counts) => {
         if (this._mounted) this.setState({ counts });
       })
@@ -103,6 +98,7 @@ export class ErrorBoundary extends Component<Props, State> {
   };
 
   private async buildBundle(): Promise<DiagnosticBundle> {
+    const { buildDiagnostics, gatherContentSample } = await import('../../db/diagnostics');
     const { error, componentStack, counts, includeContent } = this.state;
     const contentSample = includeContent
       ? await gatherContentSample().catch(() => undefined)
@@ -122,6 +118,7 @@ export class ErrorBoundary extends Component<Props, State> {
   }
 
   handleCopy = async () => {
+    const { formatDiagnostics } = await import('../../db/diagnostics');
     const text = formatDiagnostics(await this.buildBundle());
     try {
       await navigator.clipboard.writeText(text);

@@ -2,6 +2,7 @@ import type { Transaction } from 'dexie';
 import { emptyPerformance, updatePerformance } from '@lacuna/core/fsrs/grading';
 import type {
   Card,
+  CoursePerformance,
   SchedulingPerformance,
   SchedulingUnitRecord,
   UserPerformance,
@@ -111,35 +112,74 @@ export async function performanceForReviewUnit(
   return row ? asLegacyPerformance(id, row, row.courseId) : undefined;
 }
 
+export function nextCoursePerformanceRow(
+  id: string,
+  responseTimeSec: number,
+  existing: CoursePerformance | undefined,
+): CoursePerformance & { deckId: string; updatedAt: number } {
+  const next = updatePerformance(
+    existing ? asLegacyPerformance(id, existing, id) : emptyPerformance(id),
+    responseTimeSec,
+  );
+  return stampUpdatedAt({ courseId: id, ...next });
+}
+
+export function nextSchedulingPerformanceRow(
+  id: string,
+  responseTimeSec: number,
+  existing: SchedulingPerformance | undefined,
+  unit: Pick<SchedulingUnitRecord, 'courseId' | 'lessonId'> | undefined,
+): SchedulingPerformance & { deckId: string; updatedAt: number } {
+  const next = updatePerformance(
+    existing ? asLegacyPerformance(id, existing, existing.courseId) : emptyPerformance(id),
+    responseTimeSec,
+  );
+  return stampUpdatedAt({
+    schedulingUnitId: id,
+    ...(unit?.courseId ? { courseId: unit.courseId } : {}),
+    ...(unit?.lessonId ? { lessonId: unit.lessonId } : {}),
+    ...next,
+  });
+}
+
 export async function updateReviewUnitPerformance(
   id: string,
   responseTimeSec: number,
   kind: ReviewPerformanceUnitKind = 'scheduling-unit',
 ): Promise<UserPerformance> {
-  const next = updatePerformance(
-    (await performanceForReviewUnit(id, kind)) ?? emptyPerformance(id),
-    responseTimeSec,
-  );
   if (kind === 'course') {
-    await db.coursePerformance.put(stampUpdatedAt({ courseId: id, ...next }));
-    return { ...next, courseId: id };
+    const existing = await db.coursePerformance.get(id);
+    const row = nextCoursePerformanceRow(id, responseTimeSec, existing);
+    await db.coursePerformance.put(row);
+    return {
+      deckId: id,
+      courseId: id,
+      runningMeanResponseTime: row.runningMeanResponseTime,
+      runningStdDevResponseTime: row.runningStdDevResponseTime,
+      m2: row.m2,
+      totalCorrectReviews: row.totalCorrectReviews,
+    };
   }
-  const unit = await db.schedulingUnits.get(id);
-  await db.schedulingPerformance.put(
-    stampUpdatedAt({
-      schedulingUnitId: id,
-      ...(unit?.courseId ? { courseId: unit.courseId } : {}),
-      ...(unit?.lessonId ? { lessonId: unit.lessonId } : {}),
-      ...next,
-    }),
-  );
-  return next;
+  const [existing, unit] = await Promise.all([
+    db.schedulingPerformance.get(id),
+    db.schedulingUnits.get(id),
+  ]);
+  const row = nextSchedulingPerformanceRow(id, responseTimeSec, existing, unit);
+  await db.schedulingPerformance.put(row);
+  return {
+    deckId: id,
+    runningMeanResponseTime: row.runningMeanResponseTime,
+    runningStdDevResponseTime: row.runningStdDevResponseTime,
+    m2: row.m2,
+    totalCorrectReviews: row.totalCorrectReviews,
+  };
 }
 
 export async function restoreReviewUnitPerformance(
   id: string,
   previous: UserPerformance | null,
   kind: ReviewPerformanceUnitKind = 'scheduling-unit',
+  loadedUnit?: Pick<SchedulingUnitRecord, 'courseId' | 'lessonId'> | null,
 ): Promise<void> {
   // Undo of a review, not a user delete: restore the prior row unchanged and
   // do not tombstone a null previous (that is the undo of the first review).
@@ -160,7 +200,7 @@ export async function restoreReviewUnitPerformance(
     await db.schedulingPerformance.delete(id);
     return;
   }
-  const unit = await db.schedulingUnits.get(id);
+  const unit = loadedUnit !== undefined ? loadedUnit : await db.schedulingUnits.get(id);
   await db.schedulingPerformance.put({
     schedulingUnitId: id,
     ...(unit?.courseId ? { courseId: unit.courseId } : {}),

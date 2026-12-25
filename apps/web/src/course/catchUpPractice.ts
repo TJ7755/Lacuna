@@ -1,7 +1,7 @@
 import { lessonCardMembershipForLessons } from '@lacuna/core/course/lessonMembership';
 import type { Card, Course, Lesson, LessonCardLink } from '@lacuna/core/db/types';
 import type { ExamDateContext } from '@lacuna/core/fsrs/examDate';
-import { resolveCardExamDate } from '@lacuna/core/fsrs/examDate';
+import { resolveCardExamDates } from '@lacuna/core/fsrs/examDate';
 import { isAvailable } from '@lacuna/core/fsrs/eligibility';
 import { cardReviewTimestamps, type ReviewActivity } from '@lacuna/core/fsrs/heatmap';
 import { MS_PER_DAY } from '@lacuna/core/fsrs/params';
@@ -60,8 +60,10 @@ export function catchUpPracticePacing(
   const introduced = uniqueScope.filter(introducedToday);
   const unseen = uniqueScope.filter((card) => isUnseen(card, activity) && isAvailable(card, now));
   const deadlineCounts = new Map<number, number>();
-  for (const card of [...unseen, ...introduced]) {
-    const deadline = resolveCardExamDate(card, examDateContext, now);
+  const targetCards = [...unseen, ...introduced];
+  const deadlines = resolveCardExamDates(targetCards, examDateContext, now);
+  for (let i = 0; i < targetCards.length; i += 1) {
+    const deadline = deadlines[i];
     if (deadline === undefined || !Number.isFinite(deadline) || deadline <= now) continue;
     deadlineCounts.set(deadline, (deadlineCounts.get(deadline) ?? 0) + 1);
   }
@@ -116,12 +118,13 @@ export function catchUpPracticePool(
   const eligible = eligiblePracticePool(scope, course, examDateContext, now);
   if (allowExtra) return eligible;
   const pacing = catchUpPracticePacing(scope, cards, course, examDateContext, now, activity);
+  const unseenEligible = eligible.filter((card) => isUnseen(card, activity));
+  const unseenDeadlines = resolveCardExamDates(unseenEligible, examDateContext, now);
   const admitted = new Set(
-    eligible
-      .filter((card) => isUnseen(card, activity))
-      .map((card) => ({
+    unseenEligible
+      .map((card, index) => ({
         card,
-        deadline: resolveCardExamDate(card, examDateContext, now) ?? Infinity,
+        deadline: unseenDeadlines[index] ?? Infinity,
       }))
       .sort((a, b) => a.deadline - b.deadline || a.card.createdAt - b.card.createdAt)
       .slice(0, pacing.remainingNewAllowance)

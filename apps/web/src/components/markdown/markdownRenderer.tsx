@@ -1,9 +1,9 @@
 import type { ComponentProps } from 'react';
-import { renderToStaticMarkup } from 'react-dom/server';
 import ReactMarkdown, { defaultUrlTransform } from 'react-markdown';
 import { cachedAssetImageSize } from '../../db/assetCache';
 import { answerMathPlugin, type OptionalMarkdownPlugins } from './optionalMarkdown';
 import { REMARK_PLUGINS, REHYPE_PLUGINS, EMBED_REHYPE_PLUGINS } from './markdownPipeline';
+import { escapeHtml, renderStaticNodeToHtml } from './staticHtml';
 
 type MarkdownProps = ComponentProps<typeof ReactMarkdown>;
 
@@ -160,8 +160,8 @@ export function renderMarkdownToHtml(
     !/^\d+[.)]/.test(prepared) &&
     !/www\./i.test(prepared);
   const html = plainText
-    ? renderToStaticMarkup(<p>{prepared}</p>)
-    : renderToStaticMarkup(
+    ? `<p>${escapeHtml(prepared)}</p>`
+    : renderStaticNodeToHtml(
         <ReactMarkdown
           remarkPlugins={REMARK_PLUGINS}
           rehypePlugins={rehypePlugins}

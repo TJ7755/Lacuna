@@ -7,7 +7,6 @@ import { createPortal } from 'react-dom';
 import { m as motion, useIsPresent } from 'motion/react';
 import { ModalBackdrop } from '../ui/ModalBackdrop';
 import { Button } from '../ui/Button';
-import { updateCourse } from '../../db/courseRepository';
 import { useFocusTrap } from '../../hooks/useFocusTrap';
 import { speedMultiplier, useMotionSpeed } from '../../state/motionSpeed';
 import type { Course } from '@lacuna/core/db/types';
@@ -128,6 +127,7 @@ export function ArchiveCourseDialog({
     setBusy(true);
     setError(null);
     try {
+      const { updateCourse } = await import('../../db/courseRepository');
       await updateCourse(course.id, { archived: true });
       onArchived();
     } catch {

@@ -3,9 +3,16 @@ import { availableCards } from '@lacuna/core/fsrs/eligibility';
 import { loadSimpleSession, type SimpleSessionScope } from './simpleSessionPersistence';
 import { lessonCardMembership } from '@lacuna/core/course/lessonMembership';
 import { db } from '../../db/schema';
+import { getSchedulingUnit } from '../../db/backingDecks';
 import { getCourseWithAssessments } from '../../db/read';
 import { hydrateCardsWithHistory } from '../../db/reviewHistoryRead';
-import type { Card, Course, Lesson, RevisionPlan } from '@lacuna/core/db/types';
+import type {
+  Card,
+  Course,
+  Lesson,
+  RevisionPlan,
+  SchedulingUnitRecord,
+} from '@lacuna/core/db/types';
 import type { SessionCardOutcome } from '../../course/sessionSummary';
 import type { CardFilter } from '@lacuna/core/db/search';
 import { isLessonUnlocked, lessonEffectiveReleaseDates } from '../../course/path';
@@ -41,44 +48,62 @@ export async function loadCourseSessionSource(
   standaloneSimple: boolean,
   includeHistory = false,
 ) {
-  const [rawAllCards, courseLessons, courseRead, manualNodes, concepts] = await Promise.all([
-    db.cards.where('courseId').equals(courseId).toArray(),
-    db.lessons.where('courseId').equals(courseId).sortBy('orderIndex'),
-    getCourseWithAssessments(courseId),
-    standaloneSimple ? [] : db.practiceNodes.where('courseId').equals(courseId).toArray(),
-    db.concepts.where('courseId').equals(courseId).toArray(),
-  ]);
-  if (!courseRead) return null;
-  const { course, assessments: examDates } = courseRead;
-  const allCards = includeHistory ? await hydrateCardsWithHistory(rawAllCards) : rawAllCards;
-  const courseLessonIds = courseLessons.map((lesson) => lesson.id);
-  const [courseLinks, courseExposures] = await Promise.all([
-    (!standaloneSimple ||
-      examDates.some((assessment) => assessment.coverageMode === 'specification')) &&
-    courseLessonIds.length > 0
-      ? db.lessonCards.where('lessonId').anyOf(courseLessonIds).toArray()
-      : [],
-    !standaloneSimple && courseLessonIds.length > 0
-      ? db.lessonCardExposures.where('lessonId').anyOf(courseLessonIds).toArray()
-      : [],
-  ]);
-  return {
-    course,
-    source: {
-      allCards,
-      courseLessons,
-      examDates,
-      manualNodes,
-      courseLinks,
-      courseExposures,
-      concepts,
-    },
-  };
+  const tables = [
+    db.courses,
+    db.courseAssessments,
+    db.cards,
+    db.lessons,
+    db.practiceNodes,
+    db.concepts,
+    db.lessonCards,
+    db.lessonCardExposures,
+    db.schedulingUnits,
+    ...(includeHistory ? [db.reviewHistory] : []),
+  ];
+  return db.transaction('r', tables, async () => {
+    const [rawAllCards, courseLessons, courseRead, manualNodes, concepts, schedulingUnit] =
+      await Promise.all([
+        db.cards.where('courseId').equals(courseId).toArray(),
+        db.lessons.where('courseId').equals(courseId).sortBy('orderIndex'),
+        getCourseWithAssessments(courseId),
+        standaloneSimple ? [] : db.practiceNodes.where('courseId').equals(courseId).toArray(),
+        db.concepts.where('courseId').equals(courseId).toArray(),
+        getSchedulingUnit(courseId),
+      ]);
+    if (!courseRead) return null;
+    const { course, assessments: examDates } = courseRead;
+    const courseLessonIds = courseLessons.map((lesson) => lesson.id);
+    const [allCards, courseLinks, courseExposures] = await Promise.all([
+      includeHistory ? hydrateCardsWithHistory(rawAllCards) : rawAllCards,
+      (!standaloneSimple ||
+        examDates.some((assessment) => assessment.coverageMode === 'specification')) &&
+      courseLessonIds.length > 0
+        ? db.lessonCards.where('lessonId').anyOf(courseLessonIds).toArray()
+        : [],
+      !standaloneSimple && courseLessonIds.length > 0
+        ? db.lessonCardExposures.where('lessonId').anyOf(courseLessonIds).toArray()
+        : [],
+    ]);
+    return {
+      course,
+      source: {
+        allCards,
+        courseLessons,
+        examDates,
+        manualNodes,
+        courseLinks,
+        courseExposures,
+        concepts,
+        schedulingUnit,
+      },
+    };
+  });
 }
 
-export type CourseSessionSource = NonNullable<
-  Awaited<ReturnType<typeof loadCourseSessionSource>>
->['source'];
+export type CourseSessionSource = Omit<
+  NonNullable<Awaited<ReturnType<typeof loadCourseSessionSource>>>['source'],
+  'schedulingUnit'
+> & { schedulingUnit?: SchedulingUnitRecord };
 
 export function resolveCourseSessionSelection(
   course: Course,
@@ -208,37 +233,65 @@ export function prepareCourseSessionPool(
 }
 
 /** Lesson counterpart of {@link loadCourseSessionSource}, with the same read ordering. */
-export async function loadLessonSessionSource(courseId: string, lessonId: string) {
-  const [courseLessons, courseRead, allCourseCards, lessonExposures, concepts] = await Promise.all([
-    db.lessons.where('courseId').equals(courseId).toArray(),
-    getCourseWithAssessments(courseId),
-    db.cards.where('courseId').equals(courseId).toArray(),
-    db.lessonCardExposures.where('lessonId').equals(lessonId).toArray(),
-    db.concepts.where('courseId').equals(courseId).toArray(),
-  ]);
-  if (!courseRead) return null;
-  const { course, assessments: examDates } = courseRead;
-  const courseLinks = courseLessons.length
-    ? await db.lessonCards
-        .where('lessonId')
-        .anyOf(courseLessons.map((lesson) => lesson.id))
-        .toArray()
-    : [];
-  const links = courseLinks.filter((link) => link.lessonId === lessonId);
-  const linkedCardIds = new Set(links.map((link) => link.cardId));
-  const membership = lessonCardMembership(lessonId, allCourseCards, links);
-  return {
-    course,
-    courseLessons,
-    examDates,
-    links,
-    courseLinks,
-    concepts,
-    allCourseCards,
-    lessonExposures,
-    linkedCardIds,
-    membership,
-  };
+export async function loadLessonSessionSource(lessonId: string) {
+  return db.transaction(
+    'r',
+    [
+      db.courses,
+      db.courseAssessments,
+      db.lessons,
+      db.cards,
+      db.lessonCardExposures,
+      db.concepts,
+      db.lessonCards,
+      db.schedulingUnits,
+    ],
+    async () => {
+      const [lesson, lessonExposures, rawSchedulingUnit] = await Promise.all([
+        db.lessons.get(lessonId),
+        db.lessonCardExposures.where('lessonId').equals(lessonId).toArray(),
+        db.schedulingUnits.get(lessonId),
+      ]);
+      if (!lesson) return null;
+      const courseId = lesson.courseId;
+      const [courseLessons, courseRead, allCourseCards, concepts] = await Promise.all([
+        db.lessons.where('courseId').equals(courseId).toArray(),
+        getCourseWithAssessments(courseId),
+        db.cards.where('courseId').equals(courseId).toArray(),
+        db.concepts.where('courseId').equals(courseId).toArray(),
+      ]);
+      if (!courseRead) return null;
+      const { course, assessments: examDates } = courseRead;
+      const courseLinks = courseLessons.length
+        ? await db.lessonCards
+            .where('lessonId')
+            .anyOf(courseLessons.map((entry) => entry.id))
+            .toArray()
+        : [];
+      const schedulingUnit =
+        rawSchedulingUnit?.courseId === course.id &&
+        (rawSchedulingUnit.lessonId ?? null) === lessonId
+          ? rawSchedulingUnit
+          : undefined;
+      const links = courseLinks.filter((link) => link.lessonId === lessonId);
+      const linkedCardIds = new Set(links.map((link) => link.cardId));
+      const membership = lessonCardMembership(lessonId, allCourseCards, links);
+      return {
+        lesson,
+        course,
+        courseLessons,
+        examDates,
+        links,
+        courseLinks,
+        concepts,
+        allCourseCards,
+        lessonExposures,
+        linkedCardIds,
+        membership,
+        schedulingUnit,
+      };
+    },
+  );
 }
 
 export { availableCards as filterSimpleLearnCardPool };

@@ -5,7 +5,6 @@ import { cn } from '../ui/cn';
 import { ArchivedCourseBadge } from './ArchivedCourseState';
 import { CourseTabs } from './CourseTabs';
 import type { CourseRecord } from '@lacuna/core/db/types';
-import { updateCourse } from '../../db/courseRepository';
 import { canEditLessons, resolveLessonViewMode } from '../../course/lessonViewMode';
 import { LessonViewModeToggle } from './LessonViewModeToggle';
 import { useToast } from '../ui/Toast';
@@ -50,9 +49,11 @@ export function CoursePageNavigation({
         <LessonViewModeToggle
           mode={resolveLessonViewMode(course)}
           onChange={(mode) => {
-            void updateCourse(course.id, { lessonViewMode: mode }).catch(() => {
-              notify('Could not save workspace mode. Try again.', 'negative');
-            });
+            void import('../../db/courseRepository')
+              .then(({ updateCourse }) => updateCourse(course.id, { lessonViewMode: mode }))
+              .catch(() => {
+                notify('Could not save workspace mode. Try again.', 'negative');
+              });
           }}
         />
       ) : (

@@ -1,8 +1,9 @@
 import { createHash, timingSafeEqual } from 'node:crypto';
+import { CHANNEL_TTL_MS } from './channelMaintenance.js';
 import { relayCorsHeaders } from './cors.js';
 import { consumeCounterPermit, consumeRatePermit } from './rateLimit.js';
-import { authorizeShare, shareLive } from './shares.js';
-import type { BlobStore } from './store.js';
+import { authorizeShare, authorizeShareAuth, shareLive } from './shares.js';
+import type { BlobStore, StoredObject } from './store.js';
 import {
   INSIGHT_ID_RE,
   INSIGHT_MAX_ENVELOPE_BYTES,
@@ -17,6 +18,14 @@ import {
   type InsightEnvelopeContext,
   type InsightMailboxPage,
 } from '@lacuna/protocol/insights/index';
+
+async function shareAuthAndLive(store: BlobStore, id: string, now: () => number): Promise<boolean> {
+  const auth = await store.stat(`shares/${id}/auth`);
+  if (!auth) return false;
+  // A live auth object already proves the share's latest write is within the TTL.
+  if (now() - auth.uploadedAt < CHANNEL_TTL_MS) return true;
+  return shareLive(store, id, now);
+}
 
 export async function handleInsight(
   store: BlobStore,
@@ -47,15 +56,15 @@ export async function handleInsight(
   const permit = await consumeRatePermit(store, request, now(), 'insights');
   if (permit !== 'allowed')
     return reply(request, permit === 'limited' ? 429 : 503, { error: 'insights request limit' });
-  if (
-    (request.method === 'PUT' && !(await shareLive(store, id, now))) ||
-    !(await store.get(`shares/${id}/auth`))
-  ) {
+  if (slotId === undefined) {
+    const authRecord = await store.get(`shares/${id}/auth`);
+    if (!authRecord) return reply(request, 404, { error: 'not found' });
+    return readPage(store, request, id, day, now, authRecord);
+  }
+  if (!(await shareAuthAndLive(store, id, now))) {
     return reply(request, 404, { error: 'not found' });
   }
-  return slotId === undefined
-    ? readPage(store, request, id, day, now)
-    : writeEnvelope(store, request, id, day, slotId, now);
+  return writeEnvelope(store, request, id, day, slotId, now);
 }
 
 async function readPage(
@@ -64,8 +73,9 @@ async function readPage(
   id: string,
   day: string,
   now: () => number,
+  authRecord: StoredObject,
 ): Promise<Response> {
-  const auth = await authorizeShare(store, id, request);
+  const auth = authorizeShareAuth(authRecord, request);
   if (auth !== 'ok') return reply(request, auth, { error: 'unauthorised' });
   const query = new URL(request.url).searchParams;
   const cursor = query.get('cursor') ?? undefined;
@@ -77,16 +87,21 @@ async function readPage(
   }
   const prefix = `insights/${id}/${day}/envelopes/`;
   const page = await store.listPage(prefix, cursor, INSIGHT_PAGE_SIZE);
-  const envelopes: InsightMailboxPage['envelopes'] = [];
+  const slotIds: string[] = [];
   for (const listed of page.objects) {
     const slotId = listed.key.slice(prefix.length);
     if (!listed.key.startsWith(prefix) || !INSIGHT_ID_RE.test(slotId))
       return reply(request, 503, { error: 'mailbox unavailable' });
-    const stored = await store.get(listed.key);
+    slotIds.push(slotId);
+  }
+  const storedObjects = await Promise.all(page.objects.map((listed) => store.get(listed.key)));
+  const envelopes: InsightMailboxPage['envelopes'] = [];
+  for (let index = 0; index < storedObjects.length; index += 1) {
+    const stored = storedObjects[index];
     if (!stored) continue;
     try {
       envelopes.push({
-        slotId,
+        slotId: slotIds[index]!,
         envelope: parseStoredInsight(stored.body, { shareId: id, isoDay: day }).envelope,
       });
     } catch {
@@ -145,13 +160,13 @@ async function writeEnvelope(
   } catch {
     return reply(request, 400, { error: 'invalid insights envelope' });
   }
-  if (!(await shareLive(store, id, now)) || !(await store.get(`shares/${id}/auth`)))
-    return reply(request, 404, { error: 'not found' });
   if (now() >= insightDayExpiresAt(day)) return reply(request, 410, { error: 'insights expired' });
   const key = `insights/${id}/${day}/envelopes/${slotId}`;
+  const quotaKey = `insights/${id}/${day}/quota`;
   const existing = await store.get(key);
   const context = { shareId: id, isoDay: day };
   let current: StoredInsight | undefined;
+  let reservedQuota = false;
   if (existing) {
     try {
       current = parseStoredInsight(existing.body, context);
@@ -172,7 +187,7 @@ async function writeEnvelope(
     if (snapshot && snapshot.revision !== 1) return reply(request, 409);
     // Failed or duplicate concurrent creates can consume a reservation. Refunding
     // across writers could exceed the cap; replacements never reserve capacity.
-    const permit = await consumeCounterPermit(store, `insights/${id}/${day}/quota`, now(), {
+    const permit = await consumeCounterPermit(store, quotaKey, now(), {
       limit: INSIGHT_DAILY_SLOTS,
       windowMs: INSIGHT_RETENTION_DAYS * INSIGHT_DAY_MS,
     });
@@ -180,6 +195,7 @@ async function writeEnvelope(
       return reply(request, permit === 'limited' ? 429 : 503, {
         error: 'mailbox capacity unavailable',
       });
+    reservedQuota = true;
   }
   const body = new TextEncoder().encode(
     JSON.stringify(snapshot ? { v: 1, envelope, ...snapshot } : envelope),
@@ -206,12 +222,15 @@ async function writeEnvelope(
   return acknowledge();
 
   async function acknowledge(): Promise<Response> {
-    if (!(await store.get(`shares/${id}/auth`)) || now() >= insightDayExpiresAt(day)) {
-      await store.del([key]);
+    const auth = await store.stat(`shares/${id}/auth`);
+    if (!auth || now() >= insightDayExpiresAt(day)) {
+      await store.del(!auth && reservedQuota ? [key, quotaKey] : [key]);
       return reply(request, 404, { error: 'not found' });
     }
     // Public expiry must not delete a snapshot another request already acknowledged.
-    if (!(await shareLive(store, id, now))) return reply(request, 404, { error: 'not found' });
+    if (now() - auth.uploadedAt >= CHANNEL_TTL_MS && !(await shareLive(store, id, now))) {
+      return reply(request, 404, { error: 'not found' });
+    }
     return reply(request, 204);
   }
 }

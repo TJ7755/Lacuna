@@ -219,7 +219,7 @@ export default defineConfig({
               test(id) {
                 return (
                   /[\\/]node_modules[\\/](?:dexie|dexie-react-hooks)[\\/]/.test(id) ||
-                  /[\\/]src[\\/](?:utils[\\/](?:drafts|id)|fsrs[\\/]grading|db[\\/](?:assets|database|questionSchemaUpgrades|schema|reviewActivityProjection|reviewActivityRead|schemaFloor|assessmentMigration|backingDecks|schedulingUnitBuilder|reviewHistory|reviewHistoryRead|mutationStamp|preMigrationSnapshots))\.ts$/.test(
+                  /[\\/]src[\\/](?:utils[\\/](?:drafts|id)|sync[\\/]pairingConfig|fsrs[\\/]grading|db[\\/](?:assetCodec|assets|database|questionSchemaUpgrades|replacementLifecycle|schema|reviewActivityProjection|reviewActivityRead|schemaFloor|assessmentMigration|backingDecks|schedulingUnitBuilder|reviewHistory|reviewHistoryRead|mutationStamp|preMigrationSnapshots))\.ts$/.test(
                     id,
                   )
                 );
@@ -267,7 +267,7 @@ export default defineConfig({
             },
             {
               name: 'study-card',
-              test: /[\\/]src[\\/](?:state[\\/]answerStrictness\.ts|utils[\\/](?:answerMode|cloze)\.ts|components[\\/]cards[\\/]CardContent\.tsx|pages[\\/]learn[\\/]StudyCardTransition\.tsx)$/,
+              test: /[\\/]src[\\/](?:state[\\/]answerStrictness\.ts|utils[\\/]answerMode\.ts|components[\\/]cards[\\/]CardContent\.tsx|pages[\\/]learn[\\/]StudyCardTransition\.tsx)$/,
               includeDependenciesRecursively: false,
             },
             {

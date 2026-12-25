@@ -233,19 +233,17 @@ export function useLessonCards(lessonId: string | undefined): Card[] | undefined
       db.lessonCards.where('lessonId').equals(lessonId).toArray(),
       db.cards.where('primaryLessonId').equals(lessonId).toArray(),
     ]);
-    const linkedCardIds = links.map((l) => l.cardId);
+    const primaryIds = new Set(primaryCards.map((card) => card.id));
+    const extraLinkedIds = [
+      ...new Set(links.map((link) => link.cardId).filter((id) => !primaryIds.has(id))),
+    ];
     const linkedCards =
-      linkedCardIds.length > 0 ? await db.cards.where('id').anyOf(linkedCardIds).toArray() : [];
-    const hydratedCards = await hydrateCardsWithHistory([...primaryCards, ...linkedCards]);
-    const seen = new Set<string>();
-    const result: Card[] = [];
-    for (const card of hydratedCards) {
-      if (!seen.has(card.id)) {
-        seen.add(card.id);
-        result.push(card);
-      }
-    }
-    return result;
+      extraLinkedIds.length > 0
+        ? (await db.cards.bulkGet(extraLinkedIds)).filter(
+            (card): card is Card => card !== undefined,
+          )
+        : [];
+    return hydrateCardsWithHistory([...primaryCards, ...linkedCards]);
   }, [lessonId]);
 }
 

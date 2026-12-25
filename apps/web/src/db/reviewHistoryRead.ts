@@ -199,3 +199,16 @@ export async function hydrateCardsWithHistory(
   const entries = await listReviewHistoryForCards(cards, reviewHistory);
   return cardsWithReviewHistory(cards, entries);
 }
+
+/**
+ * Hydrate a single already-loaded card from its canonical `reviewHistory` rows,
+ * retaining any legacy `card.history` projection entries not superseded by an
+ * event id, without opening another IndexedDB read.
+ */
+export function hydrateCardFromCanonicalHistory(
+  card: Card,
+  canonical: readonly ReviewHistoryEntry[],
+): Card {
+  const entries = sortReviewHistory(mergeReviewHistoryForRead(canonical, [card]));
+  return cardsWithReviewHistory([card], entries)[0];
+}

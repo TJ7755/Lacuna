@@ -34,6 +34,7 @@ import { listNotes as repositoryListNotes } from './noteRepository';
 import { listSequences as repositoryListSequences } from './sequenceRepository';
 import { listOcclusions as repositoryListOcclusions } from './occlusionRepository';
 import { availableCards, dueReviewPool } from '@lacuna/core/fsrs/eligibility';
+import { cardSchedulingHorizons } from '@lacuna/core/fsrs/horizon';
 import {
   makeObjectiveContext,
   progressValue,
@@ -136,19 +137,15 @@ export async function listCardsForLesson(lessonId: string): Promise<Card[]> {
     db.lessonCards.where('lessonId').equals(lessonId).toArray(),
     db.cards.where('primaryLessonId').equals(lessonId).toArray(),
   ]);
-  const linkedCardIds = links.map((link) => link.cardId);
+  const primaryIds = new Set(primaryCards.map((card) => card.id));
+  const extraLinkedIds = [
+    ...new Set(links.map((link) => link.cardId).filter((id) => !primaryIds.has(id))),
+  ];
   const linkedCards =
-    linkedCardIds.length > 0 ? await db.cards.where('id').anyOf(linkedCardIds).toArray() : [];
-  const hydrated = await hydrateCardsWithHistory([...primaryCards, ...linkedCards]);
-  const seen = new Set<string>();
-  const result: Card[] = [];
-  for (const card of hydrated) {
-    if (!seen.has(card.id)) {
-      seen.add(card.id);
-      result.push(card);
-    }
-  }
-  return result;
+    extraLinkedIds.length > 0
+      ? (await db.cards.bulkGet(extraLinkedIds)).filter((card): card is Card => card !== undefined)
+      : [];
+  return hydrateCardsWithHistory([...primaryCards, ...linkedCards]);
 }
 
 /** A single card, or null if it does not exist. */
@@ -167,15 +164,18 @@ export async function listDueCards(
   limit?: number,
   now: number = Date.now(),
 ): Promise<Card[]> {
-  const course = await getCourse(courseId);
-  if (!course) return [];
-  const [cards, lessons, assessments, links, concepts] = await Promise.all([
+  const loaded = await getCourseWithAssessments(courseId);
+  if (!loaded) return [];
+  const { course, assessments } = loaded;
+  const [cards, lessons, concepts] = await Promise.all([
     listCardsForCourse(courseId),
     listLessons(courseId),
-    listCourseAssessments(courseId),
-    db.lessonCards.toArray(),
     db.concepts.where('courseId').equals(courseId).toArray(),
   ]);
+  const lessonIds = lessons.map((lesson) => lesson.id);
+  const links = lessonIds.length
+    ? await db.lessonCards.where('lessonId').anyOf(lessonIds).toArray()
+    : [];
   const examDateContext = makeExamDateContext(course, lessons, assessments, links, concepts);
   const servable = dueReviewPool(cards, course, now);
   const oc = makeObjectiveContext(course, examDateContext);
@@ -202,21 +202,26 @@ export async function getWeakCards(
   limit?: number,
   now: number = Date.now(),
 ): Promise<WeakCard[]> {
-  const course = await getCourse(courseId);
-  if (!course) return [];
-  const [cards, lessons, assessments, links, concepts] = await Promise.all([
+  const loaded = await getCourseWithAssessments(courseId);
+  if (!loaded) return [];
+  const { course, assessments } = loaded;
+  const [cards, lessons, concepts] = await Promise.all([
     listCardsForCourse(courseId),
     listLessons(courseId),
-    listCourseAssessments(courseId),
-    db.lessonCards.toArray(),
     db.concepts.where('courseId').equals(courseId).toArray(),
   ]);
+  const lessonIds = lessons.map((lesson) => lesson.id);
+  const links = lessonIds.length
+    ? await db.lessonCards.where('lessonId').anyOf(lessonIds).toArray()
+    : [];
   const examDateContext = makeExamDateContext(course, lessons, assessments, links, concepts);
   const oc = makeObjectiveContext(course, examDateContext);
-  const scored: WeakCard[] = availableCards(cards, now).map((card) => ({
+  const available = availableCards(cards, now);
+  const horizons = cardSchedulingHorizons(available, course, examDateContext, now);
+  const scored: WeakCard[] = available.map((card, index) => ({
     card,
     leech: isLeech(card, course.leechThreshold),
-    score: scoreCard(card, oc, now),
+    score: scoreCard(card, oc, now, horizons[index]),
   }));
   scored.sort((a, b) => {
     if (a.leech !== b.leech) return a.leech ? -1 : 1;
@@ -248,19 +253,19 @@ export async function getCourseStats(
   courseId: string,
   now: number = Date.now(),
 ): Promise<CourseStats | null> {
-  const course = await getCourse(courseId);
-  if (!course) return null;
-  const [lessons, cards, assessments, concepts] = await Promise.all([
+  const loaded = await getCourseWithAssessments(courseId);
+  if (!loaded) return null;
+  const { course, assessments } = loaded;
+  const [lessons, cards, concepts] = await Promise.all([
     listLessons(courseId),
     listCardsForCourse(courseId),
-    listCourseAssessments(courseId),
     db.concepts.where('courseId').equals(courseId).toArray(),
   ]);
-  const perf = await performanceForCourseBackingDecks(courseId, cards);
   const lessonIds = lessons.map((lesson) => lesson.id);
-  const links = lessonIds.length
-    ? await db.lessonCards.where('lessonId').anyOf(lessonIds).toArray()
-    : [];
+  const [perf, links] = await Promise.all([
+    performanceForCourseBackingDecks(courseId, cards),
+    lessonIds.length ? db.lessonCards.where('lessonId').anyOf(lessonIds).toArray() : [],
+  ]);
   const examDateContext = makeExamDateContext(course, lessons, assessments, links, concepts);
   const mastery = progressValue(availableCards(cards, now), course, now, examDateContext);
   const header = {
@@ -456,26 +461,75 @@ export async function diagnosticsSummary(
 ): Promise<DiagnosticBundle['data'] | CourseDiagnosticsSummary> {
   if (!courseId) return gatherCounts();
 
-  const lessons = await listLessons(courseId);
-  const lessonIds = lessons.map((lesson) => lesson.id);
-  const [cards, notes, lessonCards, practiceNodes, assessments, sequences] = await Promise.all([
-    db.cards.where('courseId').equals(courseId).count(),
-    lessonIds.length ? db.notes.where('lessonId').anyOf(lessonIds).count() : 0,
-    lessonIds.length ? db.lessonCards.where('lessonId').anyOf(lessonIds).count() : 0,
-    db.practiceNodes.where('courseId').equals(courseId).count(),
-    listCourseAssessmentDetails(courseId),
-    db.sequences.where('courseId').equals(courseId).count(),
-  ]);
-
-  return {
-    courseId,
-    lessons: lessons.length,
-    cards,
-    notes,
-    lessonCards,
-    practiceNodes,
-    courseAssessments: assessments.length,
-    assessments,
-    sequences,
-  };
+  return db.transaction(
+    'r',
+    [
+      db.courses,
+      db.lessons,
+      db.cards,
+      db.notes,
+      db.lessonCards,
+      db.practiceNodes,
+      db.courseAssessments,
+      db.concepts,
+      db.sequences,
+    ],
+    async () => {
+      const [lessons, assessmentRows, practiceNodes, sequences] = await Promise.all([
+        listLessons(courseId),
+        listCourseAssessments(courseId),
+        db.practiceNodes.where('courseId').equals(courseId).count(),
+        db.sequences.where('courseId').equals(courseId).count(),
+      ]);
+      const lessonIds = lessons.map((lesson) => lesson.id);
+      if (assessmentRows.length === 0) {
+        const [cards, notes, lessonCards] = await Promise.all([
+          db.cards.where('courseId').equals(courseId).count(),
+          lessonIds.length ? db.notes.where('lessonId').anyOf(lessonIds).count() : 0,
+          lessonIds.length ? db.lessonCards.where('lessonId').anyOf(lessonIds).count() : 0,
+        ]);
+        return {
+          courseId,
+          lessons: lessons.length,
+          cards,
+          notes,
+          lessonCards,
+          practiceNodes,
+          courseAssessments: 0,
+          assessments: [],
+          sequences,
+        };
+      }
+      const [cards, course, concepts, links, notes] = await Promise.all([
+        db.cards.where('courseId').equals(courseId).toArray(),
+        db.courses.get(courseId),
+        db.concepts.where('courseId').equals(courseId).toArray(),
+        lessonIds.length ? db.lessonCards.where('lessonId').anyOf(lessonIds).toArray() : [],
+        lessonIds.length ? db.notes.where('lessonId').anyOf(lessonIds).count() : 0,
+      ]);
+      const preferredLessonIds = course && courseLessonOrderPreference(course);
+      const specificationContext = { course, concepts };
+      const assessments = assessmentRows.map((assessment) =>
+        assessmentDetails(
+          assessment,
+          lessons,
+          cards,
+          links,
+          preferredLessonIds,
+          specificationContext,
+        ),
+      );
+      return {
+        courseId,
+        lessons: lessons.length,
+        cards: cards.length,
+        notes,
+        lessonCards: links.length,
+        practiceNodes,
+        courseAssessments: assessments.length,
+        assessments,
+        sequences,
+      };
+    },
+  );
 }

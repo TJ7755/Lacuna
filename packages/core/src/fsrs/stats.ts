@@ -5,7 +5,6 @@
 // new tables. Every function is pure and works in local time.
 
 import type { Card, SchedulerConfig, UserPerformance } from '@lacuna/core/db/types';
-import { MS_PER_DAY } from '@lacuna/core/fsrs/params';
 import { startOfDay } from '@lacuna/core/utils/datetime';
 import { cardReviewTimestamps, type ReviewActivity } from '@lacuna/core/fsrs/heatmap';
 import { studyPool } from '@lacuna/core/fsrs/eligibility';
@@ -94,15 +93,19 @@ export function studyReviewStats(
   activity?: ReviewActivity,
 ): Pick<StudyStats, 'streak' | 'reviewedToday'> {
   const today = startOfDay(now);
+  const tomorrow = addDays(today, 1);
 
   // Day streak and reviews-today come from each card's append-only review history.
   const studiedDays = new Set<number>();
   let reviewedToday = 0;
   for (const card of cards) {
     for (const timestamp of cardReviewTimestamps(card, activity)) {
-      const day = startOfDay(timestamp);
-      studiedDays.add(day);
-      if (day === today) reviewedToday += 1;
+      if (timestamp >= today && timestamp < tomorrow) {
+        studiedDays.add(today);
+        reviewedToday += 1;
+      } else {
+        studiedDays.add(startOfDay(timestamp));
+      }
     }
   }
   return { streak: streakFrom(studiedDays, today), reviewedToday };
@@ -145,7 +148,8 @@ export function studyWorkloadForecast(
     newCount: 0,
     byDeck: [],
   }));
-  const lastDay = forecast[forecast.length - 1].dayStart;
+  const dayEnd = addDays(today, FORECAST_DAYS);
+  const dayStarts = forecast.map((slot) => slot.dayStart);
 
   // Build a Map per forecast day for O(1) deck slice lookups.
   const deckMaps = forecast.map(() => new Map<string, DeckForecastSlice>());
@@ -161,14 +165,10 @@ export function studyWorkloadForecast(
     return slice;
   }
 
-  // Reviews take precedence when a daily review limit is shared with new cards.
-  const forecastCards = [...cards].sort(
-    (left, right) => Number(left.state === 0) - Number(right.state === 0),
-  );
-  for (const card of forecastCards) {
-    if (card.suspended) continue;
+  function processCard(card: Card): void {
+    if (card.suspended) return;
     const sourceId = card.courseId ?? card.schedulingUnitId!;
-    if (forecastSourceIds && !forecastSourceIds.has(sourceId)) continue;
+    if (forecastSourceIds && !forecastSourceIds.has(sourceId)) return;
     const secondsPerReview =
       (card.courseId ? deckSeconds.get(card.courseId) : undefined) ??
       (card.schedulingUnitId ? deckSeconds.get(card.schedulingUnitId) : undefined) ??
@@ -179,31 +179,45 @@ export function studyWorkloadForecast(
     if (card.due === null || card.due === undefined) {
       // Never-reviewed card: count as new today only if not buried.
       if (card.buriedUntil !== null && card.buriedUntil !== undefined && card.buriedUntil > now)
-        continue;
-      if (schedulingBySource && !newCardsAllowed.has(card.id)) continue;
+        return;
+      if (schedulingBySource && !newCardsAllowed.has(card.id)) return;
       const existing = getDeckSlice(0, sourceId);
-      if (dailyLimit > 0 && existing.dueCount + existing.newCount >= dailyLimit) continue;
+      if (dailyLimit > 0 && existing.dueCount + existing.newCount >= dailyLimit) return;
       const slot = forecast[0];
       slot.newCount += 1;
       slot.minutes += minutes;
       existing.newCount += 1;
       existing.minutes += minutes;
-      continue;
+      return;
     }
 
     const effectiveDue = Math.max(card.due, card.buriedUntil ?? 0);
-    // Overdue cards count today; cards beyond the window are ignored.
-    const bucketDay = Math.max(startOfDay(effectiveDue), today);
-    if (bucketDay > lastDay) continue;
-    const index = Math.round((bucketDay - today) / MS_PER_DAY);
+    // Cards beyond the forecast window are ignored without allocating Date objects.
+    if (effectiveDue >= dayEnd) return;
+    let index = 0;
+    if (effectiveDue >= dayStarts[1]) {
+      for (let i = FORECAST_DAYS - 1; i >= 1; i -= 1) {
+        if (effectiveDue >= dayStarts[i]) {
+          index = i;
+          break;
+        }
+      }
+    }
     const slot = forecast[index];
-    if (!slot) continue;
     const slice = getDeckSlice(index, sourceId);
-    if (dailyLimit > 0 && slice.dueCount + slice.newCount >= dailyLimit) continue;
+    if (dailyLimit > 0 && slice.dueCount + slice.newCount >= dailyLimit) return;
     slot.dueCount += 1;
     slot.minutes += minutes;
     slice.dueCount += 1;
     slice.minutes += minutes;
+  }
+
+  // Reviews take precedence when a daily review limit is shared with new cards.
+  for (let i = 0; i < cards.length; i += 1) {
+    if (cards[i].state !== 0) processCard(cards[i]);
+  }
+  for (let i = 0; i < cards.length; i += 1) {
+    if (cards[i].state === 0) processCard(cards[i]);
   }
 
   return forecast;
