@@ -1,7 +1,7 @@
 import { fileURLToPath } from 'node:url';
 import { configDefaults, defineConfig } from 'vitest/config';
-import recoveryConfig from './vitest.recovery.config.ts';
-import riskConfig from './vitest.risk.config.ts';
+import { recoveryTestInclude } from './vitest.recovery.config.ts';
+import { riskTestInclude } from './vitest.risk.config.ts';
 
 const nodeTests = [
   'packages/mcp-runtime/src/**/*.test.ts',
@@ -32,8 +32,8 @@ const separateCoverage = process.env.LACUNA_CI_SEPARATE_COVERAGE === 'true' && !
 const coverageOwnedBrowserTests = separateCoverage
   ? [
       ...criticalBrowserTests,
-      ...(riskConfig.test?.include ?? []),
-      ...(recoveryConfig.test?.include ?? []),
+      ...riskTestInclude,
+      ...recoveryTestInclude,
       // The browser inventory runs alongside the CI predicate checks.
       'apps/web/src/release/browserCiConfig.test.ts',
     ]
@@ -82,7 +82,7 @@ export default defineConfig({
     maxWorkers: '50%',
     coverage: {
       provider: 'v8',
-      reporter: ['text', 'html'],
+      reporter: process.env.CI ? ['text'] : ['text', 'html'],
       include: [
         'apps/web/src/course/path.ts',
         'apps/web/src/course/pathConstruction.ts',

@@ -1,10 +1,11 @@
 import { spawnSync } from 'node:child_process';
-import { mkdtempSync, mkdirSync, rmSync, writeFileSync } from 'node:fs';
+import { existsSync, mkdtempSync, mkdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { dirname, join, resolve } from 'node:path';
 import { ESLint } from 'eslint';
 import { afterEach, describe, expect, it } from 'vitest';
 import config from '../eslint.config.js';
+import { checkCycles } from './import-architecture.mjs';
 
 const repository = resolve(import.meta.dirname, '..');
 const directories: string[] = [];
@@ -24,11 +25,26 @@ afterEach(() => {
   for (const directory of directories.splice(0))
     rmSync(directory, { recursive: true, force: true });
 });
-const cycles = (root: string) =>
+const cyclesCli = (root: string) =>
   spawnSync(process.execPath, [join(repository, 'scripts/check-import-cycles.mjs'), root], {
     encoding: 'utf8',
     timeout: 20_000,
   });
+const cycles = (root: string) => {
+  const exceptionFile = join(root, 'scripts/import-cycle-exceptions.json');
+  const exceptions = existsSync(exceptionFile)
+    ? JSON.parse(readFileSync(exceptionFile, 'utf8'))
+    : [];
+  const { cycles: found, errors } = checkCycles(root, exceptions);
+  return {
+    error: undefined,
+    status: errors.length ? 1 : 0,
+    stdout: errors.length
+      ? ''
+      : `Import cycles: ${found.length} tracked exceptions; no untracked cycles in src.\n`,
+    stderr: errors.length ? `${errors.join('\n')}\n` : '',
+  };
+};
 
 describe('domain-to-UI boundary', () => {
   it('uses the real ESLint configuration to reject resolved UI contracts and accept domain contracts', async () => {
@@ -174,7 +190,7 @@ describe('src value-import cycles', () => {
     project.write('apps/web/src/a.test.ts', "import { value } from './a'; export { value };");
     project.write('outside/a.ts', "import './b';");
     project.write('outside/b.ts', "import './a';");
-    const result = cycles(project.root);
+    const result = cyclesCli(project.root);
     expect(result.error).toBeUndefined();
     expect(result.status, result.stderr).toBe(0);
     expect(result.stdout).toContain('0 tracked exceptions');
@@ -292,10 +308,10 @@ describe('src value-import cycles', () => {
         },
       ]),
     );
-    expect(cycles(project.root).status).toBe(0);
+    expect(cyclesCli(project.root).status).toBe(0);
     project.write('apps/web/src/a.ts', "import './b'; import './c';");
     project.write('apps/web/src/c.ts', "import './a';");
-    const enlarged = cycles(project.root);
+    const enlarged = cyclesCli(project.root);
     expect(enlarged.status).toBe(1);
     expect(enlarged.stderr).toContain('Untracked import cycle:');
     expect(enlarged.stderr).toContain('Stale or undocumented');

@@ -1,9 +1,14 @@
-import { describe, expect, it, vi } from 'vitest';
+import { afterEach, describe, expect, it, vi } from 'vitest';
 import { act, render, screen, fireEvent, waitFor } from '@testing-library/react';
 import { ToastProvider, useToast } from './Toast';
 import { renderHook } from '@testing-library/react';
 import { Profiler } from 'react';
 import * as motionSpeed from '../../state/motionSpeed';
+
+afterEach(() => {
+  vi.useRealTimers();
+  vi.restoreAllMocks();
+});
 
 function TestComponent() {
   const { notify } = useToast();
@@ -23,6 +28,7 @@ function TestComponent() {
 
 describe('ToastProvider', () => {
   it('times out error notices by default', async () => {
+    vi.useFakeTimers();
     render(
       <ToastProvider>
         <TestComponent />
@@ -30,13 +36,14 @@ describe('ToastProvider', () => {
     );
     fireEvent.click(screen.getByRole('button', { name: 'Error' }));
     expect(screen.getByText('Error', { selector: 'span' })).toBeInTheDocument();
-    await waitFor(
-      () => expect(screen.queryByText('Error', { selector: 'span' })).not.toBeInTheDocument(),
-      { timeout: 4500 },
-    );
+    await act(async () => {
+      vi.advanceTimersByTime(4500);
+    });
+    expect(screen.queryByText('Error', { selector: 'span' })).not.toBeInTheDocument();
   });
 
   it('honours explicit timed error notices', async () => {
+    vi.useFakeTimers();
     function TimedErrors() {
       const { notify } = useToast();
       return (
@@ -53,12 +60,14 @@ describe('ToastProvider', () => {
       </ToastProvider>,
     );
     fireEvent.click(screen.getByRole('button', { name: 'Short error' }));
-    await waitFor(() =>
-      expect(screen.queryByText('Short error', { selector: 'span' })).not.toBeInTheDocument(),
-    );
+    await act(async () => {
+      vi.advanceTimersByTime(500);
+    });
+    expect(screen.queryByText('Short error', { selector: 'span' })).not.toBeInTheDocument();
   });
 
   it('keeps a focused, protected action available through a burst of notifications', async () => {
+    vi.useFakeTimers();
     const onDismiss = vi.fn();
     function ActionToast() {
       const { notify } = useToast();
@@ -101,7 +110,7 @@ describe('ToastProvider', () => {
     fireEvent.click(screen.getByRole('button', { name: 'More notifications' }));
 
     await act(async () => {
-      await new Promise((resolve) => setTimeout(resolve, 220));
+      vi.advanceTimersByTime(220);
     });
     expect(screen.getByRole('button', { name: 'Undo' })).toBeInTheDocument();
     expect(onDismiss).not.toHaveBeenCalled();
@@ -109,7 +118,10 @@ describe('ToastProvider', () => {
     fireEvent.blur(undo, {
       relatedTarget: screen.getByRole('button', { name: 'Show undo toast' }),
     });
-    await waitFor(() => expect(onDismiss).toHaveBeenCalledOnce());
+    await act(async () => {
+      vi.advanceTimersByTime(250);
+    });
+    expect(onDismiss).toHaveBeenCalledOnce();
   });
 
   it('shows notifications immediately when motion is disabled', () => {
@@ -156,6 +168,7 @@ describe('ToastProvider', () => {
   });
 
   it('does not commit a React render for each countdown frame', async () => {
+    vi.useFakeTimers();
     const onRender = vi.fn();
     render(
       <Profiler id="toast" onRender={onRender}>
@@ -168,12 +181,13 @@ describe('ToastProvider', () => {
     const commitsAfterOpening = onRender.mock.calls.length;
 
     await act(async () => {
-      await new Promise((resolve) => setTimeout(resolve, 80));
+      vi.advanceTimersByTime(80);
     });
     expect(onRender).toHaveBeenCalledTimes(commitsAfterOpening);
   });
 
   it('pauses dismissal on hover and resumes with the remaining time', async () => {
+    vi.useFakeTimers();
     const onDismiss = vi.fn();
     function TimedToast() {
       const { notify } = useToast();
@@ -191,13 +205,18 @@ describe('ToastProvider', () => {
     fireEvent.click(screen.getByRole('button', { name: 'Show timed toast' }));
     const toast = screen.getByText('Timed').closest('.relative') as HTMLElement;
     fireEvent.mouseEnter(toast);
-    await new Promise((resolve) => setTimeout(resolve, 550));
+    await act(async () => {
+      vi.advanceTimersByTime(550);
+    });
     expect(screen.getByText('Timed')).toBeInTheDocument();
     expect(onDismiss).not.toHaveBeenCalled();
 
     fireEvent.mouseLeave(toast);
-    await waitFor(() => expect(onDismiss).toHaveBeenCalledTimes(1), { timeout: 1000 });
-    await waitFor(() => expect(screen.queryByText('Timed')).not.toBeInTheDocument());
+    await act(async () => {
+      vi.advanceTimersByTime(1000);
+    });
+    expect(onDismiss).toHaveBeenCalledTimes(1);
+    expect(screen.queryByText('Timed')).not.toBeInTheDocument();
   });
 
   it('throws when useToast is called outside provider', () => {

@@ -1,8 +1,8 @@
 import { mkdirSync, mkdtempSync, rmSync, statSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import path from 'node:path';
-import recoveryConfig from '../tests/config/vitest.recovery.config.ts';
-import riskConfig from '../tests/config/vitest.risk.config.ts';
+import { recoveryTestInclude } from '../tests/config/vitest.recovery.config.ts';
+import { riskTestInclude } from '../tests/config/vitest.risk.config.ts';
 
 const ROOT = path.resolve(import.meta.dir, '..');
 
@@ -186,8 +186,8 @@ for (const nodeFile of collectFiles(NODE_PATTERNS)) {
 if (separateCoverage) {
   const coverageOwnedBrowser = collectFiles([
     ...CRITICAL_BROWSER_PATTERNS,
-    ...(riskConfig.test?.include ?? []),
-    ...(recoveryConfig.test?.include ?? []),
+    ...riskTestInclude,
+    ...recoveryTestInclude,
     'apps/web/src/release/browserCiConfig.test.ts',
   ]);
   for (const file of coverageOwnedBrowser) allBrowser.delete(file);
