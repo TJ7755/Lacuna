@@ -1,4 +1,4 @@
-import { readBoundedBytes } from './requestBody.js';
+import { readBoundedBytes, responseBytes } from './requestBody.js';
 import {
   matchRelayRoute,
   matchRelayInvalidSlot,
@@ -8,7 +8,6 @@ import {
 import { createHash, randomBytes, timingSafeEqual } from 'node:crypto';
 import { canonicalEtag, type BlobStore } from './store.js';
 import { handleAiRelayRoute, type AiRelayRoute } from './aiRelay.js';
-import { handleAiMaintenanceRoute } from './aiMaintenance.js';
 import { consumeRatePermit } from './rateLimit.js';
 import { CHANNEL_TTL_MS } from './channelMaintenance.js';
 import {
@@ -41,6 +40,7 @@ export const EMPTY_SLOT_ETAG = '"0"';
 const CHANNEL_ID_BYTES = 16;
 const WRITE_TOKEN_BYTES = 32;
 const CHANNEL_ID_RE = /^[0-9a-f]{32}$/;
+const EMPTY_BYTES = new Uint8Array(0);
 
 type Slot = 'state' | 'keybag';
 
@@ -51,18 +51,19 @@ export interface HandlerOptions {
 export function createHandler(store: BlobStore, opts: HandlerOptions = {}) {
   const now = opts.now ?? Date.now;
 
-  async function dispatch(request: Request): Promise<Response> {
+  async function dispatch(request: Request, route: Route): Promise<Response> {
     try {
       if (request.method === 'OPTIONS') {
         return empty(204, request);
       }
 
-      const route = parseRoute(request.url);
       switch (route.kind) {
         case 'insight':
           return await handleInsight(store, request, route.id, route.day, route.slotId, now);
-        case 'ai-maintenance':
+        case 'ai-maintenance': {
+          const { handleAiMaintenanceRoute } = await import('./aiMaintenance.js');
           return await handleAiMaintenanceRoute(store, request, now());
+        }
         case 'ai-session-collection':
           if (request.method === 'POST') {
             const permit = await consumeRatePermit(store, request, now(), 'pairing');
@@ -118,7 +119,8 @@ export function createHandler(store: BlobStore, opts: HandlerOptions = {}) {
         error: matchRelayRoute(request.url) ? 'method not allowed' : 'not found',
       });
     }
-    const response = await dispatch(request);
+    const route = { kind: matched.definition.kind, ...matched.params } as Route;
+    const response = await dispatch(request, route);
     for (const [name, value] of corsHeaders(request)) {
       if (!response.headers.has(name)) response.headers.set(name, value);
     }
@@ -133,7 +135,9 @@ export function createHandler(store: BlobStore, opts: HandlerOptions = {}) {
             ? await response.clone().json()
             : response.headers.get('Content-Type') === null
               ? null
-              : new Uint8Array(await response.clone().arrayBuffer());
+              : contentType.includes('application/octet-stream')
+                ? EMPTY_BYTES
+                : new Uint8Array(await response.clone().arrayBuffer());
       schema.parse(body);
       return response;
     } catch {
@@ -183,13 +187,14 @@ async function handleItem(
     return json(405, request, { error: 'method not allowed' });
   }
 
-  const live = await channelLive(store, id, now);
+  const meta = await store.get(metaKey(id));
+  const live = await channelMetaLive(store, id, meta, now);
   if (!live) {
     await sweep(store, id);
     return json(404, request, { error: 'not found' });
   }
 
-  const auth = await authorize(store, id, request);
+  const auth = authorizeMeta(meta, request);
   if (auth !== 'ok')
     return json(auth, request, { error: auth === 401 ? 'unauthorized' : 'not found' });
 
@@ -244,7 +249,7 @@ async function getSlot(
   headers.set('Content-Type', 'application/octet-stream');
   headers.set('Cache-Control', 'no-store');
   headers.set('ETag', quoteEtag(stored.etag));
-  return new Response(Buffer.from(stored.body), { status: 200, headers });
+  return new Response(responseBytes(stored.body), { status: 200, headers });
 }
 
 async function putSlot(
@@ -265,12 +270,13 @@ async function putSlot(
     return json(413, request, { error: 'payload too large' });
   }
 
-  if (!(await channelLive(store, id, now))) {
+  const meta = await store.get(metaKey(id));
+  if (!(await channelMetaLive(store, id, meta, now))) {
     await sweep(store, id);
     return json(404, request, { error: 'not found' });
   }
 
-  const auth = await authorize(store, id, request);
+  const auth = authorizeMeta(meta, request);
   if (auth !== 'ok')
     return json(auth, request, { error: auth === 401 ? 'unauthorized' : 'not found' });
 
@@ -320,14 +326,9 @@ async function putSlot(
   return new Response(null, { status: 204, headers });
 }
 
-async function authorize(
-  store: BlobStore,
-  id: string,
-  request: Request,
-): Promise<'ok' | 401 | 404> {
+function authorizeMeta(meta: { body: Uint8Array } | null, request: Request): 'ok' | 401 | 404 {
   const token = bearerToken(request);
   if (token === null) return 401;
-  const meta = await store.get(metaKey(id));
   if (!meta) return 404;
   const presented = hashToken(token);
   if (presented.length !== meta.body.length || !timingSafeEqual(presented, meta.body)) {
@@ -450,14 +451,27 @@ function channelPrefix(id: string): string {
   return `c/${id}/`;
 }
 
-async function channelLive(store: BlobStore, id: string, now: () => number): Promise<boolean> {
-  const stamps: number[] = [];
-  for (const key of [metaKey(id), slotKey(id, 'state'), slotKey(id, 'keybag')]) {
-    const stored = await store.stat(key);
-    if (stored) stamps.push(stored.uploadedAt);
-  }
+async function channelMetaLive(
+  store: BlobStore,
+  id: string,
+  meta: { uploadedAt: number } | null,
+  now: () => number,
+): Promise<boolean> {
+  if (meta && now() - meta.uploadedAt < CHANNEL_TTL_MS) return true;
+  const [state, keybag] = await Promise.all([
+    store.stat(slotKey(id, 'state')),
+    store.stat(slotKey(id, 'keybag')),
+  ]);
+  const stamps = [meta?.uploadedAt, state?.uploadedAt, keybag?.uploadedAt].filter(
+    (stamp): stamp is number => stamp !== undefined,
+  );
   if (stamps.length === 0) return false;
   return now() - Math.max(...stamps) < CHANNEL_TTL_MS;
+}
+
+async function channelLive(store: BlobStore, id: string, now: () => number): Promise<boolean> {
+  const meta = await store.stat(metaKey(id));
+  return channelMetaLive(store, id, meta, now);
 }
 
 async function sweep(store: BlobStore, id: string): Promise<void> {

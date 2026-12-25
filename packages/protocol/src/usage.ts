@@ -1,4 +1,15 @@
-import { z } from 'zod';
+import {
+  array,
+  iso,
+  literal,
+  number,
+  strictObject,
+  string,
+  tuple,
+  union,
+  uuidv4,
+  type infer as ZodInfer,
+} from 'zod';
 
 // Route patterns are static. Route params, query strings, titles and URLs never enter a metric.
 export const USAGE_PAGES = {
@@ -170,21 +181,20 @@ export function isUsageMetricKey(key: string): boolean {
   }
 }
 
-const usageDay = z.iso.date();
-const usageRow = z.tuple([
-  z.string().max(120).refine(isUsageMetricKey),
-  z.number().int().min(1).max(10_000),
-  z.union([z.literal(0), z.literal(1)]),
+const usageDay = iso.date();
+const usageRow = tuple([
+  string().max(120).refine(isUsageMetricKey),
+  number().int().min(1).max(10_000),
+  union([literal(0), literal(1)]),
 ]);
 
-export const usageBatchSchema = z.strictObject({
+export const usageBatchSchema = strictObject({
   day: usageDay,
-  id: z.uuidv4(),
-  rows: z
-    .array(usageRow)
+  id: uuidv4(),
+  rows: array(usageRow)
     .min(1)
     .max(USAGE_MAX_ROWS)
     .refine((rows) => new Set(rows.map(([key]) => key)).size === rows.length),
 });
 
-export type UsageBatch = z.infer<typeof usageBatchSchema>;
+export type UsageBatch = ZodInfer<typeof usageBatchSchema>;

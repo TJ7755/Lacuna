@@ -30,11 +30,14 @@ export function migrateFsrs7Cards(
   units: SchedulingUnitRecord[],
   courses: CourseRecord[],
 ): Card[] {
+  if (cards.every((card) => card.stabilityFast !== null && card.stabilityFast !== undefined)) {
+    return cards;
+  }
   const byCard = new Map<string, ReviewHistoryEntry[]>();
   for (const event of events) {
-    const list = byCard.get(event.cardId) ?? [];
-    list.push(event);
-    byCard.set(event.cardId, list);
+    const list = byCard.get(event.cardId);
+    if (list) list.push(event);
+    else byCard.set(event.cardId, [event]);
   }
   return cards.map((card) => {
     if (card.stabilityFast !== null && card.stabilityFast !== undefined) return card;

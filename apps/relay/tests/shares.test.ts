@@ -255,9 +255,11 @@ describe('course share links', () => {
       await ctx.store.put(`${prefix}payload`, new Uint8Array(1_928_490), { exclusive: true });
       if (race === 'missing auth') await ctx.store.del([`${prefix}auth`]);
       const stat = ctx.store.stat.bind(ctx.store);
+      let deletedDuringLiveness = false;
       vi.spyOn(ctx.store, 'stat').mockImplementation(async (key) => {
         const metadata = await stat(key);
-        if (key === `${prefix}payload` && race !== 'missing auth') {
+        if (key === `${prefix}auth` && !deletedDuringLiveness && race !== 'missing auth') {
+          deletedDuringLiveness = true;
           await ctx.store.del([`${prefix}${race.startsWith('auth') ? 'auth' : 'payload'}`]);
         }
         return metadata;

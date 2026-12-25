@@ -185,6 +185,34 @@ export function unionTombstones(left: Tombstone[], right: Tombstone[]): Map<stri
   return merged;
 }
 
+function sameCanonicalRecord(left: unknown, right: unknown): boolean {
+  if (Object.is(left, right)) return true;
+  if (left === null || right === null || typeof left !== 'object' || typeof right !== 'object') {
+    return false;
+  }
+  if (Array.isArray(left) || Array.isArray(right)) {
+    if (!Array.isArray(left) || !Array.isArray(right) || left.length !== right.length) return false;
+    for (let i = 0; i < left.length; i += 1) {
+      if (!sameCanonicalRecord(left[i], right[i])) return false;
+    }
+    return true;
+  }
+  const a = left as Record<string, unknown>;
+  const b = right as Record<string, unknown>;
+  let aCount = 0;
+  for (const key in a) {
+    if (!Object.hasOwn(a, key) || a[key] === undefined) continue;
+    aCount += 1;
+    if (!Object.hasOwn(b, key) || b[key] === undefined) return false;
+    if (!sameCanonicalRecord(a[key], b[key])) return false;
+  }
+  let bCount = 0;
+  for (const key in b) {
+    if (Object.hasOwn(b, key) && b[key] !== undefined) bCount += 1;
+  }
+  return aCount === bCount;
+}
+
 export function newestWins<T>(
   left: T[],
   right: T[],
@@ -192,7 +220,7 @@ export function newestWins<T>(
   updatedAt: (row: T) => number,
 ): T[] {
   const merged = new Map<string, T>();
-  for (const row of [...left, ...right]) {
+  for (const row of left) {
     const key = identityOf(row);
     const existing = merged.get(key);
     if (!existing) {
@@ -205,7 +233,24 @@ export function newestWins<T>(
       merged.set(key, row);
       continue;
     }
-    if (incomingAt < existingAt) continue;
+    if (incomingAt < existingAt || sameCanonicalRecord(row, existing)) continue;
+    if (canonicalJson(row) > canonicalJson(existing)) merged.set(key, row);
+  }
+  for (const row of right) {
+    const key = identityOf(row);
+    const existing = merged.get(key);
+    if (!existing) {
+      merged.set(key, row);
+      continue;
+    }
+    const incomingAt = updatedAt(row);
+    const existingAt = updatedAt(existing);
+    if (incomingAt > existingAt) {
+      merged.set(key, row);
+      continue;
+    }
+    // Identical records at the same timestamp never need canonical serialisation.
+    if (incomingAt < existingAt || sameCanonicalRecord(row, existing)) continue;
     // Same id, equal updatedAt: the plan's id-tiebreak is a no-op. The greater
     // canonical JSON wins so both devices still agree when the records differ.
     if (canonicalJson(row) > canonicalJson(existing)) merged.set(key, row);

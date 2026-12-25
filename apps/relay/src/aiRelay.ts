@@ -4,6 +4,7 @@ import { decodeAiSessionMetadata, type AiSessionMetadata } from './aiSessionMeta
 import { canonicalEtag, type BlobStore } from './store.js';
 import { relayCorsHeaders } from './cors.js';
 import { consumeRatePermit } from './rateLimit.js';
+import { responseBytes } from './requestBody.js';
 
 export const AI_PAIRING_TTL_MS = 10 * 60 * 1000;
 export const AI_SESSION_TTL_MS = 24 * 60 * 60 * 1000;
@@ -234,7 +235,7 @@ async function readMailbox(
   headers.set('Cache-Control', 'no-store');
   headers.set('ETag', quotedGeneration);
   headers.set(GENERATION_HEADER, quotedGeneration);
-  return new Response(Buffer.from(stored.body), { status: 200, headers });
+  return new Response(responseBytes(stored.body), { status: 200, headers });
 }
 
 async function writeMailbox(

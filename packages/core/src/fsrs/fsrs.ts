@@ -122,7 +122,7 @@ export interface MemoryUpdate {
   state: FsrsCardState;
 }
 
-function fromTsCard(ts: FsrsCard, now: number): MemoryUpdate {
+export function fromTsCard(ts: FsrsCard, now: number): MemoryUpdate {
   return {
     stability: ts.stability,
     stabilityFast: ts.stabilityFast,
@@ -135,6 +135,16 @@ function fromTsCard(ts: FsrsCard, now: number): MemoryUpdate {
     lapses: ts.lapses,
     state: ts.state as FsrsCardState,
   };
+}
+
+/** Advance a live ts-fsrs card by one review without computing unused retrievability. */
+export function advanceTsCard(
+  engine: FsrsEngine,
+  card: FsrsCard,
+  grade: Grade,
+  now: number,
+): FsrsCard {
+  return engine.review({ card, now: new Date(now), grade: grade as TsGrade }).card;
 }
 
 export interface ReviewResult {

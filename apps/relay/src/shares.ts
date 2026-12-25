@@ -1,4 +1,4 @@
-import { readBoundedBytes } from './requestBody.js';
+import { readBoundedBytes, responseBytes } from './requestBody.js';
 import { relayLimits, relayRoutes } from '@lacuna/protocol/relay/index';
 import { createHash, randomBytes, timingSafeEqual } from 'node:crypto';
 import { canonicalEtag, type BlobStore } from './store.js';
@@ -98,11 +98,14 @@ export async function handleShareMint(
         )
           throw new Error();
         sourceId = await courseSource(store, fields.sourceShareId, () => now);
-        if (
-          !sourceId ||
-          !(await store.stat(shareSlotKey(sourceId, 'payload'))) ||
-          !(await store.stat(shareSlotKey(sourceId, 'meta')))
-        ) {
+        if (!sourceId) {
+          return shareJson(404, request, { error: 'source course not found' });
+        }
+        const [sourcePayload, sourceMeta] = await Promise.all([
+          store.stat(shareSlotKey(sourceId, 'payload')),
+          store.stat(shareSlotKey(sourceId, 'meta')),
+        ]);
+        if (!sourcePayload || !sourceMeta) {
           return shareJson(404, request, { error: 'source course not found' });
         }
       } catch {
@@ -279,22 +282,27 @@ async function getShareSlot(
   slot: ShareSlot,
   now: () => number,
 ): Promise<Response> {
-  // Source resolution validates liveness at every hop. Teacher bytes belong to
-  // the requested share itself and therefore need their own liveness check.
-  const contentId =
-    slot === 'teacher'
-      ? (await shareLive(store, id, now))
-        ? id
-        : null
-      : await courseSource(store, id, now);
-  if (!contentId) {
-    return shareJson(404, request, { error: 'not found' });
-  }
-
-  // A slot without its auth object is an orphan left by a delete that raced
-  // an upload. Knowledge of the share id alone must never serve it.
-  if (!(await store.stat(shareAuthKey(id)))) {
-    return shareJson(404, request, { error: 'not found' });
+  let contentId: string | null;
+  if (slot === 'teacher') {
+    const auth = await store.stat(shareAuthKey(id));
+    if (!auth) return shareJson(404, request, { error: 'not found' });
+    if (now() - auth.uploadedAt >= CHANNEL_TTL_MS) {
+      if (!(await shareLive(store, id, now)) || !(await store.stat(shareAuthKey(id)))) {
+        return shareJson(404, request, { error: 'not found' });
+      }
+    }
+    contentId = id;
+  } else {
+    // Source resolution validates liveness at every hop.
+    contentId = await courseSource(store, id, now);
+    if (!contentId) {
+      return shareJson(404, request, { error: 'not found' });
+    }
+    // A slot without its auth object is an orphan left by a delete that raced
+    // an upload. Knowledge of the share id alone must never serve it.
+    if (!(await store.stat(shareAuthKey(id)))) {
+      return shareJson(404, request, { error: 'not found' });
+    }
   }
 
   const stored = await store.get(shareSlotKey(contentId, slot));
@@ -310,7 +318,7 @@ async function getShareSlot(
   headers.set('Content-Type', 'application/octet-stream');
   headers.set('Cache-Control', 'no-store');
   headers.set('ETag', quoteShareEtag(stored.etag));
-  return new Response(Buffer.from(stored.body), { status: 200, headers });
+  return new Response(responseBytes(stored.body), { status: 200, headers });
 }
 
 async function putShareSlot(
@@ -338,7 +346,10 @@ async function putShareSlot(
     );
   }
 
-  const authRecord = await store.get(shareAuthKey(id));
+  const [authRecord, sourceStat] =
+    slot !== 'teacher'
+      ? await Promise.all([store.get(shareAuthKey(id)), store.stat(shareSourceKey(id))])
+      : [await store.get(shareAuthKey(id)), null];
   if (!authRecord) {
     if (!(await shareLive(store, id, now)) && !(await hasRetainedInsights(store, id, now()))) {
       await sweepShare(store, id);
@@ -353,7 +364,7 @@ async function putShareSlot(
   const auth = authorizeShareAuth(authRecord, request);
   if (auth !== 'ok') return shareJson(401, request, { error: 'unauthorized' });
 
-  if (slot !== 'teacher' && (await store.stat(shareSourceKey(id)))) {
+  if (slot !== 'teacher' && sourceStat) {
     return shareJson(409, request, { error: 'linked course content is read-only' });
   }
 

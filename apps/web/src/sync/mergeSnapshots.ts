@@ -110,6 +110,7 @@ export function snapshotStateUnchanged(left: BackupFile, right: BackupFile): boo
 }
 
 function sameSnapshotValue(left: unknown, right: unknown): boolean {
+  if (left === right) return true;
   if (left === null || right === null || typeof left !== 'object' || typeof right !== 'object') {
     return Object.is(left, right);
   }
@@ -267,18 +268,20 @@ export function mergeSnapshots(a: BackupFile, b: BackupFile): MergedBackupFile {
     left.cards,
     right.cards,
   );
+  const courseIds = new Set(courses.map((course) => course.id));
+  const tombstoneList = [...tombstones.values()];
   const agentMemories = applyTombstones(
     'agentMemories',
     mergeAgentMemories(left.agentMemories, right.agentMemories),
     idOf,
     updatedAtOf,
     tombstones,
-  ).filter(
-    (memory) => memory.courseId === null || courses.some((course) => course.id === memory.courseId),
-  );
-  let questionSets = mergeQuestionSetRecords(left.questionSets, right.questionSets, [
-    ...tombstones.values(),
-  ]).filter((set) => courses.some((course) => course.id === set.courseId));
+  ).filter((memory) => memory.courseId === null || courseIds.has(memory.courseId));
+  let questionSets = mergeQuestionSetRecords(
+    left.questionSets,
+    right.questionSets,
+    tombstoneList,
+  ).filter((set) => courseIds.has(set.courseId));
   const requiredConceptCourses = new Map<string, Set<string>>();
   for (const set of questionSets) {
     for (const id of referencedQuestionSetConceptIds(set)) {
@@ -300,7 +303,7 @@ export function mergeSnapshots(a: BackupFile, b: BackupFile): MergedBackupFile {
     left,
     right,
     courses,
-    [...tombstones.values()].filter(
+    tombstoneList.filter(
       (row) => row.table !== 'concepts' || !retainedConceptIds.has(row.recordId),
     ),
   );
@@ -308,7 +311,7 @@ export function mergeSnapshots(a: BackupFile, b: BackupFile): MergedBackupFile {
     questionState.questions,
     questionState.questionConcepts,
     questionSets,
-    [...tombstones.values()],
+    tombstoneList,
   );
   questionState.questions = transitioned.questions;
   questionSets = transitioned.questionSets;
@@ -320,7 +323,7 @@ export function mergeSnapshots(a: BackupFile, b: BackupFile): MergedBackupFile {
       updatedAtOf,
       tombstones,
     ),
-  ).filter((attempt) => courses.some((course) => course.id === attempt.courseId));
+  ).filter((attempt) => courseIds.has(attempt.courseId));
   assertSpecificationAssessmentReferences(courses, courseAssessments);
   assertLessonPrerequisites(lessons);
   assertQuestionSetReferences(
@@ -341,12 +344,10 @@ export function mergeSnapshots(a: BackupFile, b: BackupFile): MergedBackupFile {
   // so a peer snapshot cannot resurrect a severed registry or its queued review.
   // Lineage mappings carry no updatedAt, so any tombstone for the id wins outright.
   const detachedLineageIds = new Set(
-    [...tombstones.values()]
-      .filter((row) => row.table === 'lineageIdMappings')
-      .map((row) => row.recordId),
+    tombstoneList.filter((row) => row.table === 'lineageIdMappings').map((row) => row.recordId),
   );
   const detachedReviewDeletedAt = new Map(
-    [...tombstones.values()]
+    tombstoneList
       .filter((row) => row.table === 'pendingMergeReviews')
       .map((row) => [row.recordId, row.deletedAt]),
   );
@@ -402,7 +403,7 @@ export function mergeSnapshots(a: BackupFile, b: BackupFile): MergedBackupFile {
     questionSetAttempts,
     agentMemories,
   });
-  const keptTombstones = [...tombstones.values()]
+  const keptTombstones = tombstoneList
     // Attempt merging unions evidence from older revisions. Keep its deletion
     // boundary even after resurrection so later peers cannot restore discarded evidence.
     // Retain deferred Concept deletions too: removing the final referencing set

@@ -16,6 +16,7 @@ import { isPreV22Backup, PRE_V22_BACKUP_MESSAGE, validateBackup } from '../db/po
 export const SYNC_PLATFORM_BODY_LIMIT_BYTES = 4_400_000;
 
 const ASSET_RE = /lacuna-asset:\/\/([a-f0-9]{64})/gi;
+const textEncoder = new TextEncoder();
 
 export class SyncPayloadError extends Error {
   constructor(message: string) {
@@ -61,7 +62,11 @@ export interface EncodedSnapshot {
 }
 
 export async function encodeSnapshot(snapshot: BackupFile): Promise<EncodedSnapshot> {
-  const json = new TextEncoder().encode(JSON.stringify(snapshot));
+  return encodeSnapshotJson(JSON.stringify(snapshot));
+}
+
+export async function encodeSnapshotJson(jsonText: string): Promise<EncodedSnapshot> {
+  const json = textEncoder.encode(jsonText);
   const payload =
     typeof CompressionStream === 'undefined'
       ? json
@@ -165,7 +170,46 @@ export function assertSnapshotSize(
 
 /** Compare snapshots as state, not as export timestamps or object-key order. */
 export function snapshotsEquivalent(left: BackupFile, right: BackupFile): boolean {
-  return canonicalJson(comparableSnapshot(left)) === canonicalJson(comparableSnapshot(right));
+  const leftComparable = comparableSnapshot(left);
+  const rightComparable = comparableSnapshot(right);
+  // Any top-level collection length difference rules out equivalence in O(1).
+  for (const key of Object.keys(leftComparable)) {
+    const lv = leftComparable[key];
+    const rv = rightComparable[key];
+    if (Array.isArray(lv) || Array.isArray(rv)) {
+      if (!Array.isArray(lv) || !Array.isArray(rv) || lv.length !== rv.length) return false;
+    }
+  }
+  if (sameOrderedValue(leftComparable, rightComparable)) return true;
+  return canonicalJson(leftComparable) === canonicalJson(rightComparable);
+}
+
+function sameOrderedValue(left: unknown, right: unknown): boolean {
+  if (Object.is(left, right)) return true;
+  if (left === null || right === null || typeof left !== 'object' || typeof right !== 'object') {
+    return false;
+  }
+  if (Array.isArray(left) || Array.isArray(right)) {
+    if (!Array.isArray(left) || !Array.isArray(right) || left.length !== right.length) return false;
+    for (let i = 0; i < left.length; i += 1) {
+      if (!sameOrderedValue(left[i], right[i])) return false;
+    }
+    return true;
+  }
+  const a = left as Record<string, unknown>;
+  const b = right as Record<string, unknown>;
+  let aCount = 0;
+  for (const key in a) {
+    if (!Object.hasOwn(a, key) || a[key] === undefined) continue;
+    aCount += 1;
+    if (!Object.hasOwn(b, key) || b[key] === undefined) return false;
+    if (!sameOrderedValue(a[key], b[key])) return false;
+  }
+  let bCount = 0;
+  for (const key in b) {
+    if (Object.hasOwn(b, key) && b[key] !== undefined) bCount += 1;
+  }
+  return aCount === bCount;
 }
 
 const OPTIONAL_COLLECTIONS = [
@@ -265,7 +309,7 @@ function courseContributors(snapshot: BackupFile): string[] {
     );
   }
   for (const session of snapshot.sessionHistory ?? []) {
-    add(session, sessionCourse(session, unitCourse, courses));
+    add(session, sessionCourse(session, unitCourse, contributions));
   }
 
   for (const node of snapshot.practiceNodes ?? []) add(node, node.courseId);
@@ -310,10 +354,9 @@ function courseContributors(snapshot: BackupFile): string[] {
 function sessionCourse(
   session: SessionHistoryEntry,
   unitCourse: Map<string, string>,
-  courses: Array<{ id: string }>,
+  contributions: Map<string, Contribution>,
 ): string | undefined {
-  if (session.courseId && courses.some((course) => course.id === session.courseId))
-    return session.courseId;
+  if (session.courseId && contributions.has(session.courseId)) return session.courseId;
   if (session.schedulingUnitId) return unitCourse.get(session.schedulingUnitId);
   return unitCourse.get(session.deckId);
 }
@@ -363,7 +406,7 @@ function assetOwnerMap(
 }
 
 function jsonBytes(value: unknown): number {
-  return new TextEncoder().encode(JSON.stringify(value) ?? '').byteLength;
+  return textEncoder.encode(JSON.stringify(value) ?? '').byteLength;
 }
 
 function canonicalJson(value: unknown): string {
