@@ -133,8 +133,11 @@ export async function resolveToolScopes(input: unknown, toolName?: string): Prom
     ok: false,
     error: { kind: 'not_found', message: `${kind} "${id}" was not found.` },
   });
+  let explicitCourseName: string | undefined;
   if (explicitCourseId) {
-    if (!(await db.courses.get(explicitCourseId))) return missing('Course', explicitCourseId);
+    const course = await db.courses.get(explicitCourseId);
+    if (!course) return missing('Course', explicitCourseId);
+    explicitCourseName = course.name;
     courseIds.add(explicitCourseId);
   }
   const addOwnedCourse = (courseId: string): Resolution | undefined => {
@@ -220,7 +223,11 @@ export async function resolveToolScopes(input: unknown, toolName?: string): Prom
     [...courseIds].map(async (courseId) =>
       scopeTarget(
         courseId,
-        courseId === GLOBAL_SCOPE_KEY ? 'All Lacuna data' : (await db.courses.get(courseId))?.name,
+        courseId === GLOBAL_SCOPE_KEY
+          ? 'All Lacuna data'
+          : courseId === explicitCourseId
+            ? explicitCourseName
+            : (await db.courses.get(courseId))?.name,
       ),
     ),
   );

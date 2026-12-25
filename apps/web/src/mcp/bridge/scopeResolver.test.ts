@@ -1,5 +1,5 @@
 import 'fake-indexeddb/auto';
-import { beforeEach, describe, expect, it } from 'vitest';
+import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { db } from '../../db/schema';
 import {
   createCourse,
@@ -57,6 +57,38 @@ describe('resolveToolScopes', () => {
       targets: [{ courseId: course.id, label: name.slice(0, 500) }],
     });
     expect((await db.courses.get(course.id))?.name).toBe(name);
+  });
+
+  it('reuses the explicit course row for the display label in the same resolution', async () => {
+    const course = await createCourse('Biology');
+    const getSpy = vi.spyOn(db.courses, 'get');
+
+    const outcome = await resolveToolScopes({ courseId: course.id });
+
+    expect(outcome).toEqual({
+      ok: true,
+      targets: [{ courseId: course.id, label: 'Biology' }],
+    });
+    expect(getSpy).toHaveBeenCalledTimes(1);
+    expect(getSpy).toHaveBeenCalledWith(course.id);
+    getSpy.mockRestore();
+  });
+
+  it('retains the course lookup for implicit course resolution', async () => {
+    const course = await createCourse('Biology');
+    const lesson = await createLesson(course.id, 'Cells');
+    const card = await createLessonCard(course.id, lesson.id, 'front_back', 'Q', 'A');
+    const getSpy = vi.spyOn(db.courses, 'get');
+
+    const outcome = await resolveToolScopes({ cardId: card.id });
+
+    expect(outcome).toEqual({
+      ok: true,
+      targets: [{ courseId: course.id, label: 'Biology' }],
+    });
+    expect(getSpy).toHaveBeenCalledTimes(1);
+    expect(getSpy).toHaveBeenCalledWith(course.id);
+    getSpy.mockRestore();
   });
 
   it('rejects a cross-course bulk card action rather than collapsing it into one grant', async () => {
