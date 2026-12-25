@@ -249,23 +249,16 @@ export async function getCourseStats(
   ]);
   const perf = await performanceForCourseBackingDecks(courseId, cards);
   const lessonIds = lessons.map((lesson) => lesson.id);
-  const [links, exposures] = lessonIds.length
-    ? await Promise.all([
-        db.lessonCards.where('lessonId').anyOf(lessonIds).toArray(),
-        db.lessonCardExposures.where('lessonId').anyOf(lessonIds).toArray(),
-      ])
-    : [[], []];
+  const links = lessonIds.length
+    ? await db.lessonCards.where('lessonId').anyOf(lessonIds).toArray()
+    : [];
   const examDateContext = makeExamDateContext(course, lessons, assessments, links, concepts);
   const mastery = progressValue(availableCards(cards, now), course, now, examDateContext);
   const header = {
     ...courseHeaderStats(course, assessments, mastery, now),
     dueCardCount: courseDueReviewCards({
       course,
-      lessons,
-      assessments,
       cards,
-      links,
-      exposures,
       now,
     }).length,
   };

@@ -187,6 +187,10 @@ export function buildCourseProgress(input: CourseProgressInput): CourseProgressR
         MASTERY_R,
     ).length;
 
+  const courseAssessments = assessment
+    ? []
+    : selectableAssessments(input.assessments, course.id, now);
+
   let forecast: ProgressForecast;
   if (counted.length === 0) forecast = { kind: 'empty' };
   else if (assessment && assessment.examDate === undefined) forecast = { kind: 'undated' };
@@ -223,7 +227,7 @@ export function buildCourseProgress(input: CourseProgressInput): CourseProgressR
         assessments:
           date === undefined
             ? []
-            : selectableAssessments(input.assessments, course.id, now)
+            : courseAssessments
                 .filter((candidate) => candidate.examDate === date)
                 .map(({ id, name }) => ({ id, name })),
         cardCount: cards.length,
@@ -265,7 +269,7 @@ export function buildCourseProgress(input: CourseProgressInput): CourseProgressR
 
   const laterPapers: PaperForecast[] = assessment
     ? []
-    : selectableAssessments(input.assessments, course.id, now).flatMap((paper) => {
+    : courseAssessments.flatMap((paper) => {
         const date = paper.examDate;
         if (!isUpcomingExamDate(date, now)) return [];
         const covered = resolveAssessmentCoverage(

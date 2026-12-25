@@ -7,6 +7,7 @@ import type {
 } from '@lacuna/core/db/types';
 import { MS_PER_DAY } from '@lacuna/core/fsrs/params';
 import type { LessonStatus, PathNode } from './pathTypes';
+import { lessonTaught } from './unlock';
 
 /**
  * Derives the display status of a lesson from lesson-scoped teaching progress.
@@ -28,17 +29,10 @@ export function lessonStatus(
 ): LessonStatus {
   if (!unlocked) return 'locked';
   if (lessonCards.length === 0) {
-    return completions.some((completion) => completion.lessonId === lessonId)
-      ? 'completed'
-      : 'available';
+    return lessonTaught(lessonId, lessonCards, exposures, completions) ? 'completed' : 'available';
   }
   if (!learnFirst) return lessonCards.every((card) => card.state !== 0) ? 'completed' : 'available';
-  const exposedIds = new Set(
-    exposures
-      .filter((exposure) => exposure.lessonId === lessonId)
-      .map((exposure) => exposure.cardId),
-  );
-  return lessonCards.every((card) => exposedIds.has(card.id)) ? 'completed' : 'available';
+  return lessonTaught(lessonId, lessonCards, exposures, completions) ? 'completed' : 'available';
 }
 
 /**

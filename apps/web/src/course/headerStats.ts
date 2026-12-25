@@ -8,17 +8,8 @@
 // scopes with different inputs, so this helper takes the already-computed
 // mastery value as a parameter and simply bundles it alongside the stats that
 // genuinely are identical maths at both scopes.
-//
-// British English throughout.
 
-import type {
-  Card,
-  Course,
-  CourseAssessment,
-  Lesson,
-  LessonCardExposure,
-  LessonCardLink,
-} from '@lacuna/core/db/types';
+import type { Card, Course, CourseAssessment } from '@lacuna/core/db/types';
 import { dueReviewPool } from '@lacuna/core/fsrs/eligibility';
 import { nearestExamDate, examIsUrgent } from './path';
 
@@ -41,12 +32,8 @@ export function courseHeaderStats(
 
 export interface CourseDueReviewInput {
   course: Course;
-  lessons: Lesson[];
-  assessments: CourseAssessment[];
   /** Cards to count: the whole course, or one lesson's members. */
   cards: Card[];
-  links: LessonCardLink[];
-  exposures: LessonCardExposure[];
   now?: number;
 }
 
@@ -54,10 +41,6 @@ export interface CourseDueReviewInput {
  * The cards a Review due cards session serves. Scheduled reviews remain available
  * regardless of lesson introductions, lesson locks or predicted exam readiness.
  */
-export function courseDueReviewCards({
-  course,
-  cards,
-  now = Date.now(),
-}: CourseDueReviewInput): Card[] {
+export function courseDueReviewCards({ course, cards, now }: CourseDueReviewInput): Card[] {
   return dueReviewPool(cards, course, now);
 }

@@ -1,12 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import type {
-  Card,
-  Course,
-  CourseAssessment,
-  Lesson,
-  LessonCardExposure,
-  ReviewLog,
-} from '@lacuna/core/db/types';
+import type { Card, Course, CourseAssessment, Lesson, ReviewLog } from '@lacuna/core/db/types';
 import { defaultFsrsParameters, FSRS_VERSION, MS_PER_DAY } from '@lacuna/core/fsrs/params';
 import { courseDueReviewCards, courseHeaderStats } from './headerStats';
 import { computeCourseSummaries } from '../state/courseSummaries';
@@ -101,10 +94,6 @@ const LESSON: Lesson = {
   updatedAt: 0,
 };
 
-function exposure(lessonId: string, cardId: string): LessonCardExposure {
-  return { lessonId, cardId, taughtAt: 0, updatedAt: 0 };
-}
-
 /** Due count with every card introduced in a reached lesson, so only scheduling decides. */
 function dueCount(course: Course, cards: Card[], now = NOW, lessons: Lesson[] = [LESSON]): number {
   const placed = cards.map((card) => ({
@@ -113,11 +102,7 @@ function dueCount(course: Course, cards: Card[], now = NOW, lessons: Lesson[] = 
   }));
   return courseDueReviewCards({
     course,
-    lessons,
-    assessments: [],
     cards: placed,
-    links: [],
-    exposures: placed.map((card) => exposure(card.primaryLessonId!, card.id)),
     now,
   }).length;
 }
@@ -250,15 +235,7 @@ describe('courseHeaderStats', () => {
     ];
     const due = courseDueReviewCards({
       course,
-      lessons: [LESSON, later],
-      assessments: [],
       cards,
-      links: [],
-      exposures: [
-        exposure(LESSON.id, 'served'),
-        exposure(later.id, 'locked-lesson'),
-        exposure(LESSON.id, 'no-lesson'),
-      ],
       now: NOW,
     });
     expect(due.map((card) => card.id)).toEqual([

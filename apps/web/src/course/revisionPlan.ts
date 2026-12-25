@@ -321,6 +321,28 @@ function preserveCardStateExtensions(
   return next.map((state) => ({ ...currentById.get(state.cardId), ...state }));
 }
 
+function commitRevisionPlanInput(
+  plan: RevisionPlan,
+  resolved: ResolvedRevisionPlanInput,
+  reasons: RevisionReplanReason[],
+  now: number,
+): RevisionPlan {
+  const revision = plan.revision + 1;
+  const updated: RevisionPlan = {
+    ...plan,
+    revision,
+    input: resolved.input,
+    scope: resolved.scope,
+    cardStates: preserveCardStateExtensions(plan.cardStates, resolved.cardStates),
+    replans: [...plan.replans, makeReplan(revision, reasons, now)],
+    pendingReplan: undefined,
+    updatedAt: now,
+  };
+  updated.windows = reconcileWindows(updated, resolved.input, now);
+  updated.status = planIsComplete(updated, now) ? 'completed' : 'active';
+  return updated;
+}
+
 export function applyRevisionPlanInput(
   plan: RevisionPlan,
   resolved: ResolvedRevisionPlanInput,
@@ -341,39 +363,12 @@ export function applyRevisionPlanInput(
       updatedAt: now,
     };
   }
-  const revision = plan.revision + 1;
-  const updated: RevisionPlan = {
-    ...plan,
-    revision,
-    input: resolved.input,
-    scope: resolved.scope,
-    cardStates: preserveCardStateExtensions(plan.cardStates, resolved.cardStates),
-    replans: [...plan.replans, makeReplan(revision, reasons, now)],
-    pendingReplan: undefined,
-    updatedAt: now,
-  };
-  updated.windows = reconcileWindows(updated, resolved.input, now);
-  updated.status = planIsComplete(updated, now) ? 'completed' : 'active';
-  return updated;
+  return commitRevisionPlanInput(plan, resolved, reasons, now);
 }
 
 export function applyPendingRevisionPlanInput(plan: RevisionPlan, now: number): RevisionPlan {
   if (!plan.pendingReplan || plan.windows.some((window) => window.status === 'active')) return plan;
-  const revision = plan.revision + 1;
-  const pending = plan.pendingReplan;
-  const updated: RevisionPlan = {
-    ...plan,
-    revision,
-    input: pending.input,
-    scope: pending.scope,
-    cardStates: preserveCardStateExtensions(plan.cardStates, pending.cardStates),
-    replans: [...plan.replans, makeReplan(revision, pending.reasons, now)],
-    pendingReplan: undefined,
-    updatedAt: now,
-  };
-  updated.windows = reconcileWindows(updated, pending.input, now);
-  updated.status = planIsComplete(updated, now) ? 'completed' : 'active';
-  return updated;
+  return commitRevisionPlanInput(plan, plan.pendingReplan, plan.pendingReplan.reasons, now);
 }
 
 export function mergeRevisionPlans(local: RevisionPlan, incoming: RevisionPlan): RevisionPlan {
