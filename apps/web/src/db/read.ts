@@ -18,6 +18,7 @@ import { courseLessonOrderPreference } from '@lacuna/core/course/lessonOrder';
 import { db } from './schema';
 export { hydrateCardsWithHistory } from './reviewHistoryRead';
 import { hydrateCardsWithHistory } from './reviewHistoryRead';
+import { readReviewActivity } from './reviewActivityRead';
 import type {
   Card,
   Course,
@@ -164,23 +165,38 @@ export async function listDueCards(
   limit?: number,
   now: number = Date.now(),
 ): Promise<Card[]> {
-  const loaded = await getCourseWithAssessments(courseId);
-  if (!loaded) return [];
-  const { course, assessments } = loaded;
-  const [cards, lessons, concepts] = await Promise.all([
-    listCardsForCourse(courseId),
-    listLessons(courseId),
-    db.concepts.where('courseId').equals(courseId).toArray(),
-  ]);
-  const lessonIds = lessons.map((lesson) => lesson.id);
-  const links = lessonIds.length
-    ? await db.lessonCards.where('lessonId').anyOf(lessonIds).toArray()
-    : [];
-  const examDateContext = makeExamDateContext(course, lessons, assessments, links, concepts);
-  const servable = dueReviewPool(cards, course, now);
-  const oc = makeObjectiveContext(course, examDateContext);
-  const sorted = sortByObjective(servable, oc, now).map((s) => s.card);
-  return typeof limit === 'number' ? sorted.slice(0, limit) : sorted;
+  return db.transaction(
+    'r',
+    [
+      db.courses,
+      db.courseAssessments,
+      db.cards,
+      db.reviewHistory,
+      db.lessons,
+      db.concepts,
+      db.lessonCards,
+    ],
+    async () => {
+      const courseBundle = await getCourseWithAssessments(courseId);
+      if (!courseBundle) return [];
+      const [cards, lessons, concepts] = await Promise.all([
+        db.cards.where('courseId').equals(courseId).toArray(),
+        listLessons(courseId),
+        db.concepts.where('courseId').equals(courseId).toArray(),
+      ]);
+      const lessonIds = lessons.map((lesson) => lesson.id);
+      const links = lessonIds.length
+        ? await db.lessonCards.where('lessonId').anyOf(lessonIds).toArray()
+        : [];
+      const { course, assessments } = courseBundle;
+      const examDateContext = makeExamDateContext(course, lessons, assessments, links, concepts);
+      const servable = dueReviewPool(cards, course, now);
+      const oc = makeObjectiveContext(course, examDateContext);
+      const sorted = sortByObjective(servable, oc, now).map((s) => s.card);
+      const selected = typeof limit === 'number' ? sorted.slice(0, limit) : sorted;
+      return hydrateCardsWithHistory(selected);
+    },
+  );
 }
 
 /** A card ranked as weak: leeches first, then ascending objective score (worst first). */
@@ -202,32 +218,48 @@ export async function getWeakCards(
   limit?: number,
   now: number = Date.now(),
 ): Promise<WeakCard[]> {
-  const loaded = await getCourseWithAssessments(courseId);
-  if (!loaded) return [];
-  const { course, assessments } = loaded;
-  const [cards, lessons, concepts] = await Promise.all([
-    listCardsForCourse(courseId),
-    listLessons(courseId),
-    db.concepts.where('courseId').equals(courseId).toArray(),
-  ]);
-  const lessonIds = lessons.map((lesson) => lesson.id);
-  const links = lessonIds.length
-    ? await db.lessonCards.where('lessonId').anyOf(lessonIds).toArray()
-    : [];
-  const examDateContext = makeExamDateContext(course, lessons, assessments, links, concepts);
-  const oc = makeObjectiveContext(course, examDateContext);
-  const available = availableCards(cards, now);
-  const horizons = cardSchedulingHorizons(available, course, examDateContext, now);
-  const scored: WeakCard[] = available.map((card, index) => ({
-    card,
-    leech: isLeech(card, course.leechThreshold),
-    score: scoreCard(card, oc, now, horizons[index]),
-  }));
-  scored.sort((a, b) => {
-    if (a.leech !== b.leech) return a.leech ? -1 : 1;
-    return a.score - b.score;
-  });
-  return typeof limit === 'number' ? scored.slice(0, limit) : scored;
+  return db.transaction(
+    'r',
+    [
+      db.courses,
+      db.courseAssessments,
+      db.cards,
+      db.reviewHistory,
+      db.lessons,
+      db.concepts,
+      db.lessonCards,
+    ],
+    async () => {
+      const courseBundle = await getCourseWithAssessments(courseId);
+      if (!courseBundle) return [];
+      const [cards, lessons, concepts] = await Promise.all([
+        db.cards.where('courseId').equals(courseId).toArray(),
+        listLessons(courseId),
+        db.concepts.where('courseId').equals(courseId).toArray(),
+      ]);
+      const lessonIds = lessons.map((lesson) => lesson.id);
+      const links = lessonIds.length
+        ? await db.lessonCards.where('lessonId').anyOf(lessonIds).toArray()
+        : [];
+      const { course, assessments } = courseBundle;
+      const examDateContext = makeExamDateContext(course, lessons, assessments, links, concepts);
+      const oc = makeObjectiveContext(course, examDateContext);
+      const available = availableCards(cards, now);
+      const horizons = cardSchedulingHorizons(available, course, examDateContext, now);
+      const scored: WeakCard[] = available.map((card, index) => ({
+        card,
+        leech: isLeech(card, course.leechThreshold),
+        score: scoreCard(card, oc, now, horizons[index]),
+      }));
+      scored.sort((a, b) => {
+        if (a.leech !== b.leech) return a.leech ? -1 : 1;
+        return a.score - b.score;
+      });
+      const selected = typeof limit === 'number' ? scored.slice(0, limit) : scored;
+      const hydrated = await hydrateCardsWithHistory(selected.map((item) => item.card));
+      return selected.map((item, index) => ({ ...item, card: hydrated[index]! }));
+    },
+  );
 }
 
 // ---------------------------------------------------------------------------
@@ -253,19 +285,54 @@ export async function getCourseStats(
   courseId: string,
   now: number = Date.now(),
 ): Promise<CourseStats | null> {
-  const loaded = await getCourseWithAssessments(courseId);
+  const loaded = await db.transaction(
+    'r',
+    [
+      db.courses,
+      db.courseAssessments,
+      db.lessons,
+      db.cards,
+      db.reviewHistory,
+      db.reviewActivity,
+      db.concepts,
+      db.lessonCards,
+      db.schedulingUnits,
+      db.coursePerformance,
+      db.schedulingPerformance,
+      db.userPerformance,
+    ],
+    async () => {
+      const courseBundle = await getCourseWithAssessments(courseId);
+      if (!courseBundle) return null;
+      const [lessons, rawCards, concepts] = await Promise.all([
+        listLessons(courseId),
+        db.cards.where('courseId').equals(courseId).toArray(),
+        db.concepts.where('courseId').equals(courseId).toArray(),
+      ]);
+      const hasLegacyHistory = rawCards.some(
+        (card) => Array.isArray(card.history) && card.history.length > 0,
+      );
+      const lessonIds = lessons.map((lesson) => lesson.id);
+      const [perf, links, cardsOrActivity] = await Promise.all([
+        performanceForCourseBackingDecks(courseId, rawCards),
+        lessonIds.length ? db.lessonCards.where('lessonId').anyOf(lessonIds).toArray() : [],
+        hasLegacyHistory
+          ? hydrateCardsWithHistory(rawCards).then((cards) => ({ cards, activity: undefined }))
+          : readReviewActivity(rawCards).then((activity) => ({ cards: rawCards, activity })),
+      ]);
+      return {
+        ...courseBundle,
+        lessons,
+        cards: cardsOrActivity.cards,
+        activity: cardsOrActivity.activity,
+        concepts,
+        perf,
+        links,
+      };
+    },
+  );
   if (!loaded) return null;
-  const { course, assessments } = loaded;
-  const [lessons, cards, concepts] = await Promise.all([
-    listLessons(courseId),
-    listCardsForCourse(courseId),
-    db.concepts.where('courseId').equals(courseId).toArray(),
-  ]);
-  const lessonIds = lessons.map((lesson) => lesson.id);
-  const [perf, links] = await Promise.all([
-    performanceForCourseBackingDecks(courseId, cards),
-    lessonIds.length ? db.lessonCards.where('lessonId').anyOf(lessonIds).toArray() : [],
-  ]);
+  const { course, assessments, lessons, cards, activity, concepts, perf, links } = loaded;
   const examDateContext = makeExamDateContext(course, lessons, assessments, links, concepts);
   const mastery = progressValue(availableCards(cards, now), course, now, examDateContext);
   const header = {
@@ -277,7 +344,7 @@ export async function getCourseStats(
     }).length,
   };
   const deckSeconds = buildDeckSecondsMap(perf);
-  const studyStats = computeStudyStats(cards, deckSeconds, now);
+  const studyStats = computeStudyStats(cards, deckSeconds, now, undefined, activity);
   return { header, lessonCount: lessons.length, cardCount: cards.length, studyStats };
 }
 

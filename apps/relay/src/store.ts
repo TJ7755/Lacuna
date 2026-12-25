@@ -1,12 +1,12 @@
-import {
-  BlobNotFoundError,
-  BlobPreconditionFailedError,
-  del,
-  get,
-  head,
-  list,
-  put,
-} from '@vercel/blob';
+import type * as VercelBlob from '@vercel/blob';
+
+type VercelBlobModule = typeof VercelBlob;
+
+let vercelBlobPromise: Promise<VercelBlobModule> | null = null;
+function loadVercelBlob(): Promise<VercelBlobModule> {
+  vercelBlobPromise ??= import('@vercel/blob');
+  return vercelBlobPromise;
+}
 
 export interface StoredMetadata {
   uploadedAt: number;
@@ -153,9 +153,16 @@ export interface BlobClient {
   }>;
 }
 
-function isCreateConflict(err: unknown): boolean {
+function isNotFoundError(err: unknown, blobMod?: VercelBlobModule): boolean {
   if (!err || typeof err !== 'object') return false;
-  if (err instanceof BlobPreconditionFailedError) return true;
+  if (blobMod && err instanceof blobMod.BlobNotFoundError) return true;
+  const name = 'name' in err ? String(err.name) : '';
+  return name === 'BlobNotFoundError';
+}
+
+function isCreateConflict(err: unknown, blobMod?: VercelBlobModule): boolean {
+  if (!err || typeof err !== 'object') return false;
+  if (blobMod && err instanceof blobMod.BlobPreconditionFailedError) return true;
   const name = 'name' in err ? String(err.name) : '';
   const message = 'message' in err ? String(err.message).toLowerCase() : '';
   return (
@@ -173,22 +180,32 @@ const putBase = {
   cacheControlMaxAge: 60,
 };
 
-export function createVercelStore(client: BlobClient = { get, head, put, del, list }): BlobStore {
+export function createVercelStore(customClient?: BlobClient): BlobStore {
+  async function resolveClient(): Promise<{ client: BlobClient; blobMod?: VercelBlobModule }> {
+    if (customClient) return { client: customClient };
+    const blobMod = await loadVercelBlob();
+    return { client: blobMod, blobMod };
+  }
+
   return {
     async stat(key) {
+      let blobMod: VercelBlobModule | undefined;
       try {
+        const resolved = await resolveClient();
+        blobMod = resolved.blobMod;
         // SDK head() queries the authenticated metadata API, not the download
         // cache. It has no useCache option; call it afresh for every recheck.
-        const result = await client.head(key);
+        const result = await resolved.client.head(key);
         return { uploadedAt: result.uploadedAt.getTime() };
       } catch (err) {
-        if (err instanceof BlobNotFoundError) return null;
+        if (isNotFoundError(err, blobMod)) return null;
         throw new Error('blob stat failed', { cause: err });
       }
     },
 
     async get(key) {
       try {
+        const { client } = await resolveClient();
         const result = await client.get(key, BLOB_GET_OPTIONS);
         if (!result || result.statusCode !== 200 || !result.stream) return null;
         return {
@@ -202,29 +219,33 @@ export function createVercelStore(client: BlobClient = { get, head, put, del, li
     },
 
     async put(key, body, opts) {
+      let blobMod: VercelBlobModule | undefined;
       try {
+        const resolved = await resolveClient();
+        blobMod = resolved.blobMod;
+        const buf = Buffer.from(body.buffer, body.byteOffset, body.byteLength);
         if ('exclusive' in opts) {
-          const result = await client.put(key, Buffer.from(body), {
+          const result = await resolved.client.put(key, buf, {
             ...putBase,
             allowOverwrite: false,
           });
           return { ok: true, etag: result.etag };
         }
         if ('overwrite' in opts) {
-          const result = await client.put(key, Buffer.from(body), {
+          const result = await resolved.client.put(key, buf, {
             ...putBase,
             allowOverwrite: true,
           });
           return { ok: true, etag: result.etag };
         }
-        const result = await client.put(key, Buffer.from(body), {
+        const result = await resolved.client.put(key, buf, {
           ...putBase,
           allowOverwrite: true,
           ifMatch: opts.ifMatch,
         });
         return { ok: true, etag: result.etag };
       } catch (err) {
-        if (isCreateConflict(err)) return { ok: false, reason: 'precondition' };
+        if (isCreateConflict(err, blobMod)) return { ok: false, reason: 'precondition' };
         throw new Error('blob write failed', { cause: err });
       }
     },
@@ -232,6 +253,7 @@ export function createVercelStore(client: BlobClient = { get, head, put, del, li
     async del(keys) {
       if (keys.length === 0) return;
       try {
+        const { client } = await resolveClient();
         await client.del(keys);
       } catch (err) {
         throw new Error('blob delete failed', { cause: err });
@@ -240,6 +262,7 @@ export function createVercelStore(client: BlobClient = { get, head, put, del, li
 
     async list(prefix) {
       try {
+        const { client } = await resolveClient();
         const out: ListedObject[] = [];
         let cursor: string | undefined;
         do {
@@ -259,6 +282,7 @@ export function createVercelStore(client: BlobClient = { get, head, put, del, li
     },
     async listPage(prefix, cursor, limit) {
       try {
+        const { client } = await resolveClient();
         const page = await client.list({ prefix, cursor, limit });
         return {
           objects: page.blobs.map((blob) => ({

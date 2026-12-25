@@ -11,7 +11,14 @@ import {
   mergeReviewHistoryEntries,
   type ReviewHistoryEntry,
 } from '@lacuna/core/db/reviewHistory';
-import { applyReview, makeEngine } from '@lacuna/core/fsrs/fsrs';
+import {
+  advanceTsCard,
+  fromTsCard,
+  makeEngine,
+  toTsCard,
+  type FsrsCard,
+  type FsrsEngine,
+} from '@lacuna/core/fsrs/fsrs';
 import { defaultFsrsParameters } from '@lacuna/core/fsrs/params';
 import { applyScheduleEdit, mergeScheduleEdits } from '../db/scheduleEdits';
 import type { NormalisedSnapshot } from './snapshotRecords';
@@ -72,6 +79,14 @@ export function hasCompleteMemoryHistory(
   // Complete pre-reset evidence still replays: offline answers can legitimately
   // carry the memory from before a reset they had not yet received.
   const chronological = [...events].sort((a, b) => a.timestamp - b.timestamp);
+  return hasCompleteMemoryHistorySorted(card, chronological);
+}
+
+function hasCompleteMemoryHistorySorted(
+  card: Card,
+  chronological: readonly ReviewHistoryEntry[],
+): boolean {
+  if (card.lastReviewed === null) return card.state === 0;
   if (hasCompleteReviewPrefix(card, chronological)) return true;
   const originIndex = chronological.findIndex((event) => event.memoryOrigin);
   if (originIndex >= 0) {
@@ -89,7 +104,7 @@ export function hasCompleteMemoryHistory(
   )
     return false;
   // Resets retain lifetime counters, so a missing prefix or tail is still incomplete.
-  if (events.length < card.reps) return false;
+  if (chronological.length < card.reps) return false;
   return (
     !reset ||
     ordered.every(
@@ -107,12 +122,23 @@ export function replayCards(
 ): Card[] {
   const byCard = new Map<string, ReviewHistoryEntry[]>();
   for (const entry of reviewHistory) {
-    const list = byCard.get(entry.cardId) ?? [];
-    list.push(entry);
-    byCard.set(entry.cardId, list);
+    const list = byCard.get(entry.cardId);
+    if (list) list.push(entry);
+    else byCard.set(entry.cardId, [entry]);
   }
   const unitById = new Map(units.map((unit) => [unit.id, unit]));
   const courseById = new Map(courses.map((course) => [course.id, course]));
+  const engineByParams = new Map<FsrsParameters, FsrsEngine>();
+  const defaultParams = defaultFsrsParameters();
+  const getEngine = (card: Card): FsrsEngine => {
+    const params = parametersForCard(card, unitById, courseById, defaultParams);
+    let engine = engineByParams.get(params);
+    if (!engine) {
+      engine = makeEngine(params);
+      engineByParams.set(params, engine);
+    }
+    return engine;
+  };
   const reset = cards.map((card) => {
     const events = (byCard.get(card.id) ?? [])
       .filter((entry) => isGrade(entry.grade))
@@ -133,30 +159,40 @@ export function replayCards(
       ...origin,
       scheduleEdits: card.scheduleEdits,
     };
-    // Only edits explicitly captured by the origin are already represented. An
-    // offline device can contribute an older reset that the answering device never saw.
-    const representedEdits = new Set((origin?.scheduleEdits ?? []).map(canonicalJson));
-    // The card log compacts older resets; immutable origins retain the edits
-    // needed to replay earlier answers without inventing lifetime lapses.
-    const recordedEdits = [
-      ...(card.scheduleEdits ?? []),
-      ...events.flatMap((event) => event.memoryOrigin?.scheduleEdits ?? []),
-    ];
-    const edits = [...new Map(recordedEdits.map((edit) => [canonicalJson(edit), edit])).values()]
-      .filter((edit) => !origin || !representedEdits.has(canonicalJson(edit)))
-      .sort((a, b) => a.at - b.at || canonicalJson(a).localeCompare(canonicalJson(b)));
-    const complete = hasCompleteMemoryHistory(card, events);
+    const hasEdits =
+      (card.scheduleEdits?.length ?? 0) > 0 ||
+      events.some((event) => (event.memoryOrigin?.scheduleEdits?.length ?? 0) > 0);
+    let edits: NonNullable<Card['scheduleEdits']> = [];
+    if (hasEdits) {
+      // Only edits explicitly captured by the origin are already represented. An
+      // offline device can contribute an older reset that the answering device never saw.
+      const representedEdits = new Set((origin?.scheduleEdits ?? []).map(canonicalJson));
+      // The card log compacts older resets; immutable origins retain the edits
+      // needed to replay earlier answers without inventing lifetime lapses.
+      const recordedEdits = [
+        ...(card.scheduleEdits ?? []),
+        ...events.flatMap((event) => event.memoryOrigin?.scheduleEdits ?? []),
+      ];
+      edits = [...new Map(recordedEdits.map((edit) => [canonicalJson(edit), edit])).values()]
+        .filter((edit) => !origin || !representedEdits.has(canonicalJson(edit)))
+        .sort((a, b) => a.at - b.at || canonicalJson(a).localeCompare(canonicalJson(b)));
+    }
+    const complete = hasCompleteMemoryHistorySorted(card, events);
     // A learnt import without its event prefix is opaque, never a new card.
     if (!complete) {
       current = { ...card, stabilityFast: card.stabilityFast ?? null };
-      const engine = makeEngine(parametersForCard(card, unitById, courseById));
-      for (const event of events) {
-        if (event.timestamp > (card.lastReviewed ?? -Infinity)) {
-          current = {
-            ...current,
-            ...applyReview(engine, current, event.grade, event.timestamp).memory,
-          };
+      const afterEvents = events.filter(
+        (event) => event.timestamp > (card.lastReviewed ?? -Infinity),
+      );
+      if (afterEvents.length > 0) {
+        const engine = getEngine(card);
+        let tsCard: FsrsCard = toTsCard(current, afterEvents[0].timestamp);
+        let lastTs = afterEvents[0].timestamp;
+        for (const event of afterEvents) {
+          tsCard = advanceTsCard(engine, tsCard, event.grade, event.timestamp);
+          lastTs = event.timestamp;
         }
+        current = { ...current, ...fromTsCard(tsCard, lastTs) };
       }
       for (const edit of edits) {
         if (edit.at >= (card.lastReviewed ?? -Infinity)) current = applyScheduleEdit(current, edit);
@@ -164,51 +200,83 @@ export function replayCards(
       return current;
     }
     if (events.length === 0 && edits.length === 0) return current;
-    const params = parametersForCard(card, unitById, courseById);
     // Use the live parameters, fuzz included: ts-fsrs seeds fuzz from the review time
     // and memory state, so replay stays deterministic and matches the live schedule.
-    const engine = makeEngine(params);
-    // Timestamp ties place edits after an answer unless its immutable origin
-    // explicitly records that the edit had already happened.
-    const pendingEdits = [...edits];
-    let nextEdit = 0;
-    for (const event of events) {
-      while (nextEdit < pendingEdits.length && pendingEdits[nextEdit].at < event.timestamp) {
+    const engine = getEngine(card);
+    if (edits.length === 0) {
+      let tsCard: FsrsCard = toTsCard(current, events[0].timestamp);
+      let lastTs = events[0].timestamp;
+      for (const event of events) {
+        tsCard = advanceTsCard(engine, tsCard, event.grade, event.timestamp);
+        lastTs = event.timestamp;
+      }
+      current = { ...current, ...fromTsCard(tsCard, lastTs) };
+    } else {
+      // Timestamp ties place edits after an answer unless its immutable origin
+      // explicitly records that the edit had already happened.
+      const pendingEdits = [...edits];
+      let nextEdit = 0;
+      let tsCard: FsrsCard | null = null;
+      let lastTs = 0;
+      const flushTsCard = () => {
+        if (tsCard) {
+          current = { ...current, ...fromTsCard(tsCard, lastTs) };
+          tsCard = null;
+        }
+      };
+      for (const event of events) {
+        if (nextEdit < pendingEdits.length && pendingEdits[nextEdit].at < event.timestamp) {
+          flushTsCard();
+          while (nextEdit < pendingEdits.length && pendingEdits[nextEdit].at < event.timestamp) {
+            current = applyScheduleEdit(current, pendingEdits[nextEdit++]);
+          }
+        }
+        if (event.memoryOrigin?.scheduleEdits?.length) {
+          let end = nextEdit;
+          while (end < pendingEdits.length && pendingEdits[end].at === event.timestamp) end += 1;
+          if (end > nextEdit) {
+            flushTsCard();
+            const witnessed = new Set(event.memoryOrigin.scheduleEdits.map(canonicalJson));
+            const deferred = [];
+            for (const edit of pendingEdits.splice(nextEdit, end - nextEdit)) {
+              if (witnessed.has(canonicalJson(edit))) current = applyScheduleEdit(current, edit);
+              else deferred.push(edit);
+            }
+            pendingEdits.splice(nextEdit, 0, ...deferred);
+          }
+        }
+        tsCard = advanceTsCard(
+          engine,
+          tsCard ?? toTsCard(current, event.timestamp),
+          event.grade,
+          event.timestamp,
+        );
+        lastTs = event.timestamp;
+      }
+      flushTsCard();
+      while (nextEdit < pendingEdits.length) {
         current = applyScheduleEdit(current, pendingEdits[nextEdit++]);
       }
-      if (event.memoryOrigin?.scheduleEdits?.length) {
-        let end = nextEdit;
-        while (end < pendingEdits.length && pendingEdits[end].at === event.timestamp) end += 1;
-        const witnessed = new Set(event.memoryOrigin.scheduleEdits.map(canonicalJson));
-        const deferred = [];
-        for (const edit of pendingEdits.splice(nextEdit, end - nextEdit)) {
-          if (witnessed.has(canonicalJson(edit))) current = applyScheduleEdit(current, edit);
-          else deferred.push(edit);
-        }
-        pendingEdits.splice(nextEdit, 0, ...deferred);
-      }
-      const { memory } = applyReview(engine, current, event.grade, event.timestamp);
-      current = { ...current, ...memory };
-    }
-    while (nextEdit < pendingEdits.length) {
-      current = applyScheduleEdit(current, pendingEdits[nextEdit++]);
     }
     // The first answer after a reset has no prior stability when it saw the reset.
     // A non-null receipt proves an offline answer needs the newly merged reset applied.
-    const unseenReset = edits.some((edit) => {
-      if (edit.kind !== 'reset') return false;
-      const answer = events.find((event) => event.timestamp > edit.at);
-      return answer !== undefined && answer.stabilityBefore !== null;
-    });
+    const unseenReset =
+      edits.length > 0 &&
+      edits.some((edit) => {
+        if (edit.kind !== 'reset') return false;
+        const answer = events.find((event) => event.timestamp > edit.at);
+        return answer !== undefined && answer.stabilityBefore !== null;
+      });
     const changedSchedule =
       unseenReset ||
-      (origin
-        ? edits.length > 0
-        : edits.some(
-            (edit) =>
-              edit.at >= (card.lastReviewed ?? -Infinity) &&
-              (edit.kind === 'reset' || edit.due !== card.due),
-          ));
+      (edits.length > 0 &&
+        (origin
+          ? true
+          : edits.some(
+              (edit) =>
+                edit.at >= (card.lastReviewed ?? -Infinity) &&
+                (edit.kind === 'reset' || edit.due !== card.due),
+            )));
     if (
       options.preserveSchedule !== false &&
       !changedSchedule &&
@@ -253,6 +321,7 @@ function parametersForCard(
   card: Card,
   unitById: Map<string, SchedulingUnitRecord>,
   courseById: Map<string, CourseRecord>,
+  fallback: FsrsParameters,
 ): FsrsParameters {
   const unit = unitById.get(card.schedulingUnitId);
   if (unit) return unit.fsrsParameters;
@@ -260,7 +329,7 @@ function parametersForCard(
     const course = courseById.get(card.courseId);
     if (course) return course.fsrsParameters;
   }
-  return defaultFsrsParameters();
+  return fallback;
 }
 
 function isGrade(value: unknown): value is Grade {

@@ -1,4 +1,4 @@
-import { z } from 'zod';
+import { enum as zEnum, literal, number, object, record, string } from 'zod';
 import {
   checkedDiagnosis,
   diagnosticCategories,
@@ -56,11 +56,11 @@ export function diagnosticQuestions(
   );
 }
 
-const choiceSchema = z.object({
-  type: z.literal('choice'),
-  choice: z.enum(JEV_DIAGNOSTIC_OUTCOMES),
-  confidence: z.number().min(0).max(1),
-  probabilities: z.record(z.string(), z.number().min(0).max(1)),
+const choiceSchema = object({
+  type: literal('choice'),
+  choice: zEnum(JEV_DIAGNOSTIC_OUTCOMES),
+  confidence: number().min(0).max(1),
+  probabilities: record(string(), number().min(0).max(1)),
 });
 
 export function readDiagnosis(

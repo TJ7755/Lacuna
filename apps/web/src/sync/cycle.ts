@@ -11,6 +11,7 @@ import {
   assertSnapshotSize,
   decodeSnapshot,
   encodeSnapshot,
+  encodeSnapshotJson,
   guardSnapshotSize,
   snapshotsEquivalent,
   type SnapshotSizeReport,
@@ -167,21 +168,25 @@ async function executeAttempt(
   await assertCurrentPairing(owner);
   let mergedSnapshot: BackupFile | undefined;
   let mergeSummary: ManualMergeSummary;
+  let peerUnchanged = false;
+  let preSealed: { jsonText: string; bytes: Uint8Array; jsonBytes: number } | undefined;
 
   try {
     mergeSummary = await manualMerge(remoteSnapshot, {
       kind: 'peer',
+      remoteValidated: true,
+      onPeerUnchanged: () => {
+        peerUnchanged = true;
+      },
       beforeApply: async (candidate) => {
         mergedSnapshot = candidate;
-        // Size-gate before the database is replaced. These sealed bytes are
-        // for measurement only: importBackup normalises the candidate in
-        // place after this hook returns, so the push payload is sealed again
-        // below from the state that was actually applied.
-        const encoded = await encodeSnapshot(candidate);
+        const jsonText = JSON.stringify(candidate);
+        const encoded = await encodeSnapshotJson(jsonText);
         const bytes = await sealState(options.channelKey, encoded.payload, {
           channelId: options.channelId,
         });
         guardSnapshotSize(candidate, bytes.byteLength, encoded.jsonBytes);
+        preSealed = { jsonText, bytes, jsonBytes: encoded.jsonBytes };
         await assertCurrentPairing(owner);
       },
     });
@@ -193,10 +198,23 @@ async function executeAttempt(
     throw new Error('The sync merge did not produce a snapshot.');
   }
 
-  const sealed = await prepareSnapshot(mergedSnapshot, options);
+  let sealed: PreparedSnapshot;
+  if (peerUnchanged && preSealed) {
+    sealed = {
+      bytes: preSealed.bytes,
+      size: assertSnapshotSize(mergedSnapshot, preSealed.bytes.byteLength, preSealed.jsonBytes),
+    };
+  } else if (preSealed && JSON.stringify(mergedSnapshot) === preSealed.jsonText) {
+    sealed = {
+      bytes: preSealed.bytes,
+      size: assertSnapshotSize(mergedSnapshot, preSealed.bytes.byteLength, preSealed.jsonBytes),
+    };
+  } else {
+    sealed = await prepareSnapshot(mergedSnapshot, options);
+  }
   await assertCurrentPairing(owner);
 
-  if (snapshotsEquivalent(mergedSnapshot, remoteSnapshot)) {
+  if (peerUnchanged || snapshotsEquivalent(mergedSnapshot, remoteSnapshot)) {
     await recordSuccess(options, remote.generation, sealed, owner);
     return resultFor(attempt, true, false, sealed, remote.generation, mergeSummary);
   }

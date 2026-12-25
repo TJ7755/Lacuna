@@ -64,13 +64,32 @@ describe('relay', () => {
     expect(new Uint8Array(await gotNext.arrayBuffer())).toEqual(next);
   });
 
-  it('probes channel metadata in order before reading an empty slot', async () => {
+  it('probes channel metadata before reading an empty slot and short-circuits on live meta', async () => {
     const ctx = await minted();
     const stat = vi.spyOn(ctx.store, 'stat');
     const get = vi.spyOn(ctx.store, 'get');
     const res = await ctx.handle(getRequest(ctx.channelId, 'state'));
     expectCors(res);
     expect(res.status).toBe(404);
+    const prefix = `c/${ctx.channelId}`;
+    expect(stat.mock.calls).toEqual([[`${prefix}/meta`]]);
+    expect(get.mock.calls).toEqual([[`${prefix}/state`]]);
+    expect(stat.mock.invocationCallOrder[0]).toBeLessThan(get.mock.invocationCallOrder[0]!);
+  });
+
+  it('probes slot metadata when channel meta is past the TTL', async () => {
+    let now = 0;
+    const ctx = await minted(() => now);
+    now = CHANNEL_TTL_MS - 10_000;
+    const put = await ctx.handle(
+      putRequest(ctx.channelId, 'state', ctx.writeToken, EMPTY_SLOT_ETAG, new Uint8Array([9])),
+    );
+    expect(put.status).toBe(204);
+    now = CHANNEL_TTL_MS + 10_000;
+    const stat = vi.spyOn(ctx.store, 'stat');
+    const get = vi.spyOn(ctx.store, 'get');
+    const res = await ctx.handle(getRequest(ctx.channelId, 'state'));
+    expect(res.status).toBe(200);
     const prefix = `c/${ctx.channelId}`;
     expect(stat.mock.calls).toEqual([
       [`${prefix}/meta`],
@@ -79,6 +98,20 @@ describe('relay', () => {
     ]);
     expect(get.mock.calls).toEqual([[`${prefix}/state`]]);
     expect(stat.mock.invocationCallOrder[2]).toBeLessThan(get.mock.invocationCallOrder[0]!);
+  });
+
+  it('reuses meta liveness on active channel writes without extra stat probes', async () => {
+    const ctx = await minted();
+    const stat = vi.spyOn(ctx.store, 'stat');
+    const get = vi.spyOn(ctx.store, 'get');
+    const put = vi.spyOn(ctx.store, 'put');
+    const res = await ctx.handle(
+      putRequest(ctx.channelId, 'state', ctx.writeToken, EMPTY_SLOT_ETAG, new Uint8Array([1, 2])),
+    );
+    expect(res.status).toBe(204);
+    expect(stat).not.toHaveBeenCalled();
+    expect(get.mock.calls).toEqual([[`c/${ctx.channelId}/meta`]]);
+    expect(put).toHaveBeenCalledTimes(1);
   });
 
   it('rejects PUT without a token and with a wrong token', async () => {

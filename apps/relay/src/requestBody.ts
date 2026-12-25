@@ -1,3 +1,11 @@
+/** Zero-copy view over an ArrayBuffer-backed Uint8Array for Web Response bodies. */
+export function responseBytes(bytes: Uint8Array): Uint8Array<ArrayBuffer> {
+  if (bytes.buffer instanceof ArrayBuffer) {
+    return new Uint8Array(bytes.buffer, bytes.byteOffset, bytes.byteLength);
+  }
+  return new Uint8Array(bytes);
+}
+
 /** Consume one stream, cancelling its source as soon as the byte cap is exceeded. */
 export async function readBoundedBytes(
   request: Request,
@@ -21,6 +29,8 @@ export async function readBoundedBytes(
   } finally {
     reader.releaseLock();
   }
+  if (chunks.length === 0) return new Uint8Array();
+  if (chunks.length === 1) return chunks[0]!;
   const bytes = new Uint8Array(length);
   let offset = 0;
   for (const chunk of chunks) {

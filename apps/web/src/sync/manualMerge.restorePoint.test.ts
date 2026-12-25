@@ -74,6 +74,33 @@ describe('manualMerge restore-point guarantee', () => {
     expect(await db.backups.count()).toBe(1);
   });
 
+  it('skips backup and replacement when unchanged peer state includes local sessionHistory ids', async () => {
+    const { course } = await seedNamedCard('Local', 'local front', 'local back');
+    await db.sessionHistory.add({
+      deckId: course.id,
+      schedulingUnitId: course.id,
+      courseId: course.id,
+      timestamp: 1_700_000_000_000,
+      averagePredictedRetrievability: 0.9,
+    });
+    const initial = await exportDatabase();
+    const merged = mergeSnapshots(initial, initial);
+    await importBackup(merged, 'replace');
+    const remote = JSON.parse(JSON.stringify(merged)) as BackupFile;
+    const beforeApply = vi.fn();
+    const apply = vi.spyOn(db.cards, 'bulkAdd');
+
+    const summary = await manualMerge(
+      { ...remote, exportedAt: remote.exportedAt + 1 },
+      { kind: 'peer', beforeApply },
+    );
+
+    expect(await db.backups.count()).toBe(0);
+    expect(apply).not.toHaveBeenCalled();
+    expect(beforeApply).toHaveBeenCalledTimes(1);
+    expect(summary.cards).toEqual({ kept: 1, added: 0, removed: 0 });
+  });
+
   it('does not save an empty current peer snapshot', async () => {
     await manualMerge(await exportDatabase(), { kind: 'peer' });
 

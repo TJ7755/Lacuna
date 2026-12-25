@@ -5,7 +5,7 @@ import { takeAutoBackup } from '../db/backups';
 import { assertValidBackup } from '../db/backupValidation';
 import { projectBackupScheduling } from '../db/backupSchedulingProjection';
 import { migrateCardRecord } from '../db/migrations';
-import { BACKUP_VERSION, exportDatabase, importBackup, validateBackup } from '../db/portability';
+import { BACKUP_VERSION, exportDatabase, importBackup } from '../db/portability';
 import type { BackupFile } from '@lacuna/core/db/types';
 import { mergeSnapshots, snapshotStateUnchanged } from './mergeSnapshots';
 import { normaliseQuestionBackup } from '../questions/backup';
@@ -44,8 +44,12 @@ export class ManualMergeError extends Error {
 export interface ManualMergeOptions {
   /** Run after merging, including a proven no-op, while the database is untouched. */
   beforeApply?: (merged: BackupFile) => void | Promise<void>;
+  /** Called when a peer merge skips replacement because local state already matches remote. */
+  onPeerUnchanged?: () => void;
   /** Manual device combination is recovery; automatic encrypted sync is peer application. */
   kind?: Exclude<ReplacementKind, 'manual'>;
+  /** Caller already validated `remote` with `validateBackup` / `assertValidBackup`. */
+  remoteValidated?: boolean;
 }
 
 /** Combine the current local database with a backup exported from another device. */
@@ -53,13 +57,15 @@ export async function manualMerge(
   remote: BackupFile,
   options: ManualMergeOptions = {},
 ): Promise<ManualMergeSummary> {
-  try {
-    assertValidBackup(remote, 'This file is not a valid Lacuna backup.');
-  } catch (error) {
-    throw new ManualMergeError(messageOf(error), {
-      databaseModified: false,
-      causeError: error,
-    });
+  if (!options.remoteValidated) {
+    try {
+      assertValidBackup(remote, 'This file is not a valid Lacuna backup.');
+    } catch (error) {
+      throw new ManualMergeError(messageOf(error), {
+        databaseModified: false,
+        causeError: error,
+      });
+    }
   }
 
   return replacementLifecycle.replace(options.kind ?? 'recovery', () =>
@@ -110,7 +116,9 @@ async function executeManualMerge(
     throw new ManualMergeError(messageOf(error), { databaseModified: false, causeError: error });
   }
 
-  if (!unchanged) {
+  if (unchanged) {
+    options.onPeerUnchanged?.();
+  } else {
     try {
       await importBackup(merged, 'replace');
     } catch (error) {
@@ -119,6 +127,14 @@ async function executeManualMerge(
   }
 
   return summariseMerge(local, merged);
+}
+
+function stripSessionHistoryIds(snapshot: BackupFile): BackupFile {
+  if (!snapshot.sessionHistory.some((row) => row.id !== undefined)) return snapshot;
+  return {
+    ...snapshot,
+    sessionHistory: snapshot.sessionHistory.map(({ id: _id, ...rest }) => rest),
+  };
 }
 
 /** Called inside the peer replacement fence, before any backup or import writes. */
@@ -135,15 +151,18 @@ async function unchangedPeerSnapshot(remote: BackupFile): Promise<BackupFile | u
     if (
       local.version !== BACKUP_VERSION ||
       local.app !== remote.app ||
-      (local.tombstones?.length ?? 0) > 0 ||
-      !validateBackup(local) ||
-      !snapshotStateUnchanged(local, remote) ||
-      needsImportMigration(local)
+      !Number.isFinite(local.exportedAt) ||
+      (local.tombstones?.length ?? 0) > 0
     )
+      return;
+    // Dexie auto-increment sessionHistory ids are local-only and dropped by merge/replace.
+    const localComparable = stripSessionHistoryIds(local);
+    const remoteComparable = stripSessionHistoryIds(remote);
+    if (!snapshotStateUnchanged(localComparable, remoteComparable) || needsImportMigration(local))
       return;
 
     const merged = mergeSnapshots(local, remote);
-    if (snapshotStateUnchanged(local, merged)) return merged;
+    if (snapshotStateUnchanged(localComparable, merged)) return merged;
   } catch {
     // Uncertainty keeps the normal safety-backup path and its error reporting.
   }
@@ -164,13 +183,32 @@ function needsImportMigration(snapshot: BackupFile): boolean {
     lessons: snapshot.lessons ?? [],
     courseAssessments: snapshot.courseAssessments ?? [],
   });
-  return !snapshotStateUnchanged(snapshot, {
-    ...snapshot,
-    cards: projected.cards,
-    schedulingUnits: projected.schedulingUnits,
-    coursePerformance: projected.coursePerformance,
-    schedulingPerformance: projected.schedulingPerformance,
-  });
+  return !snapshotStateUnchanged(
+    {
+      app: snapshot.app,
+      version: snapshot.version,
+      exportedAt: 0,
+      cards: snapshot.cards,
+      assets: [],
+      sessionHistory: [],
+      userPerformance: [],
+      schedulingUnits: snapshot.schedulingUnits,
+      coursePerformance: snapshot.coursePerformance,
+      schedulingPerformance: snapshot.schedulingPerformance,
+    },
+    {
+      app: snapshot.app,
+      version: snapshot.version,
+      exportedAt: 0,
+      cards: projected.cards,
+      assets: [],
+      sessionHistory: [],
+      userPerformance: [],
+      schedulingUnits: projected.schedulingUnits,
+      coursePerformance: projected.coursePerformance,
+      schedulingPerformance: projected.schedulingPerformance,
+    },
+  );
 }
 
 /** Compare a local snapshot with the merge result by record id. */

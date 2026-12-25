@@ -12,19 +12,19 @@ export async function courseSource(
 ): Promise<string | null> {
   const visited = new Set<string>();
   for (let hop = 0; hop < 8; hop += 1) {
-    if (
-      !SHARE_ID_RE.test(id) ||
-      visited.has(id) ||
-      !(await store.stat(`shares/${id}/auth`))
-    )
+    if (!SHARE_ID_RE.test(id) || visited.has(id)) return null;
+    const [auth, source] = await Promise.all([
+      store.stat(`shares/${id}/auth`),
+      store.get(`shares/${id}/source`),
+    ]);
+    if (!auth) return null;
+    const directLive =
+      now() - auth.uploadedAt < CHANNEL_TTL_MS ||
+      (source !== null && now() - source.uploadedAt < CHANNEL_TTL_MS);
+    if (!directLive && !(await shareLiveStateWithKnown(store, id, now, auth, source)).live) {
       return null;
-    const live = await shareLiveState(store, id, now);
-    if (!live.live) return null;
+    }
     visited.add(id);
-    // An official publication returns before reading its pointer; fetch it here
-    // as before. Otherwise reuse the pointer already read for liveness.
-    const source =
-      live.source === undefined ? await store.get(`shares/${id}/source`) : live.source;
     if (!source) return id;
     id = new TextDecoder().decode(source.body);
   }
@@ -39,6 +39,50 @@ interface ShareLiveResult {
   live: boolean;
   /** Undefined for the unread official early return; null when a fetched pointer is missing. */
   source?: StoredObject | null;
+}
+
+async function shareLiveStateWithKnown(
+  store: BlobStore,
+  id: string,
+  now: () => number,
+  auth: { uploadedAt: number },
+  source: StoredObject | null,
+): Promise<ShareLiveResult> {
+  if (isOfficialPublication(id) && (await store.stat(`shares/${id}/payload`)) !== null) {
+    return { live: true, source };
+  }
+  const otherSlots = await Promise.all(
+    ['payload', 'meta', 'teacher', 'class-code'].map((name) => store.stat(`shares/${id}/${name}`)),
+  );
+  const latest = latestUpload(
+    auth.uploadedAt,
+    source?.uploadedAt,
+    ...otherSlots.map((stored) => stored?.uploadedAt),
+  );
+  if (latest !== null && now() - latest < CHANNEL_TTL_MS) return { live: true, source };
+  if (!source) return { live: false };
+  const sourceId = new TextDecoder().decode(source.body);
+  if (!SHARE_ID_RE.test(sourceId)) return { live: false };
+  const sourceAuth = await store.stat(`shares/${sourceId}/auth`);
+  if (!sourceAuth) return { live: false };
+  if (now() - sourceAuth.uploadedAt < CHANNEL_TTL_MS) return { live: true, source };
+  if (
+    isOfficialPublication(sourceId) &&
+    (await store.stat(`shares/${sourceId}/payload`)) !== null
+  ) {
+    return { live: true, source };
+  }
+  // Mint flattens links to the publisher. Its updates also keep classroom links alive.
+  const sourceOther = await Promise.all(
+    ['payload', 'meta', 'teacher', 'source', 'class-code'].map((name) =>
+      store.stat(`shares/${sourceId}/${name}`),
+    ),
+  );
+  const sourceLatest = latestUpload(
+    sourceAuth.uploadedAt,
+    ...sourceOther.map((stored) => stored?.uploadedAt),
+  );
+  return { live: sourceLatest !== null && now() - sourceLatest < CHANNEL_TTL_MS, source };
 }
 
 async function shareLiveState(

@@ -53,88 +53,87 @@ export async function replaceBackup(prepared: PreparedBackup): Promise<void> {
     db.pendingMergeReviews.clear(),
     db.agentMemories.clear(),
   ]);
-  await db.cards.bulkAdd(storedCards);
-  if (dedupedAssets.length) await db.assets.bulkPut(dedupedAssets);
-  await db.userPerformance.bulkAdd(backup.userPerformance);
-  // Drop incoming auto-increment ids so they are reassigned cleanly.
-  await db.sessionHistory.bulkAdd(
-    sessionHistory.map(({ id: _id, ...rest }) => rest as SessionHistoryEntry),
-  );
+  const writes: Promise<unknown>[] = [];
+  if (storedCards.length > 0) writes.push(db.cards.bulkAdd(storedCards));
+  if (dedupedAssets.length > 0) writes.push(db.assets.bulkPut(dedupedAssets));
+  if (backup.userPerformance.length > 0)
+    writes.push(db.userPerformance.bulkAdd(backup.userPerformance));
+  if (sessionHistory.length > 0) {
+    // Drop incoming auto-increment ids so they are reassigned cleanly.
+    writes.push(
+      db.sessionHistory.bulkAdd(
+        sessionHistory.map(({ id: _id, ...rest }) => rest as SessionHistoryEntry),
+      ),
+    );
+  }
   // Restore course-architecture tables if present in the backup.
-  if (courses.length > 0) {
-    await db.courses.bulkAdd(courses);
-  }
-  if (backup.lessons && backup.lessons.length > 0) {
-    await db.lessons.bulkAdd(backup.lessons);
-  }
-  if (notes.length > 0) {
-    await db.notes.bulkAdd(notes);
-  }
+  if (courses.length > 0) writes.push(db.courses.bulkAdd(courses));
+  if (backup.lessons && backup.lessons.length > 0) writes.push(db.lessons.bulkAdd(backup.lessons));
+  if (notes.length > 0) writes.push(db.notes.bulkAdd(notes));
   if (backup.lessonCards && backup.lessonCards.length > 0) {
-    await db.lessonCards.bulkAdd(backup.lessonCards);
+    writes.push(db.lessonCards.bulkAdd(backup.lessonCards));
   }
   if (backup.lessonCardExposures && backup.lessonCardExposures.length > 0) {
-    await db.lessonCardExposures.bulkAdd(backup.lessonCardExposures);
+    writes.push(db.lessonCardExposures.bulkAdd(backup.lessonCardExposures));
   }
   if (backup.lessonCompletions && backup.lessonCompletions.length > 0) {
-    await db.lessonCompletions.bulkAdd(backup.lessonCompletions);
+    writes.push(db.lessonCompletions.bulkAdd(backup.lessonCompletions));
   }
   if (backup.practiceNodes && backup.practiceNodes.length > 0) {
-    await db.practiceNodes.bulkAdd(backup.practiceNodes);
+    writes.push(db.practiceNodes.bulkAdd(backup.practiceNodes));
   }
   if (backup.practiceMilestones && backup.practiceMilestones.length > 0) {
-    await db.practiceMilestones.bulkAdd(backup.practiceMilestones);
+    writes.push(db.practiceMilestones.bulkAdd(backup.practiceMilestones));
   }
-  if (courseAssessments.length > 0) {
-    await db.courseAssessments.bulkAdd(courseAssessments);
-  }
+  if (courseAssessments.length > 0) writes.push(db.courseAssessments.bulkAdd(courseAssessments));
   if (backup.sequences && backup.sequences.length > 0) {
-    await db.sequences.bulkAdd(backup.sequences);
+    writes.push(db.sequences.bulkAdd(backup.sequences));
   }
   if (backup.occlusions && backup.occlusions.length > 0) {
-    await db.occlusions.bulkAdd(backup.occlusions);
+    writes.push(db.occlusions.bulkAdd(backup.occlusions));
   }
   if (backup.revisionPlans && backup.revisionPlans.length > 0) {
-    await db.revisionPlans.bulkAdd(backup.revisionPlans);
+    writes.push(db.revisionPlans.bulkAdd(backup.revisionPlans));
   }
   if (hydratedReviewHistory.length > 0) {
-    await addReviewHistoryInBatches(hydratedReviewHistory);
+    writes.push(addReviewHistoryInBatches(hydratedReviewHistory));
   }
   if (storageProjection.schedulingUnits.length > 0) {
-    await db.schedulingUnits.bulkPut(storageProjection.schedulingUnits);
+    writes.push(db.schedulingUnits.bulkPut(storageProjection.schedulingUnits));
   }
   if (storageProjection.coursePerformance.length > 0) {
-    await db.coursePerformance.bulkPut(storageProjection.coursePerformance);
+    writes.push(db.coursePerformance.bulkPut(storageProjection.coursePerformance));
   }
   if (storageProjection.schedulingPerformance.length > 0) {
-    await db.schedulingPerformance.bulkPut(storageProjection.schedulingPerformance);
+    writes.push(db.schedulingPerformance.bulkPut(storageProjection.schedulingPerformance));
   }
   if (backup.tombstones && backup.tombstones.length > 0) {
-    await db.tombstones.bulkAdd(backup.tombstones);
+    writes.push(db.tombstones.bulkAdd(backup.tombstones));
   }
   if (incomingQuestions.concepts.length > 0) {
-    await db.concepts.bulkAdd(incomingQuestions.concepts);
+    writes.push(db.concepts.bulkAdd(incomingQuestions.concepts));
   }
   if (incomingQuestions.questions.length > 0) {
-    await db.questions.bulkAdd(incomingQuestions.questions);
+    writes.push(db.questions.bulkAdd(incomingQuestions.questions));
   }
   if (incomingQuestions.questionConcepts.length > 0) {
-    await db.questionConcepts.bulkAdd(incomingQuestions.questionConcepts);
+    writes.push(db.questionConcepts.bulkAdd(incomingQuestions.questionConcepts));
   }
   if (incomingQuestions.questionAttempts.length > 0) {
-    await db.questionAttempts.bulkAdd(incomingQuestions.questionAttempts);
+    writes.push(db.questionAttempts.bulkAdd(incomingQuestions.questionAttempts));
   }
   if (incomingQuestionSets.length > 0) {
-    await db.questionSets.bulkAdd(incomingQuestionSets);
+    writes.push(db.questionSets.bulkAdd(incomingQuestionSets));
   }
   if (incomingQuestionSetAttempts.length > 0) {
-    await db.questionSetAttempts.bulkAdd(incomingQuestionSetAttempts);
+    writes.push(db.questionSetAttempts.bulkAdd(incomingQuestionSetAttempts));
   }
   if (backup.lineageIdMappings && backup.lineageIdMappings.length > 0) {
-    await db.lineageIdMappings.bulkAdd(backup.lineageIdMappings);
+    writes.push(db.lineageIdMappings.bulkAdd(backup.lineageIdMappings));
   }
   if (backup.pendingMergeReviews && backup.pendingMergeReviews.length > 0) {
-    await db.pendingMergeReviews.bulkAdd(backup.pendingMergeReviews);
+    writes.push(db.pendingMergeReviews.bulkAdd(backup.pendingMergeReviews));
   }
-  if (agentMemories.length > 0) await db.agentMemories.bulkAdd(agentMemories);
+  if (agentMemories.length > 0) writes.push(db.agentMemories.bulkAdd(agentMemories));
+  await Promise.all(writes);
 }

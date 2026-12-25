@@ -28,6 +28,17 @@ function withUpdatedAt<T extends { updatedAt?: number }>(
     : { ...row, updatedAt: fallback };
 }
 
+const MARKDOWN_ASSET_CANDIDATE_RE = /data:image\/|lacuna-asset:\/\//i;
+
+function maybeExtractMarkdownAssets(
+  markdown: string,
+  putAsset: (asset: MediaAsset) => Promise<void>,
+  knownHashes: Set<string>,
+): string | Promise<string> {
+  if (!MARKDOWN_ASSET_CANDIDATE_RE.test(markdown)) return markdown;
+  return extractMarkdownAssets(markdown, putAsset, knownHashes);
+}
+
 /** Complete migration and asynchronous media preparation before the caller opens its write transaction. */
 export async function prepareBackup(backup: BackupFile, mode: ImportMode) {
   backup = normaliseQuestionBackup(backup);
@@ -51,42 +62,27 @@ export async function prepareBackup(backup: BackupFile, mode: ImportMode) {
   const assets = backup.assets;
   const knownHashes = new Set(backup.assets.map((a) => a.hash.toLowerCase()));
   const extractedAssets: MediaAsset[] = [];
+  const collectAsset = async (asset: MediaAsset) => {
+    extractedAssets.push(asset);
+    knownHashes.add(asset.hash.toLowerCase());
+  };
   const migratedCards = await Promise.all(
     backup.cards.map(async (c) => {
       const migrated = migrateCardRecord(c as LegacyCard);
-      return {
-        ...migrated,
-        front: await extractMarkdownAssets(
-          migrated.front,
-          async (asset) => {
-            extractedAssets.push(asset);
-            knownHashes.add(asset.hash.toLowerCase());
-          },
-          knownHashes,
-        ),
-        back: await extractMarkdownAssets(
-          migrated.back,
-          async (asset) => {
-            extractedAssets.push(asset);
-            knownHashes.add(asset.hash.toLowerCase());
-          },
-          knownHashes,
-        ),
-      };
+      const frontResult = maybeExtractMarkdownAssets(migrated.front, collectAsset, knownHashes);
+      const backResult = maybeExtractMarkdownAssets(migrated.back, collectAsset, knownHashes);
+      const front = typeof frontResult === 'string' ? frontResult : await frontResult;
+      const back = typeof backResult === 'string' ? backResult : await backResult;
+      if (front === migrated.front && back === migrated.back) return migrated;
+      return { ...migrated, front, back };
     }),
   );
   const notes = await Promise.all(
-    (backup.notes ?? []).map(async (note) => ({
-      ...note,
-      content: await extractMarkdownAssets(
-        note.content,
-        async (asset) => {
-          extractedAssets.push(asset);
-          knownHashes.add(asset.hash.toLowerCase());
-        },
-        knownHashes,
-      ),
-    })),
+    (backup.notes ?? []).map(async (note) => {
+      const contentResult = maybeExtractMarkdownAssets(note.content, collectAsset, knownHashes);
+      const content = typeof contentResult === 'string' ? contentResult : await contentResult;
+      return content === note.content ? note : { ...note, content };
+    }),
   );
   const importedAssets = [...assets.map(backupAssetToMediaAsset), ...extractedAssets];
   const adaptation = projectBackupScheduling(backup, {
@@ -97,10 +93,13 @@ export async function prepareBackup(backup: BackupFile, mode: ImportMode) {
   });
   const courses = adaptation.courses.map(migrateFsrs7Configuration);
   adaptation.schedulingUnits = adaptation.schedulingUnits.map(migrateFsrs7Configuration);
-  const events = mergeReviewHistoryEntries(backup.reviewHistory ?? [], adaptation.cards);
+  const reviewHistory: ReviewHistoryEntry[] = mergeReviewHistoryEntries(
+    backup.reviewHistory ?? [],
+    adaptation.cards,
+  );
   adaptation.cards = migrateFsrs7Cards(
     adaptation.cards,
-    events,
+    reviewHistory,
     adaptation.schedulingUnits,
     courses,
   );
@@ -180,10 +179,6 @@ export async function prepareBackup(backup: BackupFile, mode: ImportMode) {
     incomingQuestionSets,
     backup.practiceMilestones ?? [],
   );
-  const reviewHistory: ReviewHistoryEntry[] = mergeReviewHistoryEntries(
-    backup.reviewHistory ?? [],
-    cards,
-  );
   const storedCards = projectCardsForStorage(cards);
   const reviewUnitByEventId = new Map<string, string>();
   const needsEventLookup = backup.sessionHistory.some(
@@ -197,16 +192,14 @@ export async function prepareBackup(backup: BackupFile, mode: ImportMode) {
     }
     return entry.schedulingUnitId === schedulingUnitId ? entry : { ...entry, schedulingUnitId };
   });
+  const schedulingUnitIds = new Set(storageProjection.schedulingUnits.map((unit) => unit.id));
   const sessionHistory = backup.sessionHistory.map((entry) => ({
     ...entry,
     schedulingUnitId:
       entry.schedulingUnitId ??
       (entry.eventId ? reviewUnitByEventId.get(entry.eventId) : undefined) ??
       storageProjection.schedulingUnitByDeckId.get(entry.deckId) ??
-      (entry.courseId &&
-      storageProjection.schedulingUnits.some((unit) => unit.id === entry.courseId)
-        ? entry.courseId
-        : undefined),
+      (entry.courseId && schedulingUnitIds.has(entry.courseId) ? entry.courseId : undefined),
   }));
   // Deduplicate by hash so bulkPut never encounters a constraint conflict.
   const dedupedAssets = Array.from(new Map(importedAssets.map((a) => [a.hash, a])).values());
