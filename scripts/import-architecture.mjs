@@ -25,24 +25,6 @@ const sourceExtension = /\.(?:[cm]?[jt]s|[jt]sx)$/;
 const declarationExtension = /\.d\.[cm]?ts$/;
 const sourcePath = (root, file) => relative(root, file).split(sep).join('/');
 
-function workspacePackageNames(root) {
-  const packagesDir = join(root, 'packages');
-  if (!existsSync(packagesDir)) return new Set();
-  const names = new Set();
-  for (const entry of readdirSync(packagesDir, { withFileTypes: true })) {
-    if (!entry.isDirectory()) continue;
-    const manifest = join(packagesDir, entry.name, 'package.json');
-    if (!existsSync(manifest)) continue;
-    try {
-      const { name } = JSON.parse(readFileSync(manifest, 'utf8'));
-      if (typeof name === 'string' && name) names.add(name);
-    } catch {
-      // Ignore malformed manifests.
-    }
-  }
-  return names;
-}
-
 function createImportResolver(root, { runtime = false } = {}) {
   const configFile = join(root, 'config/typescript/tsconfig.app.json');
   const config = ts.readConfigFile(configFile, ts.sys.readFile).config ?? {};
@@ -56,51 +38,18 @@ function createImportResolver(root, { runtime = false } = {}) {
     moduleResolution: ts.ModuleResolutionKind.Bundler,
     allowJs: true,
   };
-  const hasPathAliases = Boolean(
-    compilerOptions.paths && Object.keys(compilerOptions.paths).length > 0,
-  );
-  const workspacePackages = hasPathAliases ? null : workspacePackageNames(root);
   // Value edges must reach implementations, not companion declarations that
   // TypeScript prefers for type checking. Boundary checks still include types.
-  let host = ts.sys;
-  if (runtime) {
-    const fileCache = new Map();
-    const dirCache = new Map();
-    host = {
-      ...ts.sys,
-      fileExists: (file) => {
-        if (declarationExtension.test(file)) return false;
-        let exists = fileCache.get(file);
-        if (exists === undefined) {
-          exists = ts.sys.fileExists(file);
-          fileCache.set(file, exists);
-        }
-        return exists;
-      },
-      directoryExists: (dir) => {
-        let exists = dirCache.get(dir);
-        if (exists === undefined) {
-          exists = ts.sys.directoryExists(dir);
-          dirCache.set(dir, exists);
-        }
-        return exists;
-      },
-    };
-  }
+  const host = runtime
+    ? {
+        ...ts.sys,
+        fileExists: (file) => !declarationExtension.test(file) && ts.sys.fileExists(file),
+      }
+    : ts.sys;
   const cache = ts.createModuleResolutionCache(root, (file) => file, compilerOptions);
-  return (specifier, importer) => {
-    const clean = specifier.split(/[?#]/, 1)[0];
-    if (
-      workspacePackages &&
-      !clean.startsWith('.') &&
-      !clean.startsWith('/') &&
-      !workspacePackages.has(clean) &&
-      ![...workspacePackages].some((pkg) => clean.startsWith(`${pkg}/`))
-    ) {
-      return undefined;
-    }
-    return ts.resolveModuleName(clean, importer, compilerOptions, host, cache).resolvedModule;
-  };
+  return (specifier, importer) =>
+    ts.resolveModuleName(specifier.split(/[?#]/, 1)[0], importer, compilerOptions, host, cache)
+      .resolvedModule;
 }
 
 const ciLintResolvers = new Map();
@@ -206,8 +155,6 @@ function valueSpecifiers(clause) {
   return clause.elements.length === 0 || clause.elements.some((element) => !element.isTypeOnly);
 }
 
-const dynamicImportPattern = /\b(?:import|require)\b[\s/*]*\(/;
-
 function importGraph(root) {
   const resolveImport = createImportResolver(root, { runtime: true });
   const graph = new Map();
@@ -218,61 +165,51 @@ function importGraph(root) {
       const file = join(directory, entry.name);
       if (entry.isDirectory()) walk(file);
       else if (sourceExtension.test(file) && !declarationExtension.test(file)) {
-        const content = readFileSync(file, 'utf8');
+        const source = ts.createSourceFile(
+          file,
+          readFileSync(file, 'utf8'),
+          ts.ScriptTarget.Latest,
+          true,
+        );
         const imports = new Set();
-        if (
-          content.includes('import') ||
-          content.includes('export') ||
-          content.includes('require')
-        ) {
-          const source = ts.createSourceFile(file, content, ts.ScriptTarget.Latest, false);
-          const add = (literal) => {
-            if (!literal || !ts.isStringLiteralLike(literal)) return;
-            const target = localImportPath(root, resolveImport(literal.text, file));
-            if (target) imports.add(target);
-          };
-          const visitTopLevel = (node) => {
-            if (ts.isImportDeclaration(node)) {
-              const clause = node.importClause;
-              if (
-                !clause ||
-                (!clause.isTypeOnly &&
-                  (clause.name ||
-                    !clause.namedBindings ||
-                    ts.isNamespaceImport(clause.namedBindings) ||
-                    valueSpecifiers(clause.namedBindings)))
-              )
-                add(node.moduleSpecifier);
-            } else if (ts.isExportDeclaration(node)) {
-              if (
-                !node.isTypeOnly &&
-                (!node.exportClause ||
-                  !ts.isNamedExports(node.exportClause) ||
-                  valueSpecifiers(node.exportClause))
-              )
-                add(node.moduleSpecifier);
-            } else if (ts.isImportEqualsDeclaration(node)) {
-              if (!node.isTypeOnly && ts.isExternalModuleReference(node.moduleReference))
-                add(node.moduleReference.expression);
-            }
-          };
-          if (dynamicImportPattern.test(content)) {
-            const visit = (node) => {
-              visitTopLevel(node);
-              if (
-                ts.isCallExpression(node) &&
-                (node.expression.kind === ts.SyntaxKind.ImportKeyword ||
-                  (ts.isIdentifier(node.expression) && node.expression.text === 'require'))
-              ) {
-                add(node.arguments[0]);
-              }
-              ts.forEachChild(node, visit);
-            };
-            visit(source);
-          } else {
-            for (const statement of source.statements) visitTopLevel(statement);
+        const add = (literal) => {
+          if (!literal || !ts.isStringLiteralLike(literal)) return;
+          const target = localImportPath(root, resolveImport(literal.text, file));
+          if (target) imports.add(target);
+        };
+        const visit = (node) => {
+          if (ts.isImportDeclaration(node)) {
+            const clause = node.importClause;
+            if (
+              !clause ||
+              (!clause.isTypeOnly &&
+                (clause.name ||
+                  !clause.namedBindings ||
+                  ts.isNamespaceImport(clause.namedBindings) ||
+                  valueSpecifiers(clause.namedBindings)))
+            )
+              add(node.moduleSpecifier);
+          } else if (ts.isExportDeclaration(node)) {
+            if (
+              !node.isTypeOnly &&
+              (!node.exportClause ||
+                !ts.isNamedExports(node.exportClause) ||
+                valueSpecifiers(node.exportClause))
+            )
+              add(node.moduleSpecifier);
+          } else if (ts.isImportEqualsDeclaration(node)) {
+            if (!node.isTypeOnly && ts.isExternalModuleReference(node.moduleReference))
+              add(node.moduleReference.expression);
+          } else if (
+            ts.isCallExpression(node) &&
+            (node.expression.kind === ts.SyntaxKind.ImportKeyword ||
+              (ts.isIdentifier(node.expression) && node.expression.text === 'require'))
+          ) {
+            add(node.arguments[0]);
           }
-        }
+          ts.forEachChild(node, visit);
+        };
+        visit(source);
         graph.set(file, imports);
       }
     }
