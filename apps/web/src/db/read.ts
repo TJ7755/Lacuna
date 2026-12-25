@@ -71,13 +71,22 @@ export async function listCourses(): Promise<Course[]> {
 
 /** A single course, or null if it does not exist. */
 export async function getCourse(courseId: string): Promise<Course | null> {
+  return (await getCourseWithAssessments(courseId))?.course ?? null;
+}
+
+/** A hydrated course and the exam-date-ordered assessments it was read with, or null. */
+export async function getCourseWithAssessments(
+  courseId: string,
+): Promise<{ course: Course; assessments: CourseAssessment[] } | null> {
   const [record, assessments] = await db.transaction('r', [db.courses, db.courseAssessments], () =>
-    Promise.all([
-      db.courses.get(courseId),
-      db.courseAssessments.where('courseId').equals(courseId).toArray(),
-    ]),
+    Promise.all([db.courses.get(courseId), listCourseAssessments(courseId)]),
   );
-  return record ? hydrateCourse(record, finalAssessmentForCourse(courseId, assessments)) : null;
+  return record
+    ? {
+        course: hydrateCourse(record, finalAssessmentForCourse(courseId, assessments)),
+        assessments,
+      }
+    : null;
 }
 
 /** A course's lessons, ordered by path position (mirrors useLessons). */

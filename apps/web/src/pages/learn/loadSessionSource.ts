@@ -1,5 +1,4 @@
 import { db } from '../../db/schema';
-import { getCourse } from '../../db/read';
 import { getSchedulingUnit } from '../../db/backingDecks';
 import { refreshRevisionPlan, startRevisionWindow } from '../../db/revisionPlanRepository';
 import type { Card, Course, Lesson, RevisionPlan, SchedulerConfig } from '@lacuna/core/db/types';
@@ -117,12 +116,12 @@ export async function loadSessionSource(
     if (!lesson) {
       return { redirect: '/' };
     }
-    const course = await getCourse(lesson.courseId);
-    if (!course) {
+    const lessonSource = await loadLessonSessionSource(lesson.courseId, lessonId);
+    if (!lessonSource) {
       return { redirect: '/' };
     }
-    result.resolvedCourseId = course.id;
     const {
+      course,
       courseLessons,
       examDates,
       links,
@@ -132,7 +131,8 @@ export async function loadSessionSource(
       lessonExposures,
       linkedCardIds,
       membership,
-    } = await loadLessonSessionSource(course.id, lessonId);
+    } = lessonSource;
+    result.resolvedCourseId = course.id;
     result.courseChoiceCards = allCourseCards;
     result.lessonMembers = membership;
     const examDateContext = makeExamDateContext(
@@ -214,10 +214,13 @@ export async function loadSessionSource(
       !standaloneSimple &&
       preloadedCourseSource !== undefined &&
       preloadedCourseSource.course.id === courseId;
-    const course = canReusePreloaded ? preloadedCourseSource.course : await getCourse(courseId);
-    if (!course) {
+    const loaded = canReusePreloaded
+      ? preloadedCourseSource
+      : await loadCourseSessionSource(courseId, standaloneSimple, plannedRevision);
+    if (!loaded) {
       return { redirect: '/' };
     }
+    const { course, source } = loaded;
     const poolRequest = {
       standaloneSimple,
       requestScopeLessonIds,
@@ -228,9 +231,6 @@ export async function loadSessionSource(
       examPractice,
       catchUpPractice,
     };
-    const source = canReusePreloaded
-      ? preloadedCourseSource.source
-      : await loadCourseSessionSource(courseId, standaloneSimple, plannedRevision);
     const { allCards, courseLinks, courseExposures } = source;
     const selection = resolveCourseSessionSelection(course, source, poolRequest);
     const { practiceNode, selectedAssessment } = selection;

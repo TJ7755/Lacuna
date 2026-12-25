@@ -3,7 +3,7 @@ import { availableCards } from '@lacuna/core/fsrs/eligibility';
 import { loadSimpleSession, type SimpleSessionScope } from './simpleSessionPersistence';
 import { lessonCardMembership } from '@lacuna/core/course/lessonMembership';
 import { db } from '../../db/schema';
-import { listCourseAssessments } from '../../db/read';
+import { getCourseWithAssessments } from '../../db/read';
 import { hydrateCardsWithHistory } from '../../db/reviewHistoryRead';
 import type { Card, Course, Lesson, RevisionPlan } from '@lacuna/core/db/types';
 import type { SessionCardOutcome } from '../../course/sessionSummary';
@@ -30,19 +30,26 @@ export interface CoursePoolRequest {
   catchUpPractice: boolean;
 }
 
-/** Load curricular evidence once; optional passes deliberately skip practice reads. */
+/**
+ * Load the course and its curricular evidence once, or null if the course does not exist.
+ * Assessments are read alongside lessons, never before them: a lesson deletion between the
+ * two would leave assessments anchored to a missing lesson. Optional passes deliberately
+ * skip practice reads.
+ */
 export async function loadCourseSessionSource(
   courseId: string,
   standaloneSimple: boolean,
   includeHistory = false,
 ) {
-  const [rawAllCards, courseLessons, examDates, manualNodes, concepts] = await Promise.all([
+  const [rawAllCards, courseLessons, courseRead, manualNodes, concepts] = await Promise.all([
     db.cards.where('courseId').equals(courseId).toArray(),
     db.lessons.where('courseId').equals(courseId).sortBy('orderIndex'),
-    listCourseAssessments(courseId),
+    getCourseWithAssessments(courseId),
     standaloneSimple ? [] : db.practiceNodes.where('courseId').equals(courseId).toArray(),
     db.concepts.where('courseId').equals(courseId).toArray(),
   ]);
+  if (!courseRead) return null;
+  const { course, assessments: examDates } = courseRead;
   const allCards = includeHistory ? await hydrateCardsWithHistory(rawAllCards) : rawAllCards;
   const courseLessonIds = courseLessons.map((lesson) => lesson.id);
   const [courseLinks, courseExposures] = await Promise.all([
@@ -56,17 +63,22 @@ export async function loadCourseSessionSource(
       : [],
   ]);
   return {
-    allCards,
-    courseLessons,
-    examDates,
-    manualNodes,
-    courseLinks,
-    courseExposures,
-    concepts,
+    course,
+    source: {
+      allCards,
+      courseLessons,
+      examDates,
+      manualNodes,
+      courseLinks,
+      courseExposures,
+      concepts,
+    },
   };
 }
 
-export type CourseSessionSource = Awaited<ReturnType<typeof loadCourseSessionSource>>;
+export type CourseSessionSource = NonNullable<
+  Awaited<ReturnType<typeof loadCourseSessionSource>>
+>['source'];
 
 export function resolveCourseSessionSelection(
   course: Course,
@@ -195,14 +207,17 @@ export function prepareCourseSessionPool(
   return { cards, examDateContext };
 }
 
+/** Lesson counterpart of {@link loadCourseSessionSource}, with the same read ordering. */
 export async function loadLessonSessionSource(courseId: string, lessonId: string) {
-  const [courseLessons, examDates, allCourseCards, lessonExposures, concepts] = await Promise.all([
+  const [courseLessons, courseRead, allCourseCards, lessonExposures, concepts] = await Promise.all([
     db.lessons.where('courseId').equals(courseId).toArray(),
-    listCourseAssessments(courseId),
+    getCourseWithAssessments(courseId),
     db.cards.where('courseId').equals(courseId).toArray(),
     db.lessonCardExposures.where('lessonId').equals(lessonId).toArray(),
     db.concepts.where('courseId').equals(courseId).toArray(),
   ]);
+  if (!courseRead) return null;
+  const { course, assessments: examDates } = courseRead;
   const courseLinks = courseLessons.length
     ? await db.lessonCards
         .where('lessonId')
@@ -213,6 +228,7 @@ export async function loadLessonSessionSource(courseId: string, lessonId: string
   const linkedCardIds = new Set(links.map((link) => link.cardId));
   const membership = lessonCardMembership(lessonId, allCourseCards, links);
   return {
+    course,
     courseLessons,
     examDates,
     links,
