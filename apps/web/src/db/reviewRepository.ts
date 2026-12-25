@@ -4,7 +4,11 @@
 import { applyReview, makeEngine } from '@lacuna/core/fsrs/fsrs';
 import { isLeech } from '@lacuna/core/fsrs/leech';
 import { fsrsWeightsFingerprint } from '@lacuna/core/fsrs/weightProvenance';
-import { restoreReviewUnitPerformance, updateReviewUnitPerformance } from './backingDecks';
+import {
+  nextCoursePerformanceRow,
+  nextSchedulingPerformanceRow,
+  restoreReviewUnitPerformance,
+} from './backingDecks';
 import { friendlyDbError } from './dbErrors';
 import { stampUpdatedAt } from './mutationStamp';
 import {
@@ -12,18 +16,22 @@ import {
   reviewHistoryEntryForCard,
   reviewHistoryEntryIdForEvent,
 } from '@lacuna/core/db/reviewHistory';
-import { hydrateCardsWithHistory } from './reviewHistoryRead';
+import { hydrateCardFromCanonicalHistory, hydrateCardsWithHistory } from './reviewHistoryRead';
 import { isPrimedReview } from '@lacuna/core/fsrs/primedReview';
 import { db } from './schema';
 import { scheduleReviewTrajectorySample, type ReviewUnitKind } from './reviewTrajectory';
 import type {
   Card,
   CheckerDisputeReport,
+  Course,
+  CoursePerformance,
   Grade,
   LineVerdict,
   ReviewLog,
   ReviewSessionKind,
   SchedulerConfig,
+  SchedulingPerformance,
+  SchedulingUnitRecord,
   UserPerformance,
 } from '@lacuna/core/db/types';
 
@@ -136,156 +144,186 @@ export async function recordReview(args: RecordReviewArgs): Promise<RecordReview
       throw new Error('Review eventId and sessionId must be non-empty.');
     }
 
-    let lastInteractedAtBefore: number | undefined;
-    let updatedAtBefore: number | undefined;
-    const result = await db.transaction(
-      'rw',
-      [
-        db.cards,
-        db.courses,
-        db.schedulingUnits,
-        db.sessionHistory,
-        db.coursePerformance,
-        db.schedulingPerformance,
-        db.reviewHistory,
-      ],
-      async () => {
-        const [existingReview, existingSession] = await Promise.all([
-          db.reviewHistory.get(reviewHistoryEntryIdForEvent(eventId)),
-          db.sessionHistory.where('eventId').equals(eventId).first(),
-        ]);
-        if (existingReview || existingSession) {
-          const persistedCard = await db.cards.get(card.id);
-          if (!persistedCard || existingReview?.cardId !== card.id) {
-            throw new Error(`Review event ${eventId} belongs to another attempt.`);
-          }
-          const hydratedCard = (await hydrateCardsWithHistory([persistedCard]))[0];
-          return {
-            card: hydratedCard,
-            cardBefore: hydratedCard,
-            recorded: false,
-            sessionHistoryId: existingSession?.id,
-            kind,
-            lastInteractedAtBefore: undefined,
-            updatedAtBefore: undefined,
-            undoStateAfter: undefined,
-          };
+    const transactionTables =
+      kind === 'course'
+        ? [db.cards, db.courses, db.sessionHistory, db.coursePerformance, db.reviewHistory]
+        : [
+            db.cards,
+            db.schedulingUnits,
+            db.sessionHistory,
+            db.schedulingPerformance,
+            db.reviewHistory,
+          ];
+
+    const result = await db.transaction('rw', transactionTables, async () => {
+      const [
+        existingReview,
+        existingSession,
+        persistedCardBefore,
+        cardReviewHistory,
+        unitBefore,
+        performanceBefore,
+      ] = await Promise.all([
+        db.reviewHistory.get(reviewHistoryEntryIdForEvent(eventId)),
+        db.sessionHistory.where('eventId').equals(eventId).first(),
+        db.cards.get(card.id),
+        db.reviewHistory.where('cardId').equals(card.id).toArray(),
+        kind === 'course' ? db.courses.get(deck.id) : db.schedulingUnits.get(deck.id),
+        kind === 'course'
+          ? db.coursePerformance.get(deck.id)
+          : db.schedulingPerformance.get(deck.id),
+      ]);
+      if (existingReview || existingSession) {
+        if (!persistedCardBefore || existingReview?.cardId !== card.id) {
+          throw new Error(`Review event ${eventId} belongs to another attempt.`);
         }
-
-        const persistedCardBefore = await db.cards.get(card.id);
-        if (!persistedCardBefore) throw new Error('The reviewed card no longer exists.');
-        const cardBefore = (await hydrateCardsWithHistory([persistedCardBefore]))[0];
-
-        // Compute from the transaction's current card, not the caller's potentially
-        // stale snapshot. Duplicate detection and the one FSRS transition are atomic.
-        const engine = makeEngine(deck.fsrsParameters);
-        const { memory, retrievabilityAtReview } = applyReview(engine, cardBefore, grade, now);
-        const log: ReviewLog = {
-          ...(input ? { input } : {}),
-          ...(markedBy ? { markedBy } : {}),
-          eventId,
-          sessionId,
-          sessionKind,
-          revisionPlanId,
-          revisionWindowId,
-          timestamp: now,
-          grade,
-          correct,
-          responseTimeSec,
-          distracted,
-          hintUsed: hintUsed ?? false,
-          ...(isPrimedReview(cardBefore.history, sessionId, now) ? { primed: true } : {}),
-          marksEarned,
-          marksAvailable,
-          lineVerdicts,
-          checkerDisputes,
-          ...((cardBefore.state !== 0 || cardBefore.reps > 0) &&
-          (cardBefore.stabilityFast === null || cardBefore.stabilityFast === undefined)
-            ? {
-                memoryOrigin: {
-                  stability: cardBefore.stability,
-                  stabilityFast: null,
-                  difficulty: cardBefore.difficulty,
-                  lastReviewed: cardBefore.lastReviewed,
-                  reps: cardBefore.reps,
-                  lapses: cardBefore.lapses,
-                  state: cardBefore.state,
-                  due: cardBefore.due,
-                  scheduledDays: cardBefore.scheduledDays,
-                  learningSteps: cardBefore.learningSteps,
-                  scheduleEdits: cardBefore.scheduleEdits,
-                },
-              }
-            : {}),
-          stabilityFastBefore: cardBefore.stabilityFast ?? null,
-          stabilityFastAfter: memory.stabilityFast,
-          stabilityBefore: cardBefore.stability,
-          stabilityAfter: memory.stability,
-          difficultyBefore: cardBefore.difficulty,
-          difficultyAfter: memory.difficulty,
-          retrievabilityAtReview,
-          fsrsWeightsFingerprint: fsrsWeightsFingerprint(deck.fsrsParameters),
-        };
-        const updatedCard: Card = {
-          ...cardBefore,
-          stability: memory.stability,
-          stabilityFast: memory.stabilityFast,
-          difficulty: memory.difficulty,
-          lastReviewed: memory.lastReviewed,
-          due: memory.due,
-          scheduledDays: memory.scheduledDays,
-          learningSteps: memory.learningSteps,
-          reps: memory.reps,
-          lapses: memory.lapses,
-          state: memory.state,
-          history: [...cardBefore.history, log],
-        };
-
-        const action = deck.leechAction ?? 'suspend';
-        const threshold = deck.leechThreshold;
-        if (
-          action !== 'none' &&
-          isLeech(updatedCard, threshold) &&
-          !isLeech(cardBefore, threshold)
-        ) {
-          if (action === 'suspend') {
-            updatedCard.suspended = true;
-          } else if (action === 'tag') {
-            const tags = updatedCard.tags ?? [];
-            if (!tags.includes('leech')) updatedCard.tags = [...tags, 'leech'];
-          }
-        }
-
-        const stampedCard = stampUpdatedAt(updatedCard, now);
-        await db.cards.put(projectCardForStorage(stampedCard));
-        await db.reviewHistory.put(reviewHistoryEntryForCard(stampedCard, log));
-        if (kind === 'course') {
-          const before = await db.courses.get(deck.id);
-          lastInteractedAtBefore = before?.lastInteractedAt;
-          updatedAtBefore = before?.updatedAt;
-          await db.courses.update(deck.id, stampUpdatedAt({ lastInteractedAt: now }, now));
-        } else {
-          const before = await db.schedulingUnits.get(deck.id);
-          lastInteractedAtBefore = before?.lastInteractedAt;
-          updatedAtBefore = before?.updatedAt;
-          await db.schedulingUnits.update(deck.id, stampUpdatedAt({ lastInteractedAt: now }, now));
-        }
-
-        if (correct) {
-          await updateReviewUnitPerformance(deck.id, responseTimeSec, kind);
-        }
-
+        const hydratedCard = hydrateCardFromCanonicalHistory(
+          persistedCardBefore,
+          cardReviewHistory,
+        );
         return {
-          card: stampedCard,
-          cardBefore,
-          recorded: true,
+          card: hydratedCard,
+          cardBefore: hydratedCard,
+          recorded: false,
+          sessionHistoryId: existingSession?.id,
           kind,
-          lastInteractedAtBefore,
-          updatedAtBefore,
-          undoStateAfter: await reviewUndoState(card.id, deck.id, kind),
+          lastInteractedAtBefore: undefined,
+          updatedAtBefore: undefined,
+          undoStateAfter: undefined,
         };
-      },
-    );
+      }
+
+      if (!persistedCardBefore) throw new Error('The reviewed card no longer exists.');
+      const cardBefore = hydrateCardFromCanonicalHistory(persistedCardBefore, cardReviewHistory);
+
+      // Compute from the transaction's current card, not the caller's potentially
+      // stale snapshot. Duplicate detection and the one FSRS transition are atomic.
+      const engine = makeEngine(deck.fsrsParameters);
+      const { memory, retrievabilityAtReview } = applyReview(engine, cardBefore, grade, now);
+      const log: ReviewLog = {
+        ...(input ? { input } : {}),
+        ...(markedBy ? { markedBy } : {}),
+        eventId,
+        sessionId,
+        sessionKind,
+        revisionPlanId,
+        revisionWindowId,
+        timestamp: now,
+        grade,
+        correct,
+        responseTimeSec,
+        distracted,
+        hintUsed: hintUsed ?? false,
+        ...(isPrimedReview(cardBefore.history, sessionId, now) ? { primed: true } : {}),
+        marksEarned,
+        marksAvailable,
+        lineVerdicts,
+        checkerDisputes,
+        ...((cardBefore.state !== 0 || cardBefore.reps > 0) &&
+        (cardBefore.stabilityFast === null || cardBefore.stabilityFast === undefined)
+          ? {
+              memoryOrigin: {
+                stability: cardBefore.stability,
+                stabilityFast: null,
+                difficulty: cardBefore.difficulty,
+                lastReviewed: cardBefore.lastReviewed,
+                reps: cardBefore.reps,
+                lapses: cardBefore.lapses,
+                state: cardBefore.state,
+                due: cardBefore.due,
+                scheduledDays: cardBefore.scheduledDays,
+                learningSteps: cardBefore.learningSteps,
+                scheduleEdits: cardBefore.scheduleEdits,
+              },
+            }
+          : {}),
+        stabilityFastBefore: cardBefore.stabilityFast ?? null,
+        stabilityFastAfter: memory.stabilityFast,
+        stabilityBefore: cardBefore.stability,
+        stabilityAfter: memory.stability,
+        difficultyBefore: cardBefore.difficulty,
+        difficultyAfter: memory.difficulty,
+        retrievabilityAtReview,
+        fsrsWeightsFingerprint: fsrsWeightsFingerprint(deck.fsrsParameters),
+      };
+      const updatedCard: Card = {
+        ...cardBefore,
+        stability: memory.stability,
+        stabilityFast: memory.stabilityFast,
+        difficulty: memory.difficulty,
+        lastReviewed: memory.lastReviewed,
+        due: memory.due,
+        scheduledDays: memory.scheduledDays,
+        learningSteps: memory.learningSteps,
+        reps: memory.reps,
+        lapses: memory.lapses,
+        state: memory.state,
+        history: [...cardBefore.history, log],
+      };
+
+      const action = deck.leechAction ?? 'suspend';
+      const threshold = deck.leechThreshold;
+      if (action !== 'none' && isLeech(updatedCard, threshold) && !isLeech(cardBefore, threshold)) {
+        if (action === 'suspend') {
+          updatedCard.suspended = true;
+        } else if (action === 'tag') {
+          const tags = updatedCard.tags ?? [];
+          if (!tags.includes('leech')) updatedCard.tags = [...tags, 'leech'];
+        }
+      }
+
+      const stampedCard = stampUpdatedAt(updatedCard, now);
+      const storedCard = projectCardForStorage(stampedCard);
+      const lastInteractedAtBefore = unitBefore?.lastInteractedAt;
+      const updatedAtBefore = unitBefore?.updatedAt;
+      const unitAfter = unitBefore
+        ? { ...unitBefore, ...stampUpdatedAt({ lastInteractedAt: now }, now) }
+        : undefined;
+
+      const writes: Promise<unknown>[] = [
+        db.cards.put(storedCard),
+        db.reviewHistory.add(reviewHistoryEntryForCard(stampedCard, log)),
+      ];
+
+      let performanceAfter: CoursePerformance | SchedulingPerformance | undefined =
+        performanceBefore;
+      if (kind === 'course') {
+        if (unitAfter) writes.push(db.courses.put(unitAfter as Course));
+        if (correct) {
+          const nextRow = nextCoursePerformanceRow(
+            deck.id,
+            responseTimeSec,
+            performanceBefore as CoursePerformance | undefined,
+          );
+          performanceAfter = nextRow;
+          writes.push(db.coursePerformance.put(nextRow));
+        }
+      } else {
+        if (unitAfter) writes.push(db.schedulingUnits.put(unitAfter as SchedulingUnitRecord));
+        if (correct) {
+          const nextRow = nextSchedulingPerformanceRow(
+            deck.id,
+            responseTimeSec,
+            performanceBefore as SchedulingPerformance | undefined,
+            unitBefore as SchedulingUnitRecord | undefined,
+          );
+          performanceAfter = nextRow;
+          writes.push(db.schedulingPerformance.put(nextRow));
+        }
+      }
+
+      await Promise.all(writes);
+
+      return {
+        card: stampedCard,
+        cardBefore,
+        recorded: true,
+        kind,
+        lastInteractedAtBefore,
+        updatedAtBefore,
+        undoStateAfter: serializeReviewUndoState(storedCard, unitAfter, performanceAfter),
+      };
+    });
     if (result.recorded) {
       scheduleReviewTrajectorySample({
         eventId,
@@ -359,19 +397,27 @@ export interface ReviewUndo {
   undoStateAfter: string | undefined;
 }
 
-// Read inside the caller's transaction. Timestamps alone cannot distinguish
-// writes in the same millisecond, and calibration is shared by several cards.
-async function reviewUndoState(
-  cardId: string,
-  unitId: string,
-  kind: ReviewUnitKind,
-): Promise<string> {
-  const [card, unit, performance] = await Promise.all([
-    db.cards.get(cardId),
-    kind === 'course' ? db.courses.get(unitId) : db.schedulingUnits.get(unitId),
-    kind === 'course' ? db.coursePerformance.get(unitId) : db.schedulingPerformance.get(unitId),
-  ]);
+// Serialise the post-review state. Timestamps alone cannot distinguish writes
+// in the same millisecond, and calibration is shared by several cards.
+function serializeReviewUndoState(
+  card: Card | undefined,
+  unit: Course | SchedulingUnitRecord | undefined,
+  performance: CoursePerformance | SchedulingPerformance | undefined,
+): string {
   return JSON.stringify([card, unit, performance]);
+}
+
+function restoreUnitTimestamps<T extends Course | SchedulingUnitRecord>(
+  unit: T,
+  lastInteractedAtBefore: number | undefined,
+  updatedAtBefore: number | undefined,
+): T {
+  const restored = { ...unit };
+  if (lastInteractedAtBefore === undefined) delete restored.lastInteractedAt;
+  else restored.lastInteractedAt = lastInteractedAtBefore;
+  if (updatedAtBefore === undefined) Reflect.deleteProperty(restored, 'updatedAt');
+  else restored.updatedAt = updatedAtBefore;
+  return restored;
 }
 
 /**
@@ -382,56 +428,73 @@ async function reviewUndoState(
  */
 export async function undoReview(undo: ReviewUndo): Promise<void> {
   try {
-    await db.transaction(
-      'rw',
-      [
-        db.cards,
-        db.courses,
-        db.schedulingUnits,
-        db.sessionHistory,
-        db.coursePerformance,
-        db.schedulingPerformance,
-        db.reviewHistory,
-      ],
-      async () => {
-        const session =
-          (undo.sessionHistoryId === undefined
-            ? await db.sessionHistory.where('eventId').equals(undo.eventId).first()
-            : await db.sessionHistory.get(undo.sessionHistoryId)) ??
-          (await db.sessionHistory.where('eventId').equals(undo.eventId).first());
-        const reviewEvent = await db.reviewHistory.get(reviewHistoryEntryIdForEvent(undo.eventId));
-        if (!session && !reviewEvent) return;
-        if (session && session.eventId !== undo.eventId) {
-          throw new Error('The review event no longer matches its session history entry.');
-        }
-        if (
-          !undo.undoStateAfter ||
-          undo.undoStateAfter !==
-            (await reviewUndoState(undo.cardBefore.id, undo.deckId, undo.kind))
-        ) {
-          throw new Error(
-            'The card or scheduling unit changed after this review, so undo is no longer available.',
-          );
-        }
-        await db.cards.put(projectCardForStorage(undo.cardBefore));
-        await restoreReviewUnitPerformance(undo.deckId, undo.perfBefore, undo.kind);
-        // Dexie's update() deletes the property when the patch value is undefined, so
-        // this also correctly restores "never interacted" (no prior lastInteractedAt).
-        if (undo.kind === 'course') {
-          await db.courses.update(undo.deckId, {
-            lastInteractedAt: undo.lastInteractedAtBefore,
-            updatedAt: undo.updatedAtBefore,
-          });
-        } else {
-          await db.schedulingUnits.update(undo.deckId, {
-            lastInteractedAt: undo.lastInteractedAtBefore,
-            updatedAt: undo.updatedAtBefore,
-          });
-        }
-        await db.reviewHistory.delete(reviewHistoryEntryIdForEvent(undo.eventId));
-        if (session?.id !== undefined) await db.sessionHistory.delete(session.id);
-      },
-    );
+    const transactionTables =
+      undo.kind === 'course'
+        ? [db.cards, db.courses, db.sessionHistory, db.coursePerformance, db.reviewHistory]
+        : [
+            db.cards,
+            db.schedulingUnits,
+            db.sessionHistory,
+            db.schedulingPerformance,
+            db.reviewHistory,
+          ];
+    await db.transaction('rw', transactionTables, async () => {
+      const [initialSession, reviewEvent, card, unit, performance] = await Promise.all([
+        undo.sessionHistoryId === undefined
+          ? db.sessionHistory.where('eventId').equals(undo.eventId).first()
+          : db.sessionHistory.get(undo.sessionHistoryId),
+        db.reviewHistory.get(reviewHistoryEntryIdForEvent(undo.eventId)),
+        db.cards.get(undo.cardBefore.id),
+        undo.kind === 'course' ? db.courses.get(undo.deckId) : db.schedulingUnits.get(undo.deckId),
+        undo.kind === 'course'
+          ? db.coursePerformance.get(undo.deckId)
+          : db.schedulingPerformance.get(undo.deckId),
+      ]);
+      const session =
+        initialSession ??
+        (undo.sessionHistoryId !== undefined
+          ? await db.sessionHistory.where('eventId').equals(undo.eventId).first()
+          : undefined);
+      if (!session && !reviewEvent) return;
+      if (session && session.eventId !== undo.eventId) {
+        throw new Error('The review event no longer matches its session history entry.');
+      }
+      if (
+        !undo.undoStateAfter ||
+        undo.undoStateAfter !== serializeReviewUndoState(card, unit, performance)
+      ) {
+        throw new Error(
+          'The card or scheduling unit changed after this review, so undo is no longer available.',
+        );
+      }
+
+      const writes: Promise<unknown>[] = [
+        db.cards.put(projectCardForStorage(undo.cardBefore)),
+        restoreReviewUnitPerformance(
+          undo.deckId,
+          undo.perfBefore,
+          undo.kind,
+          undo.kind === 'scheduling-unit'
+            ? ((unit as SchedulingUnitRecord | undefined) ?? null)
+            : undefined,
+        ),
+        db.reviewHistory.delete(reviewHistoryEntryIdForEvent(undo.eventId)),
+      ];
+      if (unit) {
+        const restoredUnit = restoreUnitTimestamps(
+          unit,
+          undo.lastInteractedAtBefore,
+          undo.updatedAtBefore,
+        );
+        writes.push(
+          undo.kind === 'course'
+            ? db.courses.put(restoredUnit as Course)
+            : db.schedulingUnits.put(restoredUnit as SchedulingUnitRecord),
+        );
+      }
+      if (session?.id !== undefined) writes.push(db.sessionHistory.delete(session.id));
+      await Promise.all(writes);
+    });
   } catch (err) {
     throw friendlyDbError(err);
   }
