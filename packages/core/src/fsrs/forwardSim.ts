@@ -38,6 +38,8 @@ export function rAtExam(
   return forgettingCurve((examDate - card.lastReviewed) / MS_PER_DAY, card, model);
 }
 
+const ZERO_STATE: FSRS7State = { stability: 0, stabilityFast: 0, difficulty: 0 };
+
 export function rAtExamIfReviewedNow(
   card: SchedulingMemory,
   grade: Grade,
@@ -47,8 +49,7 @@ export function rAtExamIfReviewedNow(
 ): number {
   const fresh = card.state === State.New;
   const opaque = !fresh && (card.stabilityFast === null || card.stabilityFast === undefined);
-  const prev: FSRS7State =
-    fresh || opaque ? { stability: 0, stabilityFast: 0, difficulty: 0 } : memoryState(card);
+  const prev = fresh || opaque ? ZERO_STATE : memoryState(card);
   const elapsedDays = fresh ? 0 : Math.max(now - (card.lastReviewed ?? now), 0) / MS_PER_DAY;
   const retrievability = ctx.model.forgettingCurve(prev, elapsedDays);
   const next = ctx.model.step({
@@ -76,17 +77,38 @@ export function reviewForecast(
   now: number,
   ctx: SimContext,
 ): { expectedRecall: number; secureProbability: number | null } {
-  const rNow = card.state === State.New ? null : rAtExam(card, now, now, ctx.model);
-  const rPass = rAtExamIfReviewedNow(card, ctx.expectedGrade, examDate, now, ctx);
+  const fresh = card.state === State.New;
+  const opaque = !fresh && (card.stabilityFast === null || card.stabilityFast === undefined);
+  const prev = fresh || opaque ? ZERO_STATE : memoryState(card);
+  const elapsedDays = fresh ? 0 : Math.max(now - (card.lastReviewed ?? now), 0) / MS_PER_DAY;
+  const daysToExam = Math.max(examDate - now, 0) / MS_PER_DAY;
+  const { model } = ctx;
+  const retrievability = model.forgettingCurve(prev, elapsedDays);
+  const rNow =
+    fresh || opaque || card.lastReviewed === null
+      ? null
+      : Number.isFinite((now - card.lastReviewed) / MS_PER_DAY)
+        ? retrievability
+        : 0;
+  const nextPass = model.step({
+    memoryState: prev,
+    rating: ctx.expectedGrade as TsGrade,
+    elapsedDays,
+    retrievability,
+  });
+  const rPass = model.forgettingCurve(nextPass, daysToExam);
   // A Good projection for unknown memory is not evidence of a guaranteed pass.
   if (rNow === null) return { expectedRecall: rPass, secureProbability: null };
-  const rFail = rAtExamIfReviewedNow(card, Rating.Again as Grade, examDate, now, ctx);
+  const nextFail = model.step({
+    memoryState: prev,
+    rating: Rating.Again as TsGrade,
+    elapsedDays,
+    retrievability,
+  });
+  const rFail = model.forgettingCurve(nextFail, daysToExam);
   return {
     expectedRecall: rNow * rPass + (1 - rNow) * rFail,
-    secureProbability: probabilityOfMastery([
-      { probability: rNow, assessmentRecall: { probability: rPass } },
-      { probability: 1 - rNow, assessmentRecall: { probability: rFail } },
-    ]),
+    secureProbability: (rPass >= MASTERY_R ? rNow : 0) + (rFail >= MASTERY_R ? 1 - rNow : 0),
   };
 }
 
@@ -97,10 +119,50 @@ export function deltaR(
   ctx: SimContext,
   grade?: Grade,
 ): number {
-  const baseline = rAtExam(card, examDate, now, ctx.model) ?? 0;
-  const reviewed =
-    grade === undefined
-      ? reviewForecast(card, examDate, now, ctx).expectedRecall
-      : rAtExamIfReviewedNow(card, grade, examDate, now, ctx);
-  return reviewed - baseline;
+  const fresh = card.state === State.New;
+  const opaque = !fresh && (card.stabilityFast === null || card.stabilityFast === undefined);
+  const prev = fresh || opaque ? ZERO_STATE : memoryState(card);
+  const { model } = ctx;
+  const baseline =
+    fresh || opaque || card.lastReviewed === null
+      ? 0
+      : Number.isFinite((examDate - card.lastReviewed) / MS_PER_DAY)
+        ? model.forgettingCurve(prev, Math.max((examDate - card.lastReviewed) / MS_PER_DAY, 0))
+        : 0;
+  const elapsedDays = fresh ? 0 : Math.max(now - (card.lastReviewed ?? now), 0) / MS_PER_DAY;
+  const daysToExam = Math.max(examDate - now, 0) / MS_PER_DAY;
+  const retrievability = model.forgettingCurve(prev, elapsedDays);
+
+  if (grade !== undefined) {
+    const next = model.step({
+      memoryState: prev,
+      rating: grade as TsGrade,
+      elapsedDays,
+      retrievability,
+    });
+    return model.forgettingCurve(next, daysToExam) - baseline;
+  }
+
+  const nextPass = model.step({
+    memoryState: prev,
+    rating: ctx.expectedGrade as TsGrade,
+    elapsedDays,
+    retrievability,
+  });
+  const rPass = model.forgettingCurve(nextPass, daysToExam);
+  const rNow =
+    fresh || opaque || card.lastReviewed === null
+      ? null
+      : Number.isFinite((now - card.lastReviewed) / MS_PER_DAY)
+        ? retrievability
+        : 0;
+  if (rNow === null) return rPass - baseline;
+  const nextFail = model.step({
+    memoryState: prev,
+    rating: Rating.Again as TsGrade,
+    elapsedDays,
+    retrievability,
+  });
+  const rFail = model.forgettingCurve(nextFail, daysToExam);
+  return rNow * rPass + (1 - rNow) * rFail - baseline;
 }

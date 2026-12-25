@@ -77,11 +77,18 @@ export function studyPool(
   // Archived decks are withdrawn from all study, but their cards are retained and
   // still counted in progress/objective denominators (which use availableCards).
   if (deck.archived) return [];
-  const available = availableCards(cards, now);
-  const eligible = available.filter(
-    (c) =>
-      c.state === 0 || isDue(c, now) || cardSchedulingHorizon(c, deck, examDateContext, now) > now,
-  );
+  const eligible: Card[] = [];
+  for (let i = 0; i < cards.length; i += 1) {
+    const c = cards[i];
+    if (!isAvailable(c, now)) continue;
+    if (
+      c.state === 0 ||
+      isDue(c, now) ||
+      cardSchedulingHorizon(c, deck, examDateContext, now) > now
+    ) {
+      eligible.push(c);
+    }
+  }
   const cap = Math.floor(deck.newCardsPerDay ?? 0);
   if (cap <= 0) return eligible; // unlimited
 
