@@ -49,6 +49,7 @@ export function reviewHistoryEntriesForCard(card: Card): ReviewHistoryEntry[] {
   // A few pre-v2/imported records were observed without a history property. Treat
   // those as cards with no events rather than aborting a whole schema upgrade.
   const history = Array.isArray(card.history) ? card.history : [];
+  if (history.length === 0) return [];
   const occurrences = new Map<string, number>();
   return history.map((review) => {
     const baseId = review.eventId
@@ -88,27 +89,45 @@ export function reviewHistoryEntryForCard(card: Card, review: ReviewLog): Review
 export function cardsWithReviewHistory(cards: Card[], entries: ReviewHistoryEntry[]): Card[] {
   const byCard = new Map<string, ReviewHistoryEntry[]>();
   for (const entry of entries) {
-    const history = byCard.get(entry.cardId) ?? [];
-    history.push(entry);
-    byCard.set(entry.cardId, history);
+    const history = byCard.get(entry.cardId);
+    if (history) history.push(entry);
+    else byCard.set(entry.cardId, [entry]);
   }
 
   return cards.map((card) => {
-    const history = (byCard.get(card.id) ?? [])
-      .slice()
-      .sort((a, b) => a.timestamp - b.timestamp || a.id.localeCompare(b.id))
-      .map((entry): ReviewLog => {
-        const {
-          id: _id,
-          cardId: _cardId,
-          deckId: _deckId,
-          courseId: _courseId,
-          primaryLessonId: _primaryLessonId,
-          schedulingUnitId: _schedulingUnitId,
-          ...review
-        } = entry;
-        return review;
-      });
+    const raw = byCard.get(card.id);
+    if (!raw || raw.length === 0) {
+      return Array.isArray(card.history) && card.history.length === 0
+        ? card
+        : { ...card, history: [] };
+    }
+    let sorted = true;
+    for (let i = 1; i < raw.length; i += 1) {
+      const prev = raw[i - 1]!;
+      const curr = raw[i]!;
+      if (
+        prev.timestamp > curr.timestamp ||
+        (prev.timestamp === curr.timestamp && prev.id.localeCompare(curr.id) > 0)
+      ) {
+        sorted = false;
+        break;
+      }
+    }
+    if (!sorted) {
+      raw.sort((a, b) => a.timestamp - b.timestamp || a.id.localeCompare(b.id));
+    }
+    const history = raw.map((entry): ReviewLog => {
+      const {
+        id: _id,
+        cardId: _cardId,
+        deckId: _deckId,
+        courseId: _courseId,
+        primaryLessonId: _primaryLessonId,
+        schedulingUnitId: _schedulingUnitId,
+        ...review
+      } = entry;
+      return review;
+    });
     return { ...card, history };
   });
 }
@@ -129,21 +148,61 @@ export interface ReviewHistoryCollisionState {
   entriesById?: Map<string, ReviewHistoryEntry>;
 }
 
-function reviewHistoryEntryIdentity(entry: ReviewHistoryEntry): string {
-  // These ownership fields are compatibility metadata projected from the Card. The
-  // canonical row may have been written before a later scheduling-unit backfill, so
-  // they must not make the same review event look like a distinct event during backup
-  // export/import. Event content and event ownership are handled separately below.
-  const {
-    id: _id,
-    cardId: _cardId,
-    deckId: _deckId,
-    courseId: _courseId,
-    primaryLessonId: _primaryLessonId,
-    schedulingUnitId: _schedulingUnitId,
-    ...identity
-  } = entry;
-  return JSON.stringify(identity);
+const IGNORED_IDENTITY_KEYS = new Set([
+  'id',
+  'cardId',
+  'deckId',
+  'courseId',
+  'primaryLessonId',
+  'schedulingUnitId',
+]);
+
+function sameJsonValue(left: unknown, right: unknown): boolean {
+  if (Object.is(left, right)) return true;
+  if (left === null || right === null || typeof left !== 'object' || typeof right !== 'object') {
+    return false;
+  }
+  if (Array.isArray(left) || Array.isArray(right)) {
+    if (!Array.isArray(left) || !Array.isArray(right) || left.length !== right.length) return false;
+    for (let i = 0; i < left.length; i += 1) {
+      if (!sameJsonValue(left[i], right[i])) return false;
+    }
+    return true;
+  }
+  const a = left as Record<string, unknown>;
+  const b = right as Record<string, unknown>;
+  let aCount = 0;
+  for (const key in a) {
+    if (!Object.hasOwn(a, key) || a[key] === undefined) continue;
+    aCount += 1;
+    if (!Object.hasOwn(b, key) || b[key] === undefined) return false;
+    if (!sameJsonValue(a[key], b[key])) return false;
+  }
+  let bCount = 0;
+  for (const key in b) {
+    if (Object.hasOwn(b, key) && b[key] !== undefined) bCount += 1;
+  }
+  return aCount === bCount;
+}
+
+function sameReviewHistoryIdentity(left: ReviewHistoryEntry, right: ReviewHistoryEntry): boolean {
+  if (left === right) return true;
+  const a = left as unknown as Record<string, unknown>;
+  const b = right as unknown as Record<string, unknown>;
+  let aCount = 0;
+  for (const key in a) {
+    if (IGNORED_IDENTITY_KEYS.has(key) || !Object.hasOwn(a, key) || a[key] === undefined) continue;
+    aCount += 1;
+    if (!Object.hasOwn(b, key) || b[key] === undefined) return false;
+    if (!sameJsonValue(a[key], b[key])) return false;
+  }
+  let bCount = 0;
+  for (const key in b) {
+    if (!IGNORED_IDENTITY_KEYS.has(key) && Object.hasOwn(b, key) && b[key] !== undefined) {
+      bCount += 1;
+    }
+  }
+  return aCount === bCount;
 }
 
 export function resolveReviewHistoryCollisions(
@@ -156,10 +215,7 @@ export function resolveReviewHistoryCollisions(
 ): ReviewHistoryEntry[] {
   function isReplay(id: string, entry: ReviewHistoryEntry): boolean {
     const previous = state.entriesById?.get(id);
-    return (
-      previous !== undefined &&
-      reviewHistoryEntryIdentity(previous) === reviewHistoryEntryIdentity(entry)
-    );
+    return previous !== undefined && sameReviewHistoryIdentity(previous, entry);
   }
 
   const resolved: ReviewHistoryEntry[] = [];
@@ -203,6 +259,14 @@ export function mergeReviewHistoryEntries(
   canonical: ReviewHistoryEntry[],
   cards: Card[],
 ): ReviewHistoryEntry[] {
+  let hasCardHistory = false;
+  for (const card of cards) {
+    if (Array.isArray(card.history) && card.history.length > 0) {
+      hasCardHistory = true;
+      break;
+    }
+  }
+  if (!hasCardHistory) return resolveReviewHistoryCollisions(canonical);
   return resolveReviewHistoryCollisions([
     ...canonical,
     ...cards.flatMap(reviewHistoryEntriesForCard),

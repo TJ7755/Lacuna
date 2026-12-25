@@ -58,6 +58,7 @@ export const reviewActivityProjectionMiddleware: Middleware<DBCore> = {
   level: 0.5,
   create(downCore) {
     const queues = new WeakMap<DBCoreTransaction, Promise<DBCoreMutateResponse>>();
+    const writtenAfterClear = new WeakMap<DBCoreTransaction, Set<string>>();
     return {
       ...downCore,
       transaction(stores, mode, options) {
@@ -91,10 +92,11 @@ export const reviewActivityProjectionMiddleware: Middleware<DBCore> = {
                 });
                 if (projectionResponse.numFailures > 0)
                   throw new Error('Review activity clear failed.');
+                writtenAfterClear.set(request.trans, new Set());
                 return response;
               }
 
-              const keys = primaryKeys(request);
+              const keys = request.type === 'add' ? [] : primaryKeys(request);
               const oldEntries: (ReviewHistoryEntry | undefined)[] =
                 request.type === 'add'
                   ? []
@@ -110,41 +112,76 @@ export const reviewActivityProjectionMiddleware: Middleware<DBCore> = {
                         ReviewHistoryEntry | undefined
                       )[]);
               const response = await downTable.mutate(request);
-              const itemCount =
-                request.type === 'deleteRange'
-                  ? oldEntries.length
-                  : request.type === 'delete'
-                    ? request.keys.length
-                    : request.values.length;
-              const successful =
-                request.type === 'deleteRange'
-                  ? response.numFailures === 0
-                    ? Array.from({ length: itemCount }, (_, index) => index)
-                    : []
-                  : successfulIndexes(response, itemCount);
               const removed = new Map<string, number[]>();
               const added = new Map<string, number[]>();
-              if (request.type === 'deleteRange') {
-                for (const index of successful) addDelta(removed, oldEntries[index]!);
+              if (request.type === 'add' && response.numFailures === 0) {
+                for (const value of request.values) {
+                  addDelta(added, value as ReviewHistoryEntry);
+                }
               } else {
-                // IndexedDB applies repeated primary keys in request order. Project
-                // only the final successful operation and remove the original once.
-                const finalIndexByKey = new Map<unknown, number>();
-                for (const index of successful) finalIndexByKey.set(keys[index], index);
-                for (const index of finalIndexByKey.values()) {
-                  const oldEntry = oldEntries[index];
-                  if (oldEntry) addDelta(removed, oldEntry);
-                  if (request.type === 'add' || request.type === 'put') {
-                    addDelta(added, request.values[index] as ReviewHistoryEntry);
+                const itemCount =
+                  request.type === 'deleteRange'
+                    ? oldEntries.length
+                    : request.type === 'delete'
+                      ? request.keys.length
+                      : request.values.length;
+                const successful =
+                  request.type === 'deleteRange'
+                    ? response.numFailures === 0
+                      ? Array.from({ length: itemCount }, (_, index) => index)
+                      : []
+                    : successfulIndexes(response, itemCount);
+                if (request.type === 'deleteRange') {
+                  for (const index of successful) addDelta(removed, oldEntries[index]!);
+                } else {
+                  const effectiveKeys = keys.length > 0 ? keys : primaryKeys(request);
+                  // IndexedDB applies repeated primary keys in request order. Project
+                  // only the final successful operation and remove the original once.
+                  const finalIndexByKey = new Map<unknown, number>();
+                  for (const index of successful) finalIndexByKey.set(effectiveKeys[index], index);
+                  for (const index of finalIndexByKey.values()) {
+                    const oldEntry = oldEntries[index];
+                    if (oldEntry) addDelta(removed, oldEntry);
+                    if (request.type === 'add' || request.type === 'put') {
+                      addDelta(added, request.values[index] as ReviewHistoryEntry);
+                    }
                   }
                 }
               }
-              const cardIds = [...new Set([...removed.keys(), ...added.keys()])];
+              const cardIds =
+                removed.size === 0
+                  ? [...added.keys()]
+                  : added.size === 0
+                    ? [...removed.keys()]
+                    : [...new Set([...removed.keys(), ...added.keys()])];
               if (cardIds.length === 0) return response;
-              const rows = (await activityTable.getMany({
-                trans: request.trans,
-                keys: cardIds,
-              })) as (ReviewActivityRow | undefined)[];
+              const knownAfterClear = writtenAfterClear.get(request.trans);
+              let rows: (ReviewActivityRow | undefined)[];
+              if (knownAfterClear) {
+                const keysToRead: string[] = [];
+                const positions: number[] = [];
+                for (let i = 0; i < cardIds.length; i += 1) {
+                  if (knownAfterClear.has(cardIds[i]!)) {
+                    keysToRead.push(cardIds[i]!);
+                    positions.push(i);
+                  }
+                }
+                rows = new Array<ReviewActivityRow | undefined>(cardIds.length);
+                if (keysToRead.length > 0) {
+                  const loaded = (await activityTable.getMany({
+                    trans: request.trans,
+                    keys: keysToRead,
+                  })) as (ReviewActivityRow | undefined)[];
+                  for (let i = 0; i < positions.length; i += 1) {
+                    rows[positions[i]!] = loaded[i];
+                  }
+                }
+              } else {
+                rows = (await activityTable.getMany({
+                  trans: request.trans,
+                  keys: cardIds,
+                })) as (ReviewActivityRow | undefined)[];
+              }
               const nextRows = applyDeltas(rows, cardIds, removed, added);
               const retainedIds = new Set(nextRows.map((row) => row.cardId));
               const deletedIds = cardIds.filter((cardId) => !retainedIds.has(cardId));
@@ -156,6 +193,9 @@ export const reviewActivityProjectionMiddleware: Middleware<DBCore> = {
                 });
                 if (projectionResponse.numFailures > 0)
                   throw new Error('Review activity update failed.');
+                if (knownAfterClear) {
+                  for (const row of nextRows) knownAfterClear.add(row.cardId);
+                }
               }
               if (deletedIds.length > 0) {
                 const projectionResponse = await activityTable.mutate({
@@ -165,6 +205,9 @@ export const reviewActivityProjectionMiddleware: Middleware<DBCore> = {
                 });
                 if (projectionResponse.numFailures > 0)
                   throw new Error('Review activity delete failed.');
+                if (knownAfterClear) {
+                  for (const cardId of deletedIds) knownAfterClear.delete(cardId);
+                }
               }
               return response;
             };
