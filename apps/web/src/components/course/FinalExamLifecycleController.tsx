@@ -2,7 +2,6 @@ import { AnimatePresence, useIsPresent } from 'motion/react';
 import { DialogPanel } from '../ui/DialogPanel';
 import { useEffect, useMemo, useReducer, useRef } from 'react';
 import { useNavigate } from 'react-router-dom';
-import { updateCourse } from '../../db/courseRepository';
 import type { Course } from '@lacuna/core/db/types';
 import { useFocusTrap } from '../../hooks/useFocusTrap';
 import {
@@ -50,9 +49,11 @@ export function FinalExamLifecycleController() {
       if (!finalExamNeedsDecision(course, now) || attemptedArchives.current.has(attemptKey))
         continue;
       attemptedArchives.current.add(attemptKey);
-      void updateCourse(course.id, { archived: true }).catch(() => {
-        notify(`Could not archive ${course.name}`, 'negative');
-      });
+      void import('../../db/courseRepository')
+        .then(({ updateCourse }) => updateCourse(course.id, { archived: true }))
+        .catch(() => {
+          notify(`Could not archive ${course.name}`, 'negative');
+        });
     }
   }, [courses, notify, now, policy]);
 
@@ -72,7 +73,8 @@ export function FinalExamLifecycleController() {
           key={`${pending.id}:${pending.examDate}`}
           course={pending}
           onArchive={() => {
-            void updateCourse(pending.id, { archived: true })
+            void import('../../db/courseRepository')
+              .then(({ updateCourse }) => updateCourse(pending.id, { archived: true }))
               .then(() => notify(`${pending.name} archived`, 'positive'))
               .catch(() => notify(`Could not archive ${pending.name}`, 'negative'));
           }}
