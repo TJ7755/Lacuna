@@ -612,13 +612,16 @@ describe('encrypted insight mailbox', () => {
     const f = await fixture();
     const bodyText = JSON.stringify(f.envelope);
     const bytes = new TextEncoder().encode(bodyText);
-    const stream = new ReadableStream<Uint8Array>({
-      async start(controller) {
-        await f.store.del([`shares/${f.shareId}/auth`]);
-        controller.enqueue(bytes);
-        controller.close();
+    const stream = new ReadableStream<Uint8Array>(
+      {
+        async pull(controller) {
+          await f.store.del([`shares/${f.shareId}/auth`]);
+          controller.enqueue(bytes);
+          controller.close();
+        },
       },
-    });
+      { highWaterMark: 0 },
+    );
     const response = await f.handle(
       new Request(`https://relay.example/insights/${f.shareId}/${day}/${'c'.repeat(32)}`, {
         method: 'PUT',
@@ -628,7 +631,8 @@ describe('encrypted insight mailbox', () => {
           ...snapshotHeaders(),
         },
         body: stream,
-      }),
+        duplex: 'half',
+      } as RequestInit),
     );
     expect(response.status).toBe(404);
     expect(await f.store.list(`insights/${f.shareId}/`)).toEqual([]);
