@@ -1,17 +1,47 @@
 import { afterEach } from 'vitest';
 import { cleanup, configure } from '@testing-library/react';
-import { Storage } from 'happy-dom';
 import '@testing-library/jest-dom/vitest';
 
 // CI shards run one worker per core, so a render can take longer than Testing
 // Library's one-second default while still being correct.
 configure({ asyncUtilTimeout: 5_000 });
 
-// Node 25 can install an unusable localStorage shim before Happy DOM starts.
+// Node 25+ can install an unusable globalThis.localStorage shim before Happy DOM starts.
+// Reuse Happy DOM's own window.localStorage (or a minimal Storage fallback) without
+// importing the full happy-dom package into every isolated test file.
+function createFallbackStorage(): Storage {
+  const store = new Map<string, string>();
+  return {
+    get length() {
+      return store.size;
+    },
+    clear() {
+      store.clear();
+    },
+    getItem(key: string) {
+      return store.get(String(key)) ?? null;
+    },
+    key(index: number) {
+      return [...store.keys()][index] ?? null;
+    },
+    removeItem(key: string) {
+      store.delete(String(key));
+    },
+    setItem(key: string, value: string) {
+      store.set(String(key), String(value));
+    },
+  };
+}
+
+const windowStorage =
+  typeof window !== 'undefined' && typeof window.localStorage?.setItem === 'function'
+    ? window.localStorage
+    : createFallbackStorage();
+
 Object.defineProperty(globalThis, 'localStorage', {
   configurable: true,
   enumerable: true,
-  value: new Storage(),
+  value: windowStorage,
   writable: true,
 });
 
