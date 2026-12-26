@@ -256,8 +256,12 @@ test('browser consumers install the lockfile browser and share the production ar
   const build = jobs['web-build'];
   assert.equal(build.needs, undefined);
   const [checkout, scope] = jobs.changes.steps;
-  assert.deepEqual(build.steps.slice(0, 2), [checkout, scope]);
-  for (const step of build.steps.slice(2).flatMap((step) => step.parallel ?? [step])) {
+  assert.deepEqual(build.steps[0], checkout);
+  assert.deepEqual(build.steps[1].parallel, [
+    scope,
+    { uses: './.github/actions/setup-node', with: { 'node-version': '24.24.0' } },
+  ]);
+  for (const step of build.steps.slice(2)) {
     assert.equal(
       step.if,
       "steps.scope.outputs.app != 'false' || steps.scope.outputs.sites != 'false'",
@@ -735,7 +739,7 @@ test('controlled path fixtures select the expected existing worker jobs', () => 
       'electron-renderer',
       'windows-installed-upgrade',
     ].includes(name)
-      ? (job.steps[2].parallel?.[0] ?? job.steps[2]).if
+      ? job.steps[2].if
       : required.includes(name)
         ? job.steps[1].if
         : job.if;
@@ -790,7 +794,7 @@ test('controlled path fixtures select the expected existing worker jobs', () => 
       assert.ok(
         runInNewContext(
           name === 'browser-image-timing'
-            ? (workflow.jobs[name].steps[2].parallel?.[0] ?? workflow.jobs[name].steps[2]).if
+            ? workflow.jobs[name].steps[2].if
             : workflow.jobs[name].if,
           {
             github: { event_name: 'pull_request' },
@@ -824,7 +828,11 @@ test('Windows evidence is selected conservatively on PRs and pushes', () => {
   assert.equal(ai.needs, 'changes');
   assert.equal(renderer.needs, undefined);
   const [checkout, scope] = workflow.jobs.changes.steps;
-  assert.deepEqual(renderer.steps.slice(0, 2), [checkout, scope]);
+  assert.deepEqual(renderer.steps[0], checkout);
+  assert.deepEqual(renderer.steps[1].parallel, [
+    scope,
+    { uses: './.github/actions/setup-node', with: { 'node-version': '24.24.0' } },
+  ]);
   assert.equal(upgrade.needs, undefined);
   assert.deepEqual(upgrade.steps.slice(0, 2), workflow.jobs.changes.steps);
   for (const event_name of ['pull_request', 'push']) {
@@ -836,7 +844,7 @@ test('Windows evidence is selected conservatively on PRs and pushes', () => {
         always: () => true,
       };
       const affected = flag !== 'false';
-      for (const step of renderer.steps.slice(2).flatMap((step) => step.parallel ?? [step]))
+      for (const step of renderer.steps.slice(2))
         assert.equal(runInNewContext(step.if, context), affected);
       assert.equal(runInNewContext(ai.if, context), affected);
       for (const step of upgrade.steps.slice(2).flatMap((step) => step.parallel ?? [step])) {
