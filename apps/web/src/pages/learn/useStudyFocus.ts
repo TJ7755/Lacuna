@@ -35,11 +35,12 @@ export function useStudyFocus(cardId: string | undefined, phase: Phase, overlayO
     if (!before.overlayOpen && focused !== document.body && !main.contains(focused)) return;
     if (phase === 'answer' && changedFace && focused?.closest('[data-study-card-id]')) return;
     const primary = deferredPrimaryControl(main);
-    const next =
+    const initialTarget =
       primary ??
       availableControl(main, '[data-flow-reveal] button:not(:disabled)') ??
-      availableControl(main, '[data-study-reveal-only]');
-    (next ?? main).focus({ preventScroll: true });
+      availableControl(main, '[data-study-reveal-only]') ??
+      main;
+    initialTarget.focus({ preventScroll: true });
     if (primary || phase !== 'question' || typeof MutationObserver === 'undefined') return;
     // Lazy-loaded study faces and choice controls can mount after initial card entry.
     const observer = new MutationObserver(() => {
@@ -47,7 +48,7 @@ export function useStudyFocus(cardId: string | undefined, phase: Phase, overlayO
       if (!deferred) return;
       observer.disconnect();
       const active = document.activeElement;
-      if (active === document.body || active === main) {
+      if (active === document.body || active === main || active === initialTarget) {
         deferred.focus({ preventScroll: true });
       }
     });
