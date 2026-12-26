@@ -414,7 +414,7 @@ function LearnSession({
   if (phase === 'notes' && lessonNotesScreen) {
     return (
       <StudyEntrance>
-        <Suspense fallback={<PageLoading />}>
+        <Suspense key="lesson-notes-intro" fallback={<PageLoading />}>
           <LessonNotesIntro
             lessonName={lessonNotesScreen.lessonName}
             notes={lessonNotesScreen.notes}
@@ -430,7 +430,7 @@ function LearnSession({
   return (
     <StudyEntrance className="min-h-dvh overflow-x-clip bg-paper">
       {needsLessonDistractors && (
-        <Suspense fallback={null}>
+        <Suspense key="lesson-distractors" fallback={null}>
           <LessonDistractorsBridge
             lessonId={lessonId}
             cards={lessonChoices}

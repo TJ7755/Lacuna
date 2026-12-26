@@ -28,7 +28,7 @@ jobs:
     # Let the longer browser jobs claim runners before this short independent check.
     needs: web-build
     if: ${{ !cancelled() }}
-    runs-on: ubuntu-latest
+    runs-on: ubuntu-24.04
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
@@ -42,7 +42,7 @@ jobs:
   # Documentation-only pull requests skip heavy work, never the entire workflow.
   # Documentation-only changes retain the normal lightweight validation path.
   changes:
-    runs-on: ubuntu-latest
+    runs-on: ubuntu-24.04
     outputs:
       docs_only: ${{ steps.scope.outputs.docs_only }}
       app: ${{ steps.scope.outputs.app }}
@@ -90,7 +90,7 @@ jobs:
 
   # Start the build before test jobs compete for runners.
   web-build:
-    runs-on: ubuntu-latest
+    runs-on: ubuntu-24.04
     outputs:
       artifact_id: ${{ steps.dist.outputs.artifact-id }}
     steps:
@@ -123,7 +123,7 @@ jobs:
     name: typecheck
     needs: [changes, web-build]
     if: needs.changes.result == 'success'
-    runs-on: ubuntu-latest
+    runs-on: ubuntu-24.04
     steps:
       - name: Report unaffected scope
         if: (needs.changes.outputs.app == 'false' && needs.changes.outputs.web_tests == 'false')
@@ -150,7 +150,7 @@ jobs:
     name: lint
     needs: changes
     if: needs.changes.result == 'success'
-    runs-on: ubuntu-latest
+    runs-on: ubuntu-24.04
     steps:
       - name: Report unaffected scope
         if: needs.changes.outputs.lint == 'false'
@@ -187,7 +187,7 @@ jobs:
       fail-fast: true
       matrix:
         shard: [1, 2]
-    runs-on: ubuntu-latest
+    runs-on: ubuntu-24.04
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
@@ -223,7 +223,7 @@ jobs:
             command: bun run test:coverage -- --maxWorkers=100%
           - suite: risk
             command: bun run test:coverage:risk -- --maxWorkers=100%
-    runs-on: ubuntu-latest
+    runs-on: ubuntu-24.04
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
@@ -283,7 +283,7 @@ jobs:
     name: relay
     needs: [changes, web-build]
     if: needs.changes.result == 'success' && !cancelled()
-    runs-on: ubuntu-latest
+    runs-on: ubuntu-24.04
     steps:
       - name: Report unaffected scope
         if: needs.changes.outputs.relay == 'false'
@@ -317,7 +317,7 @@ jobs:
     name: ai-mcp
     needs: [changes, web-build]
     if: needs.changes.result == 'success' && !cancelled()
-    runs-on: ubuntu-latest
+    runs-on: ubuntu-24.04
     steps:
       - name: Report unaffected scope
         if: needs.changes.outputs.ai_mcp == 'false'
@@ -354,7 +354,7 @@ jobs:
     name: production
     needs: [changes, web-build]
     if: ${{ !cancelled() && needs.changes.result == 'success' }}
-    runs-on: ubuntu-latest
+    runs-on: ubuntu-24.04
     steps:
       - name: Report unaffected scope
         if: (needs.changes.outputs.app == 'false' && needs.changes.outputs.sites == 'false')
@@ -674,7 +674,7 @@ jobs:
         browser-standalone,
       ]
     if: ${{ always() && !cancelled() }}
-    runs-on: ubuntu-latest
+    runs-on: ubuntu-24.04
     steps:
       - name: Require all browser jobs
         env:
@@ -736,7 +736,7 @@ jobs:
         run: node scripts/ci-browser-artefact.mjs
 
   electron-renderer:
-    runs-on: ubuntu-latest
+    runs-on: ubuntu-24.04
     steps:
       - *scope-checkout
       - parallel:
