@@ -1,5 +1,4 @@
 import { useState, type CSSProperties } from 'react';
-import { Link } from 'react-router-dom';
 import { LacunaIcon } from '../ui/icons';
 import { LandingCta } from '../welcome/LandingCta';
 import { speedMultiplier, useMotionSpeed } from '../../state/motionSpeed';
@@ -60,10 +59,10 @@ export function LandingHero() {
 export function LandingHeader() {
   return (
     <nav className="landing-nav motion-header" aria-label="Landing navigation">
-      <Link to="/welcome" className="landing-brand">
+      <a href="#/welcome" className="landing-brand">
         <LacunaIcon />
         Lacuna
-      </Link>
+      </a>
       <div className="motion-header-actions">
         <a
           className="motion-header-download"
@@ -74,12 +73,12 @@ export function LandingHeader() {
           Library
         </a>
         {!window.electronAPI?.isElectron && (
-          <Link className="motion-header-download" to="/download">
+          <a className="motion-header-download" href="#/download">
             <span>
               Download<span className="desktop-label"> for desktop</span>
             </span>{' '}
             <span aria-hidden="true">↗</span>
-          </Link>
+          </a>
         )}
       </div>
     </nav>

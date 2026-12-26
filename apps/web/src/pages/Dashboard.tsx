@@ -29,7 +29,7 @@ import { useMotionSpeed, speedMultiplier } from '../state/motionSpeed';
 import { urgencyOrder } from '../state/dashboardForecasts';
 import { forecastWindow, useForecastRange } from '../state/forecastRange';
 import { useDashboardForecastHistories } from '../state/useData';
-import { weekSummary } from '../state/weekSummary';
+import { weekSummaryFromActivity } from '../state/weekSummary';
 import { useToast } from '../components/ui/Toast';
 import { finishOnboarding, onboardingPending } from '../onboarding/onboardingState';
 import { listShareImports } from '../shareLinks/linkStore';
@@ -135,8 +135,7 @@ export function Dashboard() {
 
   const reviewActivity = data?.reviewActivity;
   const week = useMemo(
-    () =>
-      reviewActivity ? weekSummary([...reviewActivity.values()].flat(), Date.now()) : undefined,
+    () => (reviewActivity ? weekSummaryFromActivity(reviewActivity, Date.now()) : undefined),
     [reviewActivity],
   );
 

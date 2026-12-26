@@ -159,7 +159,7 @@ describe('course path node actions', () => {
         kind === 'checkpoint'
           ? 'Assessment actions: Paper 1'
           : 'Question set actions: Practice questions';
-      fireEvent.click(screen.getByRole('button', { name: label }));
+      fireEvent.click(await screen.findByRole('button', { name: label }));
       if (kind === 'question-set')
         expect(screen.getByRole('menuitem', { name: 'Move up' })).toBeDisabled();
       fireEvent.click(screen.getByRole('menuitem', { name: 'Move down' }));

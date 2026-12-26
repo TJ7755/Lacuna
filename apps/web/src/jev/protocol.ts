@@ -10,6 +10,7 @@ import {
   union,
   type infer as ZodInfer,
 } from 'zod';
+import { JEV_TYPED_MAX_PARTS } from './answerParts';
 import {
   jevDiagnosticRequestSchema,
   jevDiagnosisSchema,
@@ -40,10 +41,10 @@ export const JEV_ALLOCATION_PROMPT_VERSION = 5;
 export const JEV_DIAGNOSTIC_PROMPT_VERSION = 1;
 export const JEV_TYPED_KIND_CONFIDENCE_THRESHOLD = 0.7;
 export const JEV_TYPED_PART_COVERED_THRESHOLD = 0.8;
+export { JEV_TYPED_MAX_PARTS };
 export const JEV_TYPED_PART_NOT_COVERED_THRESHOLD = 0.2;
 // Bump when feedback instructions or the shared splitter change.
 export const JEV_TYPED_FEEDBACK_VERSION = 1;
-export const JEV_TYPED_MAX_PARTS = 8;
 export const JEV_ANSWER_KINDS = [
   'same',
   'spelling',

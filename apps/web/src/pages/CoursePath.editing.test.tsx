@@ -26,7 +26,7 @@ describe('CoursePath Edit mode', () => {
     renderPage();
     fireEvent.click(screen.getByRole('button', { name: 'Add' }));
     fireEvent.click(screen.getByRole('menuitem', { name: 'Card practice' }));
-    expect(screen.getByRole('dialog', { name: 'Add card practice' })).toBeInTheDocument();
+    expect(await screen.findByRole('dialog', { name: 'Add card practice' })).toBeInTheDocument();
 
     fireEvent.click(screen.getByRole('button', { name: 'Done' }));
 
@@ -42,7 +42,7 @@ describe('CoursePath Edit mode', () => {
     renderPage();
     fireEvent.click(screen.getByRole('button', { name: 'Add' }));
     fireEvent.click(screen.getByRole('menuitem', { name: 'Checkpoint' }));
-    expect(screen.getByRole('dialog', { name: 'Add checkpoint' })).toBeInTheDocument();
+    expect(await screen.findByRole('dialog', { name: 'Add checkpoint' })).toBeInTheDocument();
     const nameInput = screen.getByRole('textbox', { name: 'Name' });
     expect(nameInput).toHaveFocus();
     fireEvent.change(nameInput, {
@@ -68,7 +68,7 @@ describe('CoursePath Edit mode', () => {
     fireEvent.click(opener);
     fireEvent.click(screen.getByRole('menuitem', { name: 'Checkpoint' }));
 
-    expect(screen.getByRole('textbox', { name: 'Name' })).toHaveFocus();
+    expect(await screen.findByRole('textbox', { name: 'Name' })).toHaveFocus();
     fireEvent.click(screen.getByRole('button', { name: 'Done' }));
 
     await screen.findByText('Enter a name.');
@@ -82,7 +82,7 @@ describe('CoursePath Edit mode', () => {
     fireEvent.click(opener);
     fireEvent.click(screen.getByRole('menuitem', { name: 'Checkpoint' }));
 
-    const nameInput = screen.getByRole('textbox', { name: 'Name' });
+    const nameInput = await screen.findByRole('textbox', { name: 'Name' });
     expect(nameInput).toHaveFocus();
     fireEvent.change(nameInput, { target: { value: 'New checkpoint' } });
     fireEvent.keyDown(nameInput, { key: 'Escape' });
@@ -94,7 +94,7 @@ describe('CoursePath Edit mode', () => {
     renderPage();
     fireEvent.click(screen.getByRole('button', { name: 'Add' }));
     fireEvent.click(screen.getByRole('menuitem', { name: 'Checkpoint' }));
-    fireEvent.click(screen.getByRole('button', { name: 'Choose date and time' }));
+    fireEvent.click(await screen.findByRole('button', { name: 'Choose date and time' }));
 
     const done = screen.getAllByRole('button', { name: 'Done' }).at(-1)!;
     done.focus();
@@ -128,7 +128,7 @@ describe('CoursePath Edit mode', () => {
     renderPage();
     fireEvent.click(screen.getByRole('button', { name: 'Edit checkpoint: Paper 1' }));
 
-    expect(screen.getByRole('dialog', { name: 'Edit checkpoint' })).toBeInTheDocument();
+    expect(await screen.findByRole('dialog', { name: 'Edit checkpoint' })).toBeInTheDocument();
     expect(screen.queryByRole('dialog', { name: 'Paper 1 details' })).not.toBeInTheDocument();
     fireEvent.change(screen.getByRole('textbox', { name: 'Name' }), {
       target: { value: 'Revised Paper 1' },
@@ -188,7 +188,7 @@ describe('CoursePath Edit mode', () => {
 
     renderPage();
     fireEvent.click(screen.getByRole('button', { name: 'Edit checkpoint: Paper 1' }));
-    const deleteTrigger = screen.getByRole('button', { name: 'Delete' });
+    const deleteTrigger = await screen.findByRole('button', { name: 'Delete' });
     fireEvent.click(deleteTrigger);
 
     expect(screen.getByText('Delete this checkpoint?')).toBeInTheDocument();
@@ -228,7 +228,7 @@ describe('CoursePath Edit mode', () => {
 
     renderPage();
     fireEvent.click(screen.getByRole('button', { name: 'Edit checkpoint: Paper 1' }));
-    fireEvent.click(screen.getByRole('button', { name: 'Delete' }));
+    fireEvent.click(await screen.findByRole('button', { name: 'Delete' }));
     fireEvent.keyDown(screen.getByRole('dialog', { name: 'Delete' }), { key: 'Escape' });
 
     await waitFor(() => expect(screen.getByRole('button', { name: 'Delete' })).toHaveFocus());
@@ -241,7 +241,7 @@ describe('CoursePath Edit mode', () => {
 
     fireEvent.click(screen.getByRole('button', { name: 'Add' }));
     fireEvent.click(screen.getByRole('menuitem', { name: 'Card practice' }));
-    expect(screen.getByRole('dialog', { name: 'Add card practice' })).toBeInTheDocument();
+    expect(await screen.findByRole('dialog', { name: 'Add card practice' })).toBeInTheDocument();
 
     fireEvent.click(screen.getByRole('button', { name: 'Done' }));
 
@@ -260,7 +260,7 @@ describe('CoursePath Edit mode', () => {
     fireEvent.click(screen.getByRole('button', { name: 'Add' }));
     fireEvent.click(screen.getByRole('menuitem', { name: 'Checkpoint' }));
 
-    const nameInput = screen.getByRole('textbox', { name: 'Name' });
+    const nameInput = await screen.findByRole('textbox', { name: 'Name' });
     expect(nameInput).toHaveFocus();
     fireEvent.change(nameInput, { target: { value: 'Solo checkpoint' } });
     fireEvent.click(screen.getByRole('button', { name: 'Done' }));
@@ -275,12 +275,12 @@ describe('CoursePath Edit mode', () => {
     });
   });
 
-  it('opens the editor from the practice-node menu', () => {
+  it('opens the editor from the practice-node menu', async () => {
     pathState.mockPracticeNodes = [practiceNode];
     renderPage();
     fireEvent.click(screen.getByRole('button', { name: 'Practice actions: Weekly review' }));
     fireEvent.click(screen.getByRole('menuitem', { name: 'Edit' }));
-    expect(screen.getByRole('dialog', { name: 'Edit card practice' })).toBeInTheDocument();
+    expect(await screen.findByRole('dialog', { name: 'Edit card practice' })).toBeInTheDocument();
   });
 
   it('creates a lesson from an empty path', async () => {

@@ -4,80 +4,46 @@ import { CloseIcon } from '../ui/icons';
 import { STUDY_HEADER_ROW } from '../learn/studyHeaderLayout';
 import { m as motion } from 'motion/react';
 import { getMotionMultiplier } from '../../state/motionSpeed';
+import {
+  ARRIVAL_KEY,
+  BEGIN_EVENT,
+  COVERED_EVENT,
+  RELEASE_EVENT,
+  STUDY_EXIT_EVENT,
+  type LandingTransitionDetail,
+} from './landingTransitionEvents';
 
-// The overlay survives route navigation. Grow from the clicked link, navigate
-// once covered, then lift a single accent surface to reveal the dashboard.
-const BEGIN_EVENT = 'lacuna:landing-transition';
-export const COVERED_EVENT = 'lacuna:landing-covered';
-const RELEASE_EVENT = 'lacuna:study-reveal';
-export const STUDY_EXIT_EVENT = 'lacuna:study-exit';
-const ARRIVAL_KEY = 'lacuna.landingArrival';
+export {
+  STUDY_EXIT_EVENT,
+  beginStudyTransition,
+  consumeLandingArrival,
+  hasLandingArrival,
+  releaseStudyCover,
+} from './landingTransitionEvents';
 
 const SWEEP_EASE = [0.16, 1, 0.3, 1] as const;
 const REVEAL_EASE = [0.22, 1, 0.36, 1] as const;
 
-interface Appearance {
-  colour: string;
-  radius: string;
-}
-
-export function beginLandingTransition(rect: DOMRect, appearance: Appearance): void {
-  sessionStorage.setItem(ARRIVAL_KEY, '1');
-  window.dispatchEvent(new CustomEvent(BEGIN_EVENT, { detail: { rect, ...appearance } }));
-}
-
-/** The route boundary can skip its fade while the solid launch cover is present. */
-export function hasLandingArrival(): boolean {
-  return sessionStorage.getItem(ARRIVAL_KEY) !== null;
-}
-
-/** One-shot check for the arrival flag set by beginLandingTransition. */
-export function consumeLandingArrival(): boolean {
-  const arrived = hasLandingArrival();
-  if (arrived) sessionStorage.removeItem(ARRIVAL_KEY);
-  return arrived;
-}
-
-export function beginStudyTransition(
-  rect: DOMRect,
-  appearance: Appearance & { paper: string },
-  navigate: () => void,
-  cancel?: () => void,
-): void {
-  if (getMotionMultiplier() === 0) {
-    navigate();
-    return;
-  }
-  sessionStorage.setItem(ARRIVAL_KEY, 'study');
-  window.dispatchEvent(
-    new CustomEvent(BEGIN_EVENT, { detail: { rect, ...appearance, navigate, cancel } }),
-  );
-}
-
-export function releaseStudyCover(): void {
-  if (sessionStorage.getItem(ARRIVAL_KEY) !== 'study') return;
-  sessionStorage.removeItem(ARRIVAL_KEY);
-  window.dispatchEvent(new Event(RELEASE_EVENT));
-}
-
-interface Transition extends Appearance {
-  paper?: string;
-  navigate?: () => void;
-  cancel?: () => void;
+interface Transition extends LandingTransitionDetail {
   id: number;
-  rect: DOMRect;
   covered: boolean;
   revealing: boolean;
 }
 
-export function LandingTransition() {
-  const [transition, setTransition] = useState<Transition | null>(null);
-  const generation = useRef(0);
+export function LandingTransition({
+  initialDetail,
+}: {
+  initialDetail?: LandingTransitionDetail | null;
+} = {}) {
+  const generation = useRef(initialDetail ? 1 : 0);
+  const [transition, setTransition] = useState<Transition | null>(() =>
+    initialDetail ? { ...initialDetail, covered: false, revealing: false, id: 1 } : null,
+  );
 
   useEffect(() => {
     const onBegin = (event: Event) => {
       setTransition({
-        ...(event as CustomEvent<Omit<Transition, 'covered' | 'revealing' | 'id'>>).detail,
+        ...(event as CustomEvent<LandingTransitionDetail>).detail,
         covered: false,
         revealing: false,
         id: ++generation.current,

@@ -14,8 +14,8 @@ import { speedMultiplier, useMotionSpeed } from '../../state/motionSpeed';
 import { MOTION_EASING } from '../ui/motion';
 import { ChevronRightIcon } from '../ui/icons';
 import { QuestionSetBadge, SelectionMark } from './CourseCardParts';
-import { QuestionSetPathEditor } from './QuestionSetPathEditor';
 import { useQuestionSetPathData } from './useQuestionSetPathData';
+import { QuestionSetPathEditor } from './QuestionSetPathEditor';
 
 /** A Practice questions stop in the course's lesson list; it opens the sets directly. */
 export function QuestionSetCourseRow({

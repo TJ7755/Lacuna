@@ -1,9 +1,6 @@
-import { transitionedQuestion, resolveTransitionSource } from './questionTransition';
-import { questionPresentationFingerprint } from './generators/declarative';
-import { questionGeneratorRegistry } from './generators';
+import Dexie from 'dexie';
 import { db, makeId } from '../db/schema';
 import type { JevDiagnosis } from '@lacuna/core/jev/diagnosis';
-import { resolveFamilyVariant } from './bank';
 import {
   normaliseQuestionSchedulerConfig,
   questionSchedulerConfigFingerprint,
@@ -48,6 +45,14 @@ export async function startQuestionSetAttempt(
   selection?: Omit<ConceptPracticeSelection, 'conceptId'> & { conceptId?: string },
   variantIndex?: number,
 ): Promise<QuestionSetAttemptRecord> {
+  // Preload legacy generator and family bank modules via Dexie.waitFor so callers
+  // inside an existing transaction do not commit early, while read-only callers
+  // (CoursePath, LearnMode) do not pull in markSchemeCompiler.
+  const initialRaw = await db.questionSets.get(questionSetId);
+  const needsRuntime = Boolean(initialRaw?.legacyQuestionId) || variantIndex !== undefined;
+  const runtimeMod = needsRuntime
+    ? await Dexie.waitFor(import('./questionSetAttemptRuntime'))
+    : null;
   return db.transaction(
     'rw',
     [db.courses, db.questions, db.questionSets, db.questionSetAttempts],
@@ -62,6 +67,12 @@ export async function startQuestionSetAttempt(
           throw new Error('The original Question definition is unavailable.');
         if (source.suspended) throw new Error('A suspended Question cannot be started.');
         if (source.kind === 'generated') {
+          const {
+            transitionedQuestion,
+            resolveTransitionSource,
+            questionGeneratorRegistry,
+            questionPresentationFingerprint,
+          } = runtimeMod!;
           const question = receipt.questions[0];
           const answer = question.answer!;
           const links = {
@@ -99,7 +110,7 @@ export async function startQuestionSetAttempt(
       if (variantIndex !== undefined && !generatedSelection) {
         if (!selection || !receipt.bank?.family)
           throw new Error('Invalid family variant selection.');
-        receipt = resolveFamilyVariant(receipt, variantIndex);
+        receipt = runtimeMod!.resolveFamilyVariant(receipt, variantIndex);
       }
       if (selection) {
         if (mode !== 'practice' || selection.questionSetId !== questionSetId)

@@ -13,7 +13,7 @@ import {
   deleteNoteAnnotation,
   listNoteAnnotations,
   updateNoteAnnotation,
-} from '../../db/repository';
+} from '../../db/noteRepository';
 import type { Note, NoteAnnotation } from '@lacuna/core/db/types';
 import { speedMultiplier, useMotionSpeed } from '../../state/motionSpeed';
 import {

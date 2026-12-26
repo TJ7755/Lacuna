@@ -219,7 +219,10 @@ export default defineConfig({
               test(id) {
                 return (
                   /[\\/]node_modules[\\/](?:dexie|dexie-react-hooks)[\\/]/.test(id) ||
-                  /[\\/]src[\\/](?:utils[\\/](?:drafts|id)|sync[\\/]pairingConfig|fsrs[\\/]grading|db[\\/](?:assetCodec|assets|database|questionSchemaUpgrades|replacementLifecycle|schema|reviewActivityProjection|reviewActivityRead|schemaFloor|assessmentMigration|backingDecks|schedulingUnitBuilder|reviewHistory|reviewHistoryRead|mutationStamp|preMigrationSnapshots))\.ts$/.test(
+                  /[\\/]packages[\\/]core[\\/]src[\\/]fsrs[\\/](?:primedReview|weightProvenance)\.ts$/.test(
+                    id,
+                  ) ||
+                  /[\\/]src[\\/](?:utils[\\/](?:drafts|id|plural)|state[\\/](?:answerInput|gradingMode)|sync[\\/](?:pairingConfig|credentials|relayUrl)|fsrs[\\/]grading|db[\\/](?:assetCodec|assets|cardReviewHistory|database|dbErrors|questionSchemaUpgrades|replacementLifecycle|schema|reviewActivityProjection|reviewActivityRead|reviewRepository|reviewTrajectory|schemaFloor|tombstonePrune|assessmentMigration|backingDecks|schedulingUnitBuilder|reviewHistory|reviewHistoryRead|mutationStamp|preMigrationSnapshots))\.ts$/.test(
                     id,
                   )
                 );
@@ -248,7 +251,7 @@ export default defineConfig({
             },
             {
               name: 'course-sequencing',
-              test: /[\\/]src[\\/](?:course[\\/](?:lessonOrder|assessmentCoverage|unlock)|fsrs[\\/]examDate)\.ts$/,
+              test: /[\\/]src[\\/](?:course[\\/](?:lessonOrder|assessmentCoverage|unlock)|components[\\/]course[\\/]lockHint|fsrs[\\/](?:examDate|progressHeading))\.ts$/,
             },
             {
               name: 'datetime',
@@ -267,7 +270,40 @@ export default defineConfig({
             },
             {
               name: 'study-card',
-              test: /[\\/]src[\\/](?:state[\\/]answerStrictness\.ts|utils[\\/]answerMode\.ts|components[\\/]cards[\\/]CardContent\.tsx|pages[\\/]learn[\\/]StudyCardTransition\.tsx)$/,
+              test: /[\\/]src[\\/](?:state[\\/](?:answerStrictness|focusModePreference)\.ts|utils[\\/]answerMode\.ts|hooks[\\/]useUnclaimedFocus\.ts|pages[\\/]learn[\\/](?:sessionCardCapabilities|typedRecall)\.ts|components[\\/]cards[\\/]CardContent\.tsx|pages[\\/]learn[\\/](?:StudyCardTransition|FlowGradeControls)\.tsx)$/,
+              includeDependenciesRecursively: false,
+            },
+            {
+              // Keep CoursePath lazy editors and question-set rows grouped into one async chunk.
+              name: 'course-path-editors',
+              test: /[\\/]src[\\/](?:components[\\/]course[\\/](?:(?:coursePathLazy|useQuestionSetPathData)\.ts|(?:AssessmentEditor|AssessmentLessonPicker|AssessmentPathEditor|PathEditorSurface|PracticeNodeEditor|QuestionSetPathEditor|QuestionSetCourseRow|path-editor|assessment-lesson-picker)\.(?:tsx|css))|state[\\/]useAssessmentSpecification\.ts)$/,
+              includeDependenciesRecursively: false,
+            },
+            {
+              // Keep non-default study overlays and alternate faces off initial Study without fragmenting chunks.
+              name: 'study-overlays',
+              test: /[\\/]src[\\/](?:state[\\/]recitationInput\.ts|components[\\/](?:cards[\\/]CardEditOverlay|learn[\\/]LessonNotesIntro|items[\\/]UnknownItemFace|ui[\\/]KeyHints)\.tsx|pages[\\/]learn[\\/](?:learnStudyLazy\.ts|(?:LessonChoiceControls|recitation[\\/]SequenceRecitation)\.(?:tsx|css)))$/,
+              includeDependenciesRecursively: false,
+            },
+            {
+              name: 'study-maths-faces',
+              test: /[\\/]src[\\/](?:components[\\/]items[\\/](?:NumericStudyFace|WorkingStudyFace|MathsAnswerInput)\.tsx|pages[\\/]learn[\\/]learnMathsFacesLazy\.ts)$/,
+              includeDependenciesRecursively: false,
+            },
+            {
+              // Keep the lightweight Jev opt-in check, timing constants and answer splitter out of protocol/Zod schemas when AI marking is off.
+              name: 'jev-marker-ref',
+              test: /[\\/]src[\\/]jev[\\/](?:typedMarker|engineRef|types|answerParts)\.ts$/,
+              includeDependenciesRecursively: false,
+            },
+            {
+              name: 'jev-runtime',
+              test: /[\\/](?:apps[\\/]web[\\/]src[\\/](?:jev[\\/](?:cache|engine|protocol|lessonDistractors)|pages[\\/]learn[\\/]LessonDistractorsBridge)|packages[\\/]core[\\/]src[\\/]jev[\\/]diagnosis|packages[\\/]protocol[\\/]src[\\/]insights[\\/](?:insightsDay|insightsProtocol))\.(?:ts|tsx)$/,
+              includeDependenciesRecursively: false,
+            },
+            {
+              name: 'question-set-runtime',
+              test: /[\\/]src[\\/]questions[\\/](?:questionSetAttemptRuntime|questionTransition|bank|bankMaterialisation|generatedConceptIds|generators[\\/][^\\/]+)\.ts$/,
               includeDependenciesRecursively: false,
             },
             {
@@ -277,7 +313,7 @@ export default defineConfig({
                 return (
                   path === '\0vite/preload-helper.js' ||
                   path === '\0vite/modulepreload-polyfill.js' ||
-                  /\/src\/(?:webBootstrap|landingHandover|pwa\/staleChunkRecovery|onboarding\/onboardingState)\.ts$/.test(
+                  /\/src\/(?:webBootstrap|landingHandover|state\/motionSpeed|components\/layout\/landingTransitionEvents|pwa\/staleChunkRecovery|onboarding\/onboardingState)\.ts$/.test(
                     path,
                   ) ||
                   /\/src\/components\/ui\/(?:icons|Field|SectionCard)\.tsx$/.test(path) ||
@@ -287,7 +323,7 @@ export default defineConfig({
             },
             {
               name: 'landing-motion',
-              test: /[\\/](?:src[\\/](?:state[\\/]motionSpeed\.ts|components[\\/]layout[\\/]LandingTransition\.tsx)$|node_modules[\\/](?:framer-motion[\\/]dist[\\/]es[\\/](?:components[\\/](?:LazyMotion|AnimatePresence|LayoutGroup)[\\/]|value[\\/]use-transform\.mjs$|animation[\\/](?:animate[\\/]|animators[\\/]waapi[\\/]animate-style\.mjs$|hooks[\\/]use-animate-style\.mjs$))|motion-dom[\\/]dist[\\/]es[\\/]animation[\\/]animate[\\/]))/,
+              test: /[\\/](?:src[\\/]components[\\/]layout[\\/]LandingTransition(?:Overlay)?\.tsx$|node_modules[\\/](?:framer-motion[\\/]dist[\\/]es[\\/](?:components[\\/](?:LazyMotion|AnimatePresence|LayoutGroup)[\\/]|value[\\/]use-transform\.mjs$|animation[\\/](?:animate[\\/]|animators[\\/]waapi[\\/]animate-style\.mjs$|hooks[\\/]use-animate-style\.mjs$))|motion-dom[\\/]dist[\\/]es[\\/]animation[\\/]animate[\\/]))/,
             },
             {
               name: 'motion-animation',

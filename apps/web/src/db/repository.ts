@@ -12,15 +12,7 @@ export {
   restoreSequence,
 } from './sequenceRepository';
 
-export {
-  createNote,
-  updateNote,
-  deleteNote,
-  createNoteAnnotation,
-  updateNoteAnnotation,
-  deleteNoteAnnotation,
-  listNoteAnnotations,
-} from './noteRepository';
+export { createNote, updateNote, deleteNote, createNoteAnnotation } from './noteRepository';
 
 export {
   addTagToCards,

@@ -1,4 +1,12 @@
 import { createRelayClient, syncRoutes } from '@lacuna/protocol/relay/index';
+import {
+  RelayConfigurationError,
+  RelayError,
+  normaliseRelayUrl,
+  type RelayOperation,
+} from './relayUrl';
+
+export { RelayConfigurationError, normaliseRelayUrl, type RelayOperation } from './relayUrl';
 
 // P5 transport seam. This module knows how to move opaque bytes, but not how
 // snapshots are encoded, encrypted, or merged. The manual provider is a
@@ -23,27 +31,6 @@ export interface RelayProvider {
   pull(slot: RelaySlot): Promise<RelayBlob | null>;
   push(slot: RelaySlot, bytes: Uint8Array, ifMatch: string): Promise<RelayPushResult>;
   purge(): Promise<void>;
-}
-
-export type RelayOperation = 'pull' | 'push' | 'purge';
-
-class RelayError extends Error {
-  readonly operation: RelayOperation;
-  readonly status?: number;
-
-  constructor(message: string, options: { operation: RelayOperation; status?: number }) {
-    super(message);
-    this.name = 'RelayError';
-    this.operation = options.operation;
-    this.status = options.status;
-  }
-}
-
-export class RelayConfigurationError extends RelayError {
-  constructor(message: string) {
-    super(message, { operation: 'pull' });
-    this.name = 'RelayConfigurationError';
-  }
 }
 
 export class RelayProtocolError extends RelayError {
@@ -187,41 +174,6 @@ export class HttpRelayProvider implements RelayProvider {
     if (response.status === 404) return;
     if (!response.ok) throw await httpError('purge', response);
   }
-}
-
-export function normaliseRelayUrl(value: string): string {
-  let url: URL;
-  try {
-    url = new URL(value);
-  } catch {
-    throw new RelayConfigurationError('The relay URL is invalid.');
-  }
-  if (url.protocol !== 'http:' && url.protocol !== 'https:') {
-    throw new RelayConfigurationError('The relay URL must use HTTP or HTTPS.');
-  }
-  // The write token rides in the Authorization header on push and purge, so
-  // plaintext HTTP is only acceptable when the relay is this device itself.
-  if (url.protocol === 'http:' && !isLoopbackHost(url.hostname)) {
-    throw new RelayConfigurationError(
-      'The relay URL must use HTTPS unless it points at this device.',
-    );
-  }
-  if (url.username || url.password) {
-    throw new RelayConfigurationError('The relay URL must not contain credentials.');
-  }
-  if (url.search || url.hash) {
-    throw new RelayConfigurationError('The relay URL must not contain a query or fragment.');
-  }
-  const path = url.pathname.replace(/\/+$/, '');
-  return `${url.origin}${path}`;
-}
-
-/** Loopback only: localhost, the 127.0.0.0/8 family and IPv6 ::1. */
-function isLoopbackHost(hostname: string): boolean {
-  const lower = hostname.toLowerCase();
-  if (lower === 'localhost' || lower === '[::1]') return true;
-  const octets = lower.match(/^(\d{1,3})\.(\d{1,3})\.(\d{1,3})\.(\d{1,3})$/);
-  return octets !== null && octets[1] === '127';
 }
 
 function requireChannelId(value: string): string {
