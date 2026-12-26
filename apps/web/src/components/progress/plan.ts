@@ -1,6 +1,8 @@
 // Progress has one bar per learnt card. Each question about them is another way of arranging the
 // same bars, so the bars can move from one answer to the next. Nothing here touches the page.
 import type { ProgressCard, ProgressDay, ProgressExam } from '../../course/progressCards';
+import { hasCloze, renderClozeFront } from '../../utils/cloze';
+import { plainText } from '../../utils/plainText';
 import { countOf } from '../../utils/plural';
 import {
   apart,
@@ -82,6 +84,17 @@ const lasting = (seconds: number) => {
   return minutes < 90 ? `${minutes} min` : `${Math.round(minutes / 60)} hours`;
 };
 
+const NAME_LENGTH = 160;
+
+/** A card's front as a name. A picture says nothing in words, so it is called one. */
+function cardName(front: string): string {
+  const shown = hasCloze(front)
+    ? renderClozeFront(front).replace(/<span class="cloze-blank">.*?<\/span>/gs, '…')
+    : front;
+  const text = plainText(shown.replace(/<[^>]*>/g, ' '));
+  return text ? text.slice(0, NAME_LENGTH) : 'Picture card';
+}
+
 function weakestPlan(items: Item[], { single, w, h }: PlanInput): Plan {
   // Only as many as can be told apart; the stronger cards step aside.
   const list = weakest(items).slice(0, Math.max(1, Math.floor(w / 6)));
@@ -95,7 +108,7 @@ function weakestPlan(items: Item[], { single, w, h }: PlanInput): Plan {
       y: 0,
       w: pitch,
       h,
-      name: item.front,
+      name: cardName(item.front),
       detail: `${percent(item.recall)}${single ? '' : `, ${item.course}`}`,
       keys: new Set([item.id]),
     })),

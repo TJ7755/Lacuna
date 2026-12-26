@@ -249,24 +249,126 @@ async function readCourseStudyFlowRecords(
       generation: refreshKey,
     };
   }
-  // Keep the card and lesson reads implicit so Dexie's live query cache can
-  // share them with other routes. The hydrated course still needs its atomic
-  // course/assessment read.
-  const [[courseRecord, assessments], lessons, rawCards, practiceNodes, milestones, concepts] =
-    await Promise.all([
-      db.transaction('r', [db.courses, db.courseAssessments], () =>
-        Promise.all([
+  const {
+    course,
+    assessments,
+    lessons,
+    rawCards,
+    practiceNodes,
+    milestones,
+    concepts,
+    reviewActivity,
+    links,
+    exposures,
+    completions,
+    performance,
+    reviewCounts,
+    questionSetCount,
+  } = await db.transaction(
+    'r',
+    [
+      db.courses,
+      db.courseAssessments,
+      db.lessons,
+      db.cards,
+      db.practiceNodes,
+      db.practiceMilestones,
+      db.concepts,
+      db.reviewActivity,
+      db.lessonCards,
+      db.lessonCardExposures,
+      db.lessonCompletions,
+      db.schedulingPerformance,
+      db.reviewHistory,
+      db.questionSets,
+    ],
+    async () => {
+      const [courseRecord, assessments, lessons, rawCards, practiceNodes, milestones, concepts] =
+        await Promise.all([
           db.courses.get(courseId),
           db.courseAssessments.where('courseId').equals(courseId).toArray(),
-        ]),
-      ),
-      db.lessons.where('courseId').equals(courseId).sortBy('orderIndex'),
-      db.cards.where('courseId').equals(courseId).toArray(),
-      db.practiceNodes.where('courseId').equals(courseId).toArray(),
-      db.practiceMilestones.where('courseId').equals(courseId).toArray(),
-      db.concepts.where('courseId').equals(courseId).toArray(),
-    ]);
-  if (!courseRecord) {
+          db.lessons.where('courseId').equals(courseId).sortBy('orderIndex'),
+          db.cards.where('courseId').equals(courseId).toArray(),
+          db.practiceNodes.where('courseId').equals(courseId).toArray(),
+          db.practiceMilestones.where('courseId').equals(courseId).toArray(),
+          db.concepts.where('courseId').equals(courseId).toArray(),
+        ]);
+      if (!courseRecord) {
+        return {
+          course: null as Course | null,
+          assessments,
+          lessons,
+          rawCards,
+          practiceNodes,
+          milestones,
+          concepts,
+          reviewActivity: undefined as ReviewActivity | undefined,
+          links: [] as LessonCardLink[],
+          exposures: [] as LessonCardExposure[],
+          completions: [] as LessonCompletion[],
+          performance: [] as UserPerformance[],
+          reviewCounts: new Map<string, number>(),
+          questionSetCount: 0,
+        };
+      }
+      const course = hydrateCourse(courseRecord, finalAssessmentForCourse(courseId, assessments));
+      // The Path only plans question practice when it is the course's sole study content.
+      const study = mode === 'study';
+      const planQuestions = study || (rawCards.length === 0 && lessons.length === 0);
+      // Only daily new-card limits look back at earlier reviews: the course's own, and catch-up's.
+      const needsNewCardActivity =
+        study &&
+        ((course.learnFirst === false && Math.floor(course.newCardsPerDay ?? 0) > 0) ||
+          Boolean(course.studyStartLessonId || course.schoolCoveredLessonIds?.length));
+      const lessonIds = lessons.map((lesson) => lesson.id);
+      const [
+        reviewActivity,
+        links,
+        exposures,
+        completions,
+        performance,
+        reviewCounts,
+        questionSetCount,
+      ] = await Promise.all([
+        needsNewCardActivity ? readReviewActivity(rawCards, { subset: true }) : undefined,
+        lessonIds.length > 0 ? db.lessonCards.where('lessonId').anyOf(lessonIds).toArray() : [],
+        lessonIds.length > 0
+          ? Promise.all(
+              [...lessonIds]
+                .sort()
+                .map((id) => db.lessonCardExposures.where('lessonId').equals(id).toArray()),
+            ).then((groups) => groups.flat())
+          : [],
+        lessonIds.length > 0
+          ? db.lessonCompletions.where('lessonId').anyOf(lessonIds).toArray()
+          : [],
+        study || practiceNodes.some((node) => node.type === 'manual')
+          ? performanceForCourseBackingDecks(courseId, rawCards)
+          : [],
+        study && (course.dailyReviewGoal || course.maxReviewsPerDay)
+          ? dailyReviewCounts('course')
+          : new Map<string, number>(),
+        planQuestions ? db.questionSets.where('courseId').equals(courseId).count() : 0,
+      ]);
+      return {
+        course,
+        assessments,
+        lessons,
+        rawCards,
+        practiceNodes,
+        milestones,
+        concepts,
+        reviewActivity,
+        links,
+        exposures,
+        completions,
+        performance,
+        reviewCounts,
+        questionSetCount,
+      };
+    },
+  );
+  if (!course) {
     return {
       course: null,
       lessons: [],
@@ -282,48 +384,8 @@ async function readCourseStudyFlowRecords(
       generation: refreshKey,
     };
   }
-  const course = hydrateCourse(courseRecord, finalAssessmentForCourse(courseId, assessments));
-  // The Path only plans question practice when it is the course's sole study content.
   const study = mode === 'study';
   const planQuestions = study || (rawCards.length === 0 && lessons.length === 0);
-  // Only daily new-card limits look back at earlier reviews: the course's own, and catch-up's.
-  const needsNewCardActivity =
-    study &&
-    ((course.learnFirst === false && Math.floor(course.newCardsPerDay ?? 0) > 0) ||
-      Boolean(course.studyStartLessonId || course.schoolCoveredLessonIds?.length));
-  const lessonIds = lessons.map((lesson) => lesson.id);
-  const [
-    reviewActivity,
-    links,
-    exposures,
-    completions,
-    performance,
-    reviewCounts,
-    questionSetCount,
-  ] = await Promise.all([
-    needsNewCardActivity ? readReviewActivity(rawCards) : undefined,
-    lessonIds.length > 0 ? db.lessonCards.where('lessonId').anyOf(lessonIds).toArray() : [],
-    lessonIds.length > 0
-      ? db.transaction('r', db.lessonCardExposures, async () => {
-          // Exact ranges use getAll rather than a cursor callback for every card.
-          // Sort lesson IDs to retain the anyOf index/primary-key result order.
-          const exposures = await Promise.all(
-            [...lessonIds]
-              .sort()
-              .map((id) => db.lessonCardExposures.where('lessonId').equals(id).toArray()),
-          );
-          return exposures.flat();
-        })
-      : [],
-    lessonIds.length > 0 ? db.lessonCompletions.where('lessonId').anyOf(lessonIds).toArray() : [],
-    study || practiceNodes.some((node) => node.type === 'manual')
-      ? performanceForCourseBackingDecks(courseId, rawCards)
-      : [],
-    study && (course.dailyReviewGoal || course.maxReviewsPerDay)
-      ? dailyReviewCounts('course')
-      : new Map<string, number>(),
-    planQuestions ? db.questionSets.where('courseId').equals(courseId).count() : 0,
-  ]);
   const cards = rawCards;
   const questionContext = {
     course,

@@ -1,14 +1,25 @@
 import Dexie from 'dexie';
 import { useCourseDataClock } from './useExamClock';
-import { createContext, useContext, useEffect, useMemo, useRef, type ReactNode } from 'react';
+import {
+  createContext,
+  useCallback,
+  useContext,
+  useEffect,
+  useMemo,
+  useRef,
+  useState,
+  type ReactNode,
+} from 'react';
 import { useLiveQuery } from 'dexie-react-hooks';
 import { finalAssessmentForCourse, hydrateCourse } from '../db/assessmentMigration';
 import { performanceForCards } from '../db/backingDecks';
 import { readReviewActivity } from '../db/reviewActivityRead';
-import type { ReviewActivity } from '@lacuna/core/fsrs/heatmap';
+import { addDays, cardReviewTimestamps, type ReviewActivity } from '@lacuna/core/fsrs/heatmap';
+import { startOfDay } from '@lacuna/core/utils/datetime';
 import { db } from '../db/schema';
 import { replacementLifecycle } from '../db/replacementLifecycle';
-import type { Card, Course, CourseAssessment, Lesson } from '@lacuna/core/db/types';
+import type { Card, Course, CourseAssessment, Lesson, LessonCardLink } from '@lacuna/core/db/types';
+import type { Concept } from '@lacuna/core/questions/types';
 import {
   buildDeckSecondsMap,
   studyReviewStats,
@@ -42,13 +53,26 @@ interface CourseDashboardData extends SidebarData {
   reviewActivity: ReviewActivity;
 }
 
+interface ShellProgressSnapshot {
+  courses: Course[];
+  lessons: Lesson[];
+  cards: Card[];
+  assessments: CourseAssessment[];
+  activity: ReviewActivity;
+  lessonLinks: LessonCardLink[];
+  concepts: Concept[];
+  hasAllLinksAndConcepts: boolean;
+}
+
 interface ShellCourseData {
   sidebar: SidebarData;
   dashboard?: CourseDashboardData;
+  raw?: ShellProgressSnapshot;
 }
 
 // null means a missing owner; undefined is an owner's initial loading state.
 const ShellCourseDataContext = createContext<ShellCourseData | undefined | null>(null);
+const DashboardConsumerContext = createContext<(() => () => void) | null>(null);
 
 const RETAINED_SHELL_TTL_MS = 5 * 60_000;
 const BAR_CACHE_BUCKET_MS = 60_000;
@@ -149,24 +173,72 @@ function groupByCourse<T extends { courseId?: string | null }>(rows: T[]): Map<s
   return groups;
 }
 
+function countReviewedToday(cards: readonly Card[], now: number, activity: ReviewActivity): number {
+  const today = startOfDay(now);
+  const tomorrow = addDays(today, 1);
+  let reviewedToday = 0;
+  for (let i = 0; i < cards.length; i += 1) {
+    const timestamps = cardReviewTimestamps(cards[i], activity);
+    for (let j = 0; j < timestamps.length; j += 1) {
+      const timestamp = timestamps[j];
+      if (timestamp >= today && timestamp < tomorrow) reviewedToday += 1;
+    }
+  }
+  return reviewedToday;
+}
+
+function makeLazyStats(
+  cards: Card[],
+  now: number,
+  activity: ReviewActivity,
+  forecast: StudyStats['forecast'],
+  precomputed?: Pick<StudyStats, 'streak' | 'reviewedToday'>,
+): StudyStats {
+  const reviewedToday = precomputed
+    ? precomputed.reviewedToday
+    : countReviewedToday(cards, now, activity);
+  let cachedStreak = precomputed?.streak;
+  return {
+    reviewedToday,
+    forecast,
+    get streak() {
+      if (cachedStreak === undefined) {
+        cachedStreak = studyReviewStats(cards, now, activity).streak;
+      }
+      return cachedStreak;
+    },
+  };
+}
+
 export function ShellCourseDataProvider({
   includeDashboard = false,
+  paused = false,
   deferMs = 0,
   children,
 }: {
   includeDashboard?: boolean;
+  /** Hold background refreshes while an immersive session hides the sidebar. */
+  paused?: boolean;
   /** Coalesce background refreshes while a study card animation is running. */
   deferMs?: number;
   children: ReactNode;
 }) {
   const [clock, setClockBoundaries] = useCourseDataClock();
+  const [dashboardConsumers, setDashboardConsumers] = useState(0);
+  const registerDashboardConsumer = useCallback(() => {
+    setDashboardConsumers((count) => count + 1);
+    return () => setDashboardConsumers((count) => count - 1);
+  }, []);
+  const wantDashboard = includeDashboard && dashboardConsumers > 0;
+  const pausedRef = useRef(paused);
+  pausedRef.current = paused;
   const deferMsRef = useRef(deferMs);
   deferMsRef.current = deferMs;
   const hasLoadedRef = useRef(false);
   const flushDeferRef = useRef<(() => void) | null>(null);
   useEffect(() => {
-    if (deferMs <= 0) flushDeferRef.current?.();
-  }, [deferMs]);
+    if (!paused && deferMs <= 0) flushDeferRef.current?.();
+  }, [paused, deferMs]);
   useEffect(() => () => flushDeferRef.current?.(), []);
   const retainedRef = useRef<ShellCourseData | undefined>(undefined);
   if (retainedRef.current === undefined) {
@@ -175,6 +247,14 @@ export function ShellCourseDataProvider({
   // Route changes only toggle the dashboard supplement. Keep the shared library
   // snapshot alive so Today navigation never reloads every Card and its text.
   const data = useLiveQuery(async () => {
+    if (hasLoadedRef.current && pausedRef.current) {
+      await new Promise<void>((resolve) => {
+        flushDeferRef.current = () => {
+          flushDeferRef.current = null;
+          resolve();
+        };
+      });
+    }
     const waitMs = hasLoadedRef.current ? deferMsRef.current : 0;
     if (waitMs > 0) {
       await new Promise<void>((resolve) => {
@@ -189,59 +269,74 @@ export function ShellCourseDataProvider({
         };
       });
     }
-    const [records, lessons, cards, assessments, practiceNodes, concepts, lessonLinks] =
-      await db.transaction(
-        'r',
-        [
-          db.courses,
-          db.lessons,
-          db.cards,
-          db.courseAssessments,
-          db.concepts,
-          db.practiceNodes,
-          db.lessonCards,
-        ],
-        async () => {
-          const [records, lessons, cards, assessments, practiceNodes] = await Promise.all([
-            db.courses.toArray(),
-            db.lessons.toArray(),
-            db.cards.toArray(),
-            db.courseAssessments.toArray(),
-            db.practiceNodes.toArray(),
-          ]);
-          const hasPapers = assessments.some(
-            (assessment) => assessment.coverageMode === 'specification',
-          );
-          const concepts = hasPapers ? await db.concepts.toArray() : [];
-          const lessonLinks =
-            hasPapers && lessons.length
-              ? await db.lessonCards
-                  .where('lessonId')
-                  .anyOf(lessons.map((lesson) => lesson.id))
-                  .toArray()
-              : [];
-          return [
-            records,
-            lessons,
-            cards,
-            assessments,
-            practiceNodes,
-            concepts,
-            lessonLinks,
-          ] as const;
-        },
-      );
+    const [
+      records,
+      lessons,
+      cards,
+      assessments,
+      practiceNodes,
+      concepts,
+      lessonLinks,
+      hasPapers,
+      activity,
+      performance,
+    ] = await db.transaction(
+      'r',
+      [
+        db.courses,
+        db.lessons,
+        db.cards,
+        db.courseAssessments,
+        db.concepts,
+        db.practiceNodes,
+        db.lessonCards,
+        db.reviewActivity,
+        db.schedulingPerformance,
+      ],
+      async () => {
+        const [records, lessons, cards, assessments, practiceNodes] = await Promise.all([
+          db.courses.toArray(),
+          db.lessons.toArray(),
+          db.cards.toArray(),
+          db.courseAssessments.toArray(),
+          db.practiceNodes.toArray(),
+        ]);
+        const hasPapers = assessments.some(
+          (assessment) => assessment.coverageMode === 'specification',
+        );
+        const courseIds = new Set(records.map((course) => course.id));
+        const courseCards = cards.filter((card) => card.courseId && courseIds.has(card.courseId));
+        const [concepts, lessonLinks, activity, performance] = await Promise.all([
+          hasPapers ? db.concepts.toArray() : Promise.resolve([]),
+          hasPapers && lessons.length
+            ? db.lessonCards
+                .where('lessonId')
+                .anyOf(lessons.map((lesson) => lesson.id))
+                .toArray()
+            : Promise.resolve([]),
+          readReviewActivity(cards),
+          performanceForCards(courseCards),
+        ]);
+        return [
+          records,
+          lessons,
+          cards,
+          assessments,
+          practiceNodes,
+          concepts,
+          lessonLinks,
+          hasPapers,
+          activity,
+          performance,
+        ] as const;
+      },
+    );
     setClockBoundaries({
       exams: [...lessons, ...assessments].map((row) => row.examDate),
       burials: cards.map((card) => card.buriedUntil),
     });
     const courses = records.map((record) =>
       hydrateCourse(record, finalAssessmentForCourse(record.id, assessments)),
-    );
-    const activity = await readReviewActivity(cards);
-    const courseIds = new Set(courses.map((course) => course.id));
-    const performance = await performanceForCards(
-      cards.filter((card) => card.courseId && courseIds.has(card.courseId)),
     );
     const activeCourseIds = new Set(
       courses.filter((course) => !course.archived).map((course) => course.id),
@@ -252,93 +347,117 @@ export function ShellCourseDataProvider({
         .filter((assessment) => assessment.coverageMode === 'specification')
         .map((assessment) => assessment.courseId),
     );
+    const cardsByCourse = groupByCourse(cards);
+    const lessonsByCourse = groupByCourse(lessons);
+    const assessmentsByCourse = groupByCourse(assessments);
+    const practiceNodesByCourse = groupByCourse(practiceNodes);
     const resolveOrder = courses.some((course) => course.localLessonOrder)
       ? (await import('../course/lessonOrder')).resolveCourseLessonOrder
-      : (_course: Course, courseLessons: Lesson[]) => courseLessons.sort(lessonOrder);
+      : (_course: Course, courseLessons: Lesson[]) => [...courseLessons].sort(lessonOrder);
     const orderedLessons = courses.flatMap((course) =>
       resolveOrder(
         course,
-        lessons.filter((lesson) => lesson.courseId === course.id),
-        assessments.filter((assessment) => assessment.courseId === course.id),
-        practiceNodes.filter((node) => node.courseId === course.id),
+        lessonsByCourse.get(course.id) ?? [],
+        assessmentsByCourse.get(course.id) ?? [],
+        practiceNodesByCourse.get(course.id) ?? [],
       ),
     );
     const deckSeconds = buildDeckSecondsMap(performance);
     const forecastCourses = courses.filter((course) => !paperCourseIds.has(course.id));
-    const cardsByCourse = groupByCourse(cards);
-    const lessonsByCourse = groupByCourse(lessons);
-    const assessmentsByCourse = groupByCourse(assessments);
+    const raw: ShellProgressSnapshot = {
+      courses,
+      lessons,
+      cards,
+      assessments,
+      activity,
+      lessonLinks,
+      concepts,
+      hasAllLinksAndConcepts: hasPapers,
+    };
     hasLoadedRef.current = true;
     const sidebarAt = (
       now: number,
-      reviewStats = studyReviewStats(cards, now, activity),
-    ): SidebarData => ({
-      courses,
-      lessons: orderedLessons,
-      summaries: computeCourseSummaries(
+      reviewStats?: Pick<StudyStats, 'streak' | 'reviewedToday'>,
+    ): SidebarData => {
+      let cachedForecasts: Record<string, CourseForecast> | undefined;
+      return {
         courses,
-        lessons,
-        cards,
-        assessments,
-        now,
-        { links: lessonLinks, exposures: [], completions: [] },
-        activity,
-        concepts,
-      ),
-      stats: {
-        ...reviewStats,
-        forecast: studyWorkloadForecast(
+        lessons: orderedLessons,
+        summaries: computeCourseSummaries(
+          courses,
+          lessons,
           cards,
-          deckSeconds,
+          assessments,
           now,
-          activeCourseIds,
+          { links: lessonLinks, exposures: [], completions: [] },
           activity,
-          schedulingByCourse,
+          concepts,
         ),
-      },
-      // The legacy forecast assumes one horizon; paper Courses use their per-Card summary.
-      forecasts: dashboardForecasts(forecastCourses, lessons, cards, now),
-      bars: Object.fromEntries(
-        courses
-          .filter((course) => !course.archived)
-          .map((course) => {
-            const courseCards = cardsByCourse.get(course.id) ?? [];
-            const courseLessons = lessonsByCourse.get(course.id) ?? [];
-            const courseAssessments = assessmentsByCourse.get(course.id) ?? [];
-            const canCache = !paperCourseIds.has(course.id);
-            const key = canCache
-              ? courseBarsCacheKey(
-                  course,
-                  courseCards,
-                  courseLessons,
-                  courseAssessments,
+        stats: makeLazyStats(
+          cards,
+          now,
+          activity,
+          studyWorkloadForecast(
+            cards,
+            deckSeconds,
+            now,
+            activeCourseIds,
+            activity,
+            schedulingByCourse,
+          ),
+          reviewStats,
+        ),
+        // The legacy forecast assumes one horizon; paper Courses use their per-Card summary.
+        // Computed lazily because redesigned screens do not display the legacy forecast.
+        get forecasts() {
+          if (!cachedForecasts) {
+            cachedForecasts = dashboardForecasts(forecastCourses, lessons, cards, now);
+          }
+          return cachedForecasts;
+        },
+        bars: Object.fromEntries(
+          courses
+            .filter((course) => !course.archived)
+            .map((course) => {
+              const courseCards = cardsByCourse.get(course.id) ?? [];
+              const courseLessons = lessonsByCourse.get(course.id) ?? [];
+              const courseAssessments = assessmentsByCourse.get(course.id) ?? [];
+              const canCache = !paperCourseIds.has(course.id);
+              const key = canCache
+                ? courseBarsCacheKey(
+                    course,
+                    courseCards,
+                    courseLessons,
+                    courseAssessments,
+                    activity,
+                    now,
+                  )
+                : undefined;
+              const cached = key ? courseBarsCache.get(course.id) : undefined;
+              if (cached && cached.key === key) {
+                return [course.id, cached.bars];
+              }
+              const nextBars = courseBars(
+                course,
+                courseCards,
+                {
+                  lessons: courseLessons,
+                  assessments: courseAssessments,
+                  links: lessonLinks,
+                  concepts,
                   activity,
-                  now,
-                )
-              : undefined;
-            const cached = key ? courseBarsCache.get(course.id) : undefined;
-            if (cached && cached.key === key) {
-              return [course.id, cached.bars];
-            }
-            const nextBars = courseBars(
-              course,
-              courseCards,
-              {
-                lessons: courseLessons,
-                assessments: courseAssessments,
-                links: lessonLinks,
-                concepts,
-                activity,
-              },
-              now,
-            );
-            if (key) courseBarsCache.set(course.id, { key, bars: nextBars });
-            return [course.id, nextBars];
-          }),
-      ),
-    });
+                },
+                now,
+              );
+              if (key) courseBarsCache.set(course.id, { key, bars: nextBars });
+              return [course.id, nextBars];
+            }),
+        ),
+      };
+    };
 
     return {
+      raw,
       sidebarAt,
       // The closure retains the current shared snapshot, not an independent cache:
       // Dexie's live query replaces it whenever its underlying records change.
@@ -363,8 +482,7 @@ export function ShellCourseDataProvider({
         // Time advances without a database mutation. Refresh eligibility and the
         // sidebar alongside Today while reusing the retained records.
         const now = Date.now();
-        const reviewStats = studyReviewStats(cards, now, activity);
-        const sidebar = sidebarAt(now, reviewStats);
+        const sidebar = sidebarAt(now);
         const hasExtraCoverageLinks = links.length !== lessonLinks.length;
         const dashboardSummaries = hasExtraCoverageLinks
           ? computeCourseSummaries(
@@ -383,6 +501,7 @@ export function ShellCourseDataProvider({
               completions,
             });
         return {
+          raw,
           sidebar,
           dashboard: {
             courses,
@@ -390,13 +509,17 @@ export function ShellCourseDataProvider({
             allCards: cards,
             reviewActivity: activity,
             summaries: dashboardSummaries,
-            forecasts: sidebar.forecasts,
+            get forecasts() {
+              return sidebar.forecasts;
+            },
             bars: sidebar.bars,
             // Dashboard response-time calibration is course-based; navigation keeps
             // scheduling-unit pacing. Sharing the records must not conflate the two.
-            stats: {
-              ...reviewStats,
-              forecast: studyWorkloadForecast(
+            stats: makeLazyStats(
+              cards,
+              now,
+              activity,
+              studyWorkloadForecast(
                 cards,
                 courseSeconds,
                 now,
@@ -404,7 +527,7 @@ export function ShellCourseDataProvider({
                 activity,
                 schedulingByCourse,
               ),
-            },
+            ),
           },
         };
       },
@@ -412,38 +535,42 @@ export function ShellCourseDataProvider({
   }, [clock]);
 
   const dashboard = useLiveQuery(async () => {
-    if (!includeDashboard || !data) return undefined;
+    if (!wantDashboard || !data) return undefined;
     return data.loadDashboard();
-  }, [includeDashboard, data]);
+  }, [wantDashboard, data]);
   // The dashboard query settles asynchronously on exit. Its retired result
   // must not recompute the sidebar after the route has already left Today.
-  const activeDashboard = includeDashboard ? dashboard : undefined;
+  const activeDashboard = wantDashboard ? dashboard : undefined;
   const value = useMemo<ShellCourseData | undefined>(() => {
     if (activeDashboard) return activeDashboard;
     const retained = retainedRef.current;
-    if (includeDashboard && retained?.dashboard) return retained;
-    if (data) return { sidebar: data.sidebarAt(Date.now()) };
-    if (retained) return includeDashboard ? retained : { sidebar: retained.sidebar };
+    if (wantDashboard && retained?.dashboard) return retained;
+    if (data) return { sidebar: data.sidebarAt(Date.now()), raw: data.raw };
+    if (retained)
+      return wantDashboard ? retained : { sidebar: retained.sidebar, raw: retained.raw };
     return undefined;
-  }, [data, activeDashboard, includeDashboard]);
+  }, [data, activeDashboard, wantDashboard]);
 
   useEffect(() => {
     if (!value) return;
     if (activeDashboard) {
       retainedRef.current = activeDashboard;
       storeRetainedShellData(activeDashboard);
-    } else if (data && !includeDashboard) {
+    } else if (data && !wantDashboard) {
       const merged: ShellCourseData = {
         sidebar: value.sidebar,
         dashboard: retainedRef.current?.dashboard,
+        raw: value.raw,
       };
       retainedRef.current = merged;
       storeRetainedShellData(merged);
     }
-  }, [value, activeDashboard, data, includeDashboard]);
+  }, [value, activeDashboard, data, wantDashboard]);
 
   return (
-    <ShellCourseDataContext.Provider value={value}>{children}</ShellCourseDataContext.Provider>
+    <DashboardConsumerContext.Provider value={registerDashboardConsumer}>
+      <ShellCourseDataContext.Provider value={value}>{children}</ShellCourseDataContext.Provider>
+    </DashboardConsumerContext.Provider>
   );
 }
 
@@ -463,7 +590,19 @@ export function useOptionalSidebarData(): SidebarData | undefined {
 }
 
 export function useCourseDashboardData(): CourseDashboardData | undefined {
+  const register = useContext(DashboardConsumerContext);
+  useEffect(() => register?.(), [register]);
   return useShellCourseData()?.dashboard;
+}
+
+/** Raw shell records for views like All-courses Progress so they avoid rescanning all cards. */
+export function useOptionalShellProgressSnapshot(): ShellProgressSnapshot | undefined {
+  return useContext(ShellCourseDataContext)?.raw;
+}
+
+/** Synchronous access to the active shell's raw records for non-hook query helpers. */
+export function getRetainedShellProgressSnapshot(): ShellProgressSnapshot | undefined {
+  return readRetainedShellData()?.raw;
 }
 
 /** Course identity uses the same complete course list as navigation and the dashboard. */

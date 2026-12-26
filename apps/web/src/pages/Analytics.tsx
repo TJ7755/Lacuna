@@ -1,6 +1,7 @@
 import { useCallback, useMemo, useState } from 'react';
 import { ProgressPage } from '../components/progress/ProgressPage';
 import { PageLoading } from '../components/ui/PageLoadingBoundary';
+import { useOptionalShellProgressSnapshot } from '../state/ShellCourseData';
 import { useAllCards, useAllReviewHistory } from '../state/useData';
 import { useCourses } from '../state/useCourseData';
 import { useProgressSources } from '../state/useProgressSources';
@@ -9,8 +10,13 @@ import { useProgressSources } from '../state/useProgressSources';
 export function Analytics() {
   const [needsHistory, setNeedsHistory] = useState(false);
   const requestHistory = useCallback(() => setNeedsHistory(true), []);
-  const courses = useCourses();
-  const allCards = useAllCards();
+  const shell = useOptionalShellProgressSnapshot();
+  // Reuse the shell's already-loaded courses, cards, lessons, assessments and
+  // reviewActivity when mounted inside AppShell; fall back for standalone tests.
+  const fallbackCourses = useCourses(shell === undefined);
+  const fallbackCards = useAllCards(shell === undefined);
+  const courses = shell?.courses ?? fallbackCourses;
+  const allCards = shell?.cards ?? fallbackCards;
   const reviewHistory = useAllReviewHistory(needsHistory);
 
   const active = useMemo(() => (courses ?? []).filter((course) => !course.archived), [courses]);
@@ -26,7 +32,12 @@ export function Analytics() {
         : undefined,
     [needsHistory, reviewHistory, ids],
   );
-  const records = useProgressSources(active, cards);
+  const records = useProgressSources(
+    active,
+    cards,
+    courses !== undefined && allCards !== undefined,
+    shell,
+  );
   const chart = useMemo(() => records && { sources: records, now: Date.now() }, [records]);
 
   if (!courses || !allCards || !chart)

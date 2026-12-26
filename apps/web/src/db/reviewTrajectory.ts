@@ -1,3 +1,4 @@
+import Dexie from 'dexie';
 import { addDays } from '@lacuna/core/fsrs/heatmap';
 import { modelOf } from '@lacuna/core/fsrs/fsrs';
 import { predictedRetrievabilityAtHorizon } from '@lacuna/core/fsrs/progress';
@@ -28,6 +29,11 @@ interface UnavailableTrajectorySession {
 }
 
 let unavailableTrajectorySession: UnavailableTrajectorySession | undefined;
+const sampledTodayCache = new Set<string>();
+
+function sampledTodayKey(kind: ReviewUnitKind, unitId: string, now: number): string {
+  return `${startOfDay(now)}|${kind}|${unitId}`;
+}
 
 // Keep only the active session's blockers, never an accumulating history of attempts.
 function trajectoryBlockers(args: ReviewTrajectorySampleArgs) {
@@ -49,6 +55,7 @@ function trajectoryBlockers(args: ReviewTrajectorySampleArgs) {
 
 function clearUnavailableTrajectory(): void {
   unavailableTrajectorySession = undefined;
+  sampledTodayCache.clear();
 }
 
 db.on('close', clearUnavailableTrajectory);
@@ -56,6 +63,11 @@ replacementLifecycle.register({
   invalidate: clearUnavailableTrajectory,
   quiesce() {},
   clear: clearUnavailableTrajectory,
+});
+Dexie.on('storagemutated', (changedParts) => {
+  if (changedParts[`idb://${db.name}/sessionHistory/:dels`]) {
+    sampledTodayCache.clear();
+  }
 });
 
 const TRAJECTORY_BATCH_SIZE = 64;
@@ -98,13 +110,30 @@ type TrajectorySampleResult =
 export async function sampleReviewTrajectory(
   args: ReviewTrajectorySampleArgs,
 ): Promise<TrajectorySampleResult> {
+  const todayKey = sampledTodayKey(args.kind, args.deck.id, args.timestamp);
+  if (sampledTodayCache.has(todayKey)) {
+    return 'already-sampled';
+  }
+  const { session, key } = trajectoryBlockers(args);
+  const existingBlockers = session.units.get(key);
+  if (existingBlockers) {
+    if (!existingBlockers.has(args.cardId)) {
+      return 'unavailable-memory';
+    }
+    if (existingBlockers.size > 1) {
+      // Other cards in this unit still have unknown recall, so even if this review
+      // resolved args.cardId the unit cannot be sampled yet.
+      existingBlockers.delete(args.cardId);
+      return 'unavailable-memory';
+    }
+  }
   if (await hasTrajectorySampleForToday(args.kind, args.deck.id, args.timestamp)) {
+    sampledTodayCache.add(todayKey);
     return 'already-sampled';
   }
   const candidate = await db.reviewHistory.get(reviewHistoryEntryIdForEvent(args.eventId));
   if (!candidate || candidate.cardId !== args.cardId) return 'missing-event';
 
-  const { session, key } = trajectoryBlockers(args);
   const blockers = session.units.get(key);
   if (blockers) {
     if (blockers.has(args.cardId)) {
@@ -161,6 +190,7 @@ export async function sampleReviewTrajectory(
     const event = await db.reviewHistory.get(reviewHistoryEntryIdForEvent(args.eventId));
     if (!event || event.cardId !== args.cardId) return 'missing-event';
     if (await hasTrajectorySampleForToday(args.kind, args.deck.id, args.timestamp)) {
+      sampledTodayCache.add(todayKey);
       return 'already-sampled';
     }
     await db.sessionHistory.add({
@@ -173,6 +203,7 @@ export async function sampleReviewTrajectory(
       ...(args.kind === 'course' ? { courseId: args.deck.id } : { schedulingUnitId: args.deck.id }),
       averagePredictedRetrievability,
     });
+    sampledTodayCache.add(todayKey);
     return 'sampled';
   });
 }

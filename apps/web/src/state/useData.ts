@@ -21,8 +21,11 @@ export function useCard(cardId: string | undefined): Card | null | undefined {
 }
 
 /** Every card across all decks, without hydrating full review history. */
-export function useAllCards(): Card[] | undefined {
-  return useLiveQuery(() => db.cards.toArray(), []);
+export function useAllCards(enabled = true): Card[] | undefined {
+  return useLiveQuery<Card[] | undefined>(
+    () => (enabled ? db.cards.toArray() : undefined),
+    [enabled],
+  );
 }
 
 /** All review events through the canonical event-store adapter. */

@@ -83,9 +83,28 @@ export function progressCards(
     : resolveCardExamDates(learnt, context, now);
   const model = modelOf(course.fsrsParameters);
   const today = startOfDay(now, course.timeZone);
+  const dayCache = new Map<number, number>();
+  const dayStartOf = (timestamp: number): number => {
+    const bucket = Math.floor(timestamp / 900_000);
+    const cached = dayCache.get(bucket);
+    if (cached !== undefined) return cached;
+    const value = startOfDay(timestamp, course.timeZone);
+    dayCache.set(bucket, value);
+    return value;
+  };
   return learnt.map((card, index) => {
     const date = dates[index];
     const upcoming = isUpcomingExamDate(date, now) ? date : undefined;
+    const isDue = due.has(card.id);
+    const timestamps = cardReviewTimestamps(card, activity);
+    let done = false;
+    for (let i = timestamps.length - 1; i >= 0; i -= 1) {
+      const time = timestamps[i];
+      if (time >= today && time <= now) {
+        done = true;
+        break;
+      }
+    }
     return {
       id: card.id,
       courseId: course.id,
@@ -93,12 +112,10 @@ export function progressCards(
       front: card.front,
       recall: rAtExam(card, upcoming ?? now, now, model) ?? 0,
       ...(upcoming === undefined ? {} : { target: upcoming }),
-      due: due.has(card.id),
-      done: cardReviewTimestamps(card, activity).some((time) => time >= today && time <= now),
+      due: isDue,
+      done,
       practise: practise.has(card.id),
-      days: due.has(card.id)
-        ? 0
-        : Math.max(0, Math.round((startOfDay(card.due ?? now, course.timeZone) - today) / DAY)),
+      days: isDue ? 0 : Math.max(0, Math.round((dayStartOf(card.due ?? now) - today) / DAY)),
     };
   });
 }

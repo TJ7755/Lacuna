@@ -1,3 +1,4 @@
+import type { Card } from '@lacuna/core/db/types';
 import {
   plainPreview,
   searchCardsInScope,
@@ -11,13 +12,36 @@ import type { SearchData } from '../../state/useSearchData';
 import { searchQuestionSetHits } from './searchQuestionSetHits';
 import { cardMedia, type SearchHit } from './searchPresentation';
 
+const NON_ASCII = /[^\x20-\x7e]/;
+const cardNormalisedPrimary = new WeakMap<Card, { front: string; value: string }>();
+
 function normalise(text: string): string {
-  return plainPreview(text, Infinity)
+  const preview = plainPreview(text, Infinity);
+  if (!NON_ASCII.test(preview)) {
+    return preview.toLowerCase().replace(/\s+/g, ' ').trim();
+  }
+  return preview
     .normalize('NFD')
     .replace(/[\u0300-\u036f]/g, '')
     .toLowerCase()
     .replace(/\s+/g, ' ')
     .trim();
+}
+
+function normalisedCardPrimary(card: Card): string {
+  const cached = cardNormalisedPrimary.get(card);
+  if (cached && cached.front === card.front) return cached.value;
+  const raw = plainPreview(card.front, Infinity) || cardMedia(card.front)?.label || '';
+  const value = !NON_ASCII.test(raw)
+    ? raw.toLowerCase().replace(/\s+/g, ' ').trim()
+    : raw
+        .normalize('NFD')
+        .replace(/[\u0300-\u036f]/g, '')
+        .toLowerCase()
+        .replace(/\s+/g, ' ')
+        .trim();
+  cardNormalisedPrimary.set(card, { front: card.front, value });
+  return value;
 }
 
 function primaryText(hit: SearchHit): string[] {
@@ -33,7 +57,7 @@ function primaryText(hit: SearchHit): string[] {
     case 'note':
       return [hit.note.name];
     case 'card':
-      return [plainPreview(hit.card.front, Infinity) || cardMedia(hit.card.front)?.label || ''];
+      return [normalisedCardPrimary(hit.card)];
     case 'question':
       return hit.question.kind === 'fixed'
         ? [hit.question.name, hit.question.prompt]
@@ -72,13 +96,17 @@ export function globalSearch(
         ];
   const phrase = normalise(query);
   if (!phrase) return results;
-  const relevance = (hit: SearchHit) =>
-    Math.max(
-      ...primaryText(hit).map((text) => {
-        const value = normalise(text);
-        return value === phrase ? 3 : value.startsWith(phrase) ? 2 : value.includes(phrase) ? 1 : 0;
-      }),
-    );
+  const scoreValue = (value: string) =>
+    value === phrase ? 3 : value.startsWith(phrase) ? 2 : value.includes(phrase) ? 1 : 0;
+  const relevance = (hit: SearchHit) => {
+    if (hit.kind === 'card') return scoreValue(normalisedCardPrimary(hit.card));
+    let best = 0;
+    for (const text of primaryText(hit)) {
+      const score = scoreValue(normalise(text));
+      if (score > best) best = score;
+    }
+    return best;
+  };
   return results
     .map((hit, index) => ({ hit, index, score: relevance(hit) }))
     .sort((a, b) => b.score - a.score || a.index - b.index)

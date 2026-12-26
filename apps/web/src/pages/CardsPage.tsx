@@ -9,8 +9,13 @@ import { useScopedFindShortcut } from '../hooks/useScopedFindShortcut';
 import { CardStrip } from '../components/course/CardStrip';
 import { CourseFoot } from '../components/course/CourseFoot';
 import { Button } from '../components/ui/Button';
-import { useCourseColours, useOptionalSidebarData } from '../state/ShellCourseData';
+import {
+  useCourseColours,
+  useOptionalShellProgressSnapshot,
+  useOptionalSidebarData,
+} from '../state/ShellCourseData';
 import { PageLoading } from '../components/ui/PageLoadingBoundary';
+import { useLiveQuery } from 'dexie-react-hooks';
 import {
   startTransition,
   useCallback,
@@ -23,6 +28,8 @@ import {
 } from 'react';
 import { useLocation, useNavigate, useParams, useSearchParams } from 'react-router-dom';
 import { originFrom } from '../utils/editorOrigin';
+import { db } from '../db/schema';
+import { findBackingDecks } from '../db/backingDecks';
 import {
   useCourse,
   useCourseCardProjections,
@@ -119,18 +126,55 @@ export function CardsPage() {
     (on: boolean) => setSelecting((count) => count + (on ? 1 : -1)),
     [],
   );
-  // Course identity and preferences are already live in the shell. Reuse the
-  // same lesson read as Course Path instead of loading its assessments again.
-  const publishedLessons = useLessons(courseId);
+  // Course identity, lessons and cards are already live in the shell. Combine the
+  // remaining management tables into one read transaction instead of five separate ones,
+  // while keeping standalone hook reads when mounted outside AppShell (e.g. unit tests).
+  const shell = useOptionalShellProgressSnapshot();
+  const hasShell = shell !== undefined;
+  const shellManagement = useLiveQuery(async () => {
+    if (!hasShell || !courseId) return undefined;
+    const [sequences, occlusions, backingDecks] = await db.transaction(
+      'r',
+      [db.sequences, db.occlusions, db.schedulingUnits],
+      () =>
+        Promise.all([
+          db.sequences.where('courseId').equals(courseId).sortBy('createdAt'),
+          db.occlusions.where('courseId').equals(courseId).sortBy('createdAt'),
+          findBackingDecks(courseId),
+        ]),
+    );
+    return { sequences, occlusions, backingDecks };
+  }, [courseId, hasShell]);
+  const fallbackCourseId = hasShell ? undefined : courseId;
+  const fallbackLessons = useLessons(fallbackCourseId);
+  const fallbackCards = useCourseCardProjections(fallbackCourseId);
+  const fallbackSequences = useSequences(fallbackCourseId);
+  const fallbackOcclusions = useOcclusions(fallbackCourseId);
+  const fallbackBackingDecks = useCourseBankBackingDecks(fallbackCourseId);
+  const shellLessons = useMemo(
+    () =>
+      shell && courseId
+        ? shell.lessons
+            .filter((lesson) => lesson.courseId === courseId)
+            .sort((a, b) => a.orderIndex - b.orderIndex)
+        : undefined,
+    [shell, courseId],
+  );
+  const shellCards = useMemo(
+    () =>
+      shell && courseId ? shell.cards.filter((card) => card.courseId === courseId) : undefined,
+    [shell, courseId],
+  );
+  const publishedLessons = hasShell ? shellLessons : fallbackLessons;
   const preferredOrder = course ? courseLessonOrderPreference(course) : undefined;
   const lessons = useMemo(
     () => publishedLessons && resolveLessonOrder(publishedLessons, preferredOrder),
     [publishedLessons, preferredOrder],
   );
-  const cards = useCourseCardProjections(courseId);
-  const sequences = useSequences(courseId);
-  const occlusions = useOcclusions(courseId);
-  const backingDecks = useCourseBankBackingDecks(courseId);
+  const cards = hasShell ? shellCards : fallbackCards;
+  const sequences = hasShell ? shellManagement?.sequences : fallbackSequences;
+  const occlusions = hasShell ? shellManagement?.occlusions : fallbackOcclusions;
+  const backingDecks = hasShell ? shellManagement?.backingDecks : fallbackBackingDecks;
   const query = deferredSearch.trim();
   const hasSearch = search.trim() !== '';
   useEffect(() => {

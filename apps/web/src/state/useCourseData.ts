@@ -38,8 +38,9 @@ function hydrateCourses(records: CourseRecord[], assessments: CourseAssessment[]
   );
 }
 
-export function useCourses(): Course[] | undefined {
+export function useCourses(enabled = true): Course[] | undefined {
   return useLiveQuery(async () => {
+    if (!enabled) return undefined;
     const [records, assessments] = await db.transaction(
       'r',
       [db.courses, db.courseAssessments],
@@ -47,7 +48,7 @@ export function useCourses(): Course[] | undefined {
         Promise.all([db.courses.orderBy('createdAt').toArray(), db.courseAssessments.toArray()]),
     );
     return hydrateCourses(records, assessments);
-  }, []);
+  }, [enabled]);
 }
 
 export function useCourse(courseId: string | undefined): Course | null | undefined {

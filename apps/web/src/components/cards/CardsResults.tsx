@@ -1,4 +1,4 @@
-import { memo } from 'react';
+import { memo, useMemo } from 'react';
 import { m as motion } from 'motion/react';
 import type {
   Card,
@@ -13,6 +13,24 @@ import { arrivalDelay } from '../../pages/settings/arrivalDelay';
 import { CardList } from './CardList';
 import { CardSections } from './CardSections';
 import { courseCardListContext } from './cardListContext';
+
+const NO_SEQUENCES: Sequence[] = [];
+const NO_OCCLUSIONS: Occlusion[] = [];
+const NO_CARDS: Card[] = [];
+
+function groupByLesson<T extends { primaryLessonId: string | null }>(
+  rows: readonly T[],
+): Map<string | null, T[]> {
+  const map = new Map<string | null, T[]>();
+  for (let i = 0; i < rows.length; i += 1) {
+    const row = rows[i];
+    const key = row.primaryLessonId ?? null;
+    const list = map.get(key);
+    if (list) list.push(row);
+    else map.set(key, [row]);
+  }
+  return map;
+}
 
 /** Keep the image lists out of urgent URL/input renders until the deferred result changes. */
 export const CardsResults = memo(function CardsResults({
@@ -44,6 +62,8 @@ export const CardsResults = memo(function CardsResults({
   onSelectModeChange: (selectMode: boolean) => void;
   go: (to: string) => void;
 }) {
+  const sequencesByLesson = useMemo(() => groupByLesson(sequences), [sequences]);
+  const occlusionsByLesson = useMemo(() => groupByLesson(occlusions), [occlusions]);
   return (
     <CardSections
       entranceWindowMs={
@@ -69,11 +89,11 @@ export const CardsResults = memo(function CardsResults({
             <LessonBucket
               courseId={courseId}
               lesson={lesson}
-              cards={byLesson.get(lesson.id) ?? []}
+              cards={byLesson.get(lesson.id) ?? NO_CARDS}
               deck={backingDecks?.get(lesson.id)}
               assignableLessons={assignableLessons}
-              sequences={sequences.filter((s) => s.primaryLessonId === lesson.id)}
-              occlusions={occlusions.filter((o) => o.primaryLessonId === lesson.id)}
+              sequences={sequencesByLesson.get(lesson.id) ?? NO_SEQUENCES}
+              occlusions={occlusionsByLesson.get(lesson.id) ?? NO_OCCLUSIONS}
               onSelectModeChange={onSelectModeChange}
               go={go}
             />
@@ -84,8 +104,8 @@ export const CardsResults = memo(function CardsResults({
               cards={unassigned}
               deck={backingDecks?.get(null)}
               assignableLessons={assignableLessons}
-              sequences={sequences.filter((s) => s.primaryLessonId === null)}
-              occlusions={occlusions.filter((o) => o.primaryLessonId === null)}
+              sequences={sequencesByLesson.get(null) ?? NO_SEQUENCES}
+              occlusions={occlusionsByLesson.get(null) ?? NO_OCCLUSIONS}
               onSelectModeChange={onSelectModeChange}
               go={go}
             />

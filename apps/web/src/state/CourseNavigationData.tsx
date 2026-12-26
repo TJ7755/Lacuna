@@ -42,13 +42,36 @@ function readRetainedNavigationCourses(): Course[] | undefined {
 }
 
 /** Lightweight identity/permissions stay available across tabs, independently of forecasts. */
-export function CourseNavigationDataProvider({ children }: { children: ReactNode }) {
+export function CourseNavigationDataProvider({
+  paused = false,
+  children,
+}: {
+  paused?: boolean;
+  children: ReactNode;
+}) {
+  const pausedRef = useRef(paused);
+  pausedRef.current = paused;
+  const hasLoadedRef = useRef(false);
+  const flushPauseRef = useRef<(() => void) | null>(null);
+  useEffect(() => {
+    if (!paused) flushPauseRef.current?.();
+  }, [paused]);
+  useEffect(() => () => flushPauseRef.current?.(), []);
+
   const initialRef = useRef<Course[] | undefined>(undefined);
   if (initialRef.current === undefined) {
     initialRef.current = readRetainedNavigationCourses();
   }
   const courses = useLiveQuery(
     async () => {
+      if (hasLoadedRef.current && pausedRef.current) {
+        await new Promise<void>((resolve) => {
+          flushPauseRef.current = () => {
+            flushPauseRef.current = null;
+            resolve();
+          };
+        });
+      }
       const [records, assessments] = await db.transaction(
         'r',
         [db.courses, db.courseAssessments],
@@ -58,6 +81,7 @@ export function CourseNavigationDataProvider({ children }: { children: ReactNode
             db.courseAssessments.where('kind').equals('final').toArray(),
           ]),
       );
+      hasLoadedRef.current = true;
       return records.map((record) =>
         hydrateCourse(record, finalAssessmentForCourse(record.id, assessments)),
       );

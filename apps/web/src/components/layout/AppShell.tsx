@@ -87,9 +87,10 @@ export function AppShell() {
     return () => setImmersiveRequests((count) => count - 1);
   }, []);
   return (
-    <CourseNavigationDataProvider>
+    <CourseNavigationDataProvider paused={immersive}>
       <ShellCourseDataProvider
         includeDashboard={pathname === '/analytics'}
+        paused={immersive}
         deferMs={immersive && m > 0 ? Math.round(380 * m) : 0}
       >
         <AppShellLayout immersive={immersive} askImmersive={askImmersive} />

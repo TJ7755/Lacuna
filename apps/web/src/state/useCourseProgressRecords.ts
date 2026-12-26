@@ -30,35 +30,42 @@ async function readCourseProgressRecords(
   courseId: string | undefined,
 ): Promise<CourseProgressRecords> {
   if (!courseId) return missing;
-  const [courseRecord, assessments] = await db.transaction(
+  return db.transaction(
     'r',
-    [db.courses, db.courseAssessments],
-    () =>
-      Promise.all([
+    [
+      db.courses,
+      db.courseAssessments,
+      db.lessons,
+      db.cards,
+      db.concepts,
+      db.reviewActivity,
+      db.lessonCards,
+    ],
+    async () => {
+      const [courseRecord, assessments, lessons, cards, concepts] = await Promise.all([
         db.courses.get(courseId),
         db.courseAssessments.where('courseId').equals(courseId).toArray(),
-      ]),
+        db.lessons.where('courseId').equals(courseId).sortBy('orderIndex'),
+        db.cards.where('courseId').equals(courseId).toArray(),
+        db.concepts.where('courseId').equals(courseId).toArray(),
+      ]);
+      if (!courseRecord) return missing;
+      const lessonIds = lessons.map((lesson) => lesson.id);
+      const [activity, links] = await Promise.all([
+        readReviewActivity(cards, { subset: true }),
+        lessonIds.length > 0 ? db.lessonCards.where('lessonId').anyOf(lessonIds).toArray() : [],
+      ]);
+      return {
+        course: hydrateCourse(courseRecord, finalAssessmentForCourse(courseId, assessments)),
+        lessons,
+        cards,
+        assessments,
+        links,
+        concepts,
+        activity,
+      };
+    },
   );
-  if (!courseRecord) return missing;
-  const [lessons, cards, concepts] = await Promise.all([
-    db.lessons.where('courseId').equals(courseId).sortBy('orderIndex'),
-    db.cards.where('courseId').equals(courseId).toArray(),
-    db.concepts.where('courseId').equals(courseId).toArray(),
-  ]);
-  const lessonIds = lessons.map((lesson) => lesson.id);
-  const [activity, links] = await Promise.all([
-    readReviewActivity(cards),
-    lessonIds.length > 0 ? db.lessonCards.where('lessonId').anyOf(lessonIds).toArray() : [],
-  ]);
-  return {
-    course: hydrateCourse(courseRecord, finalAssessmentForCourse(courseId, assessments)),
-    lessons,
-    cards,
-    assessments,
-    links,
-    concepts,
-    activity,
-  };
 }
 
 export function useCourseProgressRecords(

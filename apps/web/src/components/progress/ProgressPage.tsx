@@ -21,8 +21,6 @@ import { usePageShortcuts } from '../../hooks/usePageShortcuts';
 import { useCourseColours } from '../../state/ShellCourseData';
 import { speedMultiplier, useMotionSpeed } from '../../state/motionSpeed';
 import { useCourseConceptPractice } from '../../state/useCourseConceptPractice';
-import { hasCloze, renderClozeFront } from '../../utils/cloze';
-import { plainText } from '../../utils/plainText';
 import { countOf } from '../../utils/plural';
 import { AssessmentPathEditor } from '../course/AssessmentPathEditor';
 import { CourseFoot } from '../course/CourseFoot';
@@ -35,17 +33,7 @@ import { ProgressChart, type ChartHandle } from './ProgressChart';
 import { hasTopics, partsOf, progressTopics } from './topics';
 import { useExamPlanning } from './useExamPlanning';
 
-const NAME_LENGTH = 160;
 const NONE: ProgressCard[] = [];
-
-/** A card's front as a name. A picture says nothing in words, so it is called one. */
-function cardName(front: string): string {
-  const shown = hasCloze(front)
-    ? renderClozeFront(front).replace(/<span class="cloze-blank">.*?<\/span>/gs, '…')
-    : front;
-  const text = plainText(shown.replace(/<[^>]*>/g, ' '));
-  return text ? text.slice(0, NAME_LENGTH) : 'Picture card';
-}
 
 /** The chart, and what to do next at the foot. */
 export function ProgressPage({
@@ -85,13 +73,7 @@ export function ProgressPage({
 
   const examDate = sources[0]?.assessments.find((row) => row.id === assessmentId)?.examDate;
   const learntIn = useMemo(
-    () =>
-      sources.map((source) =>
-        progressCards(source, now, examDate).map((card) => ({
-          ...card,
-          front: cardName(card.front),
-        })),
-      ),
+    () => sources.map((source) => progressCards(source, now, examDate)),
     [sources, now, examDate],
   );
   const planning = useExamPlanning(
