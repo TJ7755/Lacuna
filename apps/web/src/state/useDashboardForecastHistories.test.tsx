@@ -141,3 +141,17 @@ it('keeps a complete trace pending refresh and ignores stale replies after range
   unmount();
   expect(calculate.mock.calls.every(([, signal]) => signal.aborted)).toBe(true);
 });
+
+it('waits for a live dashboard snapshot instead of starting history work on a retained one', async () => {
+  const { rerender, unmount } = renderHook(({ data }) => useDashboardForecastHistories(data, 18), {
+    initialProps: { data: { ...source, retained: true } as typeof source },
+  });
+  try {
+    await act(async () => new Promise((resolve) => setTimeout(resolve, 50)));
+    expect(calculate).not.toHaveBeenCalled();
+    rerender({ data: source });
+    await waitFor(() => expect(calculate).toHaveBeenCalledTimes(1));
+  } finally {
+    unmount();
+  }
+});

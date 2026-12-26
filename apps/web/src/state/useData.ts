@@ -39,7 +39,10 @@ export function useAllReviewHistory(): ReviewHistoryEntry[] | undefined {
 
 export function useDashboardForecastHistories(
   data:
-    | (Pick<ForecastHistoryInput, 'courses' | 'lessons' | 'forecasts'> & { allCards: Card[] })
+    | (Pick<ForecastHistoryInput, 'courses' | 'lessons' | 'forecasts'> & {
+        allCards: Card[];
+        retained?: boolean;
+      })
     | undefined,
   past: number,
 ): ForecastHistories | undefined {
@@ -59,7 +62,7 @@ export function useDashboardForecastHistories(
       wasPaused.current = true;
       return;
     }
-    if (!data || !revision) return;
+    if (!data || data.retained || !revision) return;
     const controller = new AbortController();
     const { signal } = controller;
     const start = () => {
