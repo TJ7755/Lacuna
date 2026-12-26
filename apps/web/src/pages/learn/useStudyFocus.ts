@@ -7,6 +7,14 @@ function availableControl(main: HTMLElement, selector: string): HTMLElement | un
   );
 }
 
+function deferredPrimaryControl(main: HTMLElement): HTMLElement | undefined {
+  return (
+    availableControl(main, '#study-typed-answer, #working-answer') ??
+    availableControl(main, '[data-study-choices] input[type="radio"]:checked:not(:disabled)') ??
+    availableControl(main, '[data-study-choices] input[type="radio"]:not(:disabled)')
+  );
+}
+
 /** A stable return point when grading or editing removes the focused control. */
 export function useStudyFocus(cardId: string | undefined, phase: Phase, overlayOpen: boolean) {
   const mainRef = useRef<HTMLElement>(null);
@@ -26,13 +34,25 @@ export function useStudyFocus(cardId: string | undefined, phase: Phase, overlayO
     const focused = document.activeElement;
     if (!before.overlayOpen && focused !== document.body && !main.contains(focused)) return;
     if (phase === 'answer' && changedFace && focused?.closest('[data-study-card-id]')) return;
+    const primary = deferredPrimaryControl(main);
     const next =
-      availableControl(main, '#study-typed-answer, #working-answer') ??
-      availableControl(main, '[data-study-choices] input[type="radio"]:checked:not(:disabled)') ??
-      availableControl(main, '[data-study-choices] input[type="radio"]:not(:disabled)') ??
+      primary ??
       availableControl(main, '[data-flow-reveal] button:not(:disabled)') ??
       availableControl(main, '[data-study-reveal-only]');
     (next ?? main).focus({ preventScroll: true });
+    if (primary || phase !== 'question' || typeof MutationObserver === 'undefined') return;
+    // Lazy-loaded study faces and choice controls can mount after initial card entry.
+    const observer = new MutationObserver(() => {
+      const deferred = deferredPrimaryControl(main);
+      if (!deferred) return;
+      observer.disconnect();
+      const active = document.activeElement;
+      if (active === document.body || active === main) {
+        deferred.focus({ preventScroll: true });
+      }
+    });
+    observer.observe(main, { childList: true, subtree: true });
+    return () => observer.disconnect();
   }, [cardId, phase, overlayOpen]);
   return mainRef;
 }
