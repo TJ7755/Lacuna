@@ -36,6 +36,8 @@ interface SidebarData {
 interface CourseDashboardData extends SidebarData {
   allCards: Card[];
   reviewActivity: ReviewActivity;
+  /** True whilst serving a retained snapshot before the live Today query settles. */
+  retained?: boolean;
 }
 
 interface ShellCourseData {
@@ -337,9 +339,21 @@ export function ShellCourseDataProvider({
   const value = useMemo<ShellCourseData | undefined>(() => {
     if (activeDashboard) return activeDashboard;
     const retained = retainedRef.current;
-    if (includeDashboard && retained?.dashboard) return retained;
+    if (includeDashboard && retained?.dashboard) {
+      return {
+        ...retained,
+        dashboard: { ...retained.dashboard, retained: true },
+      };
+    }
     if (data) return { sidebar: data.sidebarAt(Date.now()) };
-    if (retained) return includeDashboard ? retained : { sidebar: retained.sidebar };
+    if (retained) {
+      return includeDashboard
+        ? {
+            ...retained,
+            dashboard: retained.dashboard ? { ...retained.dashboard, retained: true } : undefined,
+          }
+        : { sidebar: retained.sidebar };
+    }
     return undefined;
   }, [data, activeDashboard, includeDashboard]);
 

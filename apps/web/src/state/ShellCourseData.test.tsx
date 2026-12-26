@@ -410,7 +410,9 @@ it('retains the last Today and sidebar snapshot across AppShell unmount and reva
     // Returning from full-screen Study renders the retained snapshot on frame 1 without blanking.
     expect(sidebar?.courses.map((c) => c.name)).toEqual(['Physics']);
     expect(dashboard?.courses.map((c) => c.name)).toEqual(['Physics']);
+    expect(dashboard?.retained).toBe(true);
     await waitFor(() => expect(dashboard?.courses.map((c) => c.name)).toEqual(['Astrophysics']));
+    expect(dashboard?.retained).toBeUndefined();
     expect(sidebar?.courses.map((c) => c.name)).toEqual(['Astrophysics']);
   } finally {
     returnToToday.unmount();
