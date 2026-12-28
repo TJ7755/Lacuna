@@ -96,6 +96,17 @@ export const workbox = {
   ],
 };
 
+function mermaidChunkName(id: string): string {
+  const path = id.replaceAll('\\', '/');
+  // Text output is never requested by Lacuna, so keep it away from the SVG renderer.
+  if (/\/ascii(?:\/|\.js$)/.test(path)) return 'mermaid-text';
+  const diagram = /\/@mermaid-js\/(diagram-[^/]+)\//.exec(path)?.[1];
+  if (diagram) return `mermaid-${diagram}`;
+  // Diagrams use the layered layout unless their source asks for one of these.
+  if (/\/core\/dist\/layout\/(?:compass|swimlane)\//.test(path)) return 'mermaid-layouts';
+  return 'mermaid-core';
+}
+
 // Registration is gated by the page protocol in apps/web/src/webBootstrap.ts so the
 // packaged app never tries to install a worker from app://.
 // Lacuna is a static, serverless single-page application.
@@ -332,6 +343,13 @@ export default defineConfig({
             {
               name: 'router',
               test: /[\\/]node_modules[\\/]react-router(?:-dom)?[\\/]/,
+            },
+            {
+              // Mermaid 13 ships hundreds of small modules. Give it one chunk per diagram type,
+              // plus the shared parts, to stay within the desktop package file budget.
+              name: mermaidChunkName,
+              test: /[\\/]node_modules[\\/](?:mermaid|@mermaid-js)[\\/]/,
+              includeDependenciesRecursively: false,
             },
           ],
         },
